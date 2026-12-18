@@ -128,7 +128,7 @@
     .top-logo{ height:70px; }
     .dash{ gap:8px; margin-bottom:8px; }
     .metric{ padding:7px 10px; }
-    .metric .val{ font-size:clamp(24px, 5.5vw, 44px); }
+    .metric .val{ font-size:clamp(24px, 5.5vw, 44px); font-size:min(clamp(24px, 5.5vw, 44px), 30cqi); }
     .metric .lbl{ margin-top:2px; font-size:clamp(11px, 2.4vw, 15px); }
     .metric .sub-val{ margin-top:1px; }
     .ride-bar{ margin-bottom:6px; }
@@ -149,7 +149,7 @@
     .top-logo{ height:52px; }
     .dash{ gap:6px; margin-bottom:6px; }
     .metric{ padding:6px 8px; }
-    .metric .val{ font-size:clamp(26px, 6.5vw, 46px); }
+    .metric .val{ font-size:clamp(26px, 6.5vw, 46px); font-size:min(clamp(26px, 6.5vw, 46px), 30cqi); }
     .metric .lbl{ font-size:13px; margin-top:1px; }
     .ride-bar{ margin-bottom:5px; }
     .ride-bar-step > b{ font-size:14px; }
@@ -182,14 +182,17 @@
   .dot.err{ background:var(--danger); }
 
   /* Tablet/laptop: one row of six numbers (TrainerRoad-style); the full-ride chart takes the rest. */
-  .dash{ display:grid; grid-template-columns:repeat(6, minmax(0, 1fr)); gap:clamp(8px, 1.2vw, 14px); margin-bottom:12px; }
-  .metric{ background:var(--panel); border:1px solid var(--line); border-radius:10px; padding:12px 8px; text-align:center; min-width:0; }
-  .metric .val{ font-family:var(--mono); font-size:clamp(26px, 4.3vw, 64px); font-weight:600; line-height:1.05; white-space:nowrap; }
+  .dash{ display:grid; grid-template-columns:repeat(7, minmax(0, 1fr)); gap:clamp(8px, 1.2vw, 14px); margin-bottom:12px; }
+  .metric{ background:var(--panel); border:1px solid var(--line); border-radius:10px; padding:12px 8px; text-align:center; min-width:0; container-type:inline-size; }
+  /* seven tiles across can be narrow (tablets in landscape): the second font-size caps each number to its
+     tile's width (cqi) so 1:02:15 never spills into the next tile; browsers without cqi keep the first. */
+  .metric .val{ font-family:var(--mono); font-size:clamp(26px, 4.3vw, 64px); font-size:min(clamp(26px, 4.3vw, 64px), 30cqi); font-weight:600; line-height:1.05; white-space:nowrap; }
   .metric .lbl{ font-size:clamp(11px, 1.3vw, 14px); color:var(--text-dim); text-transform:uppercase; letter-spacing:.05em; margin-top:4px; }
   .metric .sub-val{ font-family:var(--mono); font-size:clamp(10px, 1.1vw, 13px); color:var(--text-dim); margin-top:2px; }
-  .metric.elapsed .val{ font-size:clamp(22px, 3.4vw, 50px); }
+  .metric.elapsed .val{ font-size:clamp(22px, 3.4vw, 50px); font-size:min(clamp(22px, 3.4vw, 50px), 21cqi); }
   .metric.power .val{ color:var(--accent); }
   .metric.target .val{ color:var(--text-dim); }
+  .metric .dist-sub{ display:none; }
   .power-target{ display:none; }
 
   .auto-pause-banner{ background:rgba(232,185,61,0.12); border:1px solid var(--z-threshold); color:#E8B93D; border-radius:8px; padding:10px 14px; font-size:13px; margin:0 0 12px; }
@@ -273,10 +276,12 @@
     .live-layout{ gap:10px; }
     .dash{ grid-template-columns:repeat(4, minmax(0, 1fr)); grid-template-rows:minmax(0, 1fr) auto; gap:8px; margin-bottom:10px; flex:1 1 auto; min-height:0; }
     .metric{ padding:8px 4px; border-radius:12px; display:flex; flex-direction:column; justify-content:center; }
-    .metric .val{ font-size:clamp(22px, 8vw, 34px); }
+    .metric .val{ font-size:clamp(22px, 8vw, 34px); font-size:min(clamp(22px, 8vw, 34px), 30cqi); }
     .metric .lbl{ font-size:10.5px; }
-    .metric.elapsed .val{ font-size:clamp(18px, 6vw, 26px); }
+    .metric.elapsed .val{ font-size:clamp(18px, 6vw, 26px); font-size:min(clamp(18px, 6vw, 26px), 21cqi); }
     .metric.elapsed .sub-val{ display:none; }
+    .metric.elapsed .sub-val.dist-sub{ display:block; font-size:11px; }
+    .metric.distance{ display:none; }
     .metric.power{ grid-column:1 / -1; padding:12px; }
     .metric.power .val{ font-size:clamp(72px, 30vw, 128px); line-height:.95; }
     .metric.power .lbl{ font-size:13px; text-transform:none; letter-spacing:0; }
@@ -356,8 +361,9 @@
   /* Tablets in portrait have height to spare under a six-across row of small numbers: use 3 x 2. */
   @media (min-width:601px) and (max-width:1100px) and (orientation:portrait){
     .dash{ grid-template-columns:repeat(3, minmax(0, 1fr)); }
-    .metric .val{ font-size:clamp(40px, 7.5vw, 76px); }
-    .metric.elapsed .val{ font-size:clamp(34px, 6vw, 60px); }
+    .metric.power{ grid-column:1 / -1; } /* seven numbers: power across the top, then two rows of three */
+    .metric .val{ font-size:clamp(40px, 7.5vw, 76px); font-size:min(clamp(40px, 7.5vw, 76px), 30cqi); }
+    .metric.elapsed .val{ font-size:clamp(34px, 6vw, 60px); font-size:min(clamp(34px, 6vw, 60px), 21cqi); }
     .metric .lbl{ font-size:clamp(12px, 1.8vw, 16px); }
   }
   /* Big screens - a TV, or a tablet/laptop cast or mirrored to one - are read from across the
@@ -366,8 +372,8 @@
   @media (min-width:1500px) and (min-height:901px){
     .main{ max-width:96vw; }
     .metric{ padding:1.4vh 8px; }
-    .metric .val{ font-size:clamp(64px, 8.5vh, 240px); }
-    .metric.elapsed .val{ font-size:clamp(50px, 6.5vh, 190px); }
+    .metric .val{ font-size:clamp(64px, 8.5vh, 240px); font-size:min(clamp(64px, 8.5vh, 240px), 30cqi); }
+    .metric.elapsed .val{ font-size:clamp(50px, 6.5vh, 190px); font-size:min(clamp(50px, 6.5vh, 190px), 21cqi); }
     .metric .lbl{ font-size:clamp(14px, 1.6vh, 40px); }
     .metric .sub-val{ font-size:clamp(13px, 1.4vh, 34px); }
     .ride-bar{ margin-bottom:1.4vh; }
@@ -485,7 +491,8 @@ html select option{ background:#1D242D; color:#E7ECF2; }
           <div class="metric interval"><div class="val" id="mIntervalTime">0:00</div><div class="lbl">Interval</div></div>
           <div class="metric hr"><div class="val" id="mHr">—</div><div class="lbl">Heart Rate</div></div>
           <div class="metric cadence"><div class="val" id="mCadence">—</div><div class="lbl">Cadence</div></div>
-          <div class="metric elapsed"><div class="val" id="mWorkoutTime">0:00</div><div class="sub-val" id="mWorkoutTotal"></div><div class="lbl">Elapsed</div></div>
+          <div class="metric elapsed"><div class="val" id="mWorkoutTime">0:00</div><div class="sub-val" id="mWorkoutTotal"></div><div class="sub-val dist-sub" id="mDistSub">0.00 km</div><div class="lbl">Elapsed</div></div>
+          <div class="metric distance"><div class="val" id="mDistance">0.00</div><div class="sub-val" id="mSpeed"></div><div class="lbl">Distance</div></div>
         </div>
 
         <div class="auto-pause-banner" id="stageAutoPause" style="display:none;">⏸ Auto-paused — no pedaling detected. Start pedaling to resume automatically.</div>
@@ -666,6 +673,15 @@ const supabase = createSupabaseClient();
   let hrDevice=null;
   let activeElapsedSec = 0; // running-time-only elapsed seconds, excludes paused time
   let recentPowerBuffer = []; // {t, power} for the last powerSmoothingSec seconds - dash display only
+
+  // ---- distance ----
+  // Best source first: the trainer's own total distance (FTMS), then the speed it sends, and for
+  // trainers that send neither a virtual road speed worked out from power. Only running seconds
+  // count, so pauses and auto-pauses add nothing even if the flywheel is still spinning.
+  let rideDistanceM = 0, distSource = null;
+  let trainerTotalM = null, trainerTotalBase = null, trainerDistMoves = false;
+  let latestSpeedKmh = null, latestSpeedAt = 0, speedSeenMoving = false, latestPowerAt = 0;
+  let distWindow = []; // metres added in each of the last few seconds, for the speed readout
 
   // ---- data load ----
   const ftpCacheKey = 'tc_ftp_' + user.id;
@@ -1053,11 +1069,11 @@ const supabase = createSupabaseClient();
     const flags = view.getUint16(0, true);
     let idx = 2;
     let out = {};
-    if (!(flags & 0x1)) idx += 2;               // instantaneous speed
+    if (!(flags & 0x1)){ out.speedKmh = view.getUint16(idx,true)*0.01; idx += 2; } // instantaneous speed
     if (flags & 0x2) idx += 2;                  // average speed
     if (flags & 0x4){ out.cadence = view.getUint16(idx,true)*0.5; idx += 2; }
     if (flags & 0x8) idx += 2;                  // average cadence
-    if (flags & 0x10) idx += 3;                 // total distance (uint24)
+    if (flags & 0x10){ out.totalDistance = view.getUint16(idx,true) + (view.getUint8(idx+2) << 16); idx += 3; } // total distance, metres (uint24)
     if (flags & 0x20) idx += 2;                 // resistance level
     if (flags & 0x40){ out.power = view.getInt16(idx,true); idx += 2; }
     if (flags & 0x80) idx += 2;                 // average power
@@ -1540,7 +1556,13 @@ const supabase = createSupabaseClient();
   }
 
   function handleBikeSample(parsed){
-    if (parsed.power!=null) latestRawPower = parsed.power;
+    if (parsed.power!=null){ latestRawPower = parsed.power; latestPowerAt = performance.now(); }
+    if (parsed.speedKmh!=null){ latestSpeedKmh = parsed.speedKmh; latestSpeedAt = performance.now(); if (parsed.speedKmh > 1) speedSeenMoving = true; }
+    if (parsed.totalDistance!=null){
+      if (trainerTotalM!=null && parsed.totalDistance > trainerTotalM) trainerDistMoves = true;
+      trainerTotalM = parsed.totalDistance;
+      if (!running) trainerTotalBase = trainerTotalM; // distance covered while paused doesn't count
+    }
     if (parsed.cadence!=null) latestCadence = parsed.cadence;
     if (parsed.power!=null){
       const shownPower = displayPower(parsed.power);
@@ -1768,7 +1790,8 @@ const supabase = createSupabaseClient();
       power: parsed.power!=null ? parsed.power : '',
       cadence: parsed.cadence!=null ? Math.round(parsed.cadence) : '',
       hr: document.getElementById('mHr').textContent!=='—' ? document.getElementById('mHr').textContent : '',
-      target: currentTargetWatts() != null ? currentTargetWatts() : ''
+      target: currentTargetWatts() != null ? currentTargetWatts() : '',
+      dist: Math.round(rideDistanceM*10)/10 // metres so far, for the distance on Strava and in history
     });
   }
 
@@ -1842,11 +1865,50 @@ const supabase = createSupabaseClient();
     tickCarryMs = Math.max(0, tickCarryMs - secs*1000);
     for (let i=0; i<secs && running; i++) tickSecond();
     renderStepReadout();
+    renderDistance();
     drawOverviewChart();
   }
+  // Road speed (m/s) a rider would hold on the flat for this power: rolling resistance plus air
+  // drag, P = v x (Crr x m x g + 0.5 x rho x CdA x v^2), solved with a few Newton steps.
+  function virtualSpeed(watts){
+    if (!(watts > 0)) return 0;
+    const m = (weightKg && weightKg > 0 ? weightKg : 75) + 9, roll = 0.004 * m * 9.81, aero = 0.5 * 1.225 * 0.32;
+    let v = 8;
+    for (let i=0; i<8; i++){ const f = roll*v + aero*v*v*v - watts, df = roll + 3*aero*v*v; v = Math.max(0.1, v - f/df); }
+    return v;
+  }
+  function addDistanceSecond(){
+    const now = performance.now(), fresh = t => now - t < 3000;
+    let d = null;
+    if (trainerDistMoves && trainerTotalM != null){
+      const delta = trainerTotalBase != null ? trainerTotalM - trainerTotalBase : null;
+      trainerTotalBase = trainerTotalM;
+      if (delta != null && delta >= 0 && delta <= 40){ d = delta; distSource = 'trainer'; } // a reset (reconnect) or jump falls back below
+    }
+    if (d == null){
+      if (speedSeenMoving && fresh(latestSpeedAt)){ d = latestSpeedKmh / 3.6; distSource = distSource || 'speed'; }
+      else if (latestRawPower != null && fresh(latestPowerAt)){ d = virtualSpeed(latestRawPower); distSource = distSource || 'power'; }
+      else d = 0;
+    }
+    rideDistanceM += d;
+    distWindow.push(d); if (distWindow.length > 5) distWindow.shift();
+  }
+  function resetDistance(){
+    rideDistanceM = 0; distSource = null; distWindow = []; trainerTotalBase = trainerTotalM;
+    renderDistance();
+  }
+  function renderDistance(){
+    const km = (rideDistanceM/1000).toFixed(rideDistanceM < 100000 ? 2 : 1);
+    document.getElementById('mDistance').textContent = km;
+    document.getElementById('mDistSub').textContent = km + ' km';
+    const kmh = distWindow.length ? distWindow.reduce((a,b)=>a+b,0) / distWindow.length * 3.6 : null;
+    document.getElementById('mSpeed').textContent = 'km' + (kmh != null && running ? ' · ' + kmh.toFixed(1) + ' km/h' : '');
+  }
+
   function tickSecond(){
     stepElapsed += 1;
     activeElapsedSec += 1;
+    addDistanceSecond();
     const step = flatSteps[stepIndex];
     if (step){
       const remaining = step.duration - stepElapsed;
@@ -1909,6 +1971,7 @@ const supabase = createSupabaseClient();
     setRidingActive(true);
     if (freshStart){
       log = []; activeElapsedSec = 0;
+      resetDistance();
       drawOverviewChart();
     }
     if (stepIndex === -1 && flatSteps.length){ await advanceStep(); }
@@ -1954,7 +2017,7 @@ const supabase = createSupabaseClient();
         planLink,
         // rows rather than objects: a long ride's copy is ~2.5x smaller, so it's quicker to write
         // (it runs mid-ride) and stays well inside the browser's storage limit
-        rows: log.map(r=>[r.elapsed, r.stepIdx, r.stepElapsed, r.power, r.cadence, r.hr, r.target])
+        rows: log.map(r=>[r.elapsed, r.stepIdx, r.stepElapsed, r.power, r.cadence, r.hr, r.target, r.dist])
       }));
     } catch(e){ /* storage full/unavailable — best effort */ }
   }
@@ -1978,7 +2041,7 @@ const supabase = createSupabaseClient();
   async function recoverUnsavedRide(){
     let saved;
     try { saved = JSON.parse(localStorage.getItem(autosaveKey) || 'null'); } catch(e){ saved = null; }
-    if (saved && Array.isArray(saved.rows)) saved.log = saved.rows.map(a=>({ elapsed:a[0], stepIdx:a[1], stepElapsed:a[2], power:a[3], cadence:a[4], hr:a[5], target:a[6] }));
+    if (saved && Array.isArray(saved.rows)) saved.log = saved.rows.map(a=>({ elapsed:a[0], stepIdx:a[1], stepElapsed:a[2], power:a[3], cadence:a[4], hr:a[5], target:a[6], dist:a[7] }));
     if (!saved || !Array.isArray(saved.log) || !saved.log.length){ clearAutosave(); return; }
     const mins = Math.round((saved.activeElapsedSec||0)/60);
     const sd = new Date(saved.startedAt);
@@ -2013,6 +2076,9 @@ const supabase = createSupabaseClient();
     const avgHr = hrs.length ? Math.round(hrs.reduce((a,b)=>a+b,0)/hrs.length) : null;
     const maxHr = hrs.length ? Math.max(...hrs) : null;
     const avgCadence = cadences.length ? Math.round(cadences.reduce((a,b)=>a+b,0)/cadences.length) : null;
+    let distM = 0;
+    for (const r of rideLog){ const d = Number(r.dist); if (d > distM) distM = d; }
+    if (!recovered && rideDistanceM > distM) distM = rideDistanceM; // the last second or so after the final sample
 
     const record = {
       id: 'ride_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2,8),
@@ -2026,6 +2092,7 @@ const supabase = createSupabaseClient();
       duration_sec: elapsedSec,
       avg_power: avgPower, np, intensity_factor: IF,
       avg_hr: avgHr, max_hr: maxHr, avg_cadence: avgCadence,
+      distance_m: distM >= 1 ? Math.round(distM) : null,
       completed: !!completed,
       samples: rideLog,
       power_bests: powerBests(rideLog),
@@ -2154,6 +2221,7 @@ const supabase = createSupabaseClient();
     resetSessionState();
     log = [];
     activeElapsedSec = 0;
+    resetDistance();
     flatSteps = [];
     currentWorkoutMeta = { name: 'Free Ride', category: null, workoutId: null };
     planLink = null;
