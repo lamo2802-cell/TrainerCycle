@@ -58,9 +58,11 @@ export function goalLabel(sport, g){
 const goalPhrase = (sport, g) => sport === 'run' ? 'your ' + RUN_GOALS[g.goal].label + ' goal' : g.type === 'ftp' ? 'your ' + g.watts + ' W goal' : 'your ' + g.km + ' km ride';
 const weeksTo = date => date ? Math.max(0, daysBetween(isoDate(new Date()), date) / 7) : null;
 
-// Outdoor riding speed (km/h) from rides with a distance, the middle one, or null.
+// Outdoor riding speed (km/h) from rides with a distance, the middle one, or null. Live Ride rides
+// (no source) and logged indoor rides carry a trainer/virtual distance, so they're left out.
 function outdoorSpeed(rides){
-  const v = rides.filter(r => (r.sport || 'ride') === 'ride' && r.distance_m > 5000 && r.duration_sec >= 1800)
+  const v = rides.filter(r => (r.sport || 'ride') === 'ride' && r.distance_m > 5000 && r.duration_sec >= 1800
+      && !('source' in r && (!r.source || r.source === 'trainercycle')) && r.category !== 'indoor')
     .map(r => r.distance_m / 1000 / (r.duration_sec / 3600)).filter(s => s > 10 && s < 45).sort((a, b) => a - b);
   return v.length ? v[Math.floor(v.length / 2)] : null;
 }

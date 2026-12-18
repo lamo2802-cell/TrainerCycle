@@ -909,7 +909,7 @@ const supabase = createSupabaseClient();
       const metaOf = r => '<div class="hero-meta"><span><b>'+fmtMins(r.duration_sec)+'</b></span>'
           + (r.sport === 'run' && r.distance_m ? '<span><b>'+fmtKm(r.distance_m)+'</b>km</span><span><b>'+fmtPace(r.duration_sec/(r.distance_m/1000))+'</b>/km</span>' : '')
           + (r.sport === 'swim' && r.distance_m ? '<span><b>'+fmtMetres(r.distance_m)+'</b></span><span><b>'+fmtSwimPace(r.duration_sec/(r.distance_m/100))+'</b>/100 m</span>' : '')
-          + ((r.sport || 'ride') === 'ride' && (r.source === 'strava' || r.source === 'garmin' || r.source === 'manual') && r.distance_m ? '<span><b>'+fmtKm(r.distance_m)+'</b>km</span>' : '')
+          + ((r.sport || 'ride') === 'ride' && r.distance_m ? '<span><b>'+fmtKm(r.distance_m)+'</b>km</span>' : '')
           + (r.tss!=null ? '<span><b>'+r.tss+'</b>TSS</span>' : '')+((r.sport || 'ride') === 'ride' && r.intensity_factor!=null ? '<span><b>'+Number(r.intensity_factor).toFixed(2)+'</b>IF</span>' : '')+'</div>';
       const seeLabel = r => r.sport === 'run' ? 'See run' : r.sport === 'swim' ? 'See swim' : r.sport === 'strength' ? 'See session' : 'See ride';
       const r = doneList[0];
