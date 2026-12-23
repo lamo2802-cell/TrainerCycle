@@ -123,10 +123,11 @@ function durationOf(w){
 }
 export { durationOf };
 // Rough minutes for a strength workout from its exercises (as sessionMins in strength-programmes.js):
-// 40 s a set, the rests between sets, and a minute to set up each exercise. null without exercises.
+// 40 s a set, the rests between sets, and a minute to set up each exercise. Timed circuit moves (workSec)
+// count exactly. null without exercises.
 function strengthMins(w){
   if (!w || !Array.isArray(w.exercises) || !w.exercises.length) return null;
-  const sec = w.exercises.reduce((t, e) => t + (e.sets||1) * 40 + Math.max(0, (e.sets||1) - 1) * (e.restSeconds || 60) + 60, 0);
+  const sec = w.exercises.reduce((t, e) => e.workSec ? t + (e.sets||1) * (e.workSec + (e.restSeconds||0)) : t + (e.sets||1) * 40 + Math.max(0, (e.sets||1) - 1) * (e.restSeconds || 60) + 60, 0);
   return Math.max(5, Math.round(sec / 300) * 5);
 }
 

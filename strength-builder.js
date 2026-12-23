@@ -1,19 +1,19 @@
 // Build your own strength session: a sheet on TrainerStrength that saves a row to strength_workouts
 // (user_id = the rider, source 'custom'). The row has the same shape as library sessions, so plans,
 // the calendar, Today and progression all work with it. An exercise with superset:true is done in
-// rounds with the one above it (A1, B1, rest, A2, B2, ...).
+// rounds with the one above it (A1, B1, rest, A2, B2, ...). One with workSec is done against the clock.
 import { showSheet, ask } from './sheet.js?v=3';
 
 // Moves to pick from, by base key. The rider's own version (goblet squat, barbell squat...) is used in the session.
 export const MOVES = [
   ['squat','Squat'], ['deadlift','Deadlift / hinge'], ['lunge','Lunge / split squat'], ['glute_bridge','Glute bridge / hip thrust'],
   ['calf_raise','Calf raise'], ['pushup','Push-up / bench press'], ['shoulder_press','Shoulder press'], ['row','Row'],
-  ['bicep_curl','Curl'], ['plank','Plank (hold)'], ['situp','Sit-up'], ['mountain_climber','Mountain climber'],
+  ['swing','Kettlebell swing'], ['bicep_curl','Curl'], ['plank','Plank (hold)'], ['situp','Sit-up'], ['mountain_climber','Mountain climber'],
   ['clamshell','Clamshell'], ['standing_hip_abduction','Standing hip abduction'], ['straight_leg_raise','Straight leg raise'],
 ];
 const NAME = Object.fromEntries(MOVES);
 const SHORT = { plank:'Plank', squat:'Squat', deadlift:'Deadlift', lunge:'Lunge', glute_bridge:'Glute bridge', pushup:'Push-up', bicep_curl:'Curl' };
-const RESTS = [30, 45, 60, 75, 90, 120, 150, 180];
+const RESTS = [10, 15, 20, 30, 45, 60, 75, 90, 120, 150, 180];
 const isHold = key => key === 'plank';
 const holdOf = notes => { const m = /(\d+)\s*sec/i.exec(notes || ''); return m ? Number(m[1]) : 30; };
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -45,12 +45,17 @@ function ensureStyle(){
 // Exercise rows as edited: { key, sets, lo, hi, hold, rest, superset, notes }
 function fromWorkout(w){
   return (w.exercises || []).map(e => ({ key:e.key, sets:e.sets || 3, lo:Number(e.reps) || 8, hi:Number(e.repsMax) || (Number(e.reps) >= 8 ? Number(e.reps) + 4 : Number(e.reps) + 2),
-    hold: holdOf(e.notes), rest:e.restSeconds || 60, superset:!!e.superset, notes:e.notes || '', variant:e.variant }));
+    hold: holdOf(e.notes), rest:e.restSeconds || 60, superset:!!e.superset, notes:e.notes || '', variant:e.variant,
+    name:e.name, workSec:e.workSec, sides:e.sides, warmup:e.warmup }));
 }
 function toExercises(rows){
   return rows.map((r, i) => {
-    const ex = { key:r.key, name: SHORT[r.key] || NAME[r.key] || r.key, sets:r.sets, restSeconds:r.rest };
-    if (isHold(r.key)){ ex.reps = 1; ex.notes = 'Hold '+r.hold+' seconds'; }
+    const ex = { key:r.key, name: SHORT[r.key] || NAME[r.key] || r.name || r.key, sets:r.sets, restSeconds:r.rest };
+    if (r.workSec){ // timed circuit move
+      ex.workSec = r.workSec; ex.reps = 1; if (r.notes) ex.notes = r.notes;
+      if (r.sides) ex.sides = true; if (r.warmup) ex.warmup = true;
+    }
+    else if (isHold(r.key)){ ex.reps = 1; ex.notes = 'Hold '+r.hold+' seconds'; }
     else { ex.reps = r.lo; ex.repsMax = r.hi; if (r.notes && !/^Hold \d+ seconds$/.test(r.notes)) ex.notes = r.notes; }
     if (r.variant) ex.variant = r.variant;
     if (r.superset && i > 0) ex.superset = true;
@@ -84,10 +89,11 @@ export async function openBuilder({ supabase, user, workout = null, copy = false
   function draw(){
     const t = tags();
     list.innerHTML = rows.map((r, i) => '<div class="sb-ex'+(r.superset && i > 0 ? ' paired' : '')+'" data-i="'+i+'">'
-      + '<div class="sb-top"><span class="sb-tag">'+t[i]+'</span><select data-f="key" aria-label="Exercise">'+MOVES.map(([k, n]) => '<option value="'+k+'"'+(k === r.key ? ' selected' : '')+'>'+n+'</option>').join('')+'</select>'
+      + '<div class="sb-top"><span class="sb-tag">'+t[i]+'</span><select data-f="key" aria-label="Exercise">'+(NAME[r.key] ? MOVES : [[r.key, r.name || r.key]].concat(MOVES)).map(([k, n]) => '<option value="'+k+'"'+(k === r.key ? ' selected' : '')+'>'+n+'</option>').join('')+'</select>'
       + '<button type="button" data-mv="-1" aria-label="Move up"'+(i === 0 ? ' disabled' : '')+'>↑</button><button type="button" data-mv="1" aria-label="Move down"'+(i === rows.length-1 ? ' disabled' : '')+'>↓</button><button type="button" data-del aria-label="Remove">✕</button></div>'
       + '<div class="sb-row"><label>Sets <input type="number" data-f="sets" min="1" max="8" value="'+r.sets+'"></label>'
-      + (isHold(r.key) ? '<label>Hold <input type="number" data-f="hold" min="5" max="300" step="5" value="'+r.hold+'"> s</label>'
+      + (r.workSec ? '<label>Work <input type="number" data-f="workSec" min="10" max="300" step="5" value="'+r.workSec+'"> s</label>'
+        : isHold(r.key) ? '<label>Hold <input type="number" data-f="hold" min="5" max="300" step="5" value="'+r.hold+'"> s</label>'
         : '<label>Reps <input type="number" data-f="lo" min="1" max="50" value="'+r.lo+'"> to <input type="number" data-f="hi" min="1" max="60" value="'+r.hi+'"></label>')
       + '<label>Rest <select data-f="rest">'+RESTS.map(s => '<option value="'+s+'"'+(s === r.rest ? ' selected' : '')+'>'+(s < 120 ? s+' s' : (s/60)+' min')+'</option>').join('')+'</select></label>'
       + (i > 0 ? '<label><input type="checkbox" data-f="superset"'+(r.superset ? ' checked' : '')+'> Superset with the one above</label>' : '')
@@ -97,7 +103,7 @@ export async function openBuilder({ supabase, user, workout = null, copy = false
   list.addEventListener('change', e => {
     const row = e.target.closest('[data-i]'), f = e.target.dataset.f; if (!row || !f) return;
     const r = rows[Number(row.dataset.i)];
-    if (f === 'key'){ r.key = e.target.value; r.variant = null; draw(); return; }
+    if (f === 'key'){ r.key = e.target.value; r.variant = null; r.notes = ''; r.sides = false; draw(); return; }
     if (f === 'superset'){ r.superset = e.target.checked; draw(); return; }
     r[f] = Number(e.target.value) || 0;
   });
@@ -116,8 +122,8 @@ export async function openBuilder({ supabase, user, workout = null, copy = false
     const name = box.querySelector('#sbName').value.trim();
     if (!name){ err.textContent = 'Give the session a name.'; return false; }
     if (!rows.length){ err.textContent = 'Add at least one exercise.'; return false; }
-    const bad = rows.find(r => !(r.sets >= 1) || (isHold(r.key) ? !(r.hold >= 5) : !(r.lo >= 1 && r.hi >= r.lo)));
-    if (bad){ err.textContent = 'Check '+NAME[bad.key]+': sets and reps need numbers, and the top of the range can\'t be below the bottom.'; return false; }
+    const bad = rows.find(r => !(r.sets >= 1) || (r.workSec != null ? !(r.workSec >= 10) : isHold(r.key) ? !(r.hold >= 5) : !(r.lo >= 1 && r.hi >= r.lo)));
+    if (bad){ err.textContent = 'Check '+(NAME[bad.key] || bad.name)+': sets and reps need numbers, and the top of the range can\'t be below the bottom.'; return false; }
     const row = { name, exercises: toExercises(rows) };
     err.textContent = 'Saving…';
     const res = own
