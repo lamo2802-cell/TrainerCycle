@@ -12,6 +12,7 @@ export const VARIANTS_KEY = 'strength_variants';
 export const VARIANTS = {
   bw_squat:        { base:'squat', name:'Bodyweight squat', load:'bw' },
   goblet_squat:    { base:'squat', name:'Goblet squat', load:'total', equip:['dumbbell','kettlebell'] },
+  kb_goblet_squat: { base:'squat', name:'Kettlebell goblet squat', load:'total', equip:['kettlebell'] },
   db_squat:        { base:'squat', name:'Dumbbell squat', load:'hand', equip:['dumbbell'] },
   back_squat:      { base:'squat', name:'Barbell back squat', load:'total', equip:['barbell'] },
   db_rdl:          { base:'deadlift', name:'Dumbbell Romanian deadlift', load:'hand', equip:['dumbbell'] },
@@ -21,19 +22,23 @@ export const VARIANTS = {
   knee_pushup:     { base:'pushup', name:'Knee push-up', load:'bw' },
   pushup:          { base:'pushup', name:'Push-up', load:'bw' },
   feet_up_pushup:  { base:'pushup', name:'Feet-raised push-up', load:'bw' },
+  kb_floor_press:  { base:'pushup', name:'One-arm kettlebell floor press', load:'hand', equip:['kettlebell'] },
   db_bench:        { base:'pushup', name:'Dumbbell bench press', load:'hand', equip:['dumbbell'] },
   db_row:          { base:'row', name:'One-arm dumbbell row', load:'hand', equip:['dumbbell'] },
+  kb_row:          { base:'row', name:'One-arm kettlebell row', load:'hand', equip:['kettlebell'] },
   band_row:        { base:'row', name:'Band row', load:'bw', equip:['band'] },
   cable_row:       { base:'row', name:'Cable row', load:'total', equip:['cable'] },
   bb_row:          { base:'row', name:'Barbell row', load:'total', equip:['barbell'] },
   db_press:        { base:'shoulder_press', name:'Dumbbell shoulder press', load:'hand', equip:['dumbbell'] },
   kb_press:        { base:'shoulder_press', name:'Kettlebell press', load:'hand', equip:['kettlebell'] },
+  kb_press1:       { base:'shoulder_press', name:'One-arm kettlebell press', load:'hand', equip:['kettlebell'] },
   bb_press:        { base:'shoulder_press', name:'Barbell overhead press', load:'total', equip:['barbell'] },
   db_curl:         { base:'bicep_curl', name:'Dumbbell curl', load:'hand', equip:['dumbbell'] },
   band_curl:       { base:'bicep_curl', name:'Band curl', load:'bw', equip:['band'] },
   cable_curl:      { base:'bicep_curl', name:'Cable curl', load:'total', equip:['cable'] },
   bw_lunge:        { base:'lunge', name:'Bodyweight lunge', load:'bw' },
   db_lunge:        { base:'lunge', name:'Dumbbell reverse lunge', load:'hand', equip:['dumbbell','kettlebell'] },
+  kb_lunge:        { base:'lunge', name:'Kettlebell reverse lunge', load:'total', equip:['kettlebell'] },
   split_squat:     { base:'lunge', name:'Bulgarian split squat', load:'hand', equip:['dumbbell','kettlebell'] },
   glute_bridge:    { base:'glute_bridge', name:'Glute bridge', load:'bw' },
   sl_glute_bridge: { base:'glute_bridge', name:'Single-leg glute bridge', load:'bw' },
@@ -48,6 +53,11 @@ export const VARIANTS = {
   hip_abduction:   { base:'standing_hip_abduction', name:'Standing hip abduction', load:'bw' },
   cable_abduction: { base:'standing_hip_abduction', name:'Cable hip abduction', load:'total', equip:['cable'] },
   straight_leg_raise:{ base:'straight_leg_raise', name:'Straight leg raise', load:'bw' },
+  kb_swing:        { base:'swing', name:'Kettlebell swing', load:'total', equip:['kettlebell'] },
+  // Warm-up moves for timed circuits.
+  march:           { base:'march', name:'March on the spot', load:'bw' },
+  hip_hinge:       { base:'hip_hinge', name:'Hip hinge', load:'bw' },
+  kb_halo:         { base:'halo', name:'Kettlebell halo', load:'bw', equip:['kettlebell'] },
 };
 
 // Which variation to start with when the rider hasn't chosen one, best first.
@@ -209,6 +219,7 @@ const TEN_REP_RATIO = {
   db_bench:0.16, db_row:0.19, cable_row:0.4, bb_row:0.45,
   db_press:0.12, kb_press:0.12, bb_press:0.3,
   db_curl:0.1, cable_curl:0.15, db_lunge:0.1, split_squat:0.1,
+  kb_goblet_squat:0.22, kb_floor_press:0.14, kb_row:0.17, kb_press1:0.12, kb_lunge:0.14, kb_swing:0.2,
   hip_thrust:0.6, db_calf_raise:0.15, cable_abduction:0.05,
 };
 const EXPERIENCE = { new:0.7, some:1, regular:1.35 };
@@ -328,7 +339,7 @@ export async function tiredness(supabase, userId){
 // Swaps for when the kit's taken or something hurts: other versions of the same move first,
 // then moves that work the same muscles.
 const SWAP_TO = {
-  squat:['lunge','glute_bridge'], lunge:['squat','glute_bridge'], deadlift:['glute_bridge','squat'], glute_bridge:['deadlift','lunge'],
+  squat:['lunge','glute_bridge'], lunge:['squat','glute_bridge'], deadlift:['glute_bridge','squat','swing'], swing:['deadlift','glute_bridge'], glute_bridge:['deadlift','lunge'],
   pushup:['shoulder_press'], shoulder_press:['pushup'], row:['bicep_curl'], bicep_curl:['row'],
   plank:['situp','mountain_climber'], situp:['plank','mountain_climber'], mountain_climber:['plank','situp'],
   clamshell:['standing_hip_abduction','glute_bridge'], standing_hip_abduction:['clamshell','glute_bridge'],
@@ -370,7 +381,7 @@ export function warmups(id, w, eq){
 }
 
 // Lower-body moves: these are the ones that tire legs for riding.
-const LEG_BASES = new Set(['squat','deadlift','lunge','glute_bridge','calf_raise','clamshell','standing_hip_abduction','straight_leg_raise']);
+const LEG_BASES = new Set(['squat','deadlift','lunge','glute_bridge','calf_raise','clamshell','standing_hip_abduction','straight_leg_raise','swing','hip_hinge']);
 export function isLegMove(base){ return LEG_BASES.has(base); }
 // Share of a workout's sets that are lower body (0-1). exercises: [{ key, sets }].
 export function legShare(exercises){
@@ -411,7 +422,7 @@ export function lighterWorkout(exercises){
 export const RIDE_AWARE_KEY = 'strength_ride_aware';
 
 // Muscle groups for the weekly sets chart on Progress → Strength.
-const GROUP_OF = { squat:'legs', deadlift:'legs', lunge:'legs', glute_bridge:'legs', calf_raise:'legs', clamshell:'legs', standing_hip_abduction:'legs', straight_leg_raise:'legs',
+const GROUP_OF = { squat:'legs', deadlift:'legs', lunge:'legs', glute_bridge:'legs', calf_raise:'legs', clamshell:'legs', standing_hip_abduction:'legs', straight_leg_raise:'legs', swing:'legs',
   pushup:'push', shoulder_press:'push', row:'pull', bicep_curl:'pull', plank:'core', situp:'core', mountain_climber:'core' };
 export function muscleGroup(base){ return GROUP_OF[base] || 'core'; }
 
