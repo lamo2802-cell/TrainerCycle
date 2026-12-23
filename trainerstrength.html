@@ -127,6 +127,9 @@
   .exercise-demo{ position:relative; width:220px; height:220px; max-width:100%; margin:0 auto; }
   .exercise-demo i{ position:absolute; inset:0; background:var(--text); -webkit-mask-size:contain; mask-size:contain; -webkit-mask-repeat:no-repeat; mask-repeat:no-repeat; -webkit-mask-position:center; mask-position:center; opacity:0; transition:opacity .2s; }
   .exercise-demo i.on{ opacity:1; }
+  .exercise-demo.d3{ width:240px; height:240px; }
+  @media (min-width:761px) and (min-height:900px){ .exercise-demo.d3{ width:280px; height:280px; } }
+  .exercise-demo video{ display:block; width:100%; height:100%; border-radius:10px; }
   .demo-credit{ font-size:10px; color:var(--text-dim); margin-top:2px; }
   .demo-credit a{ color:inherit; }
   .stage-name{ font-size:clamp(20px, 6vw, 32px); font-weight:600; margin-bottom:6px; }
@@ -305,6 +308,7 @@
   html.tv .sstrip-meta{ font-size:3.2vh; margin-top:1.2vh; }
   html.tv .focus-exit{ width:7vh; height:7vh; font-size:3.6vh; margin-top:0; }
   html.tv .stage{ padding:2.4vh 3vw; margin-bottom:2vh; }
+  html.tv .exercise-demo.d3{ width:32vh; height:32vh; }
   html.tv .stage-name{ font-size:7.4vh; line-height:1.1; margin-bottom:1vh; }
   html.tv .stage-target{ font-size:3.8vh; }
   html.tv .set-dots{ font-size:3.2vh; gap:1vh; margin-bottom:1.4vh; }
@@ -532,13 +536,43 @@ const supabase = createSupabaseClient();
     hip_abduction:'banded-standing-hip-abduction', standing_hip_abduction:'banded-standing-hip-abduction', cable_abduction:'cable-standing-hip-abduction',
     straight_leg_raise:'lying-leg-raise', squat:'bodyweight-squat', deadlift:'dumbbell-romanian-deadlift'
   };
+  // 3D demos: short silent loops in strength-3d/ (see its README). An exercise not listed here, or
+  // a loop that won't load, shows the drawing instead. The poster is the hard part of the rep.
+  const EXERCISE_3D = {
+    bw_squat:'bodyweight-squat', goblet_squat:'goblet-squat', db_squat:'dumbbell-squat', back_squat:'barbell-back-squat', squat:'bodyweight-squat',
+    db_rdl:'dumbbell-romanian-deadlift', kb_deadlift:'kettlebell-deadlift', bb_rdl:'barbell-romanian-deadlift', bb_deadlift:'barbell-deadlift', deadlift:'dumbbell-romanian-deadlift',
+    knee_pushup:'knee-push-up', pushup:'push-up', feet_up_pushup:'feet-raised-push-up', db_bench:'dumbbell-bench-press',
+    db_row:'dumbbell-row', band_row:'band-row', cable_row:'cable-row', bb_row:'barbell-row', row:'dumbbell-row',
+    db_press:'dumbbell-shoulder-press', kb_press:'kettlebell-press', bb_press:'barbell-overhead-press', shoulder_press:'dumbbell-shoulder-press',
+    db_curl:'dumbbell-curl', band_curl:'band-curl', cable_curl:'cable-curl', bicep_curl:'dumbbell-curl',
+    bw_lunge:'forward-lunge', db_lunge:'dumbbell-reverse-lunge', split_squat:'bulgarian-split-squat', lunge:'forward-lunge',
+    glute_bridge:'glute-bridge', sl_glute_bridge:'single-leg-glute-bridge', hip_thrust:'hip-thrust',
+    calf_raise:'calf-raise', db_calf_raise:'dumbbell-calf-raise',
+    plank:'plank', side_plank:'side-plank', mountain_climber:'mountain-climber', situp:'sit-up', clamshell:'clamshell',
+    hip_abduction:'standing-hip-abduction', standing_hip_abduction:'standing-hip-abduction', cable_abduction:'cable-hip-abduction',
+    straight_leg_raise:'straight-leg-raise'
+  };
+  const no3d = new Set(); // loops that failed to load this session
   let demoTimer = null, demoShown = '';
   function renderPositions(key, container, base){
+    // A known variation without its own loop keeps its own drawing rather than borrowing the base exercise's loop.
+    const v3 = EXERCISE_3D[key] || (!EXERCISE_MEDIA[key] && EXERCISE_3D[base]) || '';
+    const loop = no3d.has(v3) ? '' : v3;
     const slug = EXERCISE_MEDIA[key] || EXERCISE_MEDIA[base] || '';
-    if (slug === demoShown && container.firstChild) return;
-    clearInterval(demoTimer); demoTimer = null; demoShown = slug;
-    if (!slug){ container.innerHTML = ''; return; }
+    const shown = loop ? '3d/' + loop : slug;
+    if (shown === demoShown && container.firstChild) return;
+    clearInterval(demoTimer); demoTimer = null; demoShown = shown;
+    if (!shown){ container.innerHTML = ''; return; }
     const name = ((VARIANTS[key] && VARIANTS[key].name) || String(base || key).replace(/_/g,' '));
+    if (loop){
+      container.innerHTML = '<div class="position-box single"><div class="exercise-demo d3" role="img" aria-label="'+esc(name)+' demonstration">'
+        + '<video src="strength-3d/'+loop+'.mp4" poster="strength-3d/'+loop+'.jpg" muted loop playsinline disablepictureinpicture preload="auto"></video></div></div>';
+      const vid = container.querySelector('video');
+      vid.muted = true;
+      vid.addEventListener('error', () => { no3d.add(loop); if (demoShown === shown) renderPositions(key, container, base); });
+      if (!reduceMotion) vid.play().catch(() => {}); // blocked autoplay (e.g. iPhone low power mode) leaves the poster up
+      return;
+    }
     container.innerHTML = '<div class="position-box single"><div class="exercise-demo" role="img" aria-label="'+esc(name)+' demonstration">'
       + [1,2,3].map(n => '<i style="-webkit-mask-image:url(strength-media/'+slug+'/frame-'+n+'.svg);mask-image:url(strength-media/'+slug+'/frame-'+n+'.svg)"></i>').join('')
       + '</div><div class="demo-credit">Drawing: <a href="strength-media/CREDITS.md" target="_blank" rel="noopener">Workout Guide / Everkinetic</a>, <a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noopener">CC BY-SA 4.0</a></div></div>';
