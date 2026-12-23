@@ -536,12 +536,21 @@ const supabase = createSupabaseClient();
     hip_abduction:'banded-standing-hip-abduction', standing_hip_abduction:'banded-standing-hip-abduction', cable_abduction:'cable-standing-hip-abduction',
     straight_leg_raise:'lying-leg-raise', squat:'bodyweight-squat', deadlift:'dumbbell-romanian-deadlift'
   };
-  // 3D demos: short silent loops in strength-3d/ (see its README). Anything not listed here, or a loop
-  // that won't load, shows the drawing instead. The poster is the hard part of the rep.
+  // 3D demos: short silent loops in strength-3d/ (see its README). An exercise not listed here, or
+  // a loop that won't load, shows the drawing instead. The poster is the hard part of the rep.
   const EXERCISE_3D = {
-    goblet_squat:'goblet-squat', db_squat:'goblet-squat', db_rdl:'dumbbell-romanian-deadlift', deadlift:'dumbbell-romanian-deadlift',
-    pushup:'push-up', db_row:'dumbbell-row', row:'dumbbell-row', db_press:'dumbbell-shoulder-press', shoulder_press:'dumbbell-shoulder-press',
-    glute_bridge:'glute-bridge'
+    bw_squat:'bodyweight-squat', goblet_squat:'goblet-squat', db_squat:'dumbbell-squat', back_squat:'barbell-back-squat', squat:'bodyweight-squat',
+    db_rdl:'dumbbell-romanian-deadlift', kb_deadlift:'kettlebell-deadlift', bb_rdl:'barbell-romanian-deadlift', bb_deadlift:'barbell-deadlift', deadlift:'dumbbell-romanian-deadlift',
+    knee_pushup:'knee-push-up', pushup:'push-up', feet_up_pushup:'feet-raised-push-up', db_bench:'dumbbell-bench-press',
+    db_row:'dumbbell-row', band_row:'band-row', cable_row:'cable-row', bb_row:'barbell-row', row:'dumbbell-row',
+    db_press:'dumbbell-shoulder-press', kb_press:'kettlebell-press', bb_press:'barbell-overhead-press', shoulder_press:'dumbbell-shoulder-press',
+    db_curl:'dumbbell-curl', band_curl:'band-curl', cable_curl:'cable-curl', bicep_curl:'dumbbell-curl',
+    bw_lunge:'forward-lunge', db_lunge:'dumbbell-reverse-lunge', split_squat:'bulgarian-split-squat', lunge:'forward-lunge',
+    glute_bridge:'glute-bridge', sl_glute_bridge:'single-leg-glute-bridge', hip_thrust:'hip-thrust',
+    calf_raise:'calf-raise', db_calf_raise:'dumbbell-calf-raise',
+    plank:'plank', side_plank:'side-plank', mountain_climber:'mountain-climber', situp:'sit-up', clamshell:'clamshell',
+    hip_abduction:'standing-hip-abduction', standing_hip_abduction:'standing-hip-abduction', cable_abduction:'cable-hip-abduction',
+    straight_leg_raise:'straight-leg-raise'
   };
   const no3d = new Set(); // loops that failed to load this session
   let demoTimer = null, demoShown = '';
