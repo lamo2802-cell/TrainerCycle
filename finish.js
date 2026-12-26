@@ -31,6 +31,12 @@ const CSS = `
 .fin-notes span{ display:inline-flex; align-items:center; gap:6px; }
 .fin-notes b{ color:var(--text, #E7ECF2); font-weight:600; }
 .fin-notes svg{ width:16px; height:16px; flex-shrink:0; }
+.fin-feel{ margin:0 0 24px; animation-delay:1.2s; }
+.fin-feel p{ margin:0 0 10px; color:var(--text, #E7ECF2); font-size:15px; font-weight:600; }
+.fin-feel div{ display:grid; grid-template-columns:repeat(5, minmax(0, 1fr)); gap:6px; }
+.fin-feel button{ width:auto; min-height:52px; margin:0; padding:6px 2px; border-radius:10px; border:1px solid var(--line, #2A323D); background:var(--panel-2, #1D242D);
+  color:var(--text, #E7ECF2); font:inherit; font-size:13px; font-weight:600; line-height:1.2; cursor:pointer; }
+.fin-feel button.on{ border-color:var(--accent, #45D6C4); background:rgba(69,214,196,.16); color:var(--accent, #45D6C4); }
 .fin-go{ width:auto !important; min-width:240px; margin:0 auto !important; padding:14px 34px !important; font-size:16px !important; font-weight:600; animation-delay:1.25s; }
 .fin-confetti{ position:fixed; inset:0; overflow:hidden; pointer-events:none; z-index:0; }
 .fin-confetti i{ position:absolute; top:-16px; width:6px; height:11px; border-radius:1.5px; opacity:0; will-change:transform;
@@ -56,6 +62,8 @@ const CSS = `
   .fin-line{ margin-bottom:14px; }
   .fin-stats{ padding:12px 0; margin-bottom:14px; }
   .fin-notes{ margin-bottom:16px; }
+  .fin-feel{ margin-bottom:14px; }
+  .fin-feel button{ min-height:42px; }
 }
 /* Big screens and TVs: scale with the height so it reads from the bike. */
 @media (min-width:1500px) and (min-height:901px){
@@ -70,6 +78,8 @@ const CSS = `
   .fin-pb, .fin-notes{ font-size:2vh; }
   .fin-pb svg, .fin-notes svg{ width:2.2vh; height:2.2vh; }
   .fin-notes{ margin-bottom:4.5vh; }
+  .fin-feel p{ font-size:2.2vh; }
+  .fin-feel button{ font-size:1.9vh; min-height:7vh; }
   .fin-go{ font-size:2.2vh !important; padding:1.8vh 5vh !important; }
 }
 @media (prefers-reduced-motion:reduce){
@@ -116,7 +126,8 @@ export function finishFacts(ride, history = [], now = new Date()){
 }
 
 // Shows the screen and resolves when the rider moves on.
-// opts: { kicker, title, line, button, confetti }
+// opts: { kicker, title, line, button, confetti, keep, feel, onFeel }
+// feel: the answers to "How did that feel?" ([{ v, label }]). onFeel(v) saves one; if that fails the ride page asks again.
 export function showFinish(ride, history, opts = {}){
   if (!document.getElementById('finCss')){ const st = document.createElement('style'); st.id = 'finCss'; st.textContent = CSS; document.head.appendChild(st); }
   const f = finishFacts(ride, history);
@@ -139,6 +150,7 @@ export function showFinish(ride, history, opts = {}){
     + '<div class="fin-stats fin-rise" style="--n:' + f.stats.length + ';grid-template-columns:' + (f.stats.length > 2 ? 'minmax(0, 1.4fr) ' : '') + 'repeat(' + (f.stats.length > 2 ? f.stats.length - 1 : f.stats.length) + ', minmax(0, 1fr))">' + f.stats.map(s => '<div class="fin-stat"><b' + (s.count ? ' data-count="' + s.v + '"' : '') + '>' + esc(s.v) + '</b><span>' + s.l + '</span></div>').join('') + '</div>'
     + (f.pbs.length ? '<div class="fin-pbs fin-rise">' + f.pbs.map(b => '<span class="fin-pb">' + STAR + 'New ' + pbLabel(b.d) + ' best · <b>' + b.w + ' W</b> <s>was ' + b.prev + '</s></span>').join('') + '</div>' : '')
     + (notes.length ? '<div class="fin-notes fin-rise">' + notes.join('') + '</div>' : '')
+    + (opts.feel ? '<div class="fin-feel fin-rise"><p id="finFeel">How did that feel?</p><div role="group" aria-labelledby="finFeel">' + opts.feel.map(o => '<button type="button" data-feel="' + o.v + '" aria-pressed="false">' + esc(o.label) + '</button>').join('') + '</div></div>' : '')
     + '<button class="primary fin-go fin-rise" type="button">' + esc(opts.button || 'See your summary') + '</button>'
     + '</div>';
   document.body.appendChild(el);
@@ -148,15 +160,30 @@ export function showFinish(ride, history, opts = {}){
   const conf = el.querySelector('.fin-confetti');
   if (conf) setTimeout(() => conf.remove(), 5200);
 
+  let felt = Promise.resolve();
+  el.querySelectorAll('[data-feel]').forEach(b => b.addEventListener('click', () => {
+    el.querySelectorAll('[data-feel]').forEach(x => { x.classList.toggle('on', x === b); x.setAttribute('aria-pressed', String(x === b)); });
+    const v = Number(b.dataset.feel);
+    felt = felt.then(() => opts.onFeel(v)).catch(() => {});   // in order, so the last tap wins
+  }));
+
   return new Promise(resolve => {
-    function done(){
+    let leaving = false;
+    async function done(){
+      if (leaving) return;
+      leaving = true;
+      // The summary is a new page: let the answer land first, but don't hang on a bad connection.
+      await Promise.race([felt, new Promise(r => setTimeout(r, 3000))]);
       document.removeEventListener('keydown', onKey);
       resolve();
       // Leave it up while the next page loads, so the ride screen doesn't flash back.
       if (opts.keep) return;
       el.remove();
     }
-    function onKey(e){ if (e.key === 'Enter' || e.key === 'Escape' || e.key === ' ') { e.preventDefault(); done(); } }
+    function onKey(e){
+      if (e.key !== 'Escape' && e.target.closest && e.target.closest('[data-feel]')) return;   // that button's own press
+      if (e.key === 'Enter' || e.key === 'Escape' || e.key === ' ') { e.preventDefault(); done(); }
+    }
     btn.addEventListener('click', done);
     document.addEventListener('keydown', onKey);
   });

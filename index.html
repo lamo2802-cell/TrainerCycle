@@ -416,7 +416,7 @@
           <h1>Structured training that adapts to you.</h1>
           <p>Plans built around your FTP, rides that control your smart trainer, and runs and strength that fit around them. One subscription, one calendar.</p>
           <button type="button" class="lp-primary" data-get-started>Start your 7-day free trial</button>
-          <small>7 days free, then &pound;4.99/month. Cancel any time.</small>
+          <small>Your first session is free, no card needed. Then 7 days free and &pound;4.99/month. Cancel any time.</small>
         </div>
       </section>
 
@@ -471,7 +471,7 @@
 </div>
 
 <script type="module">
-import { createSupabaseClient, renderSidebarUserBadge, showSubscribeNudge, requireAuth, checkBluetoothSupport } from './auth.js?v=21';
+import { createSupabaseClient, renderSidebarUserBadge, showSubscribeNudge, requireAuth, checkBluetoothSupport } from './auth.js?v=22';
 import { isoDate, parseIso, addDays, daysBetween, todayIso, planSessions, nextSession, loadFollowState, loadDoneDays, plannedTss, planStart, saveMoves, moveEntry, isSkipped, skipEntry, saveSkips } from './plan-schedule.js?v=6';
 import { loadSeries, formLabel } from './training-load.js?v=3';
 import { notify, showSheet } from './sheet.js?v=3';
@@ -485,7 +485,8 @@ import { openExportSheet } from './export.js?v=3';
 import { sessionInfo, SPORT_COLOR } from './plan-kit.js?v=4';
 import { openSwimLog, setSwimCss, SWIM_CSS_KEY, fmtSwimPace, fmtMetres } from './swim.js?v=2';
 import { openWelcome } from './welcome.js?v=3';
-import { WHATS_NEW_KEY, shouldShowWhatsNew, openWhatsNew } from './whatsnew.js?v=1';
+import { sendWhenOnline } from './pending-saves.js?v=1';
+import { WHATS_NEW_KEY, shouldShowWhatsNew, openWhatsNew } from './whatsnew.js?v=2';
 import { feedEvents, syncCalendarFeed } from './calfeed.js?v=5';
 import { loadDiary, saveDiary, diarySessions, diaryHref, openRideLog } from './diary.js?v=2';
 import { applySwaps, findAdaptations, acceptAdaptation, dismissAdaptation, undoSwap, DISMISSED_KEY } from './adapt.js?v=5';
@@ -508,6 +509,7 @@ const supabase = createSupabaseClient();
     document.getElementById('signinSection').style.display = 'none';
     document.getElementById('todaySection').style.display = '';
     renderToday(user);
+    sendWhenOnline(supabase, user.id, () => renderToday(user)); // sessions finished offline
     document.getElementById('sidebarLoginBlock').style.display = 'none';
     renderSidebarUserBadge(supabase, user, document.querySelector('.sidebar'));
     await showSubscribeNudge(supabase, user);

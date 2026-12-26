@@ -1,11 +1,66 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 import { mountAppNav } from './app-nav.js?v=5';
 
+// Sign-ins last an hour before they're renewed, which needs the internet. Offline, an expired one is read
+// as still good so the app opens with what's saved on the device; the stored copy isn't changed, so it's
+// renewed as normal once the connection is back.
+const authStorage = {
+  getItem(k){
+    const v = localStorage.getItem(k);
+    if (!v || navigator.onLine !== false) return v;
+    try {
+      const s = JSON.parse(v), soon = Math.floor(Date.now()/1000) + 3600;
+      if (s && s.expires_at && s.expires_at < soon) return JSON.stringify(Object.assign(s, { expires_at: soon }));
+    } catch(_){}
+    return v;
+  },
+  setItem(k, v){ localStorage.setItem(k, v); },
+  removeItem(k){ localStorage.removeItem(k); }
+};
+
 export function createSupabaseClient(){
-  return createClient(
+  const supabase = createClient(
     'https://uqevjhysxzkivmjwggvu.supabase.co',
-    'sb_publishable_SXXjaHNm8mfF8ZHUpYU9QQ_EJjq_E46'
+    'sb_publishable_SXXjaHNm8mfF8ZHUpYU9QQ_EJjq_E46',
+    { auth: { storage: authStorage } }
   );
+  supabase.auth.onAuthStateChange(event=>{
+    if (event === 'SIGNED_OUT' && window.caches) caches.delete('tc-data-v1').catch(()=>{}); // the offline copy of their data
+    if (event === 'SIGNED_IN' || event === 'INITIAL_SESSION') setTimeout(warmOffline, 8000);
+  });
+  offlineNote();
+  return supabase;
+}
+
+// Ask the service worker to save the main pages for use without internet, at most twice a day.
+function warmOffline(){
+  try {
+    if (!('serviceWorker' in navigator) || navigator.onLine === false || (navigator.connection && navigator.connection.saveData)) return;
+    if (Date.now() - Number(localStorage.getItem('tc_warmed') || 0) < 12*3600*1000) return;
+    navigator.serviceWorker.ready.then(reg=>{
+      if (!reg.active) return;
+      reg.active.postMessage({ type:'warm' });
+      localStorage.setItem('tc_warmed', String(Date.now()));
+    });
+  } catch(_){}
+}
+
+// A small line at the top while there's no internet.
+function offlineNote(){
+  const show = ()=>{
+    let el = document.getElementById('offlineNote');
+    if (navigator.onLine !== false){ if (el) el.remove(); return; }
+    if (el || !document.body) return;
+    el = document.createElement('div');
+    el.id = 'offlineNote';
+    el.setAttribute('role', 'status');
+    el.style.cssText = 'position:fixed; left:50%; transform:translateX(-50%); top:calc(env(safe-area-inset-top, 0px) + 6px); z-index:840; background:#2A2416; border:1px solid #E8B93D; color:#F1CF74; border-radius:20px; padding:5px 14px; font:600 12px/1.4 Inter,-apple-system,"Segoe UI",sans-serif; white-space:nowrap; pointer-events:none;';
+    el.textContent = 'No internet · showing what\'s saved here';
+    document.body.appendChild(el);
+  };
+  window.addEventListener('online', show);
+  window.addEventListener('offline', show);
+  show();
 }
 
 const GOOGLE_CLIENT_ID = '452232016404-njma4hqk5ut7587daeipq9sgcrk8fube.apps.googleusercontent.com';
@@ -266,7 +321,8 @@ export function requireAuth(supabase){
         },
         ()=>{ document.getElementById('siMsg').textContent = 'Sign-in failed — try again.'; }
       );
-      if (!rendered) document.getElementById(btnId).style.display = 'flex';
+      const fallback = document.getElementById(btnId); // gone if they were signed in already
+      if (!rendered && fallback) fallback.style.display = 'flex';
     }
     setupGoogle('authGoogleBtnContainer', 'authGoogleBtn');
     setupGoogle('authGoogleBtnContainer2', 'authGoogleBtn2');
@@ -439,7 +495,7 @@ function showWelcomeMessage(){
     '<div class="box">' +
     '<img src="logo.svg" alt="TrainerCycle">' +
     '<h2>Welcome to TrainerCycle 🎉</h2>' +
-    '<p>Your free trial has started — nothing is charged for 7 days. Connect your trainer in Live Ride, or start with a Ramp Test to set your FTP.</p>' +
+    '<p>Your free trial has started — nothing is charged for 7 days. Connect your trainer in Live Ride, or pick a strength session.</p>' +
     '<button id="welcomeCloseBtn">Let\'s go</button>' +
     '</div>';
   document.body.appendChild(el);
@@ -532,37 +588,78 @@ export async function startCheckout(supabase, onError){
   window.location.href = fnData.url;
 }
 
+// What this rider can do right now:
+//   'active'  subscribed, on a trial, or an owner
+//   'free'    never subscribed, and their one free ride or strength session is still to come
+//   'none'    never subscribed, free session used
+//   'ended'   had a subscription before (so no second trial)
+// The database decides what can be saved (see supabase/migrations/2026-12-26-free-session.sql); this is
+// for what to show. If it can't be checked (no internet), the last answer on this device stands.
+const ACTIVE = ['active', 'owner', 'trialing'];
+export async function subscriptionAccess(supabase, user){
+  const key = 'tc_access_' + user.id;
+  let data = null, error = null;
+  try { ({ data, error } = await supabase.from('subscriptions').select('status').eq('user_id', user.id).maybeSingle()); } catch(e){ error = e; }
+  if (error){
+    try { return localStorage.getItem(key) || 'none'; } catch(_){ return 'none'; }
+  }
+  let access = 'none';
+  if (data && ACTIVE.includes(data.status)) access = 'active';
+  else if (data && data.status !== 'none') access = 'ended';
+  else {
+    let r = {};
+    try { r = await supabase.rpc('has_free_session'); } catch(e){ r = { error:e }; }
+    if (r.data === true) access = 'free';
+    else if (r.error) try { if (localStorage.getItem(key) === 'free') access = 'free'; } catch(_){}
+  }
+  try { if (access === 'active' || access === 'free') localStorage.setItem(key, access); else localStorage.removeItem(key); } catch(_){}
+  return access;
+}
+
 // Shows a small, dismissible reminder to subscribe - unlike requireSubscription, this never blocks
 // the page; it's for pages that are free to browse (Rides, Settings, Home, Help) but still benefit
-// from a nudge. Does nothing if the user already has an active subscription.
+// from a nudge. Does nothing if the user already has an active subscription. Once closed, it stays
+// closed until the app is next opened. On phones it sits above the tab bar.
 export async function showSubscribeNudge(supabase, user){
-  const activeStatuses = ['active', 'owner', 'trialing'];
-  const { data } = await supabase.from('subscriptions').select('status').eq('user_id', user.id).maybeSingle();
-  if (data && activeStatuses.includes(data.status)) return;
+  const access = await subscriptionAccess(supabase, user);
+  if (access === 'active' || document.getElementById('subNudge')) return;
+  const seenKey = 'tc_nudge_closed_' + access;
+  try { if (sessionStorage.getItem(seenKey)) return; } catch(_){}
 
   const nudge = document.createElement('div');
   nudge.id = 'subNudge';
   nudge.innerHTML =
     '<style>' +
-    '#subNudge{ position:fixed; left:16px; right:16px; bottom:16px; z-index:900; max-width:420px; margin:0 auto; ' +
-    'background:#171D25; border:1px solid #45D6C4; border-radius:12px; padding:16px 40px 16px 16px; ' +
-    'font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif; box-shadow:0 8px 24px rgba(0,0,0,.4); }' +
-    '#subNudge .close{ position:absolute; top:8px; right:10px; background:none; border:none; color:#8C97A6; font-size:18px; cursor:pointer; padding:4px; line-height:1; }' +
+    '#subNudge{ position:fixed; left:16px; right:16px; bottom:16px; z-index:45; max-width:420px; margin:0 auto; ' +
+    'background:#171D25; border:1px solid #45D6C4; border-radius:12px; padding:14px 40px 14px 16px; ' +
+    'font-family:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif; box-shadow:0 8px 24px rgba(0,0,0,.4); }' +
+    '@media (max-width:759px){ html.has-appnav #subNudge{ bottom:calc(env(safe-area-inset-bottom, 0px) + 92px); } }' +
+    '#subNudge .close{ position:absolute; top:2px; right:2px; width:40px; height:40px; margin:0; background:none; border:none; color:#8C97A6; font-size:18px; cursor:pointer; padding:0; line-height:1; }' +
     '#subNudge .close:hover{ color:#E7ECF2; }' +
     '#subNudge p{ margin:0 0 10px; color:#E7ECF2; font-size:13px; line-height:1.4; }' +
-    '#subNudge button.cta{ width:100%; padding:9px; border-radius:6px; border:1px solid #45D6C4; background:#45D6C4; color:#08211E; font-weight:600; font-size:13.5px; cursor:pointer; }' +
-    '#subNudge button.cta:disabled{ opacity:.5; cursor:not-allowed; }' +
-    '#subNudge .msg{ color:#8C97A6; font-size:11.5px; margin-top:8px; min-height:14px; }' +
+    '#subNudge .row{ display:flex; gap:8px; }' +
+    '#subNudge .cta{ flex:1; box-sizing:border-box; display:block; text-align:center; text-decoration:none; margin:0; padding:10px; border-radius:8px; border:1px solid #45D6C4; background:#45D6C4; color:#08211E; font-weight:600; font-size:13.5px; font-family:inherit; cursor:pointer; }' +
+    '#subNudge .cta.alt{ background:transparent; color:#45D6C4; }' +
+    '#subNudge .cta:disabled{ opacity:.5; cursor:not-allowed; }' +
+    '#subNudge .msg{ color:#8C97A6; font-size:11.5px; margin-top:8px; }' +
+    '#subNudge .msg:empty{ display:none; }' +
     '</style>' +
     '<button class="close" id="subNudgeClose" aria-label="Dismiss">✕</button>' +
-    '<p>You\'re browsing free — subscribe to unlock workouts, training plans, and live Bluetooth sessions. New subscribers get 7 days free, then £4.99/month.</p>' +
-    '<button class="cta" id="subNudgeBtn">Start Free Trial</button>' +
+    (access === 'free'
+      ? '<p><b>Your first session is free.</b> No card needed. Pick a ride for your smart trainer, or a strength session you can do anywhere.</p>' +
+        '<div class="row"><a class="cta" href="builder.html">Pick a ride</a><a class="cta alt" href="trainerstrength.html">Strength</a></div>'
+      : access === 'ended'
+        ? '<p>Subscribe again to ride, train and follow plans. £4.99/month, cancel any time.</p><button class="cta" id="subNudgeBtn">Subscribe</button>'
+        : '<p>Start your trial to ride, train and follow plans. 7 days free, then £4.99/month. Cancel any time.</p><button class="cta" id="subNudgeBtn">Start free trial</button>') +
     '<div class="msg" id="subNudgeMsg"></div>';
   document.body.appendChild(nudge);
 
-  document.getElementById('subNudgeClose').addEventListener('click', ()=> nudge.remove());
-  document.getElementById('subNudgeBtn').addEventListener('click', async ()=>{
-    const btn = document.getElementById('subNudgeBtn');
+  document.getElementById('subNudgeClose').addEventListener('click', ()=>{
+    nudge.remove();
+    try { sessionStorage.setItem(seenKey, '1'); } catch(_){}
+  });
+  const btn = document.getElementById('subNudgeBtn');
+  if (btn) btn.addEventListener('click', async ()=>{
     const msg = document.getElementById('subNudgeMsg');
     btn.disabled = true;
     msg.textContent = 'Setting up checkout…';
@@ -570,16 +667,14 @@ export async function showSubscribeNudge(supabase, user){
   });
 }
 
-// Re-checks subscription status fresh (no caching), without showing any UI itself - for a moment
-// like "about to start a ride" where the page's original gate check may be stale (left open for
-// hours, or the subscription lapsed/was cancelled since page load). Returns true/false only; the
-// caller decides what to do. Note: the real enforcement for saved ride data is server-side (RLS on
-// completed_rides requires an active subscription at insert time) - this is a UX freshness check,
-// not the security boundary.
-export async function isSubscriptionActive(supabase, user){
-  const activeStatuses = ['active', 'owner', 'trialing'];
-  const { data } = await supabase.from('subscriptions').select('status').eq('user_id', user.id).maybeSingle();
-  return !!(data && activeStatuses.includes(data.status));
+// Checked again as a ride or strength session starts, since the page may have been open for hours. True if
+// it can go ahead; otherwise shows the subscribe screen, which can be closed. The real check for saved
+// data is server-side (row level security on completed_rides), so this is for the rider, not security.
+export async function canStartSession(supabase, user){
+  const access = await subscriptionAccess(supabase, user);
+  if (access === 'active' || access === 'free') return true;
+  showPaywall(supabase, access, true);
+  return false;
 }
 
 // Shows a small dismissible warning if this browser doesn't support Web Bluetooth (Safari on any
@@ -605,77 +700,80 @@ export function checkBluetoothSupport(){
   document.getElementById('btWarningClose').addEventListener('click', ()=> el.remove());
 }
 
-export async function requireSubscription(supabase, user){
-  const urlParams = new URLSearchParams(window.location.search);
-  const justSubscribed = urlParams.get('subscribed') === '1';
-  const activeStatuses = ['active', 'owner', 'trialing'];
-
-  let { data } = await supabase.from('subscriptions').select('status').eq('user_id', user.id).maybeSingle();
+// Blocks the page with the subscribe screen unless the rider can use it. Pages needed for a free first
+// session pass { free:true }. Resolves with 'active' or 'free'.
+export async function requireSubscription(supabase, user, { free = false } = {}){
+  const justSubscribed = new URLSearchParams(window.location.search).get('subscribed') === '1';
+  let access = await subscriptionAccess(supabase, user);
 
   // Just returned from Stripe checkout, but the webhook that actually activates the subscription
   // may not have processed yet - briefly retry rather than immediately showing the paywall again.
-  if (justSubscribed && !(data && activeStatuses.includes(data.status))){
-    for (let i=0; i<5 && !(data && activeStatuses.includes(data.status)); i++){
-      await new Promise(r=>setTimeout(r, 1500));
-      ({ data } = await supabase.from('subscriptions').select('status').eq('user_id', user.id).maybeSingle());
-    }
+  for (let i=0; justSubscribed && access !== 'active' && i<5; i++){
+    await new Promise(r=>setTimeout(r, 1500));
+    access = await subscriptionAccess(supabase, user);
   }
-
-  if (data && activeStatuses.includes(data.status)){
-    if (justSubscribed){
-      window.history.replaceState({}, '', window.location.pathname);
-      showWelcomeMessage();
-    }
-    return true;
+  if (access === 'active' && justSubscribed){
+    window.history.replaceState({}, '', window.location.pathname);
+    showWelcomeMessage();
   }
+  if (access === 'active' || (free && access === 'free')) return access;
+  // Doesn't resolve: a real subscription goes away to checkout and back, which reloads the page.
+  return new Promise(()=> showPaywall(supabase, access, false));
+}
 
-  return new Promise((resolve)=>{
-    const gate = document.createElement('div');
-    gate.id = 'subGate';
-    gate.innerHTML =
-      '<style>' +
-      '#subGate{ position:fixed; inset:0; background:#10141A; z-index:999; display:flex; align-items:center; justify-content:center; font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif; overflow-y:auto; padding:24px 0; }' +
-      '#subGate .box{ background:#171D25; border:1px solid #2A323D; border-radius:12px; padding:32px; max-width:400px; width:90%; text-align:center; }' +
-      '#subGate img{ width:56px; height:56px; border-radius:12px; margin-bottom:14px; }' +
-      '#subGate h2{ color:#E7ECF2; font-size:19px; margin:0 0 6px; }' +
-      '#subGate p{ color:#8C97A6; font-size:13px; margin:0 0 18px; line-height:1.5; }' +
-      '#subGate .price{ color:#45D6C4; font-size:26px; font-weight:700; margin-bottom:2px; }' +
-      '#subGate .price span{ font-size:12.5px; color:#8C97A6; font-weight:400; }' +
-      '#subGate .trial-badge{ display:inline-block; background:#1D242D; border:1px solid #45D6C4; color:#45D6C4; font-size:11.5px; font-weight:600; padding:3px 10px; border-radius:12px; margin-bottom:16px; }' +
-      '#subGate .benefits{ text-align:left; list-style:none; padding:0; margin:0 0 20px; }' +
-      '#subGate .benefits li{ display:flex; gap:8px; color:#E7ECF2; font-size:13px; margin-bottom:10px; line-height:1.4; }' +
-      '#subGate .benefits li:before{ content:"✓"; color:#45D6C4; font-weight:700; flex-shrink:0; }' +
-      '#subGate button{ width:100%; padding:12px; border-radius:6px; border:1px solid #45D6C4; background:#45D6C4; color:#08211E; font-weight:600; font-size:14.5px; cursor:pointer; margin-top:4px; }' +
-      '#subGate button:disabled{ opacity:.5; cursor:not-allowed; }' +
-      '#subGate .msg{ color:#8C97A6; font-size:12px; margin-top:12px; min-height:16px; }' +
-      '</style>' +
-      '<div class="box">' +
-      '<img src="logo.svg" alt="TrainerCycle">' +
-      '<h2>Subscribe to TrainerCycle</h2>' +
-      '<div class="trial-badge">New subscribers: 7 days free, then £4.99/month</div>' +
-      '<ul class="benefits">' +
-      '<li>Live Bluetooth trainer control with real ERG resistance — the trainer actually holds your target power</li>' +
-      '<li>A full workout library plus multi-week structured training plans</li>' +
-      '<li>Cycling and strength training together, built around your FTP</li>' +
-      '<li>Full ride history, TCX export, and automatic Strava upload</li>' +
-      '<li>New subscribers: cancel anytime in your first 7 days at no charge</li>' +
-      '</ul>' +
-      '<div style="font-size:11px; color:#8C97A6; margin-bottom:14px; line-height:1.4; text-align:left; background:#1D242D; border-radius:6px; padding:10px 12px;">Requires a Bluetooth ERG-capable smart trainer, used in Chrome or Edge — <b>not supported in Safari or any browser on iOS.</b></div>' +
-      '<button id="subBtn">Subscribe</button>' +
-      '<div class="msg" id="subMsg"></div>' +
-      '<div style="font-size:11px; color:#8C97A6; margin-top:16px;">By subscribing you agree to our <a href="terms.html" style="color:#45D6C4;" target="_blank">Terms of Service</a> and <a href="privacy.html" style="color:#45D6C4;" target="_blank">Privacy Policy</a>. New subscribers: nothing is charged for 7 days, then £4.99/month automatically unless you cancel first. If you\'ve had a TrainerCycle trial before, your subscription starts immediately at £4.99/month.</div>' +
-      '</div>';
-    document.body.appendChild(gate);
+function showPaywall(supabase, access, canClose){
+  if (document.getElementById('subGate')) return;
+  const again = access === 'ended';
+  const gate = document.createElement('div');
+  gate.id = 'subGate';
+  gate.innerHTML =
+    '<style>' +
+    '#subGate{ position:fixed; inset:0; background:#10141A; z-index:999; display:flex; font-family:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif; overflow-y:auto; padding:24px 0; }' +
+    '#subGate .box{ box-sizing:border-box; margin:auto; background:#171D25; border:1px solid #2A323D; border-radius:14px; padding:24px 26px; max-width:420px; width:calc(100% - 32px); text-align:center; }' +
+    '#subGate .back{ display:block; width:auto; margin:0 0 14px; padding:0; background:none; border:none; text-align:left; color:#8C97A6; font:inherit; font-size:13px; text-decoration:none; cursor:pointer; }' +
+    '#subGate .back:hover{ color:#45D6C4; }' +
+    '#subGate img{ width:52px; height:52px; border-radius:12px; margin-bottom:12px; }' +
+    '#subGate h2{ color:#E7ECF2; font-size:21px; margin:0 0 6px; }' +
+    '#subGate p{ color:#B4BDC9; font-size:13.5px; margin:0 0 18px; line-height:1.5; }' +
+    '#subGate .benefits{ text-align:left; list-style:none; padding:0; margin:0 0 18px; }' +
+    '#subGate .benefits li{ display:flex; gap:9px; color:#E7ECF2; font-size:13.5px; margin-bottom:10px; line-height:1.4; }' +
+    '#subGate .benefits li:before{ content:"✓"; color:#45D6C4; font-weight:700; flex-shrink:0; }' +
+    '#subGate .go{ box-sizing:border-box; display:block; width:100%; padding:13px; border-radius:9px; border:1px solid #45D6C4; background:#45D6C4; color:#08211E; font:inherit; font-weight:700; font-size:15px; cursor:pointer; margin:0; text-decoration:none; }' +
+    '#subGate .go.alt{ background:transparent; color:#45D6C4; font-weight:600; font-size:14px; margin-top:8px; }' +
+    '#subGate .go:disabled{ opacity:.5; cursor:not-allowed; }' +
+    '#subGate .msg{ color:#B4BDC9; font-size:12.5px; margin-top:10px; }' +
+    '#subGate .msg:empty{ display:none; }' +
+    '#subGate .small{ font-size:11.5px; color:#8C97A6; line-height:1.5; margin:14px 0 0; }' +
+    '#subGate .small a{ color:#45D6C4; }' +
+    '</style>' +
+    '<div class="box" role="dialog" aria-modal="true" aria-labelledby="subTitle">' +
+    (canClose ? '<button type="button" class="back" id="subClose">← Back</button>' : '<a class="back" href="index.html">← Back to Today</a>') +
+    '<img src="logo.svg" alt="">' +
+    '<h2 id="subTitle">' + (again ? 'Welcome back' : 'Try it free for 7 days') + '</h2>' +
+    '<p>' + (again ? 'Subscribe again for £4.99/month. Your history and plans are still here.' : 'Then £4.99/month. Cancel in the first 7 days and you pay nothing.') + '</p>' +
+    '<ul class="benefits">' +
+    '<li>Rides that set your smart trainer\'s resistance for you</li>' +
+    '<li>Strength sessions with 3D demos, from bodyweight to barbell</li>' +
+    '<li>Run, swim and triathlon training with your own paces</li>' +
+    '<li>Plans that fit it all around your week and adapt as you go</li>' +
+    '<li>Your fitness, records and Strava in one place</li>' +
+    '</ul>' +
+    '<button type="button" class="go" id="subBtn">' + (again ? 'Subscribe' : 'Start free trial') + '</button>' +
+    (access === 'free' ? '<a class="go alt" href="builder.html">Do one ride free first</a><a class="go alt" href="trainerstrength.html">Do one strength session free first</a>' : '') +
+    '<div class="msg" id="subMsg" role="status"></div>' +
+    '<div class="small">Live Ride needs a Bluetooth smart trainer and Chrome or Edge on Android or a computer. Everything else works on any phone, tablet or computer, no trainer needed.</div>' +
+    '<div class="small">By subscribing you agree to our <a href="terms.html" target="_blank">Terms of Service</a> and <a href="privacy.html" target="_blank">Privacy Policy</a>. ' +
+    (again ? 'You\'ve had a TrainerCycle subscription before, so £4.99/month starts straight away.' : 'Nothing is charged for 7 days, then £4.99/month automatically unless you cancel first. If you\'ve had a TrainerCycle trial before, £4.99/month starts straight away.') + '</div>' +
+    '</div>';
+  document.body.appendChild(gate);
+  const close = document.getElementById('subClose');
+  if (close) close.addEventListener('click', ()=> gate.remove());
 
-    document.getElementById('subBtn').addEventListener('click', async ()=>{
-      const btn = document.getElementById('subBtn');
-      const msg = document.getElementById('subMsg');
-      btn.disabled = true;
-      msg.textContent = 'Setting up checkout…';
-      await startCheckout(supabase, (errMsg)=>{ msg.textContent = errMsg; btn.disabled = false; });
-    });
-    // Note: this gate does not auto-resolve — a real subscription redirects away to Stripe
-    // and back, at which point the page reloads and this check runs again.
+  document.getElementById('subBtn').addEventListener('click', async ()=>{
+    const btn = document.getElementById('subBtn'), msg = document.getElementById('subMsg');
+    btn.disabled = true;
+    msg.textContent = 'Setting up checkout…';
+    await startCheckout(supabase, (errMsg)=>{ msg.textContent = errMsg; btn.disabled = false; });
   });
 }
 

@@ -290,7 +290,7 @@ export async function openRideLog(supabase, userId, { date = null, ftp = null } 
       if (d > today){ box.querySelector('#dySum').textContent = 'You can only log rides on today or earlier.'; return false; }
       const startedAt = d === today ? new Date(Date.now() - r.durationSec*1000).toISOString() : new Date(d+'T12:00:00').toISOString();
       try { saved = await saveManualRide(supabase, userId, Object.assign({ name: val('dyName').trim() || 'Ride', startedAt, ftp, feel, where }, r)); }
-      catch(_){ await notify('Check your connection and try again.', 'Couldn\'t save that ride'); return false; }
+      catch(_){ await notify(_ && _.code === '42501' ? 'Logging is part of the subscription. Start your free trial in Settings.' : 'Check your connection and try again.', 'Couldn\'t save that ride'); return false; }
     } });
   return saved;
 }

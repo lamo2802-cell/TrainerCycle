@@ -3,7 +3,7 @@
 // a plan or a ride.
 import { showSheet } from './sheet.js?v=3';
 import { mondayOnOrAfter, parseIso } from './plan-schedule.js?v=6';
-import { whatsNewRow } from './whatsnew.js?v=1';
+import { whatsNewRow } from './whatsnew.js?v=2';
 
 export const WELCOME_KEY = 'welcome_done';
 const RAMP_TEST_ID = 'prebuilt-ramp-test-25';

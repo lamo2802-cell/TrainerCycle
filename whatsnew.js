@@ -1,12 +1,12 @@
-// One-time "What's new" sheet for riders who were already here before the 25-26 Oct 2026 releases.
+// One-time "What's new" sheet for riders who were already here before the release named in WHATS_NEW_ID.
 // Shown once on Today; the settings row records which release they've seen, so a later release can
 // bump WHATS_NEW_ID and show its own list. Brand-new riders get the first-week setup instead.
 import { showSheet } from './sheet.js?v=3';
 
 export const WHATS_NEW_KEY = 'whats_new_seen';
-export const WHATS_NEW_ID = '2026-10-26';
+export const WHATS_NEW_ID = '2026-12-26';
 // Accounts made after this already started on the new app.
-const RELEASED_AT = '2026-10-25T15:00:00Z';
+const RELEASED_AT = '2026-12-26T18:00:00Z';
 
 const ICON = {
   nav:      '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18M8 20v-4h8v4"/>',
@@ -20,22 +20,18 @@ const ICON = {
 };
 
 const ITEMS = [
-  { icon:'nav', title:'A new way around',
-    text:'A top bar on bigger screens and a tab bar on phones, with Ride one tap away.' },
-  { icon:'live', title:'More control on Live Ride', href:'live.html',
-    text:'+30s, −30s and Easier change just the interval you\'re on, and voice cues call out each change.' },
-  { icon:'suggest', title:'A ride for the time you\'ve got', href:'builder.html',
-    text:'Today suggests a ride that fits your time, and the library has more rides at 45, 60, 75 and 90 minutes.' },
-  { icon:'calendar', title:'Calendar notes and activities', href:'calendar.html',
-    text:'Add notes, log activities done off the trainer, plan a single workout on any day, and see your plan in your phone\'s calendar.' },
-  { icon:'multi', title:'Swims, triathlon and duathlon', href:'plans.html',
-    text:'Log swims, build your own plan with the plan builder, or start a ready-made tri or duathlon plan.' },
-  { icon:'progress', title:'Progress, all in one place', href:'rides.html?view=performance',
-    text:'Fitness & form, Records and a Performance dashboard with your power curve, FTP history and time in zone.' },
-  { icon:'strength', title:'TrainerStrength grows up', href:'trainerstrength.html',
-    text:'Sessions save, every set logs weight and reps, weights go up automatically, and programmes fit around your riding.' },
-  { icon:'route', title:'Route maps and ride images', href:'rides.html',
-    text:'Strava rides show their route on a map, and any ride can be shared as an image.' },
+  { icon:'strength', title:'Strength with 3D demos', href:'trainerstrength.html',
+    text:'Every move now shows how it\'s done. Pick a session by time and kit from the new cards.' },
+  { icon:'live', title:'Kettlebell circuits', href:'trainerstrength.html?load=prebuilt-kb-morning-22',
+    text:'Four routines from 10 to 35 minutes. The circuits run by the clock, so you can put the phone down.' },
+  { icon:'multi', title:'Every run in one list', href:'builder.html?sport=run',
+    text:'Workouts has a Ride / Run switch, with suggested runs matched to your level.' },
+  { icon:'progress', title:'More from each activity', href:'rides.html',
+    text:'Charts you can drag across, how it compares with last time, and what it did for your fitness.' },
+  { icon:'suggest', title:'Goals that steer your training', href:'rides.html?view=fitness',
+    text:'Set a race time or FTP goal, and suggestions work towards it.' },
+  { icon:'route', title:'Works without internet',
+    text:'The app opens and runs your sessions when the Wi-Fi drops. Anything you finish is kept until you\'re back online.' },
 ];
 
 const CSS = '<style>'
@@ -75,7 +71,7 @@ export async function openWhatsNew({ supabase, user }){
   supabase.from('settings').upsert(whatsNewRow(user), { onConflict:'user_id,key' }).then(()=>{}, ()=>{});
   const box = document.createElement('div');
   box.className = 'tc-new';
-  box.innerHTML = CSS + '<p class="n-sub">We\'ve added a lot over the last few days. Here\'s the short version.</p><div class="n-list">'
+  box.innerHTML = CSS + '<p class="n-sub">Here\'s what\'s been added over the last couple of months.</p><div class="n-list">'
     + ITEMS.map(it => {
       const inner = '<i class="n-ic"><svg viewBox="0 0 24 24" aria-hidden="true">'+ICON[it.icon]+'</svg></i>'
         + '<div><b>'+it.title+'</b><span>'+it.text+(it.href ? ' <em class="n-go">Take a look →</em>' : '')+'</span></div>';

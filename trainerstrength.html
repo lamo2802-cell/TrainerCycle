@@ -92,9 +92,31 @@
   html.ts-home .ts-sub{ color:var(--text-dim); font-size:13.5px; margin:0 0 16px; }
   html.ts-home .live-main, html.ts-home #exercisesBlock{ display:none; }
   html.ts-home .live-layout{ display:block; max-width:980px; margin:0 auto; width:100%; }
-  html.ts-home .side-panel{ width:auto; display:grid; grid-template-columns:repeat(auto-fit, minmax(280px, 1fr)); gap:12px; overflow:visible; }
+  html.ts-home .side-panel{ width:auto; display:grid; grid-template-columns:repeat(2, minmax(0, 1fr)); gap:12px; overflow:visible; }
   html.ts-home .side-panel .block{ padding:16px 18px; }
   html.ts-home .main{ overflow-y:auto; }
+  /* session cards: the front page's library */
+  #sessionsBlock{ display:none; }
+  html.ts-home #sessionsBlock{ display:block; grid-column:1 / -1; order:3; }
+  html.ts-home #pickBlock{ display:none; }
+  .sc-head{ display:flex; align-items:center; justify-content:space-between; gap:10px; margin-bottom:10px; }
+  .sc-head .block-title{ margin:0; }
+  .sc-head button{ width:auto; margin:0; padding:8px 12px; font-size:13px; }
+  .sc-filters{ display:flex; gap:6px; flex-wrap:wrap; margin-bottom:12px; }
+  .sc-filters button{ width:auto; margin:0; padding:8px 14px; min-height:38px; border-radius:20px; font-size:13px; }
+  .sc-filters button.on{ border-color:var(--accent); background:rgba(69,214,196,.14); color:var(--accent); font-weight:600; }
+  .sc-grid{ display:grid; grid-template-columns:repeat(auto-fill, minmax(min(100%, 290px), 1fr)); gap:10px; }
+  .sc-card{ display:flex; align-items:center; gap:12px; min-width:0; padding:8px 12px 8px 8px; border:1px solid var(--line); border-radius:12px; background:var(--panel); color:inherit; text-decoration:none; }
+  .sc-card:hover, .sc-card:focus-visible{ border-color:var(--accent); }
+  .sc-pic{ flex:none; width:92px; height:92px; border-radius:9px; overflow:hidden; }
+  .sc-pic img, .sc-pic video{ display:block; width:100%; height:100%; object-fit:cover; }
+  .sc-body{ min-width:0; }
+  .sc-body b{ display:block; font-size:15px; font-weight:600; line-height:1.3; }
+  .sc-meta{ margin-top:4px; font-size:12.5px; color:var(--text); }
+  .sc-moves{ margin-top:3px; font-size:12px; line-height:1.4; color:var(--text-dim); display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; }
+  .sc-none{ margin:0; color:var(--text-dim); font-size:13px; }
+  #scMore{ margin:10px 0 0; }
+  @media (max-width:640px){ html.ts-home .side-panel{ grid-template-columns:minmax(0, 1fr); } html.ts-home #sessionsBlock{ order:1; } html.ts-home #liftsBlock{ order:2; } }
   .ts-today{ background:linear-gradient(110deg, rgba(69,214,196,.13), transparent 60%), var(--panel); border:1px solid rgba(69,214,196,.45); border-radius:14px; padding:18px 20px; display:flex; align-items:center; gap:16px; flex-wrap:wrap; }
   .ts-today .tt-body{ flex:1; min-width:200px; }
   .ts-today .tt-kicker{ font-size:11px; font-weight:700; letter-spacing:.06em; text-transform:uppercase; color:var(--accent); margin-bottom:4px; }
@@ -443,7 +465,7 @@ html select option{ background:#1D242D; color:#E7ECF2; }
   <div class="main">
     <div class="ts-home-head">
       <h1>TrainerStrength</h1>
-      <p class="ts-sub">Strength sessions that fit around your riding and running. Pick one and press Start.</p>
+      <p class="ts-sub">Strength sessions that fit around your riding and running. Pick one to see the moves, then press Start.</p>
       <div class="ts-today" id="tsToday"><div class="tt-body"><div class="tt-kicker">Today</div><div class="tt-sub">Loading…</div></div></div>
     </div>
     <div class="live-layout">
@@ -452,7 +474,7 @@ html select option{ background:#1D242D; color:#E7ECF2; }
           <div class="block-title">Programme</div>
           <div id="progBox" style="font-size:12.5px; color:var(--text-dim);">Loading…</div>
         </div>
-        <div class="block">
+        <div class="block" id="pickBlock">
           <div class="block-title">Workout</div>
           <select id="equipmentFilter" style="margin-bottom:8px;">
             <option value="">All workouts</option>
@@ -463,6 +485,13 @@ html select option{ background:#1D242D; color:#E7ECF2; }
           <div class="wk-actions"><button id="buildBtn">+ Build a session</button><button id="editBtn" hidden>Edit</button></div>
         </div>
 
+        <div class="block" id="sessionsBlock">
+          <div class="sc-head"><div class="block-title">Sessions</div><button id="buildBtn2">+ Build your own</button></div>
+          <div class="sc-filters" id="scFilters" role="group" aria-label="Show"></div>
+          <div class="sc-grid" id="scGrid"><p class="sc-none">Loading…</p></div>
+          <button id="scMore" hidden></button>
+        </div>
+
         <div class="block" id="exercisesBlock">
           <div class="block-title">Exercises</div>
           <div class="exercise-list" id="exerciseList"></div>
@@ -470,7 +499,7 @@ html select option{ background:#1D242D; color:#E7ECF2; }
             🏋️ = needs weights. You log the weight and reps for each set, and next time starts from what you did. Set the weights you own in <a href="settings.html#strength" style="color:var(--accent);">Settings</a>.
           </div>
         </div>
-        <div class="block">
+        <div class="block" id="liftsBlock">
           <div class="block-title">Your lifts</div>
           <div id="liftsSummary" style="font-size:12.5px; color:var(--text-dim); margin-bottom:8px;">Loading…</div>
           <div id="goalsBox"></div>
@@ -520,10 +549,11 @@ html select option{ background:#1D242D; color:#E7ECF2; }
 </div>
 
 <script type="module">
-import { createSupabaseClient, requireAuth, renderSidebarUserBadge, requireSubscription, isSubscriptionActive } from './auth.js?v=21';
+import { createSupabaseClient, requireAuth, renderSidebarUserBadge, requireSubscription, canStartSession } from './auth.js?v=22';
 import { notify, ask, showSheet } from './sheet.js?v=3';
+import { saveSessionSafely, sendWhenOnline, savedText } from './pending-saves.js?v=1';
 import { openBuilder } from './strength-builder.js?v=2';
-import { PROGRAMMES, PHASES, STRENGTH_PLAN_KEY, phaseColor, programmeStatus, programmeWeeks, retestLifts } from './strength-programmes.js?v=2';
+import { PROGRAMMES, PHASES, STRENGTH_PLAN_KEY, phaseColor, programmeStatus, programmeWeeks, retestLifts, sessionMins } from './strength-programmes.js?v=2';
 import { loadFollowState, planSessions, loadDoneDays, todayIso, addDays, mondayOnOrAfter, parseIso } from './plan-schedule.js?v=6';
 import { composeFollowed, loadPlanRow } from './run-plans.js?v=4';
 import { VARIANTS, VARIANTS_KEY, loadStrengthSettings, saveSetting, loadHistory, liftSummary, setsText, variantsFor, variantAvailable, pickVariant,
@@ -537,7 +567,7 @@ const supabase = createSupabaseClient();
   const esc = v => String(v == null ? '' : v).replace(/[&<>"]/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;' }[c]));
   const user = await requireAuth(supabase);
   renderSidebarUserBadge(supabase, user, document.querySelector('.sidebar'));
-  await requireSubscription(supabase, user);
+  const access = await requireSubscription(supabase, user, { free:true });
   let kit = await loadStrengthSettings(supabase, user.id);
   let history = {};
   let tired = null;
@@ -691,7 +721,7 @@ const supabase = createSupabaseClient();
   // steady estimate (IF 0.6, about 36 an hour) so sessions count a little towards Fitness and Fatigue.
   async function saveSession({ completed, durationSec, setsDone, sets }){
     const w = library.find(x => x.id === document.getElementById('workoutSelect').value);
-    if (!w || durationSec < 60) return null;
+    if (!w || durationSec < 60){ clearLive(); return null; }
     const STRENGTH_IF = sessionIF(sets), legs = legLoadFactor(sets);
     const record = {
       id: 'strength_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2,8),
@@ -701,26 +731,21 @@ const supabase = createSupabaseClient();
       tss: Math.round(durationSec/3600 * STRENGTH_IF * STRENGTH_IF * 100 * legs), intensity_factor: STRENGTH_IF,
       plan_id: planLink && planLink.workoutId === w.id ? planLink.planId : null, plan_day_index: planLink && planLink.workoutId === w.id ? planLink.dayIndex : null,
     };
-    for (let i = 0; i < 3; i++){
-      const { error } = await supabase.from('completed_rides').insert(record);
-      if (!error){ await saveSets(record, sets); return record; }
-      await new Promise(r => setTimeout(r, 1500 * (i+1)));
-    }
-    await notify('Check your connection. The session wasn\'t saved to your history.', 'Couldn\'t save this session');
-    return null;
-  }
-
-  async function saveSets(record, sets){
-    if (!sets.length) return;
     const rows = sets.map(x => ({ user_id:user.id, session_id:record.id, performed_at:x.at, exercise_key:x.base, variant:x.variant,
       set_no:x.setNo, weight_kg:x.weight, reps:x.reps, hold_sec:x.hold, rir:x.rir }));
-    for (let i = 0; i < 3; i++){
-      const { error } = await supabase.from('strength_sets').insert(rows);
-      if (!error){ refreshHistory(); return; }
-      await new Promise(r => setTimeout(r, 1500 * (i+1)));
-    }
-    await notify('The session is in your history, but the weights and reps didn\'t save. Check your connection.', 'Couldn\'t save your sets');
+    const saving = saveSessionSafely(supabase, user.id, record, rows); // keeps a copy on the device straight away...
+    clearLive();                                                       // ...so the in-progress one can go
+    const how = await saving;
+    if (how === 'saved'){ refreshHistory(); return record; }
+    if (how === 'kept') await notify('There\'s no connection right now. The session is safe on this device and goes into your history by itself when you\'re back online.', 'Saved on this device');
+    else await notify('Check your connection. The session wasn\'t saved to your history.', 'Couldn\'t save this session');
+    return null;
   }
+  // Sessions finished without a connection earlier.
+  sendWhenOnline(supabase, user.id, saved => {
+    refreshHistory();
+    notify(savedText(saved), 'Back online');
+  });
 
   // A workout "needs equipment" if any exercise is marked 'required' - 'optional' ones
   // (can be done bodyweight or loaded) don't push a workout into that bucket on their own.
@@ -729,6 +754,7 @@ const supabase = createSupabaseClient();
   }
 
   const showProgramme = new Set();
+  let libraryReady = false;
   function populateWorkoutSelect(){
     const sel = document.getElementById('workoutSelect');
     const filterVal = document.getElementById('equipmentFilter').value;
@@ -751,14 +777,95 @@ const supabase = createSupabaseClient();
     updateBuildButtons();
     // Keep the current selection if it still matches the filter, otherwise reset to empty
     if ([...sel.options].some(o=>o.value===prevValue)) sel.value = prevValue;
+    if (libraryReady) renderCards();
   }
   document.getElementById('equipmentFilter').addEventListener('change', populateWorkoutSelect);
+
+  // ---- front page: the library as cards, each with its first move, how long it takes and the kit ----
+  const KIT_NAME = { dumbbell:'Dumbbells', kettlebell:'Kettlebell', barbell:'Barbell', cable:'Cable machine', band:'Resistance band' };
+  const KIT_FREE = new Set(Object.values(VARIANTS).filter(v => !v.equip).map(v => v.base));
+  // The kit a session can't be done without: moves with a version that needs none don't count.
+  function kitNeeded(w){
+    const need = new Set();
+    w.exercises.forEach(ex => {
+      const named = ex.variant && VARIANTS[ex.variant];
+      if (named ? !named.equip : KIT_FREE.has(ex.key)) return;
+      const v = VARIANTS[planVariant(ex)] || named;
+      const eq = v && v.equip;
+      if (eq) need.add(eq.find(k => kit.equipment[k]) || eq[0]);
+    });
+    return [...need];
+  }
+  function sessionMinutes(w){
+    const exs = withCircuit(w.id, w.exercises);
+    if (exs.some(isCircuitMove)) return Math.round(flatten(exs).reduce((t, x) => t + (x.type === 'rest' ? x.duration : x.ex.workSec || 40), 0) / 60);
+    const named = /^prebuilt-.*-(\d+)$/.exec(w.id);
+    return named ? Number(named[1]) : sessionMins(w);
+  }
+  const SC_FIRST = 6;
+  const SC_FILTERS = [['all','All', () => true], ['nokit','No kit', c => !c.kit.length], ['short','25 min or less', c => c.mins <= 25], ['kb','Kettlebell', c => c.kit.includes('kettlebell')], ['mine','Yours', c => c.mine]];
+  let scFilter = 'all', scAll = false, scWatch = null;
+  function renderCards(){
+    if (!HOME) return;
+    const cards = library.filter(w => !/^sp-/.test(w.id) && !w.retest && (w.exercises || []).length).map(w => {
+      const main = w.exercises.filter(e => !e.warmup), list = main.length ? main : w.exercises;
+      const needs = kitNeeded(w), own = needs.every(k => kit.equipment[k]);
+      // A session that needs no kit is shown that way, even if they'd usually hold a dumbbell for a squat.
+      const vid = e => { const v = planVariant(e); return !needs.length && VARIANTS[v] && VARIANTS[v].equip ? e.key : v; };
+      const pic = list.map(e => EXERCISE_3D[vid(e)] || EXERCISE_3D[e.key]).find(Boolean);
+      return { w, mine: w.user_id === user.id, own, mins: sessionMinutes(w), kit: needs, pic, moves: [...new Set(list.map(e => vinfo(vid(e), e).name))] };
+    }).sort((a, b) => b.mine - a.mine || b.own - a.own);
+    const filters = SC_FILTERS.filter(f => f[0] === 'all' || cards.some(f[2]));
+    if (!filters.some(f => f[0] === scFilter)) scFilter = 'all';
+    document.getElementById('scFilters').innerHTML = filters.map(([id, label]) => '<button type="button" data-sc="'+id+'" class="'+(id === scFilter ? 'on' : '')+'" aria-pressed="'+(id === scFilter)+'">'+label+'</button>').join('');
+    const hits = cards.filter(filters.find(f => f[0] === scFilter)[2]), shown = scAll ? hits : hits.slice(0, SC_FIRST);
+    document.getElementById('scGrid').innerHTML = shown.map(c => '<a class="sc-card" href="trainerstrength.html?load='+encodeURIComponent(c.w.id)+'">'
+      + '<div class="sc-pic"'+(c.pic ? ' data-loop="'+c.pic+'"' : '')+'>'+(c.pic ? '<img src="strength-3d/'+c.pic+'.jpg" alt="" loading="lazy" decoding="async">' : '')+'</div>'
+      + '<div class="sc-body"><b>'+esc(c.w.name)+'</b><div class="sc-meta">'+c.mins+' min · '+(c.kit.length ? c.kit.map(k => KIT_NAME[k]).join(', ') : 'No kit needed')+'</div>'
+      + '<div class="sc-moves">'+esc(c.moves.join(', '))+'</div></div></a>').join('') || '<p class="sc-none">The sessions couldn\'t be loaded. Check your connection.</p>';
+    const more = document.getElementById('scMore');
+    more.hidden = shown.length === hits.length;
+    more.textContent = 'Show all '+hits.length;
+    playCards();
+  }
+  // One card's demo plays at a time, which old tablets can manage: the one under the mouse, or on a
+  // touch screen the one in the middle as you scroll.
+  function playCards(){
+    if (scWatch) scWatch.disconnect();
+    if (reduceMotion) return;
+    const pics = [...document.querySelectorAll('.sc-pic[data-loop]')];
+    const stop = p => { const v = p.querySelector('video'); if (v) v.remove(); };
+    const play = p => {
+      if (p.querySelector('video')) return;
+      pics.forEach(stop);
+      const v = document.createElement('video');
+      v.muted = true; v.loop = true; v.playsInline = true; v.poster = 'strength-3d/'+p.dataset.loop+'.jpg'; v.src = 'strength-3d/'+p.dataset.loop+'.mp4';
+      v.addEventListener('error', () => v.remove());
+      p.prepend(v); v.play().catch(() => v.remove());
+    };
+    if (window.matchMedia('(hover:hover)').matches){
+      pics.forEach(p => { const c = p.closest('.sc-card'); c.addEventListener('mouseenter', () => play(p)); c.addEventListener('mouseleave', () => stop(p)); });
+    } else if ('IntersectionObserver' in window){
+      scWatch = new IntersectionObserver(es => es.forEach(e => e.isIntersecting ? play(e.target) : stop(e.target)), { rootMargin:'-45% 0px -45% 0px' });
+      pics.forEach(p => scWatch.observe(p));
+    }
+  }
+  document.getElementById('scFilters').addEventListener('click', e => { const b = e.target.closest('[data-sc]'); if (b){ scFilter = b.dataset.sc; scAll = false; renderCards(); } });
+  document.getElementById('scMore').addEventListener('click', () => { scAll = true; renderCards(); });
+  document.getElementById('buildBtn2').addEventListener('click', () => document.getElementById('buildBtn').click());
+  // Keep the demos on the device for sessions done without internet (about 3 MB, once).
+  setTimeout(() => {
+    if (!('serviceWorker' in navigator) || navigator.onLine === false || (navigator.connection && navigator.connection.saveData)) return;
+    const loops = [...new Set(Object.values(EXERCISE_3D))];
+    navigator.serviceWorker.ready.then(reg => reg.active && reg.active.postMessage({ type:'keep', urls: loops.flatMap(l => ['strength-3d/'+l+'.jpg', 'strength-3d/'+l+'.mp4']) })).catch(() => {});
+  }, 10000);
 
   async function loadData(){
     try {
       const { data, error } = await supabase.from('strength_workouts').select('id,name,exercises,user_id').order('created_at',{ascending:false});
       if (error) throw error;
       library = data || [];
+      libraryReady = true;
       if (!library.length){
         document.getElementById('stageName').textContent = 'No workouts found';
         document.getElementById('stageNotes').textContent = 'The library came back empty — tell Claude if this persists.';
@@ -993,7 +1100,7 @@ const supabase = createSupabaseClient();
     el.innerHTML = sess
       ? '<div class="tt-body"><div class="tt-kicker">'+(sess.kicker || 'Today\'s session')+'</div><div class="tt-name">'+esc(sess.name)+'</div>'+(sess.sub ? '<div class="tt-sub">'+esc(sess.sub)+'</div>' : '')+'</div><a class="tt-go" href="'+sess.href+'">Start</a>'
       : '<div class="tt-body"><div class="tt-kicker">Today</div><div class="tt-name">No strength session today</div><div class="tt-sub">'
-        + (next ? 'Next: '+esc(next)+'. ' : '')+'Pick any session from the library below to train now.</div></div>';
+        + (next ? 'Next: '+esc(next)+'. ' : '')+'Pick any session below to train now.</div></div>';
   }
 
   // ---- build your own: new, edit your own, or copy a library session ----
@@ -1435,10 +1542,7 @@ const supabase = createSupabaseClient();
   });
 
   document.getElementById('startBtn').addEventListener('click', async ()=>{
-    if (!(await isSubscriptionActive(supabase, user))){
-      notify('Head to Settings to resubscribe before starting a session.', 'Your subscription isn\'t active');
-      return;
-    }
+    if (idx === -1 && !(await canStartSession(supabase, user))) return;
     running = true;
     unlockAudio();
     lastTickAt = Date.now();
@@ -1474,7 +1578,7 @@ const supabase = createSupabaseClient();
     const finalSets = totalSets;
     const setsDone = completed ? totalSets : completedSetsCount();
     const sets = logged.slice();
-    clearLive();
+    if (!completed && !(setsDone > 0 && finalElapsed >= 60)) clearLive(); // nothing worth keeping
     idx = -1; elapsedSec = 0; logged = []; form = null;
     document.getElementById('startBtn').disabled = false;
     document.getElementById('startBtn').textContent = 'Start';
@@ -1490,6 +1594,7 @@ const supabase = createSupabaseClient();
       if (saved && !wasRetest) document.getElementById('celebrateSubtitle').textContent += ' · Saved to your history';
     } else if (setsDone > 0 && finalElapsed >= 60){
       const keep = await ask('You did '+setsDone+' of '+finalSets+' sets in '+fmtDur(finalElapsed)+'. Save it to your history so it counts?', { title:'Save this session?', ok:'Save', cancel:'Don\'t save' });
+      if (!keep) clearLive();
       if (keep && await saveSession({ completed:false, durationSec: finalElapsed, setsDone, sets })) notify('It\'s in your history and counts towards your training load.', 'Session saved');
     }
     startedAt = null;

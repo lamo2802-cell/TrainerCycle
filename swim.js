@@ -206,7 +206,7 @@ export async function openSwimLog(supabase, userId, { session = null, planId = n
         saved = await saveSwim(supabase, userId, { name: val('slName').trim() || 'Swim', startedAt, durationSec, distanceM, feel, css, water,
           plan: session ? planId : null, dayIndex: session ? session.dayIndex : null });
       } catch(e){
-        await notify('Check your connection and try again.', 'Couldn\'t save that swim');
+        await notify(e && e.code === '42501' ? 'Logging is part of the subscription. Start your free trial in Settings.' : 'Check your connection and try again.', 'Couldn\'t save that swim');
         return false;
       }
     } });
