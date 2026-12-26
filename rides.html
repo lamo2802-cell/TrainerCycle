@@ -91,12 +91,12 @@
   .hub-sub{ color:var(--text-dim); font-size:13px; margin:-4px 0 14px; }
   .p-tabs{ display:flex; gap:4px; background:var(--panel); border:1px solid var(--line); border-radius:10px; padding:4px; overflow-x:auto; max-width:100%; scrollbar-width:none; }
   .p-tabs a{ padding:7px 13px; border-radius:7px; color:var(--text-dim); text-decoration:none; font-size:13.5px; font-weight:600; white-space:nowrap; }
-  .p-tabs a:hover{ color:var(--text); }
+  .p-tabs a:hover{ color:var(--text); } .tab-short{ display:none; }
   .p-tabs a.on{ background:var(--panel-2); color:var(--text); box-shadow:inset 0 -2px 0 var(--accent); }
   /* Phones: the tabs and filters scroll sideways inside their own strip (with a fade where more is hidden),
      never the page. */
   @media (max-width:600px){
-    .p-tabs{ width:100%; } .p-tabs a{ flex:1 0 auto; text-align:center; padding:7px 8px; font-size:13px; } .tab-long{ display:none; }
+    .p-tabs{ width:100%; } .p-tabs a{ flex:1 0 auto; text-align:center; padding:7px 8px; font-size:13px; } .tab-long{ display:none; } .tab-short{ display:inline; }
     .p-tabs.more-right{ -webkit-mask-image:linear-gradient(90deg, #000 85%, transparent); mask-image:linear-gradient(90deg, #000 85%, transparent); }
     .p-tabs.more-left{ -webkit-mask-image:linear-gradient(90deg, transparent, #000 15%); mask-image:linear-gradient(90deg, transparent, #000 15%); }
     .p-tabs.more-left.more-right{ -webkit-mask-image:linear-gradient(90deg, transparent, #000 15%, #000 85%, transparent); mask-image:linear-gradient(90deg, transparent, #000 15%, #000 85%, transparent); }
@@ -367,10 +367,10 @@
     <div id="hubTop">
       <div class="page-banner" style="background-image:url('banner-rides.jpg');"></div>
       <div class="hub-head"><h1>Progress</h1>
-        <nav class="p-tabs" id="pTabs" aria-label="Progress"><a data-view="" href="rides.html">Activities</a><a data-view="fitness" href="?view=fitness">Fitness<span class="tab-long"> &amp; form</span></a><a data-view="performance" href="?view=performance">Performance</a><a data-view="strength" href="?view=strength">Strength</a><a data-view="records" href="?view=records">Records</a></nav>
+        <nav class="p-tabs" id="pTabs" aria-label="Progress"><a data-view="" href="rides.html">My Fitness</a><a data-view="activities" href="?view=activities">Activities</a><a data-view="fitness" href="?view=fitness"><span class="tab-long">Fitness &amp; form</span><span class="tab-short">Form</span></a><a data-view="performance" href="?view=performance">Performance</a><a data-view="strength" href="?view=strength">Strength</a><a data-view="records" href="?view=records">Records</a></nav>
       </div>
     </div>
-    <div id="listView">
+    <div id="listView" style="display:none;">
       <div class="page-head">
         <div class="head-actions"><button class="ghost-btn" id="logRideBtn">+ Log a ride</button><button class="ghost-btn" id="logRunBtn">+ Log a run</button><button class="ghost-btn" id="logSwimBtn">+ Log a swim</button>
         <div class="seg" id="filterSeg"><button data-f="" class="on">All</button><button data-f="rides">Rides</button><button data-f="runs">Runs</button><button data-f="swims">Swims</button><button data-f="strength">Strength</button><button data-f="partial">Partial</button></div></div>
@@ -378,7 +378,7 @@
       <div class="summary" id="summary"></div>
       <div id="ridesList"><div class="sk-stack" aria-label="Loading"><div class="sk sk-row"></div><div class="sk sk-row"></div><div class="sk sk-row"></div><div class="sk sk-row"></div><div class="sk sk-row"></div><div class="sk sk-row"></div></div></div>
     </div>
-    <div id="hubView" style="display:none;"></div>
+    <div id="hubView"></div>
     <div id="detailView" style="display:none;"></div>
   </div>
 </div>
@@ -400,6 +400,7 @@ import { loadSameRoute, sameWorkout, compareHtml, compareNote, COMPARE_CSS } fro
 import { summaryHtml, SUMMARY_CSS } from './summary.js?v=1';
 import { rideEfficiency, runEfficiency, efficiencyPanelHtml, usualEf, sessionEf, efficiencyTrend, engineCardHtml, EFFICIENCY_CSS } from './efficiency.js?v=1';
 import { loadPlanned, mountFitness, FITNESS_CSS } from './fitness.js?v=3';
+import { renderMyFitness, MY_FITNESS_CSS } from './my-fitness.js?v=1';
 import { renderPerformance, PERFORMANCE_CSS } from './performance.js?v=3';
 import { renderStrength, STRENGTH_PROGRESS_CSS } from './strength-progress.js?v=2';
 import { estimateFtp, shouldSuggest } from './ftp-estimate.js?v=1';
@@ -412,7 +413,7 @@ import { readiness, trainingStatus, statusNow, suggestRide, suggestRun, rideZone
 import { computeRunLevels, runZoneInfo } from './run-levels.js?v=1';
 import { isoDate, addDays, todayIso, plannedTss } from './plan-schedule.js?v=6';
 const supabase = createSupabaseClient();
-{ const st = document.createElement('style'); st.textContent = ROUTE_CSS + CHARTS_CSS + RUN_ANALYSIS_CSS + EFFICIENCY_CSS + COMPARE_CSS + SUMMARY_CSS + FITNESS_CSS + PERFORMANCE_CSS + STRENGTH_PROGRESS_CSS; document.head.appendChild(st); }
+{ const st = document.createElement('style'); st.textContent = ROUTE_CSS + CHARTS_CSS + RUN_ANALYSIS_CSS + EFFICIENCY_CSS + COMPARE_CSS + SUMMARY_CSS + FITNESS_CSS + PERFORMANCE_CSS + STRENGTH_PROGRESS_CSS + MY_FITNESS_CSS; document.head.appendChild(st); }
 
 (async function(){
   const user = await requireAuth(supabase);
@@ -481,6 +482,7 @@ const supabase = createSupabaseClient();
     } catch(e){
       rides = [];
       document.getElementById('ridesList').innerHTML = '<div class="empty-note">Couldn\'t load your rides. Check your connection and refresh.</div>';
+      showHub('activities');
       hideLogoReveal();
       return;
     }
@@ -493,22 +495,23 @@ const supabase = createSupabaseClient();
       if (!fresh.length) return;
       rides = rides.concat(fresh).sort((a,b)=> a.started_at < b.started_at ? 1 : -1);
       renderList();
-      trainHist = null; // the next Fitness or Performance view reloads with these in
-      const v = new URLSearchParams(location.search).get('view');
-      if (v && !new URLSearchParams(location.search).get('ride')) showHub(v);
+      trainHist = null; // the training views reload with these in
+      const now = new URLSearchParams(location.search), v = now.get('view') || '';
+      if (v !== 'activities' && !now.get('ride')) showHub(v);
     }, ()=>{});
     const q = new URLSearchParams(window.location.search);
     const summaryId = q.get('summary'), rideId = q.get('ride');
     if (q.get('log') === 'swim'){
-      history.replaceState({}, '', location.pathname);
+      history.replaceState({}, '', '?view=activities');
+      showList();
       logSwim();
-    } else if (q.get('view')){
-      await showHub(q.get('view'));
     } else if (summaryId){
       history.replaceState({ ride: summaryId }, '', '?ride='+encodeURIComponent(summaryId));
       await showDetail(summaryId, { justSaved:true });
     } else if (rideId){
       await showDetail(rideId);
+    } else {
+      await showHub(q.get('view') || '');
     }
     hideLogoReveal();
   }
@@ -805,16 +808,16 @@ const supabase = createSupabaseClient();
   }
   document.getElementById('logRunBtn').addEventListener('click', async ()=>{
     const saved = await openRunLog(supabase, user.id);
-    if (saved){ rides.unshift(saved); rides.sort((a,b)=> a.started_at < b.started_at ? 1 : -1); renderList(); }
+    if (saved){ rides.unshift(saved); rides.sort((a,b)=> a.started_at < b.started_at ? 1 : -1); trainHist = null; renderList(); }
   });
   async function logSwim(){
     const saved = await openSwimLog(supabase, user.id);
-    if (saved){ rides.unshift(saved); rides.sort((a,b)=> a.started_at < b.started_at ? 1 : -1); renderList(); }
+    if (saved){ rides.unshift(saved); rides.sort((a,b)=> a.started_at < b.started_at ? 1 : -1); trainHist = null; renderList(); }
   }
   document.getElementById('logSwimBtn').addEventListener('click', logSwim);
   document.getElementById('logRideBtn').addEventListener('click', async ()=>{
     const saved = await openRideLog(supabase, user.id);
-    if (saved){ rides.unshift(saved); rides.sort((a,b)=> a.started_at < b.started_at ? 1 : -1); renderList(); }
+    if (saved){ rides.unshift(saved); rides.sort((a,b)=> a.started_at < b.started_at ? 1 : -1); trainHist = null; renderList(); }
   });
   wireRunAnalysis(document.getElementById('detailView'));
   wireCharts(document.getElementById('detailView'));
@@ -834,8 +837,8 @@ const supabase = createSupabaseClient();
         await supabase.from('settings').upsert({ user_id:user.id, key:'strava_import_ignored', value:{v:list}, updated_at:new Date().toISOString() }, { onConflict:'user_id,key' });
       } catch(_){}
     }
-    rides = rides.filter(x => x.id !== b.dataset.delRun); delete detailCache[b.dataset.delRun];
-    history.pushState({}, '', location.pathname); showList();
+    rides = rides.filter(x => x.id !== b.dataset.delRun); delete detailCache[b.dataset.delRun]; trainHist = null; renderList();
+    history.pushState({}, '', '?view=activities'); showList();
   });
   document.getElementById('filterSeg').addEventListener('click', e=>{
     const b = e.target.closest('[data-f]'); if (!b) return;
@@ -853,11 +856,11 @@ const supabase = createSupabaseClient();
     const q = new URLSearchParams(location.search), id = q.get('ride');
     if (id) showDetail(id); else showHub(q.get('view') || '');
   });
-  function showList(){ showHub(''); }
+  function showList(){ showHub('activities'); }
 
-  // ---- Progress tabs: Activities (the list), Fitness & form, Performance, Records ----
-  const VIEWS = ['', 'fitness', 'performance', 'strength', 'records'];
-  let trainHist = null; // { acts, planned, ftp } for Fitness and Performance, loaded once
+  // ---- Progress tabs: My Fitness (the default), Activities (the list), Fitness & form, Performance, Strength, Records ----
+  const VIEWS = ['', 'activities', 'fitness', 'performance', 'strength', 'records'];
+  let trainHist = null; // { acts, planned, ftp, ... } for My Fitness, Fitness and Performance, loaded once
   async function loadHistory(){
     if (trainHist) return trainHist;
     const since = new Date(Date.now() - 400*86400000).toISOString();
@@ -883,50 +886,91 @@ const supabase = createSupabaseClient();
     if (!VIEWS.includes(view)) view = '';
     document.getElementById('hubTop').style.display = '';
     document.getElementById('detailView').style.display = 'none';
-    document.getElementById('listView').style.display = view ? 'none' : '';
+    document.getElementById('listView').style.display = view === 'activities' ? '' : 'none';
     const hub = document.getElementById('hubView');
-    hub.style.display = view ? '' : 'none';
+    hub.style.display = view === 'activities' ? 'none' : '';
     document.querySelectorAll('#pTabs a').forEach(a => { const on = a.dataset.view === view; a.classList.toggle('on', on); if (on) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
     current = null;
-    if (!view) return;
+    if (view === 'activities') return;
     if (view === 'records') return showRecords();
     if (view === 'strength') return showStrength();
     hub.innerHTML = '<div class="sk-stack" aria-label="Loading"><div class="sk" style="height:90px"></div><div class="sk" style="height:300px"></div></div>';
     let h;
     try { h = await loadHistory(); }
     catch(e){ hub.innerHTML = '<div class="empty-note">Couldn\'t load your training. Check your connection and refresh.</div>'; return; }
-    if (new URLSearchParams(location.search).get('view') !== view) return; // moved on while loading
+    { const at = new URLSearchParams(location.search); if ((at.get('view') || '') !== view || at.get('ride')) return; } // moved on while loading
+    if (!view) return showMyFitness(hub, h);
     if (view === 'fitness'){ hub.innerHTML = '<div id="readyRoot"></div><div id="fitRoot"></div><div id="goalsRoot"></div><div id="engineRoot"></div>'; mountFitness(document.getElementById('fitRoot'), { rides: h.acts, planned: h.planned }); renderReady(document.getElementById('readyRoot'), h, document.getElementById('goalsRoot'));
       document.getElementById('engineRoot').innerHTML = engineCardHtml(['ride', 'run'].map(sp => efficiencyTrend(h.acts, sp))); }
     else { hub.innerHTML = '<div class="pf-root" id="pfRoot"></div>'; renderPerformance(document.getElementById('pfRoot'), h); loadZoneDetails(h); }
   }
-  // Saved Strava/Garmin traces for the last 12 weeks, so Time in zone can use recorded power and pace.
-  async function loadZoneDetails(h){
-    if (h.details) return;
+  // Saved Strava/Garmin traces, so Time in zone can use recorded power and pace.
+  // days: how far back this view needs them (My Fitness only reads the last four weeks).
+  async function loadZoneDetails(h, days = 90){
+    if (h.detailDays >= days) return;
+    h.detailDays = days;
     try {
-      const since = new Date(Date.now() - 90*86400000).toISOString();
+      const since = new Date(Date.now() - days*86400000).toISOString();
       const { data, error } = await supabase.from('completed_rides').select('id,run_detail').eq('user_id', user.id).gte('started_at', since).in('source', ['strava', 'garmin']).not('run_detail', 'is', null);
       if (error) throw error;
       const map = {}; (data || []).forEach(r => { map[r.id] = r.run_detail; });
-      h.details = map;
-    } catch(e){ console.error('zone details', e); h.details = {}; }
+      h.details = { ...h.details, ...map };
+    } catch(e){ console.error('zone details', e); h.details = h.details || {}; }
     if (h.redraw) h.redraw();
+  }
+  // The day the next session falls on (tomorrow once you've trained today) and what the plan has for it.
+  function nextDay(h, now){
+    const trainedToday = h.acts.some(r => isoDate(new Date(r.started_at)) === now && r.sport !== 'strength');
+    const day = trainedToday ? addDays(now, 1) : now;
+    const planned = (h.planned || []).filter(p => p.date === day && !p.skipped && p.sport !== 'race');
+    return { trainedToday, day, feel: trainedToday ? null : loadFeel(now), planned,
+      restDay: !planned.length && (h.planned || []).some(p => p.date > day && !p.skipped) };
+  }
+  function rideLevels(h){
+    const bike = h.acts.filter(r => (r.sport || 'ride') === 'ride' && r.source !== 'strava' && r.source !== 'garmin' && r.source !== 'manual');
+    const byId = {}, byName = {};
+    h.library.forEach(w => { byId[w.id] = w; if (!byName[w.name]) byName[w.name] = w; });
+    return { bike, ...computeLevels(bike, r => byId[r.workout_id] || byName[r.workout_name] || null, h.ftp || 200) };
+  }
+  // ---- My Fitness (my-fitness.js): the four answers, each opening its full charts ----
+  async function showMyFitness(hub, h){
+    ensureGoalsCss(); ensureProgressCss();
+    const now = todayIso(), next = nextDay(h, now), { byRide } = rideLevels(h);
+    hub.innerHTML = '<div id="myFitRoot"></div>';
+    const el = hub.firstChild;
+    const draw = () => { if (el.isConnected) renderMyFitness(el, { ...h, rides, byRide, feel: next.feel, restDay: next.restDay, hasSession: next.planned.some(p => !p.done) }, now); };
+    h.redraw = draw;
+    draw();
+    el.addEventListener('click', async e => {
+      const goal = e.target.closest('button[data-goal-edit]'), best = e.target.closest('.mf-best'), link = e.target.closest('a[data-view]');
+      if (goal){
+        const saved = await openGoalSheet(supabase, user.id, h.goals, goal.dataset.goalEdit, { ftp: h.ftp, runPace: h.runPace, rides: h.acts, estFtp: (estimateFtp(h.acts) || {}).ftp });
+        if (saved){ h.goals = saved; draw(); }
+      } else if (best){
+        history.pushState({ ride: best.dataset.ride }, '', '?ride='+encodeURIComponent(best.dataset.ride));
+        showDetail(best.dataset.ride);
+      } else if (link && !e.metaKey && !e.ctrlKey && !e.shiftKey){
+        e.preventDefault();
+        history.pushState({ view: link.dataset.view }, '', link.getAttribute('href'));
+        window.scrollTo(0, 0);
+        showHub(link.dataset.view);
+      }
+    });
+    if (!h.acts.length) return;
+    loadZoneDetails(h, 35);
+    if (!h.lifts){
+      try { h.lifts = await loadStrengthHistory(supabase, user.id); } catch(err){ console.error('strength history', err); h.lifts = {}; }
+      if (Object.keys(h.lifts).length) draw();
+    }
   }
   // ---- Fitness & form: where you are in plain words, and the ride we'd do next ----
   // The status and what to do next sit above the chart; goals (with their charts) and focus below it.
   function renderReady(el, h, goalsEl){
     const now = todayIso();
-    const rodeToday = h.acts.some(r => isoDate(new Date(r.started_at)) === now && r.sport !== 'strength');
-    const day = rodeToday ? addDays(now, 1) : now;   // already trained today: what's next is tomorrow
-    const feel = rodeToday ? null : loadFeel(now);
-    const planned = (h.planned || []).filter(p => p.date === day && !p.skipped && p.sport !== 'race');
-    const restDay = !planned.length && (h.planned || []).some(p => p.date > day && !p.skipped);
+    const { trainedToday: rodeToday, day, feel, planned, restDay } = nextDay(h, now);
     const { rd, st } = statusNow({ rides: h.acts, now, feel, restDay });   // the same read as Today's chip
     const ftpW = h.ftp || 200;
-    const bike = h.acts.filter(r => (r.sport || 'ride') === 'ride' && r.source !== 'strava' && r.source !== 'garmin' && r.source !== 'manual');
-    const byId = {}, byName = {};
-    h.library.forEach(w => { byId[w.id] = w; if (!byName[w.name]) byName[w.name] = w; });
-    const { levels, byRide } = computeLevels(bike, r => byId[r.workout_id] || byName[r.workout_name] || null, ftpW);
+    const { bike, levels, byRide } = rideLevels(h);
     const { levels: runLevels, byRun, runs } = computeRunLevels(h.acts);
     let pick = 0, runPick = 0;
     // Goals steer both suggestions, and with goals in both sports (or a running goal) say which to do.
@@ -1495,7 +1539,7 @@ const supabase = createSupabaseClient();
   document.getElementById('detailView').addEventListener('click', e=>{
     if (e.target.closest('[data-back]')){
       if (history.state && history.state.ride && document.referrer.includes('rides.html')) history.back();
-      else { history.pushState({}, '', location.pathname); showList(); }
+      else { history.pushState({}, '', '?view=activities'); showList(); }
     }
   });
 
