@@ -443,7 +443,7 @@
 </div>
 
 <script type="module">
-import { createSupabaseClient, requireAuth, renderSidebarUserBadge, requireSubscription } from './auth.js?v=21';
+import { createSupabaseClient, requireAuth, renderSidebarUserBadge, requireSubscription } from './auth.js?v=22';
 import { notify, ask } from './sheet.js?v=3';
 import { computeLevels, workoutLevel, difficultyLabel, zoneInfo, fmtLevel, LEVEL_ZONES } from './levels.js?v=1';
 import { suggestRide, suggestRun, rideZone, RUN_TRY_KEY, loadFeel } from './suggest.js?v=12';
@@ -459,7 +459,7 @@ const supabase = createSupabaseClient();
 (async function(){
   const user = await requireAuth(supabase);
   renderSidebarUserBadge(supabase, user, document.querySelector('.sidebar'));
-  await requireSubscription(supabase, user);
+  await requireSubscription(supabase, user, { free:true });
   const ZONES = [
     {max:60,  name:'Recovery',    color:'var(--z-recovery)'},
     {max:76,  name:'Endurance',   color:'var(--z-endurance)'},

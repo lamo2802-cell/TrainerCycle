@@ -589,14 +589,15 @@ html select option{ background:#1D242D; color:#E7ECF2; }
 </div>
 
 <script type="module">
-import { createSupabaseClient, requireAuth, renderSidebarUserBadge, requireSubscription, isSubscriptionActive, checkBluetoothSupport } from './auth.js?v=21';
+import { createSupabaseClient, requireAuth, renderSidebarUserBadge, requireSubscription, canStartSession, checkBluetoothSupport } from './auth.js?v=22';
 import { notify, ask, showSheet } from './sheet.js?v=3';
-import { computeLevels, workoutLevel, difficultyLabel, zoneInfo, fmtLevel } from './levels.js?v=1';
+import { computeLevels, workoutLevel, difficultyLabel, zoneInfo, fmtLevel, FEEL_OPTIONS } from './levels.js?v=1';
 import { suggestRide, rideZone, loadFeel, loadLength } from './suggest.js?v=12';
 import { loadGoals, guidesFor } from './goals.js?v=5';
 import { focusPoints, focusWeights } from './focus.js?v=2';
 import { powerBests } from './ftp-estimate.js?v=1';
-import { showFinish } from './finish.js?v=1';
+import { keepSession, sendWhenOnline, savedText } from './pending-saves.js?v=1';
+import { showFinish } from './finish.js?v=2';
 import { nextSession, loadFollowState, loadDoneDays, todayIso, addDays, isoDate } from './plan-schedule.js?v=6';
 import { applySwaps } from './adapt.js?v=5';
 import { loadHolidays, applyHolidays } from './holidays.js?v=3';
@@ -607,7 +608,7 @@ const supabase = createSupabaseClient();
 (async function(){
   const user = await requireAuth(supabase);
   renderSidebarUserBadge(supabase, user, document.querySelector('.sidebar'));
-  await requireSubscription(supabase, user);
+  const access = await requireSubscription(supabase, user, { free:true });
   checkBluetoothSupport();
   const ZONES = [
     {max:60,color:'var(--z-recovery)'},{max:76,color:'var(--z-endurance)'},{max:91,color:'var(--z-tempo)'},
@@ -797,6 +798,7 @@ const supabase = createSupabaseClient();
     const ready = hasSelection && trainerConnected();
     hint.textContent = !hasSelection ? 'Choose a workout to begin.'
       : !trainerConnected() ? 'Connect your trainer to start.'
+      : access === 'free' ? 'All set. This first session is free.'
       : 'All set. Start gives you a 3 second countdown.';
     hint.classList.toggle('ready', ready);
     hint.style.display = sessionStart ? 'none' : 'block';
@@ -1955,10 +1957,7 @@ const supabase = createSupabaseClient();
       updateStartAvailability();
       return;
     }
-    if (!(await isSubscriptionActive(supabase, user))){
-      notify('Head to Settings to resubscribe before starting a ride.', 'Your subscription isn\'t active');
-      return;
-    }
+    if (!sessionStart && !(await canStartSession(supabase, user))) return;
     document.getElementById('startBtn').disabled = true;
     await showStartCountdown();
     await requestWakeLock();
@@ -2100,7 +2099,14 @@ const supabase = createSupabaseClient();
     };
     const ok = await insertRideWithRetry(record);
     if (!ok){
-      // Keep the local autosave so nothing is lost, and tell the rider instead of failing silently.
+      // Set it aside to be sent by itself later (so the next ride can't overwrite it).
+      if (keepSession(user.id, record, [])){
+        sessionStart = null; // stops the autosave writing a second copy while the message is up
+        clearAutosave();
+        await notify('There\'s no connection right now. The ride is safe on this device and goes into your history by itself when you\'re back online.', 'Saved on this device');
+        return null;
+      }
+      // No room for that: keep the local autosave so nothing is lost, and tell the rider instead of failing silently.
       autosaveRide();
       await notify('Check your connection. The ride is kept safely on this device, and next time you open Live Ride you\'ll be offered the chance to save it again.', 'Your ride couldn\'t be saved yet');
       return null;
@@ -2202,6 +2208,8 @@ const supabase = createSupabaseClient();
         line: done ? null : 'Every minute counts. It\'s saved.',
         button: bestMin ? 'Continue' : 'See your summary',
         confetti: done,
+        feel: FEEL_OPTIONS,
+        onFeel: v => supabase.from('completed_rides').update({ feel: v }).eq('id', record.id).then(({ error }) => { if (error) throw error; }),
         keep: !bestMin
       });
     }
@@ -2337,6 +2345,7 @@ const supabase = createSupabaseClient();
   }
   renderStepReadout();
   updateStartAvailability();
+  sendWhenOnline(supabase, user.id, saved => { if (!running) notify(savedText(saved), 'Back online'); });
   setTimeout(recoverUnsavedRide, 1500); // after FTP has loaded, offer to save a ride lost to a crash/close
 
   // redraw charts when the viewport changes (rotation, window resize) so they keep filling their container
