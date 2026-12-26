@@ -310,7 +310,7 @@ export async function openRunLog(supabase, userId, { session = null, planId = nu
         saved = await saveRun(supabase, userId, { name: val('rlName').trim() || 'Run', startedAt, durationSec, distanceM, feel, thresholdPace,
           plan: session ? planId : null, dayIndex: session ? session.dayIndex : null, workoutId: session ? session.workoutId : null });
       } catch(e){
-        await notify('Check your connection and try again.', 'Couldn\'t save that run');
+        await notify(e && e.code === '42501' ? 'Logging is part of the subscription. Start your free trial in Settings.' : 'Check your connection and try again.', 'Couldn\'t save that run');
         return false;
       }
     } });
