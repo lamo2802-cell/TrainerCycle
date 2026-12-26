@@ -486,7 +486,7 @@ import { sessionInfo, SPORT_COLOR } from './plan-kit.js?v=4';
 import { openSwimLog, setSwimCss, SWIM_CSS_KEY, fmtSwimPace, fmtMetres } from './swim.js?v=2';
 import { openWelcome } from './welcome.js?v=3';
 import { sendWhenOnline } from './pending-saves.js?v=1';
-import { WHATS_NEW_KEY, shouldShowWhatsNew, openWhatsNew } from './whatsnew.js?v=2';
+import { WHATS_NEW_KEY, shouldShowWhatsNew, openWhatsNew } from './whatsnew.js?v=3';
 import { feedEvents, syncCalendarFeed } from './calfeed.js?v=5';
 import { loadDiary, saveDiary, diarySessions, diaryHref, openRideLog } from './diary.js?v=2';
 import { applySwaps, findAdaptations, acceptAdaptation, dismissAdaptation, undoSwap, DISMISSED_KEY } from './adapt.js?v=5';
@@ -993,7 +993,7 @@ const supabase = createSupabaseClient();
     const lastIsRun = last && last.sport === 'run', lastIsSwim = last && last.sport === 'swim';
     const lastBests = last && !lastIsRun && !lastIsSwim ? newBests(last, rides.filter(r => (r.sport || 'ride') === 'ride')) : [];
     const lastBestsHtml = lastBests.length ? '<div class="pb-chips">'+lastBests.map(b=>'<span class="pb-chip">New '+pbLabel(b.d)+' best · '+b.w+' W</span>').join('')+'</div>' : '';
-    if (!isNew) html += '<div class="t-panel last-panel"><div class="t-label"><span>'+(lastIsRun ? 'Last run' : lastIsSwim ? 'Last swim' : last && last.sport === 'strength' ? 'Last strength session' : last ? 'Last ride' : 'Last activity')+'</span><a href="rides.html">All activity →</a></div>'
+    if (!isNew) html += '<div class="t-panel last-panel"><div class="t-label"><span>'+(lastIsRun ? 'Last run' : lastIsSwim ? 'Last swim' : last && last.sport === 'strength' ? 'Last strength session' : last ? 'Last ride' : 'Last activity')+'</span><a href="rides.html?view=activities">All activity →</a></div>'
       + (last ? '<a class="last-ride" href="rides.html?ride='+encodeURIComponent(last.id)+'"><div><div class="nm">'+esc(last.workout_name)+'</div><div class="when">'+relDay(isoDate(new Date(last.started_at)))+'</div>'+lastBestsHtml+'</div>'
           + '<div class="stats"><span><b>'+fmtMins(last.duration_sec)+'</b>time</span>'
           + (lastIsSwim ? (last.distance_m ? '<span><b>'+fmtMetres(last.distance_m)+'</b>swim</span><span><b>'+fmtSwimPace(last.duration_sec/(last.distance_m/100))+'</b>/100 m</span>' : '')+(last.tss!=null ? '<span><b>'+last.tss+'</b>TSS</span>' : '')

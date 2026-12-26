@@ -26,7 +26,7 @@ const ITEMS = [
     text:'Four routines from 10 to 35 minutes. The circuits run by the clock, so you can put the phone down.' },
   { icon:'multi', title:'Every run in one list', href:'builder.html?sport=run',
     text:'Workouts has a Ride / Run switch, with suggested runs matched to your level.' },
-  { icon:'progress', title:'More from each activity', href:'rides.html',
+  { icon:'progress', title:'More from each activity', href:'rides.html?view=activities',
     text:'Charts you can drag across, how it compares with last time, and what it did for your fitness.' },
   { icon:'suggest', title:'Goals that steer your training', href:'rides.html?view=fitness',
     text:'Set a race time or FTP goal, and suggestions work towards it.' },
