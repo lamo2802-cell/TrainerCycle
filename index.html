@@ -497,6 +497,7 @@ import { loadGoals, guidesFor, pickSport, runGoalStatus, rideGoalStatus, goalChi
 import { suggestRide, suggestRun, rideZone, isNewRunner, readiness, trainingStatus, statusNow, shorterVersion, alternativesFor, nearestNote, MAX_CHOICES, RUN_CHOICES, RUN_TRY_KEY, loadFeel, saveFeel, loadLength, saveLength } from './suggest.js?v=12';
 import { computeRunLevels, runZoneInfo } from './run-levels.js?v=1';
 import { hasRoute, mountRouteMap, ROUTE_CSS } from './route-map.js?v=3';
+import { linkOutdoorRides } from './plan-link.js?v=1';
 const supabase = createSupabaseClient();
 
 (async function(){
@@ -638,6 +639,11 @@ const supabase = createSupabaseClient();
       return Object.assign(s, { legHeavy: isStrength && legHeavy(wk.exercises), name: wk.name || s.dayObj.workoutId, category: isStrength ? 'strength' : isRun ? 'run' : isSwim ? 'swim' : isRace ? 'race' : wk.category, isStrength, isRun, isSwim, isBrick, isRace, run, info, steps: wk.steps,
         durationSec: wk.duration_sec, tss: isStrength ? null : isRun ? plannedRunTss(s.dayObj.workoutId) : (isSwim || isRace || isBrick) ? info.tss : plannedTss(wk.steps, ftpW), done: doneDays.has(s.dayIndex), skipped: isSkipped(follow, s) });
     }) : [];
+    // An outside ride on the day of a planned steady ride ticks it off, unless it already did a single planned workout.
+    if (plan){
+      const used = new Set(singles.map(s => s.doneRide && s.doneRide.id));
+      await linkOutdoorRides(supabase, rides.filter(r => !used.has(r.id)), sessions, plan.id, doneDays);
+    }
     const daily = new Map();
     rides.forEach(r=>{ if (r.tss!=null){ const d = isoDate(new Date(r.started_at)); daily.set(d, (daily.get(d)||0) + r.tss); } });
     const firstDay = rides.length ? isoDate(new Date(rides[0].started_at)) : today;
