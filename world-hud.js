@@ -51,7 +51,7 @@ export class Hud {
   toast(title, note = ''){ const t = this.$('hToast'); t.innerHTML = '<b></b><span></span>'; t.firstChild.textContent = title; t.lastChild.textContent = note; t.classList.add('on'); clearTimeout(this._t); this._t = setTimeout(() => t.classList.remove('on'), 6500); }
   // d: { watts, cadence, hr, elapsed, paused }
   update(ride, d, now){
-    if (now < this.next) return; this.next = now + 180; if (ride.dir !== this.dir) this.layout(ride.dir);
+    if (now < this.next) return; this.next = now + 180; if (ride.dir !== this.dir){ this.layout(ride.dir); this.was = null; const end = ride.dir > 0 ? ride.s < 400 : ride.s > this.r.length - 400; this.toast(end ? 'You made it to '+(ride.dir > 0 ? 'Port de Pollença' : 'Sa Calobra') : 'Turned round', end ? 'The end of the road. Ride back, or end the ride from the menu' : 'Now riding to '+(ride.dir > 0 ? 'Sa Calobra' : 'Port de Pollença')); }
     const w = Math.round(d.watts), g = ride.grade * 100;
     this.text('hW', w); this.text('hK', this.kg ? (w / this.kg).toFixed(1)+' W/kg' : ''); this.text('hC', d.cadence == null ? '–' : Math.round(d.cadence)); this.text('hH', d.hr || '–'); this.text('hS', (ride.v * 3.6).toFixed(1));
     this.text('hT', clock(d.elapsed)); this.text('hD', km(ride.dist)); this.text('hU', Math.round(ride.climbed)); this.g = this.g == null ? g : this.g + (g - this.g) * .4; const r = this.g.toFixed(1); this.text('hG', (r === '-0.0' ? '0.0' : r.replace('-', '−'))+'%');
