@@ -45,7 +45,7 @@ export async function createWorld({ canvas, quality = 'high', base = new URL('.'
 
   world.plants = new Plants(world);
   const m4 = new THREE.Matrix4(), vx = new THREE.Vector3(), vy = new THREE.Vector3(), vz = new THREE.Vector3(), at = {};
-  world.addRider = async (sex = 'male', kit = 'green') => { const r = await loadRider(base, sex, kit, T); scene.add(r.root); r.root.matrixAutoUpdate = false; return r; };
+  world.addRider = async (sex = 'male', kit = 'green') => { const r = await loadRider(base, sex, kit, T, q.level === 0); scene.add(r.root); r.root.matrixAutoUpdate = false; return r; };
   // put a rider on the road: s along the route, dir +1 towards the port, side in metres from the centre line
   world.seat = (r, s, dir, side, roll) => { route.at(s, at); const g = at.grade * dir; vz.set(-at.fx * dir, -g, -at.fz * dir).normalize(); vy.set(0, 1, 0); vx.crossVectors(vy, vz).normalize(); vy.crossVectors(vz, vx); m4.makeBasis(vx, vy, vz); m4.setPosition(at.x + vx.x * side, at.y + .085 - Math.abs(side) * .012, at.z + vx.z * side); r.root.matrix.copy(m4); r.root.matrixWorldNeedsUpdate = true; return at; };
   const swap = (on, lvl) => { for (const o of scene.children) { if (on) { if (o.userData.vis === undefined) o.userData.vis = o.visible; o.visible = !!o.userData.cast && (o.userData.castMin ?? 0) <= (lvl ?? 0) && (o.userData.castMax ?? 9) >= (lvl ?? 0); } else { o.visible = o.userData.vis; o.userData.vis = undefined; } }

@@ -32,7 +32,7 @@ class Sound { // wind, sea, cicadas and freewheel, all synthesised
 export class RideWorld {
   static async create({ canvas, quality, sex = 'male', kit = 'green', partner = false, mass = 84, start = 'port', onProgress }) {
     const r = new RideWorld(); r.canvas = canvas; r.quality = quality && QUALITY[quality] ? quality : pickQuality() || 'low'; r.mass = mass; r.w = await createWorld({ canvas, quality: r.quality, onProgress }); r.rider = await r.w.addRider(sex, kit); if (partner) { r.mate = await r.w.addRider(sex === 'male' ? 'female' : 'male', kit === 'green' ? 'coral' : 'green'); }
-    r.L = r.w.route.length; r.dir = start === 'top' ? 1 : -1; r.s = start === 'top' ? 60 : r.L - 60; r.v = 0; r.dist = 0; r.watts = 0; r.cad = 0; r.phase = 1.2; r.stand = 0; r.standWant = 0; r.standT = 0; r.view = 'chase'; r.t = 0; r.lat = 1.25; r.moving = false; r.climbed = 0; r.fade = 1; r.cam = { p: new THREE.Vector3(), l: new THREE.Vector3(), init: false }; r.fps = 60; r.at = {}; r.ahead = {}; r.roll = 0; r.scale = 1; r.slow = 0; r.lost = false;
+    r.L = r.w.route.length; r.dir = start === 'top' ? 1 : -1; r.s = start === 'top' ? 60 : r.L - 60; r.v = 0; r.dist = 0; r.watts = 0; r.cad = 0; r.phase = 1.2; r.stand = 0; r.standWant = 0; r.standT = 0; r.view = 'chase'; r.t = 0; r.lat = 1.25; r.moving = false; r.climbed = 0; r.fade = 1; r.cam = { p: new THREE.Vector3(), l: new THREE.Vector3(), init: false }; r.fps = 60; r.at = {}; r.ahead = {}; r.roll = 0; r.look = 0; r.scale = 1; r.slow = 0; r.lost = false;
     canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); r.lost = true; r.onLost?.(); }); r.resize(); r._rz = () => r.resize(); window.addEventListener('resize', r._rz); return r;
   }
   resize() { const b = this.canvas.parentElement.getBoundingClientRect(); if (b.width > 1 && b.height > 1) { this.w.scale = this.scale; this.w.lift = this.lift || 0; this.w.resize(b.width, b.height); } }
@@ -53,7 +53,8 @@ export class RideWorld {
     const a = this.w.route.at(this.s, this.at), x = a.fx, z = a.fz, b = this.w.route.at(this.s + 6 * this.dir, this.ahead), k = (x * b.fz - z * b.fx) * this.dir / 6 * this.dir; const want = Math.max(-.5, Math.min(.5, -Math.atan(this.v * this.v * k / G))) * .85 + Math.sin(this.phase) * .012; this.roll += (want - this.roll) * Math.min(1, dt * 4);
   }
   place() {
-    const w = this.w, br = Math.sin(this.t * .7) * .07; w.seat(this.rider, this.s, this.dir, this.lat + br, this.roll); const e = this.stand * this.stand * (3 - 2 * this.stand); this.rider.pose(this.phase, this.dist, e, this.roll);
+    const w = this.w, br = Math.sin(this.t * .7) * .07; w.seat(this.rider, this.s, this.dir, this.lat + br, this.roll); const e = this.stand * this.stand * (3 - 2 * this.stand); { const f = w.route.at(this.s + 16 * this.dir, this.ahead), tn = (this.at.fx * f.fz - this.at.fz * f.fx) * -1, idle = Math.max(0, Math.sin(this.t * .23) * Math.sin(this.t * .071 + 1) - .45) * (this.t % 90 < 45 ? 1 : -1); const want = Math.max(-.55, Math.min(.55, tn * .75 + idle)); this.look += (want - this.look) * .06; }
+    const hard = Math.min(1, this.watts / 300), bt = this.t * (1.7 + hard * 1.6), breath = [this.look, .03 * Math.sin(this.t * .37) + .05 * e, (.0025 + .0035 * hard) * Math.sin(bt)]; this.rider.pose(this.phase, this.dist, e, this.roll, breath);
     if (this.mate) { const off = 1.6 + Math.sin(this.t * .11) * 1.5; w.seat(this.mate, Math.min(this.L - 5, Math.max(5, this.s + off * this.dir)), this.dir, this.lat - 1.55 + Math.sin(this.t * .5) * .06, 0); this.mate.pose(this.phase * .97 + 2.1, this.dist + off, 0, this.roll * .95); }
   }
   camera(dt) {

@@ -22,7 +22,8 @@ World coordinates are metres: x east, y up, z south, with the origin at UTM 31N 
   Space GmbH 2014-2018, provided under COPERNICUS by the European Union and ESA; all rights reserved. Detail finer than 30 m is invented.
 - **Ground colour:** contains modified Copernicus Sentinel data 2026 (Sentinel-2 L2A).
 - **Road line:** (c) OpenStreetMap contributors, ODbL, through Overture Maps (2026-12-16.0). The credit has to stay visible wherever the world is offered.
-- **Rider body:** MakeHuman data (CC0), through the `anny` package. The bike and clothing are our own.
+- **Rider body:** MakeHuman data (CC0), through the `anny` package. Skin pictures are MakeHuman's too (CC0), from the npm package
+  `ara3d-data`, cut down to the parts that show. The bike, clothing, helmet and hair are our own.
 - **Leaves and pine bark:** from ez-tree (MIT, (c) Daniel Greenheck); the bark picture is originally from texturecan.com.
 - **three.js** 0.188 (MIT), bundled in `lib/`.
 - **Rock, tarmac, stone wall, stony ground and leaf litter:** Poly Haven scans (CC0): marble_cliff_06, asphalt_04, rock_wall_10,

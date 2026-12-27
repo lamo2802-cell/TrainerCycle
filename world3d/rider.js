@@ -10,13 +10,16 @@ export const KITS = {
 };
 const BODY = /* glsl */`
 uniform highp sampler2D uVat; uniform vec4 uAnim; uniform int uV; // phase in frames, standing mix, frames per clip, texture width
-in float vid;
+in float vid; in float hw; in vec3 rest; uniform vec4 uLook; uniform vec3 uNeck0,uNeck1; // yaw, pitch, breath
 vec3 octD(vec2 e){ vec3 n=vec3(e,1.-abs(e.x)-abs(e.y)); if(n.z<0.) n.xy=(1.-abs(n.yx))*vec2(n.x>=0.?1.:-1.,n.y>=0.?1.:-1.); return normalize(n); }
 vec4 fr(int f){ int i=f*uV+int(vid+.5); int w=int(uAnim.w); return texelFetch(uVat,ivec2(i%w,i/w),0); }
 void clip_(int c,out vec3 p,out vec3 n){ int N=int(uAnim.z); float t=mod(uAnim.x,uAnim.z); int a=int(t),b=(a+1)%N; vec4 A=fr(c*N+a),B=fr(c*N+b); float k=fract(t); p=mix(A.xyz,B.xyz,k); vec2 ea=vec2(floor(A.w/256.),mod(A.w,256.))/127.-1.,eb=vec2(floor(B.w/256.),mod(B.w,256.))/127.-1.; n=normalize(mix(octD(ea),octD(eb),k)); }
-void bodyP(out vec3 p,out vec3 n){ clip_(0,p,n); if(uAnim.y>.001){ vec3 q,m; clip_(1,q,m); p=mix(p,q,uAnim.y); n=normalize(mix(n,m,uAnim.y)); } }`;
+void bodyP(out vec3 p,out vec3 n){ clip_(0,p,n); if(uAnim.y>.001){ vec3 q,m; clip_(1,q,m); p=mix(p,q,uAnim.y); n=normalize(mix(n,m,uAnim.y)); }
+  // breathing lifts the ribs; the head turns about the neck
+  float rb=smoothstep(1.02,1.2,rest.y)*smoothstep(1.46,1.3,rest.y)*smoothstep(.24,.16,abs(rest.x)); p+=n*rb*uLook.z;
+  if(hw>.002){ vec3 k=mix(uNeck0,uNeck1,uAnim.y); float a=uLook.x*hw,b=uLook.y*hw,ca=cos(a),sa=sin(a),cb=cos(b),sb=sin(b); mat3 R=mat3(ca,0.,-sa,0.,1.,0.,sa,0.,ca)*mat3(1.,0.,0.,0.,cb,sb,0.,-sb,cb); p=k+R*(p-k); n=R*n; } }`;
 
-export async function loadRider(base, sex, kit, tex) {
+export async function loadRider(base, sex, kit, tex, small) {
   const res = await fetch(base + `data/rider-${sex}.bin`); if (!res.ok) throw new Error('rider ' + res.status); let raw = await res.arrayBuffer(); const h8 = new Uint8Array(raw, 0, 2); if (h8[0] === 0x1f && h8[1] === 0x8b) raw = await new Response(new Blob([raw]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
   const hl = new DataView(raw).getUint32(0, true), H = JSON.parse(new TextDecoder().decode(new Uint8Array(raw, 4, hl))), TY = { uint8: Uint8Array, int8: Int8Array, uint16: Uint16Array, int16: Int16Array, float32: Float32Array, uint32: Uint32Array }; const get = k => { const a = H.a[k]; return new TY[a.t](raw, 4 + hl + a.o, a.n); };
   const nV = H.verts, nF = H.frames * H.clips, p0 = get('p0'), p1 = get('p1'), nn = get('nn'), W = 2048, tH = Math.ceil(nV * nF / W), T = new Float32Array(W * tH * 4), P = new Int32Array(nV * 3), Q = new Int32Array(nV * 2);
@@ -25,41 +28,67 @@ export async function loadRider(base, sex, kit, tex) {
   const vat = new THREE.DataTexture(T, W, tH, THREE.RGBAFormat, THREE.FloatType); vat.needsUpdate = true;
   const k = KITS[kit] || KITS.green, pal = Array.from({ length: 19 }, () => new THREE.Vector4(.5, .5, .5, .8)); const set = (i, c, r) => pal[i].set(...c, r);
   set(0, [.50, .285, .195], .52); set(1, k.jersey, .82); set(2, k.bibs, .72); set(3, k.sock, .9); set(4, k.shoe, .32); set(5, [.03, .03, .03], .6); set(6, k.helmet, .24); set(7, [.03, .035, .05], .04); set(8, [.018, .018, .02], .85); set(9, k.frame, .22); set(10, [.018, .018, .020], .32); set(11, [.022, .022, .023], .85); set(12, [.52, .52, .54], .30); set(13, [.02, .02, .021], .75); set(14, [.020, .020, .021], .55); set(15, [.72, .74, .74], .45); set(16, [.03, .02, .015], .8); set(17, [.6, .6, .58], .15); set(18, [.5, .01, .01], .3);
+  const skin = await fetch(base + `tex/skin-${sex}.webp`).then(r => { if (!r.ok) throw new Error('skin ' + r.status); return r.blob(); }).then(b => createImageBitmap(b, small ? { resizeWidth: 1024, resizeHeight: 1024 } : {})).then(b => { const t = new THREE.Texture(b); t.flipY = false; t.minFilter = THREE.LinearMipmapLinearFilter; t.anisotropy = 4; t.needsUpdate = true; return t; });
   // name across the back and chest, drawn once
   const cv = document.createElement('canvas'); cv.width = 1024; cv.height = 256; const x = cv.getContext('2d'); x.fillStyle = '#000'; x.fillRect(0, 0, 1024, 256); x.fillStyle = '#fff'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.font = '700 132px Oswald, "Arial Narrow", Arial, sans-serif'; x.fillText('TRAINERCYCLE', 512, 132, 960); const logo = new THREE.CanvasTexture(cv); logo.anisotropy = 8;
-  const uni = { uVat: { value: vat }, uAnim: { value: new THREE.Vector4(0, 0, H.frames, W) }, uV: { value: nV }, uPal: { value: pal }, uAcc: { value: new THREE.Vector3(...k.accent) }, uLogo: { value: logo }, uH: { value: H.height }, uBrake: { value: 0 } };
-  const FS = COMMON + SHADOW + GROUND + LIGHT + /* glsl */`uniform vec4 uPal[19]; uniform vec3 uAcc; uniform sampler2D uLogo; uniform float uH,uBrake; in vec3 vP; in vec3 vN; in vec3 vR; flat in int vM; in float vDk; in vec3 vL;
+  const uni = { uVat: { value: vat }, uAnim: { value: new THREE.Vector4(0, 0, H.frames, W) }, uV: { value: nV }, uPal: { value: pal }, uAcc: { value: new THREE.Vector3(...k.accent) }, uLogo: { value: logo }, uH: { value: H.height }, uBrake: { value: 0 }, uHelm: { value: new THREE.Vector3(...H.helm) }, uSkin: { value: skin }, uLook: { value: new THREE.Vector4() }, uNeck0: { value: new THREE.Vector3(...H.neck[0]) }, uNeck1: { value: new THREE.Vector3(...H.neck[1]) } };
+  const FS = COMMON + SHADOW + GROUND + LIGHT + /* glsl */`uniform vec4 uPal[19]; uniform vec3 uAcc,uHelm; uniform sampler2D uLogo; uniform float uH,uBrake; uniform sampler2D uSkin;
+#ifdef BODY
+in vec2 vUv; in float vGl;
+#endif
+ in vec3 vP; in vec3 vN; in vec3 vR; flat in int vM; in float vDk; in vec3 vL;// turns a height in metres into a bent normal, whatever pose the surface is in
+vec3 bump(vec3 n,float h){ vec3 a=dFdx(vP),b=dFdy(vP),r1=cross(b,n),r2=cross(n,a); float d=dot(a,r1); vec3 g=sign(d)*(dFdx(h)*r1+dFdy(h)*r2); return normalize(abs(d)*n-g+n*1e-12); }
+float rdg(float x){ x=1.-abs(x*2.-1.); return x*x; }
 void main(){ int m=vM; vec3 n=normalize(vN),v=normalize(uCam-vP); if(dot(n,v)<0.&&(m==7||m==1||m==2||m==14)) n=-n; vec4 q=uPal[m]; vec3 c=q.rgb; float r=q.a,me=0.,coat=0.,ao=1.; vec3 a=vR/uH; float ax=abs(vR.x);
 #ifdef BODY
-  if(m==0){ float hair=vDk; c=mix(c,vec3(.028,.019,.013),hair); c*=.90+.22*vnoise(vR.xy*70.); if(a.y>.88&&vR.z<0.) c*=mix(vec3(1.),vec3(1.10,.88,.86),smoothstep(.03,.0,abs(a.y-.905))); }
+  float far=distance(vP,uCam), near=1.-smoothstep(3.,14.,far),weave=1.-smoothstep(.8,2.2,far),fine=1.-smoothstep(1.2,3.2,far);
+  if(m==0){ vec3 t=texture(uSkin,vUv).rgb; c=pow(t,vec3(2.2))*vec3(.56,.49,.44); float l=dot(t,vec3(.4,.5,.1)); if(near>0.) n=bump(n,(l-.6)*.010*near+(vnoise(vUv*150.)*.0010+vnoise(vUv*900.)*.00014)*near);
+    float st=vnoise(vec2(atan(vR.x,vR.z)*60.,vR.y*30.)); c=mix(c,vec3(.030,.020,.014)*(.6+.9*st),vDk*.92); r=mix(.46,.55,vDk);
+    float ge=max(fwidth(vGl),.002); float gk=smoothstep(.5-ge,.5+ge,vGl); if(gk>.5){ m=8; q=uPal[8]; c=q.rgb; r=q.a; } else c*=1.-.5*smoothstep(.40,.5,vGl); }
+  if(m==8&&near>0.) n=bump(n,(vnoise(vR.xz*170.)*.0005+vnoise(vR.xy*60.)*.0012)*near);
   if(m==1){ float hem=uH*.545; float band=smoothstep(.004,.0,abs(vR.y-uH*.735)-.012); float sl=smoothstep(uH*.158,uH*.160,ax); float yoke=smoothstep(uH*.752,uH*.754,vR.y-ax*.12); vec3 j=c; c=mix(c,c*.42,yoke); c=mix(c,uAcc,band*(1.-sl)); 
      if(vR.y<uH*.735+.036&&vR.y>uH*.735-.12&&ax<.17){ vec2 lu=vec2(vR.x*(vR.z>0.?1.:-1.)/.30+.5,(vR.y-(uH*.735-.062))/.075+.5); if(lu.x>0.&&lu.x<1.&&lu.y>0.&&lu.y<1.) c=mix(c,uAcc,texture(uLogo,lu).r); }
      if(vR.z>0.02){ float py=uH*.615; float ln=smoothstep(.0022,.0008,abs(vR.y-py))*step(ax,uH*.075)+smoothstep(.0020,.0007,min(abs(ax-uH*.026),abs(ax-uH*.075)))*step(vR.y,py); c*=1.-.55*ln; } else c*=1.-.5*smoothstep(.0022,.0008,ax);
-     float w=fbm2(vec2(vR.x*38.+vR.y*14.,vR.y*30.))-.5; n=normalize(n+vec3(w,w*.6,-w)*.20); c*=.97+.06*vnoise(vR.xy*900.); }
-  if(m==2){ float g=smoothstep(.0,.004,uH*.335-vR.y); c=mix(c,uAcc*.55,g*.0); float w=fbm2(vR.xy*40.)-.5; n=normalize(n+vec3(w,0,-w)*.14); float hm=uH*.316; c=mix(c,uPal[1].rgb*.9,smoothstep(.030,.028,vR.y-hm)); }
+     // creases: across the stomach where the rider bends, out of the armpits, along the lower back, round the sleeves
+     float fr=smoothstep(.01,-.05,vR.z),y=a.y,sg=sign(vR.x); vec2 wq=vec2(vR.x*5.,vR.y*7.); float wp=vnoise(wq+sg*3.);
+     float h=.0050*rdg(fract(vR.y*17.+wp*1.5))*fr*smoothstep(.555,.59,y)*smoothstep(.70,.64,y)*vnoise(vec2(vR.x*9.,vR.y*22.));
+     vec2 pq=vec2(ax-.165,vR.y-uH*.735); float dq=length(pq),an=atan(pq.y,pq.x); h+=.0046*(vnoise(vec2(an*2.7+sg*7.,dq*7.))-.5)*exp(-dq*dq/.020)*smoothstep(.02,.10,dq);
+     h+=.0034*(vnoise(vec2(vR.x*30.+vR.y*9.*sg,vR.y*5.))-.5)*(1.-fr)*smoothstep(.72,.62,y);
+     h+=.0026*(vnoise(vec2(ax*46.+vR.z*12.,vR.y*8.+sg*4.))-.5)*smoothstep(.17,.20,ax);
+     h+=.0018*(fbm2(vR.xy*14.+vR.z*9.)-.5); h-=.0006*fine*smoothstep(.004,.0,abs(vR.y-hem-.010)); if(fr>.5) h+=.0005*fine*smoothstep(.0045,.0025,ax);
+     n=bump(n,h*2.3*(1.-smoothstep(12.,45.,far))); c*=.74+.46*smoothstep(-.0018,.0035,h); c*=1.-.10*weave*step(.5,fract((vR.x+vR.y)*330.))*step(.5,fract((vR.x-vR.y)*330.)); r=.78; }
+  if(m==2){ if(vR.y>uH*.572+.012) discard; // tucked under the jersey
+     float g=smoothstep(.0,.004,uH*.335-vR.y); c=mix(c,uAcc*.55,g*.0); float th=a.y; float h=.0045*(vnoise(vec2(ax*16.+vR.z*10.,vR.y*46.))-.5)*smoothstep(.45,.50,th)*smoothstep(.02,-.05,vR.z)+.0024*(vnoise(vec2(vR.y*34.+ax*9.,vR.z*13.+sign(vR.x)*5.))-.5)*smoothstep(.31,.36,th); h-=.0005*fine*smoothstep(.003,.0,abs(vR.z+.02)); n=bump(n,h*2.*(1.-smoothstep(12.,45.,far))); c*=1.+.25*weave*step(.5,fract((vR.y+vR.z)*300.)); float hm=uH*.316; c=mix(c,uPal[1].rgb*.9,smoothstep(.030,.028,vR.y-hm)); }
+  if(m==16){ float st=vnoise(vec2(atan(vR.x,vR.z-.1)*26.,vR.y*6.)); c=mix(vec3(.045,.024,.013),vec3(.17,.095,.05),st*st); r=.42; n=bump(n,st*.0016); }
   if(m==3){ c=mix(c,uPal[1].rgb,smoothstep(.0,.003,vR.y-uH*.083)*.9); c*=.92+.12*step(.5,fract(vR.y*420.)); }
-  if(m==6){ c=mix(c,vec3(.012),smoothstep(.18,.42,vDk)); r=mix(r,.7,smoothstep(.18,.42,vDk)); ao=1.-.75*vDk; coat=1.-vDk; }
-  if(m==7){ me=.9; float f=1.-max(dot(n,v),0.); c=mix(vec3(.30,.10,.42),vec3(.95,.42,.10),smoothstep(.0,.8,f+n.y*.4)); }
+  if(m==4){ // shoe: heel cup, dial, lace guard and toe vents
+     vec2 s=vec2(ax-.200,vR.z); float up=vR.y-.035; float d=length(s-vec2(.006,-.052)); float dial=smoothstep(.0135,.012,d)*step(.0,up); c=mix(c,vec3(.02),dial); c=mix(c,vec3(.45),smoothstep(.0015,.0005,abs(d-.0095))*dial); r=mix(r,.3,dial);
+     float ln=smoothstep(.0016,.0006,abs(s.x+.013+s.y*.12))*step(-.13,s.y)*step(s.y,-.02)*step(.0,up); c*=1.-.6*ln; float hl=smoothstep(.026,.0245,vR.y-.028-s.y*.12); c=mix(c,vec3(.035),hl*.92); c=mix(c,uPal[1].rgb*1.2,smoothstep(.004,.003,abs(s.y-.045))*(1.-hl)); 
+     vec2 t=vec2(s.x*110.,s.y*110.); float ho=smoothstep(.32,.24,length(fract(t)-.5))*step(s.y,-.098)*step(.018,up); c=mix(c,vec3(.03),ho*near); }
+  if(m==6){ // the vents are drawn from the shell's shape so their edges stay sharp
+     vec3 q3=vec3(vR.x,vR.z-uHelm.x,vR.y-uHelm.y); float th=atan(q3.x,q3.z+.045),yy=q3.y/uHelm.z,d=0.; for(int i=0;i<5;i++){ float x0=float(i-2)*.40,wd=.105-.010*abs(float(i-2)); float q1=abs(th-x0*(1.-.18*yy))/wd; float k=max(0.,1.-q1*q1*q1*q1)*(1.-min(1.,pow(abs((yy+.05)/.74),6.))); if(abs(yy-.12)<.07&&i!=2) k=0.; d=max(d,k); }
+     float e=max(fwidth(d),.01); float hole=max(smoothstep(.30-e,.30+e,d),step(.97,vDk)); c=mix(c,uPal[1].rgb*.9,smoothstep(.004,.003,abs(q3.z-.012-yy*.012)-.006)); c=mix(c,vec3(.010),hole); r=mix(r,.8,hole); ao=1.-.7*hole; coat=1.-hole; }
+  if(m==7){ me=.9; float f=1.-max(dot(n,v),0.); c=mix(vec3(.10,.09,.13),vec3(.62,.34,.14),smoothstep(.1,1.,f+n.y*.45)); r=.08; }
 #else
   if(m==9){ coat=1.; float s=vL.y; } if(m==10){ coat=.35; float w=step(.5,fract((vL.x+vL.y+vL.z)*160.)); c*=.85+.3*w; } if(m==12) me=1.; if(m==11){ r=.9; c*=mix(1.,1.7,smoothstep(.004,.0,abs(vL.x)-.008)); } if(m==15){ c=mix(uAcc,uPal[1].rgb,smoothstep(.0,.004,abs(vL.y-.48)-.04)); }
 #endif
   vec3 L=groundL(vP.xz,1.); float s=castShadow(vP,n)*L.x; vec3 up=vec3(.17,.155,.13)*uSunCol*uSun.y/PI*s; vec3 o;
-  if(m==0){ float nl=dot(n,uSun); vec3 wrap=clamp((vec3(nl)+vec3(.36,.16,.10))/(1.+vec3(.36,.16,.10)),0.,1.); o=c/PI*(uSunCol*wrap*s+skyIrr(n)*ao); vec3 h=normalize(uSun+v); o+=uSunCol*max(nl,0.)*s*(.055*pow(max(dot(n,h),0.),26.)); o+=skyLod(reflect(-v,n)*vec3(1,sign(reflect(-v,n).y),1),5.)*.035*(.3+pow(1.-max(dot(n,v),0.),4.)); }
-  else { o=shade(c,n,v,r,me,s,ao*mix(1.,L.y,.6)); if(m==1||m==2||m==3){ o+=c*.35*pow(1.-max(dot(n,v),0.),3.)*(uSunCol*s*.06+skyIrr(n)*.25); } }
+  if(m==0){ float tl=dot(c,vec3(.33)); float nl=dot(n,uSun); vec3 wrap=clamp((vec3(nl)+vec3(.36,.16,.10))/(1.+vec3(.36,.16,.10)),0.,1.); o=c/PI*(uSunCol*wrap*s+skyIrr(n)*ao); vec3 h=normalize(uSun+v); float nv=max(dot(n,v),0.); o+=uSunCol*max(nl,0.)*s*(.050*pow(max(dot(n,h),0.),42.)+.012*pow(max(dot(n,h),0.),9.)*(.4+.6*(1.-nv))); o+=skyLod(reflect(-v,n)*vec3(1,sign(reflect(-v,n).y),1),5.)*.035*(.3+pow(1.-max(dot(n,v),0.),4.)); }
+  else { o=shade(c,n,v,r,me,s,ao*mix(1.,L.y,.6)); if(m==12) o=mix(vec3(dot(o,vec3(.3,.6,.1))),o,.3); if(m==1||m==2||m==3){ o+=c*.35*pow(1.-max(dot(n,v),0.),3.)*(uSunCol*s*.06+skyIrr(n)*.25); } }
   if(coat>0.){ float nv=max(dot(n,v),0.); float F=.04+.96*pow(1.-nv,5.); vec3 R=reflect(-v,n); vec3 e=R.y>0.?skyLod(R,2.):up*1.6; vec3 h=normalize(uSun+v); o=mix(o,e,F*coat*.8)+uSunCol*s*coat*.04*min(D_ggx(max(dot(n,h),0.),.05),90.)*max(dot(n,uSun),0.)*.25; }
   o+=c*up*max(-n.y*.5+.5,0.)*.55*(1.-me);
   if(m==18) o=vec3(6.,.12,.08)*(.35+.9*smoothstep(.80,.9,fract(uTime*1.6)));
   outColor=vec4(haze(o,vP),1.); }`;
-  const VB = BODY + `in vec3 rest; in float mid; in float dark; out vec3 vP; out vec3 vN; out vec3 vR; flat out int vM; out float vDk; out vec3 vL; void main(){ vec3 p,n; bodyP(p,n); vR=rest; vM=int(mid+.5); vDk=dark; vL=p; vec4 w=modelMatrix*vec4(p,1.); vP=w.xyz; vN=mat3(modelMatrix)*n; gl_Position=projectionMatrix*viewMatrix*w; }`;
+  const VB = BODY + `in float glove; out vec2 vUv; out float vGl; in float mid; in float dark; out vec3 vP; out vec3 vN; out vec3 vR; flat out int vM; out float vDk; out vec3 vL; void main(){ vec3 p,n; bodyP(p,n); vUv=uv; vGl=glove; vR=rest; vM=int(mid+.5); vDk=dark; vL=p; vec4 w=modelMatrix*vec4(p,1.); vP=w.xyz; vN=mat3(modelMatrix)*n; gl_Position=projectionMatrix*viewMatrix*w; }`;
   const VR = `in float mid; out vec3 vP; out vec3 vN; out vec3 vR; flat out int vM; out float vDk; out vec3 vL; void main(){ vR=position; vL=position; vM=int(mid+.5); vDk=0.; vec4 w=modelMatrix*vec4(position,1.); vP=w.xyz; vN=mat3(modelMatrix)*normal; gl_Position=projectionMatrix*viewMatrix*w; }`;
-  const g = new THREE.BufferGeometry(), ids = new Float32Array(nV).map((_, i) => i), rs = get('rest'); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(nV * 3), 3)); g.setAttribute('vid', new THREE.BufferAttribute(ids, 1)); g.setAttribute('rest', new THREE.BufferAttribute(Float32Array.from(rs, a => a / 8000), 3)); g.setAttribute('mid', new THREE.BufferAttribute(Float32Array.from(get('mat')), 1)); g.setAttribute('dark', new THREE.BufferAttribute(Float32Array.from(get('dark'), a => a / 255), 1)); g.setIndex(new THREE.BufferAttribute(get('f').slice(), 1));
+  const g = new THREE.BufferGeometry(), ids = new Float32Array(nV).map((_, i) => i), rs = get('rest'); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(nV * 3), 3)); g.setAttribute('vid', new THREE.BufferAttribute(ids, 1)); g.setAttribute('rest', new THREE.BufferAttribute(Float32Array.from(rs, a => a / 8000), 3)); g.setAttribute('uv', new THREE.BufferAttribute(Float32Array.from(get('uv'), (a, i) => i & 1 ? 1 - a / 65535 : a / 65535), 2)); g.setAttribute('glove', new THREE.BufferAttribute(Float32Array.from(get('glove'), a => a / 255), 1)); g.setAttribute('hw', new THREE.BufferAttribute(Float32Array.from(get('hw'), a => a / 255), 1)); g.setAttribute('mid', new THREE.BufferAttribute(Float32Array.from(get('mat')), 1)); g.setAttribute('dark', new THREE.BufferAttribute(Float32Array.from(get('dark'), a => a / 255), 1)); g.setIndex(new THREE.BufferAttribute(get('f').slice(), 1));
   const mb = mat({ uniforms: uni, defines: { BODY: 1 }, side: THREE.DoubleSide, vertexShader: VB, fragmentShader: FS }), mp = mat({ uniforms: uni, side: THREE.DoubleSide, vertexShader: VR, fragmentShader: FS }), db = mat({ uniforms: uni, side: THREE.DoubleSide, vertexShader: BODY + 'void main(){ vec3 p,n; bodyP(p,n); gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.); }', fragmentShader: 'void main(){ outColor=vec4(1.); }' });
   const root = new THREE.Group(), lean = new THREE.Group(); root.add(lean); const body = new THREE.Mesh(g, mb); body.frustumCulled = false; body.userData.depth = db; lean.add(body);
   const part = n => { const G = new THREE.BufferGeometry(); G.setAttribute('position', new THREE.BufferAttribute(get(n + '_v').slice(), 3)); G.setAttribute('mid', new THREE.BufferAttribute(Float32Array.from(get(n + '_m')), 1)); G.setIndex(new THREE.BufferAttribute(get(n + '_f').slice(), 1)); G.computeVertexNormals(); const o = new THREE.Mesh(G, mp); o.frustumCulled = false; return o; };
   const frame = part('frame'), fw = part('fw'), rw = part('rw'), crank = part('crank'), pl = part('pl'), pr = part('pr'); fw.position.set(...H.axf); rw.position.set(...H.axr); crank.position.set(...H.bb); lean.add(frame, fw, rw, crank, pl, pr); root.userData.cast = true;
   return {
     root, info: H,
-    // phase: crank angle in radians, dist: metres rolled, stand: 0..1, roll: lean angle in radians
-    pose(phase, dist, stand, roll, coast) { const f = phase / (2 * Math.PI) * H.frames; uni.uAnim.value.x = ((f % H.frames) + H.frames) % H.frames; uni.uAnim.value.y = stand; const a = dist / H.wheel; fw.rotation.x = rw.rotation.x = -a; crank.rotation.x = -phase; const R = H.cr; for (const [o, s, sd] of [[pr, 1, 1], [pl, -1, -1]]) { const y = R * Math.cos(phase) * s, z = -R * Math.sin(phase) * s; o.position.set(H.bb[0] + sd * H.pedalx, H.bb[1] + y, H.bb[2] + z); o.rotation.x = -(17 - 9 * Math.sin(phase + (s < 0 ? Math.PI : 0) + .35)) * Math.PI / 180; } lean.rotation.z = roll + Math.sin(phase) * .055 * stand; },
+    // phase: crank angle in radians, dist: metres rolled, stand: 0..1, roll: lean angle in radians, look: [head yaw, head pitch, breath in metres]
+    pose(phase, dist, stand, roll, look) { if (look) uni.uLook.value.set(look[0], look[1], look[2], 0); const f = phase / (2 * Math.PI) * H.frames; uni.uAnim.value.x = ((f % H.frames) + H.frames) % H.frames; uni.uAnim.value.y = stand; const a = dist / H.wheel; fw.rotation.x = rw.rotation.x = -a; crank.rotation.x = -phase; const R = H.cr; for (const [o, s, sd] of [[pr, 1, 1], [pl, -1, -1]]) { const y = R * Math.cos(phase) * s, z = -R * Math.sin(phase) * s; o.position.set(H.bb[0] + sd * H.pedalx, H.bb[1] + y, H.bb[2] + z); o.rotation.x = -(17 - 9 * Math.sin(phase + (s < 0 ? Math.PI : 0) + .35)) * Math.PI / 180; } lean.rotation.z = roll + Math.sin(phase) * .055 * stand; },
   };
 }
