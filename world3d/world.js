@@ -12,10 +12,10 @@ import { Shadows } from './shadows.js';
 
 export { KITS };
 export const QUALITY = {
-  low: { level: 0, px: 1, maxPixels: 1.0e6, msaa: 0, ao: 0, aniso: 2, terrainLeaf: 32, terrainK: 1.7, shadowSize: 1024, shadowExt: [7, 30, 110], plants: .35 },
-  medium: { level: 1, px: 1.25, maxPixels: 2.1e6, msaa: 4, ao: 0, aniso: 4, terrainLeaf: 32, terrainK: 2.4, shadowSize: 1536, shadowExt: [7, 38, 160], plants: .65 },
-  high: { level: 2, px: 1.5, maxPixels: 3.7e6, msaa: 4, ao: 1, aniso: 8, terrainLeaf: 16, terrainK: 2.7, shadowSize: 2048, shadowExt: [7, 42, 210], plants: 1 },
-  ultra: { level: 3, px: 2, maxPixels: 8.3e6, msaa: 4, ao: 1, aniso: 16, terrainLeaf: 16, terrainK: 3.4, shadowSize: 3072, shadowExt: [8, 48, 240], plants: 1.4 },
+  low: { level: 0, px: 1, maxPixels: 1.0e6, msaa: 0, ao: 0, aniso: 2, terrainLeaf: 32, terrainK: 1.7, shadowSize: 1024, shadowExt: [7, 30, 150], plants: .35 },
+  medium: { level: 1, px: 1.25, maxPixels: 2.1e6, msaa: 4, ao: 0, aniso: 4, terrainLeaf: 32, terrainK: 2.4, shadowSize: 1536, shadowExt: [7, 38, 210], plants: .65 },
+  high: { level: 2, px: 1.5, maxPixels: 3.7e6, msaa: 4, ao: 1, aniso: 8, terrainLeaf: 16, terrainK: 2.7, shadowSize: 2048, shadowExt: [7, 42, 260], plants: 1 },
+  ultra: { level: 3, px: 2, maxPixels: 8.3e6, msaa: 4, ao: 1, aniso: 16, terrainLeaf: 16, terrainK: 3.4, shadowSize: 3072, shadowExt: [8, 48, 300], plants: 1.4 },
 };
 
 export async function createWorld({ canvas, quality = 'high', base = new URL('.', import.meta.url).href, onProgress = () => {} }) {

@@ -50,10 +50,10 @@ float castShadow(vec3 wp,vec3 n){
   vec3 a=(uShadowM[0]*vec4(wp+n*uShadowTexel.x*1.5,1.)).xyz; vec3 q=abs(a-.5);
   if(max(q.x,max(q.y,q.z))<.49) return pcf(uShadow[0],a,.0012);
   a=(uShadowM[1]*vec4(wp+n*uShadowTexel.y*1.6,1.)).xyz; q=abs(a-.5); float m=max(q.x,q.y);
-  if(max(m,q.z)<.49) return pcf(uShadow[1],a,.0009);
+  float near=2.; if(max(m,q.z)<.49){ near=pcf(uShadow[1],a,.0009); if(m<.42) return near; } float k=smoothstep(.42,.49,m);
   a=(uShadowM[2]*vec4(wp+n*uShadowTexel.z*1.8,1.)).xyz; q=abs(a-.5); m=max(q.x,q.y);
-  if(max(m,q.z)<.495) return mix(pcf(uShadow[2],a,.0009),1.,smoothstep(.40,.495,m));
-  return 1.; }`;
+  float far=max(m,q.z)<.495?mix(pcf(uShadow[2],a,.0009),1.,smoothstep(.36,.495,m)):1.;
+  return near<1.5?mix(near,far,k):far; }`;
 
 // Height, normals, baked sunlight and ground cover, blended between the detailed area and the wider coast.
 export const GROUND = /* glsl */`
