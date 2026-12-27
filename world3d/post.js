@@ -23,20 +23,25 @@ export class Post {
         if(aoOn>.5) c*=mix(1.,texture(a,vU).r,.85); vec3 bl=texture(b,vU).rgb; c=mix(c,bl*1.25,.075); c*=ex; 
         vec2 q=vU-.5; c*=1.-dot(q,q)*.42; c=aces(c*1.08); float l=dot(c,vec3(.2126,.7152,.0722)); c=mix(vec3(l),c,1.02); c=mix(c,c*vec3(1.025,1.,.965),smoothstep(.2,.9,l)); c=mix(c*vec3(.97,1.,1.045),c,smoothstep(0.,.35,l));
         c=mix(c*12.92,1.055*pow(max(c,1e-5),vec3(1./2.4))-.055,step(.0031308,c)); c+=(h(gl_FragCoord.xy+fract(tm)*61.)-.5)/200.; o=vec4(c*fade,1.); }`, { t: v(null), b: v(null), a: v(null), px: v(new THREE.Vector2()), ex: v(.70), aoOn: v(0), sharp: v(.35), tm: v(0), fade: v(1) });
+    // a light edge smoother for the setting without multisampling
+    this.fxaa = M(`uniform sampler2D t; uniform vec2 px; float l(vec3 c){ return dot(c,vec3(.299,.587,.114)); }
+      void main(){ vec3 m=texture(t,vU).rgb; float M=l(m),a=l(texture(t,vU+vec2(-.5,-.5)*px).rgb),b=l(texture(t,vU+vec2(.5,-.5)*px).rgb),c=l(texture(t,vU+vec2(-.5,.5)*px).rgb),d=l(texture(t,vU+vec2(.5,.5)*px).rgb); float lo=min(M,min(min(a,b),min(c,d))),hi=max(M,max(max(a,b),max(c,d))); if(hi-lo<max(.04,hi*.11)){ o=vec4(m,1.); return; }
+        vec2 e=vec2(c+d-a-b,a+c-b-d); e=clamp(e/(min(abs(e.x),abs(e.y))+max((a+b+c+d)*.03,.008)),-6.,6.)*px; vec3 A=.5*(texture(t,vU+e*(-1./6.)).rgb+texture(t,vU+e*(1./6.)).rgb),B=A*.5+.25*(texture(t,vU-e*.5).rgb+texture(t,vU+e*.5).rgb); float q=l(B); o=vec4(q<lo||q>hi?A:B,1.); }`, { t: v(null), px: v(new THREE.Vector2()) });
   }
   size(w, h) {
     this.w = w; this.h = h; this.free(); const o = { type: THREE.HalfFloatType, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, generateMipmaps: false };
     this.main = new THREE.WebGLRenderTarget(w, h, { ...o, samples: this.q.msaa, depthBuffer: true }); this.main.depthTexture = new THREE.DepthTexture(w, h, THREE.UnsignedIntType);
+    if (!this.q.msaa) this.ldr = new THREE.WebGLRenderTarget(w, h, { minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, generateMipmaps: false, depthBuffer: false });
     this.lv = []; let a = w, b = h; for (let i = 0; i < 6; i++) { a = Math.max(2, a >> 1); b = Math.max(2, b >> 1); this.lv.push([new THREE.WebGLRenderTarget(a, b, { ...o, depthBuffer: false }), new THREE.WebGLRenderTarget(a, b, { ...o, depthBuffer: false })]); }
     if (this.q.ao) { const s = [Math.max(2, w >> 1), Math.max(2, h >> 1)]; this.ao1 = new THREE.WebGLRenderTarget(...s, { ...o, depthBuffer: false }); this.ao2 = new THREE.WebGLRenderTarget(...s, { ...o, depthBuffer: false }); }
   }
-  free() { if (!this.main) return; this.main.depthTexture.dispose(); this.main.dispose(); this.lv.flat().forEach(t => t.dispose()); if (this.ao1) { this.ao1.dispose(); this.ao2.dispose(); } }
+  free() { if (!this.main) return; this.main.depthTexture.dispose(); this.main.dispose(); this.ldr?.dispose(); this.lv.flat().forEach(t => t.dispose()); if (this.ao1) { this.ao1.dispose(); this.ao2.dispose(); } }
   pass(m, t) { this.tri.material = m; this.r.setRenderTarget(t); this.r.render(this.sc, this.cam); }
   render(scene, cam, time, fade) {
     const r = this.r; r.setRenderTarget(this.main); r.clear(); r.render(scene, cam);
     if (this.q.ao) { const u = this.ao.uniforms; u.d.value = this.main.depthTexture; u.ip.value.copy(cam.projectionMatrixInverse); u.px.value.set(1 / this.w, 1 / this.h); u.pr.value = cam.projectionMatrix.elements[5] * .5; this.pass(this.ao, this.ao1); this.blur.uniforms.t.value = this.ao1.texture; this.blur.uniforms.px.value.set(2 / this.w, 2 / this.h); this.pass(this.blur, this.ao2); }
     let s = this.main.texture, w = this.w, h = this.h; for (let i = 0; i < 6; i++) { this.down.uniforms.t.value = s; this.down.uniforms.px.value.set(1 / w, 1 / h); this.down.uniforms.first.value = i ? 0 : 1; this.pass(this.down, this.lv[i][0]); s = this.lv[i][0].texture; w = this.lv[i][0].width; h = this.lv[i][0].height; }
     for (let i = 4; i >= 0; i--) { this.up.uniforms.t.value = s; this.up.uniforms.b.value = this.lv[i][0].texture; this.up.uniforms.px.value.set(1 / this.lv[i + 1][0].width, 1 / this.lv[i + 1][0].height); this.pass(this.up, this.lv[i][1]); s = this.lv[i][1].texture; }
-    const f = this.fin.uniforms; f.t.value = this.main.texture; f.b.value = s; f.a.value = this.ao2 ? this.ao2.texture : null; f.aoOn.value = this.q.ao ? 1 : 0; f.px.value.set(1 / this.w, 1 / this.h); f.tm.value = time; f.fade.value = fade; this.pass(this.fin, null);
+    const f = this.fin.uniforms; f.t.value = this.main.texture; f.b.value = s; f.a.value = this.ao2 ? this.ao2.texture : null; f.aoOn.value = this.q.ao ? 1 : 0; f.px.value.set(1 / this.w, 1 / this.h); f.tm.value = time; f.fade.value = fade; this.pass(this.fin, this.ldr || null); if (this.ldr) { this.fxaa.uniforms.t.value = this.ldr.texture; this.fxaa.uniforms.px.value.set(1 / this.w, 1 / this.h); this.pass(this.fxaa, null); }
   }
 }

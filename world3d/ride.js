@@ -35,7 +35,7 @@ export class RideWorld {
     r.L = r.w.route.length; r.dir = start === 'top' ? 1 : -1; r.s = start === 'top' ? 60 : r.L - 60; r.v = 0; r.dist = 0; r.watts = 0; r.cad = 0; r.phase = 1.2; r.stand = 0; r.standWant = 0; r.standT = 0; r.view = 'chase'; r.t = 0; r.lat = 1.25; r.moving = false; r.climbed = 0; r.fade = 1; r.cam = { p: new THREE.Vector3(), l: new THREE.Vector3(), init: false }; r.fps = 60; r.at = {}; r.ahead = {}; r.roll = 0; r.scale = 1; r.slow = 0; r.lost = false;
     canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); r.lost = true; r.onLost?.(); }); r.resize(); r._rz = () => r.resize(); window.addEventListener('resize', r._rz); return r;
   }
-  resize() { const b = this.canvas.parentElement.getBoundingClientRect(); if (b.width > 1 && b.height > 1) { this.w.scale = this.scale; this.w.resize(b.width, b.height); } }
+  resize() { const b = this.canvas.parentElement.getBoundingClientRect(); if (b.width > 1 && b.height > 1) { this.w.scale = this.scale; this.w.lift = this.lift || 0; this.w.resize(b.width, b.height); } }
   // what the rider is doing now. moving=false holds them still (paused)
   set({ watts, cadence, moving }) { if (watts != null) this.watts = watts; if (cadence != null) this.cad = cadence; if (moving != null) this.moving = moving; }
   get grade() { return this.w.route.at(this.s, this.at).grade * this.dir; }

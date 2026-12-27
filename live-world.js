@@ -17,6 +17,7 @@ export function liveWorld({ panel, main, mass, isFreeRide, sendGrade, distanceSh
       <label>Picture<select id="w3Quality">${opts([['', 'Choose for me'], ['low', 'Light (older tablets)'], ['medium', 'Medium'], ['high', 'High'], ['ultra', 'Ultra (gaming PC)']], store.get('quality'))}</select></label>
       <label>Hills on a free ride<select id="w3Hills">${opts([['0', 'Leave my trainer alone'], ['0.5', 'Feel half the gradient'], ['1', 'Feel the full gradient']], store.get('hills', '0'))}</select></label>
       <p class="w3-note">Your speed and distance follow the real slopes. Workouts still hold your target watts.</p>
+      <p class="w3-note w3-credit">Map data &copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a>. Contains modified Copernicus data.</p>
     </div>`;
   panel.appendChild(box); const $ = s => box.querySelector(s);
   for (const [id, k] of [['#w3Where', 'where'], ['#w3Sex', 'sex'], ['#w3Mate', 'mate'], ['#w3Quality', 'quality'], ['#w3Hills', 'hills']]) $(id).addEventListener('change', e => { store.set(k, e.target.value); if (k === 'where') box.querySelector('.w3-more').hidden = !e.target.value; });
@@ -39,6 +40,7 @@ export function liveWorld({ panel, main, mass, isFreeRide, sendGrade, distanceSh
       const { RideWorld, CAMERAS } = await import('./world3d/ride.js?v=1'); const el = stage.querySelector('.w3-load'); const kit = store.get('sex') === 'female' ? 'coral' : store.get('kit', 'green') || 'green';
       const r = await RideWorld.create({ canvas: stage.querySelector('canvas'), quality: store.get('quality'), sex: store.get('sex', 'male') || 'male', kit, partner: !!store.get('mate'), mass: mass(), start: store.get('where'), onProgress: p => { el.textContent = 'Loading Majorca ' + Math.round(p * 100) + '%'; } });
       if (mine !== run) { r.dispose(); return; } // the ride was stopped while this was loading
+      r.lift = innerWidth < 601 ? .13 : .11; r.resize(); // lift the picture so the bike clears the chart and buttons
       ride = r; loading = false; ride.onLost = () => close(); document.documentElement.classList.toggle('w3-low', r.quality === 'low'); b('#w3Cam').innerHTML = opts(CAMERAS, store.get('view', 'chase')); if (CAMERAS.some(c => c[0] === store.get('view'))) ride.setView(store.get('view'));
       ride.set({ ...last, moving }); taken = 0; ride.start(); stage.classList.add('ready'); if (store.get('sound')) sound(true); show(); hud = setInterval(show, 500);
     } catch (e) { console.warn('3D scenery unavailable', e); if (mine === run) close(); }

@@ -1821,7 +1821,7 @@ const supabase = createSupabaseClient();
   // Collapses/restores the setup side panel so the dashboard fills the screen while riding.
   function setRidingActive(active){
     document.querySelector('.live-layout').classList.toggle('riding-active', active);
-    if (active) world.open(); else { world.move(false); world.close(); }
+    if (active){ world.open(); world.move(true); } else { world.move(false); world.close(); }
     // let the layout reflow before resizing charts into the newly available space
     setTimeout(()=>{ drawOverviewChart(); }, 50);
   }

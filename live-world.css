@@ -36,3 +36,4 @@ html.w3-on .controls button{ background-color:rgba(23,29,37,.86); padding:12px 1
   .w3-chip{ height:40px; padding:0 10px; font-size:12.5px; } .w3-chip b{ font-size:16px; min-width:50px; } .w3-bar button, html .w3-bar select{ height:40px; font-size:13px; }
 }
 @media (min-width:601px) and (max-width:1100px) and (orientation:portrait){ html.w3-on .metric.power{ grid-column:auto; } html.w3-on .dash{ grid-template-columns:repeat(7, minmax(0,1fr)); } html.w3-on .metric .val{ font-size:min(40px,30cqi); } }
+.w3-credit{ font-size:11px !important; } .w3-credit a{ color:inherit; }
