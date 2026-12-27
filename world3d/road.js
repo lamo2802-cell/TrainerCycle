@@ -34,7 +34,7 @@ export function makeRoad(route, tex) {
     fragmentShader: COMMON + SHADOW + GROUND + LIGHT + /* glsl */`in vec3 vP; in vec3 vN; in vec2 vU; uniform sampler2D uAspC,uAspN,uGndC,uGndN;
 void main(){ float u=vU.x,s=vU.y,au=abs(u); vec2 p=vP.xz; vec3 v=normalize(uCam-vP); vec3 n=normalize(vN); if(n.y<0.) n=-n; float d=distance(uCam,vP);
   vec3 t=normalize(vec3(dFdx(s)*dFdy(vP)-dFdy(s)*dFdx(vP))+1e-9); vec3 rt=normalize(cross(n,t)+1e-9);
-  vec2 q=vec2(u,s)/3.; vec4 ac=texture(uAspC,q),an=texture(uAspN,q); vec4 a2=texture(uAspC,q.yx*.37+.2);
+  vec2 q=vec2(u,s)/4.; vec4 ac=texture(uAspC,q),an=texture(uAspN,q); vec4 a2=texture(uAspC,q.yx*.37+.2);
   vec3 col=ac.rgb*ac.rgb; col*=1.75; 
   float mac=fbm2(vec2(u*.35,s*.045)); float big=fbm2(vec2(u*.8+9.,s*.21)); col*=.78+.55*mac; 
   // wheel tracks polished lighter, damp darker centre and edges

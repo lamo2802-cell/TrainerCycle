@@ -88,9 +88,9 @@ void main(){
   if(rd<9.) rk*=mix(smoothstep(4.6,8.,rd),1.,steep);
   vec3 col=vec3(.2); vec3 dn=vec3(0); float rough=.95, ao=1.;
   if(nd>0.){
-    M r=rock(vP,n,5.3); 
+    M r=rock(vP,n,7.4); 
 #if HQ
-    M r2=rock(vP+3.7,n,17.); r.c=mix(r.c,r.c*(r2.c/.30),.55); r.n=r.n*.8+r2.n*.7; r.h=r.h*.6+r2.h*.4; r.ao*=mix(1.,r2.ao,.6);
+    M r2=rock(vP+3.7,n,23.); r.c=mix(r.c,r.c*(r2.c/.30),.55); r.n=r.n*.8+r2.n*.7; r.h=r.h*.6+r2.h*.4; r.ao*=mix(1.,r2.ao,.6);
 #endif
     // rain streaks and lichen: long dark stains running down the faces, pale fresh rock between
     { vec2 ws=vec2(abs(n.x),abs(n.z)); ws=ws*ws*ws; ws/=ws.x+ws.y+1e-5; float x=p.y*.8+p.x*.2;
