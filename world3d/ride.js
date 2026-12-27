@@ -32,7 +32,7 @@ class Sound { // wind, sea, cicadas and freewheel, all synthesised
 export class RideWorld {
   static async create({ canvas, quality, sex = 'male', kit = 'green', partner = false, mass = 84, start = 'port', onProgress }) {
     const r = new RideWorld(); r.canvas = canvas; r.quality = quality && QUALITY[quality] ? quality : pickQuality() || 'low'; r.mass = mass; r.w = await createWorld({ canvas, quality: r.quality, onProgress }); r.rider = await r.w.addRider(sex, kit); if (partner) { r.mate = await r.w.addRider(sex === 'male' ? 'female' : 'male', kit === 'green' ? 'coral' : 'green'); }
-    r.L = r.w.route.length; r.dir = start === 'top' ? 1 : -1; r.s = start === 'top' ? 60 : r.L - 60; r.v = 0; r.dist = 0; r.watts = 0; r.cad = 0; r.phase = 1.2; r.stand = 0; r.standWant = 0; r.standT = 0; r.view = 'chase'; r.t = 0; r.step = 1 / 60; r.owed = 0; r.pay = 0; r.lat = 1.25; r.moving = false; r.climbed = 0; r.fade = 1; r.cam = { p: new THREE.Vector3(), l: new THREE.Vector3(), init: false }; r.fps = 60; r.at = {}; r.ahead = {}; r.roll = 0; r.look = 0; r.scale = 1; r.slow = 0; r.lost = false;
+    r.L = r.w.route.length; r.dir = start === 'top' ? 1 : -1; r.s = start === 'top' ? 60 : r.L - 60; r.v = 0; r.dist = 0; r.watts = 0; r.cad = 0; r.phase = 1.2; r.stand = 0; r.standWant = 0; r.standT = 0; r.view = 'chase'; r.t = 0; r.tick = 1 / 60; r.owed = 0; r.every = 1; r.gaps = []; r.beat = 0; r.seen = 0; r.late = 0; r.good = 0; r.tried = false; r.lat = 1.25; r.moving = false; r.climbed = 0; r.fade = 1; r.cam = { p: new THREE.Vector3(), l: new THREE.Vector3(), init: false }; r.fps = 60; r.at = {}; r.ahead = {}; r.roll = 0; r.look = 0; r.scale = 1; r.slow = 0; r.lost = false;
     canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); r.lost = true; r.onLost?.(); }); r.resize(); r._rz = () => r.resize(); window.addEventListener('resize', r._rz); return r;
   }
   resize() { const b = this.canvas.parentElement.getBoundingClientRect(); if (b.width > 1 && b.height > 1) { this.w.scale = this.scale; this.w.lift = this.lift || 0; this.w.resize(b.width, b.height); } }
@@ -74,19 +74,34 @@ export class RideWorld {
   }
   setView(v) { if (this.view !== v) { this.view = v; this.cam.init = false; } }
   setSound(on) { if (on && !this.snd) { try { this.snd = new Sound(); } catch (_) {} } else if (!on && this.snd) { this.snd.close(); this.snd = null; } }
-  // draws one frame; call from requestAnimationFrame
+  // draws one frame. The ride moves by whole screen refreshes, which is how long each picture is really on show;
+  // the small difference from the clock is fed back in slowly
   frame(now) {
-    if (this.lost) return; const raw = this.last ? (now - this.last) / 1000 : 1 / 60; this.last = now;
-    // move by an evened-out frame time: a late frame is made up over the next few instead of showing as a jump
-    if (raw > .25) { this.step = 1 / 60; this.owed = 0; } else { this.step += (raw - this.step) * .12; this.owed += raw - this.step; const pay = this.owed * .08; this.owed -= pay; this.pay = pay; }
-    const smooth = raw > .25 ? raw : Math.max(.001, this.step + this.pay), dt = Math.min(.1, smooth); this.t += dt; let left = Math.min(smooth, 5); while (left > 1e-4) { const q = Math.min(.1, left); this.advance(q); left -= q; } this.place(); this.camera(dt); this.w.fade = this.fade; this.w.draw(this.t);
+    if (this.lost) return; const raw = this.last ? (now - this.last) / 1000 : this.tick; this.last = now; let step = raw;
+    if (raw < .25) { step = Math.max(1, Math.round(raw / this.tick)) * this.tick; this.owed += raw - step; const pay = this.owed * .03; this.owed -= pay; step += pay; } else this.owed = 0;
+    const dt = Math.min(.1, step); this.t += dt; let left = Math.min(step, 5); while (left > 1e-4) { const q = Math.min(.1, left); this.advance(q); left -= q; } this.place(); this.camera(dt); this.w.fade = this.fade; this.w.draw(this.t);
     if (this.snd) { const p = this.at, o = this.w.plants?.look(p.x + 14, p.z + 9); this.snd.update(this.v, o ? Math.min(1, o.t + .12) : 0, Math.max(0, 1 - p.y / 90), this.cadS < 20, this.t); }
-    // keep it smooth: trade resolution for frame rate, a step at a time
-    if (raw < 1) { this.fps += (1 / raw - this.fps) * .04; this.slow += raw; const s = this.scale;
-      // the first seconds find the right sharpness; after that it only ever steps down, and only if the ride really struggles
-      if (this.slow > (this.t < 12 ? 1.6 : 6)) { this.slow = 0; if (this.fps < (this.t < 12 ? 38 : 27) && s > .6) this.scale = Math.max(.6, s * (this.fps < 24 ? .74 : .86)); if (s !== this.scale) this.resize(); } }
+    if (raw < 1) this.fps += (1 / raw - this.fps) * .04;
   }
-  start() { if (this.raf) return; this.last = 0; const f = n => { this.raf = requestAnimationFrame(f); this.frame(n); }; this.raf = requestAnimationFrame(f); }
+  // An even rhythm looks smoother than a higher but uneven one, so draw on every 1st, 2nd or 3rd screen refresh and
+  // change that only when pictures keep arriving late.
+  pace(now) {
+    const gap = (now - this.was) / 1000; this.was = now;
+    // how often the screen refreshes: measured on a few empty frames before the ride starts, later only ever corrected downwards
+    if (gap > .004 && gap < .1) { this.gaps.push(gap); if (this.gaps.length > 60) this.gaps.shift(); this.beat++; if (this.beat === 16 || this.beat > 16 && !(this.beat & 31)) { const g = [...this.gaps].sort((a, b) => a - b), lo = g[g.length >> 2], one = g.filter(x => x > lo * .7 && x < lo * 1.4), v = one.reduce((a, b) => a + b, 0) / one.length; if (this.beat === 16 || v < this.tick * 1.1) { if (v < this.tick * .8) { this.every = 0; this.owed = 0; } this.tick = v; } } }
+    if (this.beat < 16 && now - (this.began ||= now) < 700) return;
+    const base = Math.max(1, Math.round(1 / 60 / this.tick)); if (this.every < base) { this.every = base; this.seen = this.late = 0; } // 60 a second is plenty
+    const due = this.last ? Math.round((now - this.last) / 1000 / this.tick) : this.every; if (due < this.every) return;
+    if (this.last && due < 20) { this.seen++; if (due > this.every) this.late++; }
+    if (this.seen * this.every * this.tick > (this.t < 15 ? 1.5 : 3)) {
+      const bad = this.late / this.seen; this.good = bad < .02 ? this.good + 1 : 0; this.seen = this.late = 0;
+      if (bad > .05) {
+        if (this.scale > .8) { this.scale = Math.max(.8, this.scale * .85); this.resize(); } else if ((this.every + 1) * this.tick < .052) this.every++; else if (this.scale > .6) { this.scale = Math.max(.6, this.scale * .85); this.resize(); }
+      } else if (this.good > 8 && this.every > base && !this.tried) { this.tried = true; this.every--; this.good = 0; } // one try at going faster again
+    }
+    this.frame(now);
+  }
+  start() { if (this.raf) return; this.last = 0; this.was = 0; const f = n => { this.raf = requestAnimationFrame(f); this.pace(n); }; this.raf = requestAnimationFrame(f); }
   stop() { cancelAnimationFrame(this.raf); this.raf = 0; }
   profile(n = 200) { const o = []; for (let i = 0; i < n; i++) { const s = this.dir < 0 ? this.L * (1 - i / (n - 1)) : this.L * i / (n - 1); const a = this.w.route.at(s, this.ahead); o.push([a.y, a.grade * this.dir]); } return o; }
   get progress() { return this.dir < 0 ? 1 - this.s / this.L : this.s / this.L; }

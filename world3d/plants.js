@@ -109,7 +109,9 @@ export class Plants {
   }
   inst(g, n) { const a = new THREE.InstancedBufferAttribute(new Float32Array(n * 4), 4), b = new THREE.InstancedBufferAttribute(new Float32Array(n * 4), 4); a.setUsage(THREE.DynamicDrawUsage); b.setUsage(THREE.DynamicDrawUsage); g.setAttribute('iPos', a); g.setAttribute('iVar', b); g.instanceCount = 0; }
   solid(L, m, i) {
-    const max = Math.min(26000, Math.ceil(Math.PI * (L.r0 * 1.2 + 8) ** 2 / (L.gap * L.gap) / L.models.length * 1.3) + 40); this.inst(m.geo, max); m.max = max; const R = { uFar: { value: L.r0 }, uSelf: { value: m.r * 1.3 } };
+    const max = Math.min(26000, Math.ceil(Math.PI * (L.r0 * 1.2 + 8) ** 2 / (L.gap * L.gap) / L.models.length * 1.3) + 40); m.max = max; m.A = new Float32Array(max * 4); m.B = new Float32Array(max * 4); m.n = 0; m.reach = Math.max(m.r, m.h * .6) * 1.15 + (L.rock ? .4 : 0); m.mid = L.rock ? 0 : m.h * .5;
+    // drawing lists: what the camera sees, then one for each shadow map
+    m.geos = [0, 1, 2, 3].map(k => { if (k && !L.cast || k === 3 && !L.rock) return null; const g = new THREE.InstancedBufferGeometry(); for (const a in m.geo.attributes) g.setAttribute(a, m.geo.attributes[a]); if (m.geo.index) g.setIndex(m.geo.index); this.inst(g, max); return g; }); const R = { uFar: { value: L.r0 }, uSelf: { value: m.r * 1.3 } };
     const vs = L.rock ? COMMON + PLACE + `uniform float uFar; out vec3 vP; out vec3 vN; out vec3 vO; void main(){ vec3 p=position*iPos.w; p.y*=.75+.5*iVar.y; p=rotY(iVar.x)*p; vO=position*iPos.w+iPos.xyz; vN=rotY(iVar.x)*normal; vP=p+iPos.xyz; float s=smoothstep(uFar,uFar*.8,distance(uCam,iPos.xyz)); vP=mix(iPos.xyz-vec3(0,.3,0),vP,s); gl_Position=projectionMatrix*viewMatrix*vec4(vP,1.); }`
       : COMMON + PLACE + `in vec3 extra; uniform float uFar; out vec3 vP; out vec3 vN; out vec2 vU; out vec3 vE; flat out vec2 vT; flat out float vD; flat out float vS; void main(){ vec3 p=position*iPos.w; p+=sway(p,extra.z*.055*(.3+p.y*.25),1.); p=rotY(iVar.x)*p; vN=rotY(iVar.x)*normal; vU=uv; vE=extra; vP=p+iPos.xyz; float d=distance(uCam,iPos.xyz); vD=d; vS=iPos.w; vT=vec2(iVar.y,${L.r1 ? `smoothstep(uFar,uFar*${FADE},d)` : 'smoothstep(uFar,uFar*.7,d)'}); ${L.r1 ? '' : 'vP=mix(iPos.xyz,vP,vT.y); vT.y=1.;'} gl_Position=projectionMatrix*viewMatrix*vec4(vP,1.); }`;
     const fs = L.rock ? COMMON + SHADOW + GROUND + LIGHT + /* glsl */`in vec3 vP; in vec3 vN; in vec3 vO; uniform sampler2D uRockC,uRockN; void main(){ vec3 n=normalize(vN),v=normalize(uCam-vP); vec3 w=pow(abs(n),vec3(4.)); w/=w.x+w.y+w.z; vec3 q=vO/3.1; vec4 c=texture(uRockC,q.zy)*w.x+texture(uRockC,q.xz)*w.y+texture(uRockC,q.xy)*w.z; vec4 a=texture(uRockN,q.zy),b=texture(uRockN,q.xz),e=texture(uRockN,q.xy); vec3 dn=vec3(0,a.y-.5,a.x-.5)*2.*w.x+vec3(b.x-.5,0,b.y-.5)*2.*w.y+vec3(e.x-.5,e.y-.5,0)*2.*w.z; vec3 L=groundL(vP.xz,nearW(vP.xz)); vec3 col=c.rgb*c.rgb*.82; float up=smoothstep(.0,.35,vP.y-groundH(vP.xz)); float s=castShadow(vP,n); outColor=vec4(haze(shade(col,normalize(n+dn*.9),v,.9,0.,L.x*s,mix(.45,1.,up)*L.y*(a.w*w.x+b.w*w.y+e.w*w.z)),vP),1.); }`
@@ -120,8 +122,8 @@ void main(){ if(vT.y<dth(gl_FragCoord.xy)) discard; vec3 v=normalize(uCam-vP); v
   else { vec4 b=texture(uBarkC,vU); float s=castShadow(vP,n)*L.x; vec3 col=b.rgb*b.rgb; col=mix(vec3(dot(col,vec3(.3,.6,.1))),col,.55)*1.15; o=col/PI*(uSunCol*max(dot(n,uSun),0.)*s+skyIrr(n)*vE.y*.8); }
   outColor=vec4(haze(o,vP),1.); }`;
     const mt = mat({ uniforms: { ...this.S, ...R, uTint: { value: new THREE.Vector3(...(L.tint || [1, 1, 1])) }, uTrans: { value: L.trans || 0 } }, side: L.rock ? THREE.FrontSide : THREE.DoubleSide, vertexShader: vs, fragmentShader: fs });
-    const o = new THREE.Mesh(m.geo, mt); o.frustumCulled = false; o.renderOrder = 2; o.userData.depth = L.rock ? mat({ uniforms: R, vertexShader: vs, fragmentShader: 'void main(){ outColor=vec4(1.); }' }) : mat({ uniforms: { ...this.S, ...R }, side: THREE.DoubleSide, vertexShader: vs, fragmentShader: 'in vec2 vU; in vec3 vE; uniform sampler2D uLeaf; void main(){ if(vE.x>.5&&texture(uLeaf,vU).a<.42) discard; outColor=vec4(1.); }' });
-    o.userData.skip = !L.cast; this.group.add(o); return o;
+    const o = new THREE.Mesh(m.geos[0], mt); o.frustumCulled = false; o.renderOrder = 2; o.userData.depth = L.rock ? mat({ uniforms: R, vertexShader: vs, fragmentShader: 'void main(){ outColor=vec4(1.); }' }) : mat({ uniforms: { ...this.S, ...R }, side: THREE.DoubleSide, vertexShader: vs, fragmentShader: 'in vec2 vU; in vec3 vE; uniform sampler2D uLeaf; void main(){ if(vE.x>.5&&texture(uLeaf,vU).a<.42) discard; outColor=vec4(1.); }' });
+    o.userData.model = m; this.group.add(o); return o;
   }
   photograph(L) { // sixteen sides of every model, colour and normal, into one small atlas
     const r = this.w.renderer, C = [128, 192, 256, 256][this.q.level] * (L.gap > 5 ? 1 : .5), W = C * VIEWS, H = C * L.models.length; const mk = () => new THREE.WebGLRenderTarget(W, H, { generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter, depthBuffer: true, samples: 0 }); L.atlas = [mk(), mk()]; for (const t of L.atlas) t.texture.anisotropy = 4;
@@ -133,14 +135,15 @@ void main(){ if(vT.y<dth(gl_FragCoord.xy)) discard; vec3 v=normalize(uCam-vP); v
   }
   cards(L) {
     const n = L.models.length, g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([-1, 0, 0, 1, 0, 0, 1, 1, 0, -1, 1, 0], 3)); g.setIndex([0, 1, 2, 0, 2, 3]); L.cardMax = Math.min(70000, Math.ceil(Math.PI * L.r1 * L.r1 / (L.gap * L.gap) * .75)); this.inst(g, L.cardMax);
+    const g3 = new THREE.InstancedBufferGeometry(); g3.setAttribute('position', g.attributes.position); g3.setIndex(g.index); L.castMax = Math.min(L.cardMax, Math.ceil((this.castR = this.q.shadowExt[2] * 1.75 + 40) ** 2 * Math.PI / (L.gap * L.gap))); this.inst(g3, L.castMax); // the few that can reach a shadow map
     const u = { uAt: { value: L.atlas[0].texture }, uAn: { value: L.atlas[1].texture }, uDim: { value: L.models.map(m => new THREE.Vector2(m.r, m.h)) }, uR: { value: new THREE.Vector2(L.r0, L.r1) }, uSelf: { value: L.models.reduce((a, m) => a + m.r * 1.3, 0) / n }, uToSun: { value: 0 }, uTrans: { value: L.trans } }; L.cardU = u;
     const vs = COMMON + PLACE + /* glsl */`uniform vec2 uDim[${n}]; uniform vec2 uR; uniform float uToSun; out vec3 vU; flat out float vF; flat out float vS; out vec3 vP; flat out vec3 vT; flat out float vRot; out float vH;
 void main(){ vec3 to=uToSun>.5?uSun*100.:uCam-iPos.xyz; float d=distance(uCam,iPos.xyz); vec2 f=normalize(to.xz+1e-4); int m=min(int(iVar.w*float(${n})),${n - 1}); vec2 dim=uDim[m]*iPos.w; vec3 rt=vec3(f.y,0.,-f.x); 
   float a=atan(f.x,f.y)-iVar.x; float s=a/(2.*PI)*${VIEWS}.; vF=fract(s); s=floor(s); float s2=s+1.; s-=${VIEWS}.*floor(s/${VIEWS}.); s2-=${VIEWS}.*floor(s2/${VIEWS}.); vS=iPos.w; vU=vec3((s+position.x*.496+.5)/${VIEWS}.,(float(m)+.004+position.y*.992)/float(${n}),(s2+position.x*.496+.5)/${VIEWS}.);
-  float grow=1.-smoothstep(uR.y*.8,uR.y,d+iVar.y*uR.y*.12); vP=iPos.xyz+rt*position.x*dim.x+vec3(0.,(position.y*1.04-.04)*dim.y*mix(.6,1.,grow),0.); if(uToSun>.5) vP+=uSun*0.; vT=vec3(iVar.y,uToSun>.5?step(uR.x*.9,d):smoothstep(uR.x*${FADE},uR.x,d),grow); vRot=iVar.x; vH=position.y; gl_Position=projectionMatrix*viewMatrix*vec4(vP,1.); if(grow<=0.) gl_Position=vec4(2.,2.,2.,1.); }`;
+  float grow=1.-smoothstep(uR.y*.8,uR.y,d+iVar.y*uR.y*.12); vP=iPos.xyz+rt*position.x*dim.x+vec3(0.,(position.y*1.04-.04)*dim.y*mix(.6,1.,grow),0.); if(uToSun>.5) vP+=uSun*0.; vT=vec3(iVar.y,uToSun>.5?1.:smoothstep(uR.x*${FADE},uR.x,d),grow); vRot=iVar.x; vH=position.y; gl_Position=projectionMatrix*viewMatrix*vec4(vP,1.); if(grow<=0.) gl_Position=vec4(2.,2.,2.,1.); }`;
     const fs = COMMON + SHADOW + GROUND + DITHER + LEAF_LIT + FAR_SUN + PLACE.replace(/in vec4 iPos.*\n/, '').replace(/vec3 sway[\s\S]*$/, '') + /* glsl */`uniform sampler2D uAt,uAn; uniform float uTrans,uSelf; in vec3 vU; flat in float vF; flat in float vS; in vec3 vP; flat in vec3 vT; flat in float vRot; in float vH;
 void main(){ if(vT.y<=1.-dth(gl_FragCoord.xy)-.004||vT.z<dth(gl_FragCoord.yx+3.)) discard; float f=smoothstep(.2,.8,vF); vec4 c=mix(texture(uAt,vU.xy,-.6),texture(uAt,vU.zy,-.6),f); if(c.a<.36) discard; vec4 k=mix(texture(uAn,vU.xy,-.6),texture(uAn,vU.zy,-.6),f); k=min(k/c.a,1.); c.rgb=min(c.rgb/c.a,1.); vec3 n=rotY(vRot)*(k.xyz*2.-1.);  vec3 v=normalize(uCam-vP); vec3 L=groundL(vP.xz,nearW(vP.xz)); vec3 col=vary(c.rgb*c.rgb,vT.x); float s=farSun(vP+vec3(v.x,v.y*.5,v.z)*uSelf*vS*.55,n,k.a,uSelf*vS,sunBase(L.x,vP.y-groundH(vP.xz)))*.82; outColor=vec4(haze(leafLit(col,n,v,s,k.a*mix(1.,L.y,.6),uTrans),vP),1.); }`;
-    const o = new THREE.Mesh(g, mat({ uniforms: u, side: THREE.DoubleSide, vertexShader: vs, fragmentShader: fs })); o.frustumCulled = false; o.renderOrder = 3; const du = { ...u, uToSun: { value: 1 } }; o.userData.depth = mat({ uniforms: du, side: THREE.DoubleSide, vertexShader: vs, fragmentShader: 'uniform sampler2D uAt; in vec3 vU; flat in vec3 vT; void main(){ if(vT.y<.5||texture(uAt,vU.xy).a<.4) discard; outColor=vec4(1.); }' }); o.userData.farOnly = true; this.group.add(o); return o;
+    const o = new THREE.Mesh(g, mat({ uniforms: u, side: THREE.DoubleSide, vertexShader: vs, fragmentShader: fs })); o.frustumCulled = false; o.renderOrder = 3; const du = { ...u, uToSun: { value: 1 } }; o.userData.depth = mat({ uniforms: du, side: THREE.DoubleSide, vertexShader: vs, fragmentShader: 'uniform sampler2D uAt; in vec3 vU; flat in vec3 vT; void main(){ if(vT.y<.5||texture(uAt,vU.xy).a<.4) discard; outColor=vec4(1.); }' }); o.userData.geos = [g, g3]; this.group.add(o); return o;
   }
   // Which plants to draw is worked out a little at a time: each layer has a job for its solid models and one for its
   // cards, a job reruns once the rider has moved on a bit, and no frame spends more than a small slice of time on it.
@@ -155,17 +158,37 @@ void main(){ if(vT.y<=1.-dth(gl_FragCoord.xy)-.004||vT.z<dth(gl_FragCoord.yx+3.)
       if (this.job.run.next().done) { this.job.run = null; this.job = null; }
     } while (performance.now() < end);
   }
+  // copy the plants that pass a test into the drawing list for one pass: 0 is the camera, 1 to 3 the shadow maps
+  pick(pass, hit) {
+    for (const o of this.group.children) {
+      const m = o.userData.model; if (!m) { o.visible = pass === 0 || pass === 3; o.geometry = o.userData.geos[pass ? 1 : 0]; continue; }
+      const g = m.geos[pass]; o.visible = !!g; if (!g) continue; o.geometry = g; const P = g.attributes.iPos, Q = g.attributes.iVar, X = P.array, Y = Q.array, A = m.A, B = m.B; let n = 0;
+      for (let i = 0, e = m.n * 4; i < e; i += 4) if (hit(A[i], A[i + 1] + m.mid * A[i + 3], A[i + 2], m.reach * A[i + 3])) { X[n] = A[i]; X[n + 1] = A[i + 1]; X[n + 2] = A[i + 2]; X[n + 3] = A[i + 3]; Y[n] = B[i]; Y[n + 1] = B[i + 1]; Y[n + 2] = B[i + 2]; Y[n + 3] = B[i + 3]; n += 4; }
+      if (!n) { X.fill(0, 0, 4); n = 4; } // one plant of size nothing, so every shader is ready before the ride starts
+      for (const t of [P, Q]) { t.clearUpdateRanges(); t.addUpdateRange(0, n); t.needsUpdate = true; } g.instanceCount = n / 4;
+    }
+  }
+  pickView(cam) {
+    const f = this.fr ||= new THREE.Frustum(); f.setFromProjectionMatrix((this.pm ||= new THREE.Matrix4()).multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse)); const p = f.planes.slice(0, 4).map(q => [q.normal.x, q.normal.y, q.normal.z, q.constant]);
+    this.pick(0, (x, y, z, r) => { for (const q of p) if (q[0] * x + q[1] * y + q[2] * z + q[3] < -r) return false; return true; });
+  }
+  pickShadow(i, sh) {
+    const c = sh.cams[i].position, a = sh.x, b = sh.y, e = sh.ext[i];
+    this.pick(i + 1, (x, y, z, r) => { x -= c.x; y -= c.y; z -= c.z; return Math.abs(x * a.x + y * a.y + z * a.z) < e + r && Math.abs(x * b.x + y * b.y + z * b.z) < e + r; });
+  }
   * build({ L, li, card, at, margin }) {
-    const p = at.clone(), C = L.cell, R = (card ? L.r1 : L.r0) + (card ? 0 : margin), n = L.models.length, geos = card ? [L.card.geometry] : L.models.map(m => m.geo), max = card ? L.cardMax : L.models[0].max, out = geos.map(g => [g.attributes.iPos.array, g.attributes.iVar.array]), cnt = geos.map(() => 0), hi = R * R, lo = card ? Math.max(0, L.r0 * FADE - margin) ** 2 : -1;
+    const p = at.clone(), C = L.cell, R = (card ? L.r1 : L.r0) + (card ? 0 : margin), n = L.models.length, geos = card ? L.card.userData.geos : [], cnt = (card ? [0, 0] : L.models).map(() => 0), max = card ? L.cardMax : L.models[0].max, out = card ? geos.map(g => [g.attributes.iPos.array, g.attributes.iVar.array]) : L.models.map(m => [m.A1 ||= new Float32Array(m.A.length), m.B1 ||= new Float32Array(m.B.length)]), hi = R * R, near = card ? this.castR ** 2 : 0, lo = card ? Math.max(0, L.r0 * FADE - margin) ** 2 : -1;
     const a0 = Math.floor((p.x - R) / C), a1 = Math.floor((p.x + R) / C), b0 = Math.floor((p.z - R) / C), b1 = Math.floor((p.z + R) / C);
     for (let j = b0; j <= b1; j++) for (let i = a0; i <= a1; i++) {
       const dx = Math.max(i * C - p.x, 0, p.x - (i + 1) * C), dz = Math.max(j * C - p.z, 0, p.z - (j + 1) * C); if (dx * dx + dz * dz > hi) continue; const c = this.cell(L, i, j, li);
       for (let k = 0; k < c.length; k += 8) {
         const d = (c[k] - p.x) ** 2 + (c[k + 1] - p.y) ** 2 + (c[k + 2] - p.z) ** 2; if (d < lo || !card && d > hi) continue; const m = card ? 0 : Math.min(n - 1, c[k + 7] * n | 0); if (cnt[m] >= max) continue;
         const s = cnt[m]++ * 4, A = out[m][0], B = out[m][1]; A[s] = c[k]; A[s + 1] = c[k + 1]; A[s + 2] = c[k + 2]; A[s + 3] = c[k + 3]; B[s] = c[k + 4]; B[s + 1] = c[k + 5]; B[s + 2] = c[k + 6]; B[s + 3] = c[k + 7];
+        if (card && d < near && cnt[1] < L.castMax) { const s = cnt[1]++ * 4, A = out[1][0], B = out[1][1]; for (let q = 0; q < 4; q++) { A[s + q] = c[k + q]; B[s + q] = c[k + 4 + q]; } }
       }
       yield;
     }
+    if (!card) L.models.forEach((m, i) => { [m.A, m.A1] = [m.A1, m.A]; [m.B, m.B1] = [m.B1, m.B]; m.n = cnt[i]; });
     // an empty list keeps one plant of size nothing, so every shader is ready before the ride starts
     geos.forEach((g, m) => { if (!cnt[m]) { cnt[m] = 1; out[m][0].fill(0, 0, 4); } for (const a of ['iPos', 'iVar']) { const t = g.attributes[a]; t.clearUpdateRanges(); t.addUpdateRange(0, cnt[m] * 4); t.needsUpdate = true; } g.instanceCount = cnt[m]; });
     if (L.cells.size > 6000) for (const k of L.cells.keys()) { const i = Math.round(k / 65536), j = k - i * 65536; if (Math.hypot((i + .5) * C - p.x, (j + .5) * C - p.z) > (L.r1 || R) * 1.5 + C) L.cells.delete(k); }
