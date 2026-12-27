@@ -32,7 +32,7 @@ class Sound { // wind, sea, cicadas and freewheel, all synthesised
 export class RideWorld {
   static async create({ canvas, quality, sex = 'male', kit = 'green', partner = false, mass = 84, start = 'port', onProgress }) {
     const r = new RideWorld(); r.canvas = canvas; r.quality = quality && QUALITY[quality] ? quality : pickQuality() || 'low'; r.mass = mass; r.w = await createWorld({ canvas, quality: r.quality, onProgress }); r.rider = await r.w.addRider(sex, kit); if (partner) { r.mate = await r.w.addRider(sex === 'male' ? 'female' : 'male', kit === 'green' ? 'coral' : 'green'); }
-    r.L = r.w.route.length; r.dir = start === 'top' ? 1 : -1; r.s = start === 'top' ? 60 : r.L - 60; r.v = 0; r.dist = 0; r.watts = 0; r.cad = 0; r.phase = 1.2; r.stand = 0; r.standWant = 0; r.standT = 0; r.view = 'chase'; r.t = 0; r.lat = 1.25; r.moving = false; r.climbed = 0; r.fade = 1; r.cam = { p: new THREE.Vector3(), l: new THREE.Vector3(), init: false }; r.fps = 60; r.at = {}; r.ahead = {}; r.roll = 0; r.look = 0; r.scale = 1; r.slow = 0; r.lost = false;
+    r.L = r.w.route.length; r.dir = start === 'top' ? 1 : -1; r.s = start === 'top' ? 60 : r.L - 60; r.v = 0; r.dist = 0; r.watts = 0; r.cad = 0; r.phase = 1.2; r.stand = 0; r.standWant = 0; r.standT = 0; r.view = 'chase'; r.t = 0; r.step = 1 / 60; r.owed = 0; r.pay = 0; r.lat = 1.25; r.moving = false; r.climbed = 0; r.fade = 1; r.cam = { p: new THREE.Vector3(), l: new THREE.Vector3(), init: false }; r.fps = 60; r.at = {}; r.ahead = {}; r.roll = 0; r.look = 0; r.scale = 1; r.slow = 0; r.lost = false;
     canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); r.lost = true; r.onLost?.(); }); r.resize(); r._rz = () => r.resize(); window.addEventListener('resize', r._rz); return r;
   }
   resize() { const b = this.canvas.parentElement.getBoundingClientRect(); if (b.width > 1 && b.height > 1) { this.w.scale = this.scale; this.w.lift = this.lift || 0; this.w.resize(b.width, b.height); } }
@@ -76,10 +76,15 @@ export class RideWorld {
   setSound(on) { if (on && !this.snd) { try { this.snd = new Sound(); } catch (_) {} } else if (!on && this.snd) { this.snd.close(); this.snd = null; } }
   // draws one frame; call from requestAnimationFrame
   frame(now) {
-    if (this.lost) return; const raw = this.last ? (now - this.last) / 1000 : 1 / 60; this.last = now; const dt = Math.min(.1, Math.max(.001, raw)); this.t += dt; let left = Math.min(raw, 5); while (left > 1e-4) { const q = Math.min(.1, left); this.advance(q); left -= q; } this.place(); this.camera(dt); this.w.fade = this.fade; this.w.draw(this.t);
+    if (this.lost) return; const raw = this.last ? (now - this.last) / 1000 : 1 / 60; this.last = now;
+    // move by an evened-out frame time: a late frame is made up over the next few instead of showing as a jump
+    if (raw > .25) { this.step = 1 / 60; this.owed = 0; } else { this.step += (raw - this.step) * .12; this.owed += raw - this.step; const pay = this.owed * .08; this.owed -= pay; this.pay = pay; }
+    const smooth = raw > .25 ? raw : Math.max(.001, this.step + this.pay), dt = Math.min(.1, smooth); this.t += dt; let left = Math.min(smooth, 5); while (left > 1e-4) { const q = Math.min(.1, left); this.advance(q); left -= q; } this.place(); this.camera(dt); this.w.fade = this.fade; this.w.draw(this.t);
     if (this.snd) { const p = this.at, o = this.w.plants?.look(p.x + 14, p.z + 9); this.snd.update(this.v, o ? Math.min(1, o.t + .12) : 0, Math.max(0, 1 - p.y / 90), this.cadS < 20, this.t); }
     // keep it smooth: trade resolution for frame rate, a step at a time
-    if (raw < 1) { this.fps += (1 / raw - this.fps) * .04; this.slow += raw; if (this.slow > 2.5) { this.slow = 0; const s = this.scale; if (this.fps < 27 && s > .5) this.scale = Math.max(.5, s * .84); else if (this.fps > 54 && s < 1) this.scale = Math.min(1, s * 1.1); if (s !== this.scale) this.resize(); } }
+    if (raw < 1) { this.fps += (1 / raw - this.fps) * .04; this.slow += raw; const s = this.scale;
+      // the first seconds find the right sharpness; after that it only ever steps down, and only if the ride really struggles
+      if (this.slow > (this.t < 12 ? 1.6 : 6)) { this.slow = 0; if (this.fps < (this.t < 12 ? 38 : 27) && s > .6) this.scale = Math.max(.6, s * (this.fps < 24 ? .74 : .86)); if (s !== this.scale) this.resize(); } }
   }
   start() { if (this.raf) return; this.last = 0; const f = n => { this.raf = requestAnimationFrame(f); this.frame(n); }; this.raf = requestAnimationFrame(f); }
   stop() { cancelAnimationFrame(this.raf); this.raf = 0; }

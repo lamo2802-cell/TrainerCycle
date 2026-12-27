@@ -98,12 +98,13 @@ void main(){
       float st=STK(p.y)*ws.x+STK(p.x)*ws.y; float big=fbm2(p*.04+vP.y*.05);
       float dk=mix(fbm2(p*.55),st,smoothstep(.93,.72,n.y)); r.c*=mix(.42,1.12,smoothstep(.30,.62,dk*.62+big*.42)); r.c=mix(r.c,r.c*vec3(1.22,.93,.66),smoothstep(.56,.74,big)*.55); }
     M g=flat_(uGndC,uGndN,p/2.9); M s=flat_(uGrsC,uGrsN,p/2.7+vec2(.3)); M l=flat_(uLitC,uLitN,p/2.5);
+    s.c=mix(s.c,dot(s.c,vec3(.3,.6,.1))*vec3(1.22,1.,.66),.5); l.c=mix(l.c,dot(l.c,vec3(.3,.6,.1))*vec3(1.15,1.,.82),.45); // dry summer grass; needles faded by the sun
     float gm=smoothstep(.42,.62,fbm2(p*.11+3.)+(s.h-g.h)*.25-so*.35+.05); 
     M b=g; b.c=mix(g.c,s.c,gm); b.n=mix(g.n,s.n,gm); b.h=mix(g.h,s.h,gm); b.ao=mix(g.ao,s.ao,gm); b.c=mix(b.c,b.c*vec3(1.12,.86,.66),so*.6);
     b.c=mix(b.c,l.c*2.6,tr*.9); b.n=mix(b.n,l.n,tr); b.h=mix(b.h,l.h,tr);
     float k=smoothstep(-.12,.12,rk*1.3-.65+(r.h-b.h)*.55+vRel*.9);
     vec3 cc=mix(b.c,r.c,k); float mean=mix(mix(.085,.06,tr),.27,k);
-    float sl=dot(sat,vec3(.3,.6,.1)); vec3 tint=sat/max(sl,.01); tint=mix(tint,vec3(1.),.35); cc*=mix(vec3(1),tint,mix(.75,.55,k)*(1.-tr)); float tgt=sl*mix(.95,1.3,k); cc*=mix(1.,clamp(tgt/mean,.4,1.05),.8*(1.-tr)); cc*=.72+.62*fbm2(p*.045+9.);
+    float sl=dot(sat,vec3(.3,.6,.1)); vec3 tint=sat/max(sl,.01); tint=mix(tint,vec3(1.),.35); { float gy=tint.g-max(tint.r*.86,tint.b); tint=mix(tint,vec3(1.12,1.,.72),smoothstep(-.05,.25,gy)*.75); } /* summer grass is straw, not lawn */ cc*=mix(vec3(1),tint,mix(.75,.55,k)*(1.-tr)); float tgt=sl*mix(.95,1.3,k); cc*=mix(1.,clamp(tgt/mean,.4,1.05),.8*(1.-tr)); cc*=.72+.62*fbm2(p*.045+9.);
     col=cc; dn=mix(b.n,r.n*1.05,k); rough=mix(b.r,r.r,k); ao=mix(b.ao,r.ao,k);
   }
   // From afar the satellite colour carries the scene, with rock and scrub broken up by the stretched relief
@@ -118,6 +119,7 @@ void main(){
   float wet=1.-smoothstep(.2,1.3,vP.y+(mh-.5)*.8); col*=mix(1.,.38,wet); rough=mix(rough,.35,wet*.8);
   float sun=L.x; float cs=d<420.?castShadow(vP,n):1.; sun*=cs;
   float mi=clamp(dot(N,n)*1.2-.2,0.,1.); vec3 o=shade(col,N,v,rough,0.,sun*mix(1.,.55,tr*(1.-nd)),max(ao,.45)*L.y*(1.-.2*tr));
+  o+=col*uSunCol*vec3(.030,.026,.020)*L.y; // light bounced off everything sunlit nearby, so shade is never black
   // light bounced up from the opposite slope
   o+=col*sat*uSunCol*.035*(1.-L.y)*2.2;
   outColor=vec4(haze(o,vP),1.); }`,

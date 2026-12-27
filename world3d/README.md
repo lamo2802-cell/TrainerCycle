@@ -24,7 +24,9 @@ World coordinates are metres: x east, y up, z south, with the origin at UTM 31N 
 - **Road line:** (c) OpenStreetMap contributors, ODbL, through Overture Maps (2026-12-16.0). The credit has to stay visible wherever the world is offered.
 - **Rider body:** MakeHuman data (CC0), through the `anny` package. Skin pictures are MakeHuman's too (CC0), from the npm package
   `ara3d-data`, cut down to the parts that show. The bike, clothing, helmet and hair are our own.
-- **Leaves and pine bark:** from ez-tree (MIT, (c) Daniel Greenheck); the bark picture is originally from texturecan.com.
+- **Leaves, twigs and grass:** photographed from Poly Haven plant scans (CC0): pine_sapling_small, island_tree_02,
+  searsia_lucida, wild_rooibos_bush, grass_medium_02. `leaf` is the smaller set, `leaf-hi` is for High and Ultra; `_n` holds leaf directions.
+- **Pine bark:** from ez-tree (MIT, (c) Daniel Greenheck); the picture is originally from texturecan.com.
 - **three.js** 0.188 (MIT), bundled in `lib/`.
 - **Rock, tarmac, stone wall, stony ground and leaf litter:** Poly Haven scans (CC0): marble_cliff_06, asphalt_04, rock_wall_10,
   dry_ground_rocks, forest_leaves_04. Packed and recoloured by `photo.py`.
