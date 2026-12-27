@@ -1,0 +1,63 @@
+// Sky dome, the sea and the far mountains of the island.
+import * as THREE from './lib/three.module.min.js';
+import { mat, COMMON, GROUND, LIGHT } from './glsl.js';
+
+export function makeSky() {
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 3, -1, 0, -1, 3, 0], 3));
+  const m = mat({
+    depthWrite: false, uniforms: { uInv: { value: new THREE.Matrix4() } },
+    vertexShader: `uniform mat4 uInv; out vec3 vD; void main(){ vec4 a=uInv*vec4(position.xy,1.,1.); vD=a.xyz/a.w; gl_Position=vec4(position.xy,1.,1.); }`,
+    fragmentShader: COMMON + /* glsl */`in vec3 vD; void main(){ vec3 d=normalize(vD-uCam); vec3 c=skyDecode(textureGrad(uSky,skyUV(d),vec2(.0004,0),vec2(0,.0008)).rgb); float mu=dot(d,uSun);
+      c+=uSunCol*(smoothstep(.99994,.99998,mu)*60.+.55*pow(max(mu,0.),1800.)+.05*pow(max(mu,0.),120.)); outColor=vec4(c,1.); }`,
+  });
+  const o = new THREE.Mesh(g, m); o.frustumCulled = false; o.renderOrder = 50;
+  o.onBeforeRender = (r, s, cam) => { m.uniforms.uInv.value.multiplyMatrices(cam.matrixWorld, cam.projectionMatrixInverse); };
+  return o;
+}
+
+export function makeSea(waveTex, q) {
+  // rings that widen with distance, following the camera
+  const P = [], I = [], S = 96, R = [0]; let r = 3; while (r < 60000) { R.push(r); r *= 1.16; }
+  for (const a of R) for (let i = 0; i < S; i++) P.push(Math.cos(i / S * 2 * Math.PI) * a, 0, Math.sin(i / S * 2 * Math.PI) * a);
+  for (let k = 0; k < R.length - 1; k++) for (let i = 0; i < S; i++) { const a = k * S + i, b = k * S + (i + 1) % S; I.push(a, b, a + S, b, b + S, a + S); }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setIndex(I);
+  const m = mat({
+    uniforms: { uWave: { value: waveTex } }, side: THREE.DoubleSide,
+    vertexShader: `out vec3 vP; void main(){ vP=(modelMatrix*vec4(position,1.)).xyz; gl_Position=projectionMatrix*viewMatrix*vec4(vP,1.); }`,
+    fragmentShader: COMMON + GROUND + LIGHT + /* glsl */`in vec3 vP; uniform sampler2D uWave;
+vec2 wv(vec2 u){ return texture(uWave,u).xy*2.-1.; }
+void main(){ vec2 p=vP.xz; vec3 V=uCam-vP; float d=length(V); V/=d; vec2 fu=farUV(p); bool in_=all(greaterThan(fu,vec2(.002)))&&all(lessThan(fu,vec2(.998)));
+  float h=in_?groundH(p):-60.; float dep=max(-h,0.); float t=uTime;
+  vec2 wd=vec2(.83,.55);
+  vec2 s=wv(p/7.+wd*t*.10)*.34+wv(p.yx/19.-wd.yx*t*.06)*.42+wv(p/63.+wd*t*.03)*.40+wv(p.yx/211.+t*.008)*.28; float lod=smoothstep(200.,9000.,d);
+  float am=mix(.34,.20,lod)*smoothstep(0.,5.,dep+.6); vec3 n=normalize(vec3(-s.x*am,1.,-s.y*am));
+  float rough=mix(.09,.30,lod); float nv=max(dot(n,V),.02);
+  float F=.02+.98*pow(1.-nv,5.)*(1.-.45*lod); 
+  vec3 R=reflect(-V,n); R.y=abs(R.y)+.01; vec3 refl=skyLod(normalize(R),2.5+lod*2.5);
+  vec3 H=normalize(uSun+V); float nh=max(dot(n,H),0.); float D=D_ggx(nh,rough); vec3 sp=uSunCol*min(D,120.)*max(uSun.y,0.)*.25*(.02+.98*pow(1.-max(dot(V,H),0.),5.))/max(max(n.y,nv)*max(uSun.y,nv),.05);
+  // Beer-Lambert water over pale sand and rock
+  vec3 ab=exp(-dep*2.*vec3(.42,.085,.060)*.75); vec3 bed=vec3(.42,.38,.29)*(.7+.6*vnoise(p*.18))*(.55+.45*vnoise(p*.05));
+  float ca=pow(1.-abs(wv(p/9.+t*.05).x+wv(p.yx/11.-t*.04).y),6.)*exp(-dep*.4); bed*=1.+ca*.8;
+  vec3 irr=uSunCol*uSun.y*.75+skyIrr(vec3(0,1,0)); vec3 deep=vec3(.0022,.0125,.0230); vec3 body=irr/PI*(bed*ab+deep*(1.-ab)*1.15);
+  body+=irr/PI*vec3(.0,.030,.026)*exp(-dep*.10)*(1.-exp(-dep*.6));
+  vec3 c=mix(body,refl,F)+sp;
+  float sw=sin(dep*2.6-t*.9+fbm2(p*.08)*7.)*.5+.5; float fo=smoothstep(1.7,.0,dep)*smoothstep(.38,.75,fbm2(p*.9+t*.12)*.75+sw*.35+smoothstep(.7,.0,dep)*.3);
+  float cap=smoothstep(.80,.90,vnoise(p/23.+wd*t*.05)*.6+vnoise(p/3.3+wd*t*.3)*.45)*(1.-smoothstep(300.,2500.,d))*.35*smoothstep(4.,14.,dep);
+  c=mix(c,irr/PI*.75,clamp(fo*.85+cap,0.,1.)); outColor=vec4(haze(c,vP),1.); }`,
+  });
+  const o = new THREE.Mesh(g, m); o.frustumCulled = false; o.renderOrder = 10; return o;
+}
+
+export function makeBackdrop(hm) {
+  const n = hm.n, P = [], I = []; const lim = 5350;
+  for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const x = hm.x + (i + .5) * hm.res, z = hm.z + (j + .5) * hm.res; let h = hm.data[j * n + i]; if (Math.abs(x) < lim && Math.abs(z) < lim) h = Math.min(h, 0) - 200; P.push(x, h, z); }
+  for (let j = 0; j < n - 1; j++) for (let i = 0; i < n - 1; i++) { const a = j * n + i; const f = k => P[k * 3 + 1] < -20; if (f(a) && f(a + 1) && f(a + n) && f(a + n + 1)) continue; I.push(a, a + n, a + 1, a + 1, a + n, a + n + 1); }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setIndex(I); g.computeVertexNormals();
+  const m = mat({
+    uniforms: { uRockC: { value: null } },
+    vertexShader: `out vec3 vP; out vec3 vN; void main(){ vP=position; vN=normal; gl_Position=projectionMatrix*viewMatrix*vec4(vP,1.); }`,
+    fragmentShader: COMMON + LIGHT + /* glsl */`in vec3 vP; in vec3 vN; void main(){ if(vP.y<-10.) discard; vec3 n=normalize(vN); float a=fbm2(vP.xz/620.),b=fbm2(vP.xz/170.+4.); n=normalize(n+vec3(a-.5,0,b-.5)*.7); float r=smoothstep(.92,.7,n.y+(a-.5)*.4)+smoothstep(500.,1000.,vP.y)*.4;
+      vec3 c=mix(mix(vec3(.045,.06,.025),vec3(.13,.12,.06),smoothstep(.4,.6,b)),vec3(.26,.245,.21),clamp(r,0.,1.)); outColor=vec4(haze(shade(c,n,normalize(uCam-vP),.95,0.,1.,1.),vP),1.); }`,
+  });
+  const o = new THREE.Mesh(g, m); o.frustumCulled = false; o.renderOrder = 8; return o;
+}

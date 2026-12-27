@@ -1,0 +1,87 @@
+// Shared shader code: sunlight, sky light, shadows and haze. Every material in the world lights itself with these
+// functions, so the road, the rocks and the rider always agree about where the sun is.
+import * as THREE from './lib/three.module.min.js';
+
+export const U = {
+  uSun: { value: new THREE.Vector3() },
+  uSunCol: { value: new THREE.Color(17.2, 14.9, 11.5) },
+  uSH: { value: [[5.8207,6.0836,6.891],[-0.5762,0.2705,1.7251],[0.0915,0.0757,0.0572],[0.0186,-0.0514,-0.1792],[-0.0022,-0.0313,-0.0884],[0.0368,0.0339,0.031],[0.2584,0.2395,0.1759],[0.0492,0.04,0.0269],[0.5029,0.5582,0.5784]].map(a => new THREE.Vector3(...a)) },
+  uSky: { value: null },
+  uTime: { value: 0 },
+  uCam: { value: new THREE.Vector3() },
+  uNearH: { value: null }, uFarH: { value: null }, uNearN: { value: null }, uFarN: { value: null },
+  uNearL: { value: null }, uFarL: { value: null }, uNearS: { value: null }, uFarS: { value: null }, uAlb: { value: null },
+  uNearBox: { value: new THREE.Vector4() }, uFarBox: { value: new THREE.Vector4() },
+  uShadow: { value: [null, null, null] },
+  uShadowM: { value: [new THREE.Matrix4(), new THREE.Matrix4(), new THREE.Matrix4()] },
+  uShadowTexel: { value: new THREE.Vector3(1, 1, 1) },
+  uShadowOn: { value: 1 },
+};
+
+export const COMMON = /* glsl */`
+#define PI 3.14159265
+uniform vec3 uSun; uniform vec3 uSunCol; uniform vec3 uSH[9]; uniform sampler2D uSky; uniform float uTime; uniform vec3 uCam;
+float hash12(vec2 p){ vec3 q=fract(vec3(p.xyx)*.1031); q+=dot(q,q.yzx+33.33); return fract((q.x+q.y)*q.z); }
+float vnoise(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f); return mix(mix(hash12(i),hash12(i+vec2(1,0)),f.x),mix(hash12(i+vec2(0,1)),hash12(i+vec2(1,1)),f.x),f.y); }
+float fbm2(vec2 p){ return vnoise(p)*.5+vnoise(p*2.03+7.1)*.27+vnoise(p*4.1+3.3)*.15+vnoise(p*8.3+1.7)*.08; }
+vec2 skyUV(vec3 d){ float el=asin(clamp(d.y,0.,1.)); return vec2(atan(d.x,-d.z)/(2.*PI),1.-sqrt(el/(PI*.5))); }
+vec3 skyDecode(vec3 e){ e*=e; return e*2./max(1.-e,.004); }
+vec3 skyLod(vec3 d,float lod){ vec2 u=skyUV(d); return skyDecode(textureLod(uSky,vec2(u.x,min(u.y,.997)),lod).rgb); }
+vec3 skyIrr(vec3 n){ return 1.45*vec3(1.06,1.,.93)*max(vec3(0.),uSH[0]*.282095+uSH[1]*.488603*n.y+uSH[2]*.488603*n.z+uSH[3]*.488603*n.x+uSH[4]*1.092548*n.x*n.y+uSH[5]*1.092548*n.y*n.z+uSH[6]*.315392*(3.*n.z*n.z-1.)+uSH[7]*1.092548*n.x*n.z+uSH[8]*.546274*(n.x*n.x-n.y*n.y)); }
+// Aerial perspective: distant hills lose contrast and pick up the colour of the sky behind them.
+vec3 haze(vec3 col,vec3 wp){
+  vec3 d=wp-uCam; float t=length(d); d/=max(t,1e-3);
+  float y0=uCam.y,y1=wp.y,Hm=900.,Hr=7500.; float dy=y1-y0;
+  float dm=abs(dy)>1.?Hm*(exp(-y0/Hm)-exp(-y1/Hm))/dy:exp(-y0/Hm);
+  float dr=abs(dy)>1.?Hr*(exp(-y0/Hr)-exp(-y1/Hr))/dy:exp(-y0/Hr);
+  vec3 od=(vec3(5.8,13.5,33.1)*1e-6*dr*1.25+vec3(26e-6)*dm)*t;
+  vec3 T=exp(-od);
+  vec3 h=normalize(vec3(d.x,.035+max(d.y,0.)*.5,d.z)); float mu=max(dot(d,uSun),0.);
+  vec3 L=skyLod(h,6.)*vec3(.62,.76,.95)*.85+uSunCol*.05*pow(mu,8.);
+  return col*T+L*(1.-T);
+}`;
+
+export const SHADOW = /* glsl */`
+uniform highp sampler2DShadow uShadow[3]; uniform mat4 uShadowM[3]; uniform vec3 uShadowTexel; uniform float uShadowOn;
+float pcf(highp sampler2DShadow s,vec3 p,float r){ float a=hash12(gl_FragCoord.xy)*6.283; vec2 c=vec2(cos(a),sin(a))*r; vec2 e=vec2(-c.y,c.x);
+  return (texture(s,vec3(p.xy+c*.35,p.z))+texture(s,vec3(p.xy-c*.6,p.z))+texture(s,vec3(p.xy+e*.8,p.z))+texture(s,vec3(p.xy-e,p.z))+texture(s,p))*.2; }
+float castShadow(vec3 wp,vec3 n){
+  if(uShadowOn<.5) return 1.;
+  vec3 a=(uShadowM[0]*vec4(wp+n*uShadowTexel.x*1.5,1.)).xyz; vec3 q=abs(a-.5);
+  if(max(q.x,max(q.y,q.z))<.49) return pcf(uShadow[0],a,.0012);
+  a=(uShadowM[1]*vec4(wp+n*uShadowTexel.y*1.6,1.)).xyz; q=abs(a-.5); float m=max(q.x,q.y);
+  if(max(m,q.z)<.49) return pcf(uShadow[1],a,.0009);
+  a=(uShadowM[2]*vec4(wp+n*uShadowTexel.z*1.8,1.)).xyz; q=abs(a-.5); m=max(q.x,q.y);
+  if(max(m,q.z)<.495) return mix(pcf(uShadow[2],a,.0009),1.,smoothstep(.40,.495,m));
+  return 1.; }`;
+
+// Height, normals, baked sunlight and ground cover, blended between the detailed area and the wider coast.
+export const GROUND = /* glsl */`
+uniform highp sampler2D uNearH,uFarH; uniform sampler2D uNearN,uFarN,uNearL,uFarL,uNearS,uFarS,uAlb; uniform vec4 uNearBox,uFarBox;
+float hbil(highp sampler2D t,vec2 u,float n){ u=u*n-.5; ivec2 i=ivec2(floor(u)); vec2 f=u-vec2(i); ivec2 m=ivec2(int(n)-1); 
+  float a=texelFetch(t,clamp(i,ivec2(0),m),0).r,b=texelFetch(t,clamp(i+ivec2(1,0),ivec2(0),m),0).r,c=texelFetch(t,clamp(i+ivec2(0,1),ivec2(0),m),0).r,d=texelFetch(t,clamp(i+ivec2(1,1),ivec2(0),m),0).r; return mix(mix(a,b,f.x),mix(c,d,f.x),f.y); }
+vec2 nearUV(vec2 p){ return (p-uNearBox.xy)*uNearBox.z; } vec2 farUV(vec2 p){ return (p-uFarBox.xy)*uFarBox.z; }
+float nearW(vec2 p){ vec2 u=nearUV(p); vec2 e=min(u,1.-u); return smoothstep(.002,.03,min(e.x,e.y)); }
+float groundH(vec2 p){ float w=nearW(p); float h=0.; if(w>0.) h+=w*hbil(uNearH,nearUV(p),uNearBox.w); if(w<1.) h+=(1.-w)*hbil(uFarH,farUV(p),uFarBox.w); return h; }
+vec3 groundN(vec2 p,float w){ vec2 n=mix(texture(uFarN,farUV(p)).xy,texture(uNearN,nearUV(p)).xy,w)*2.-1.; n*=1.01; return normalize(vec3(n.x,sqrt(max(1.-dot(n,n),.02)),n.y)); }
+vec3 groundL(vec2 p,float w){ return mix(vec3(texture(uFarL,farUV(p)).rg,1.),texture(uNearL,nearUV(p)).rgb,w); }`;
+
+export const LIGHT = /* glsl */`
+float D_ggx(float nh,float a){ float a2=a*a,d=nh*nh*(a2-1.)+1.; return a2/(PI*d*d); }
+vec3 shade(vec3 alb,vec3 n,vec3 v,float rough,float metal,float sun,float ao){
+  vec3 f0=mix(vec3(.04),alb,metal); float nl=max(dot(n,uSun),0.); float nv=max(dot(n,v),.03); vec3 h=normalize(uSun+v);
+  float a=max(rough*rough,.02); float nh=max(dot(n,h),0.),vh=max(dot(v,h),0.); float k=a*.5+.01;
+  float vis=1./(4.*(nl*(1.-k)+k)*(nv*(1.-k)+k)+1e-3); vec3 F=f0+(1.-f0)*pow(1.-vh,5.);
+  vec3 col=(alb*(1.-metal)/PI*(1.-F)+min(D_ggx(nh,a),200.)*vis*F)*uSunCol*nl*sun;
+  col+=alb*(1.-metal)/PI*skyIrr(n)*ao;
+  vec3 r=reflect(-v,n); r.y=abs(r.y); vec3 Fr=f0+(max(vec3(1.-rough),f0)-f0)*pow(1.-nv,5.);
+  col+=Fr*mix(skyLod(r,rough*8.),skyIrr(n)/PI,smoothstep(.5,1.,rough))*ao*mix(1.,.6,rough);
+  return col; }`;
+
+export function mat(o) {
+  return new THREE.ShaderMaterial({
+    glslVersion: THREE.GLSL3, ...o, uniforms: { ...U, ...(o.uniforms || {}) },
+    vertexShader: 'precision highp float; precision highp sampler2D;\n' + o.vertexShader,
+    fragmentShader: 'precision highp float; precision highp sampler2D;\nlayout(location=0) out vec4 outColor;\n' + o.fragmentShader,
+  });
+}
