@@ -23,10 +23,10 @@ export function makeSea(waveTex, q) {
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setIndex(I);
   const m = mat({
     uniforms: { uWave: { value: waveTex } }, side: THREE.DoubleSide,
-    vertexShader: `out vec3 vP; void main(){ vP=(modelMatrix*vec4(position,1.)).xyz; gl_Position=projectionMatrix*viewMatrix*vec4(vP,1.); }`,
+    vertexShader: `out vec3 vP; void main(){ vP=(modelMatrix*vec4(position,1.)).xyz; gl_Position=projectionMatrix*toEye(vP); }`,
     fragmentShader: COMMON + GROUND + LIGHT + /* glsl */`in vec3 vP; uniform sampler2D uWave;
 vec2 wv(vec2 u){ return texture(uWave,u).xy*2.-1.; }
-void main(){ vec2 p=vP.xz; vec3 V=uCam-vP; float d=length(V); V/=d; vec2 fu=farUV(p); bool in_=all(greaterThan(fu,vec2(.002)))&&all(lessThan(fu,vec2(.998)));
+void main(){ vec2 p=vP.xz; vec3 V=uCam-vP; float d=length(V); V/=d; bool in_=distance(p,uCam.xz)<uReach.z;
   float h=in_?groundH(p):-60.; float dep=max(-h,0.); float t=uTime;
   vec2 wd=vec2(.83,.55);
   vec2 s=wv(p/7.+wd*t*.10)*.34+wv(p.yx/19.-wd.yx*t*.06)*.42+wv(p/63.+wd*t*.03)*.40+wv(p.yx/211.+t*.008)*.28; float lod=smoothstep(200.,9000.,d);
@@ -49,14 +49,13 @@ void main(){ vec2 p=vP.xz; vec3 V=uCam-vP; float d=length(V); V/=d; vec2 fu=farU
 }
 
 export function makeBackdrop(hm) {
-  const n = hm.n, P = [], I = []; const lim = 5350;
-  for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const x = hm.x + (i + .5) * hm.res, z = hm.z + (j + .5) * hm.res; let h = hm.data[j * n + i]; if (Math.abs(x) < lim && Math.abs(z) < lim) h = Math.min(h, 0) - 200; P.push(x, h, z); }
+  const n = hm.n, P = [], I = [];
+  for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const x = hm.x + (i + .5) * hm.res, z = hm.z + (j + .5) * hm.res; P.push(x, hm.data[j * n + i], z); }
   for (let j = 0; j < n - 1; j++) for (let i = 0; i < n - 1; i++) { const a = j * n + i; const f = k => P[k * 3 + 1] < -20; if (f(a) && f(a + 1) && f(a + n) && f(a + n + 1)) continue; I.push(a, a + n, a + 1, a + 1, a + n, a + n + 1); }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setIndex(I); g.computeVertexNormals();
   const m = mat({
-    uniforms: { uRockC: { value: null } },
-    vertexShader: `out vec3 vP; out vec3 vN; void main(){ vP=position; vN=normal; gl_Position=projectionMatrix*viewMatrix*vec4(vP,1.); }`,
-    fragmentShader: COMMON + LIGHT + /* glsl */`in vec3 vP; in vec3 vN; void main(){ if(vP.y<-10.) discard; vec3 n=normalize(vN); float a=fbm2(vP.xz/620.),b=fbm2(vP.xz/170.+4.); n=normalize(n+vec3(a-.5,0,b-.5)*.7); float r=smoothstep(.92,.7,n.y+(a-.5)*.4)+smoothstep(500.,1000.,vP.y)*.4;
+    vertexShader: `out vec3 vP; out vec3 vN; void main(){ vP=position; vN=normal; gl_Position=projectionMatrix*toEye(vP); }`,
+    fragmentShader: COMMON + LIGHT + /* glsl */`in vec3 vP; in vec3 vN; uniform vec3 uReach; void main(){ if(vP.y<-10.||distance(vP.xz,uCam.xz)<uReach.z-120.) discard; vec3 n=normalize(vN); float a=fbm2(vP.xz/620.),b=fbm2(vP.xz/170.+4.); n=normalize(n+vec3(a-.5,0,b-.5)*.7); float r=smoothstep(.92,.7,n.y+(a-.5)*.4)+smoothstep(500.,1000.,vP.y)*.4;
       vec3 c=mix(mix(vec3(.045,.06,.025),vec3(.13,.12,.06),smoothstep(.4,.6,b)),vec3(.26,.245,.21),clamp(r,0.,1.)); outColor=vec4(haze(shade(c,n,normalize(uCam-vP),.95,0.,1.,1.),vP),1.); }`,
   });
   const o = new THREE.Mesh(g, m); o.frustumCulled = false; o.renderOrder = 8; return o;

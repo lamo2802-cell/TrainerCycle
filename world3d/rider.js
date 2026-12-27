@@ -4,9 +4,9 @@ import * as THREE from './lib/three.module.min.js';
 import { mat, COMMON, SHADOW, GROUND, LIGHT } from './glsl.js';
 
 export const KITS = {
-  green: { jersey: [.012, .16, .075], accent: [.80, .86, .80], bibs: [.012, .013, .015], sock: [.78, .79, .78], shoe: [.80, .80, .79], helmet: [.80, .81, .80], frame: [.010, .055, .040] },
-  coral: { jersey: [.62, .105, .075], accent: [.86, .80, .74], bibs: [.014, .014, .02], sock: [.82, .80, .78], shoe: [.82, .82, .80], helmet: [.82, .82, .80], frame: [.42, .43, .44] },
-  sky: { jersey: [.045, .20, .46], accent: [.85, .86, .86], bibs: [.012, .015, .03], sock: [.05, .16, .36], shoe: [.05, .05, .055], helmet: [.05, .055, .065], frame: [.55, .56, .57] },
+  green: { jersey: [.012, .16, .075], accent: [.80, .86, .80], bibs: [.012, .013, .015], sock: [.78, .79, .78], shoe: [.80, .80, .79], helmet: [.80, .81, .80], frame: [.74, .75, .74] },
+  coral: { jersey: [.62, .105, .075], accent: [.86, .80, .74], bibs: [.014, .014, .02], sock: [.82, .80, .78], shoe: [.82, .82, .80], helmet: [.82, .82, .80], frame: [.74, .75, .74] },
+  sky: { jersey: [.045, .20, .46], accent: [.85, .86, .86], bibs: [.012, .015, .03], sock: [.05, .16, .36], shoe: [.05, .05, .055], helmet: [.05, .055, .065], frame: [.74, .75, .74] },
 };
 const BODY = /* glsl */`
 uniform highp sampler2D uVat; uniform vec4 uAnim; uniform int uV; // phase in frames, standing mix, frames per clip, texture width
@@ -19,25 +19,33 @@ void bodyP(out vec3 p,out vec3 n){ clip_(0,p,n); if(uAnim.y>.001){ vec3 q,m; cli
   float rb=smoothstep(1.02,1.2,rest.y)*smoothstep(1.46,1.3,rest.y)*smoothstep(.24,.16,abs(rest.x)); p+=n*rb*uLook.z;
   if(hw>.002){ vec3 k=mix(uNeck0,uNeck1,uAnim.y); float a=uLook.x*hw,b=uLook.y*hw,ca=cos(a),sa=sin(a),cb=cos(b),sb=sin(b); mat3 R=mat3(ca,0.,-sa,0.,1.,0.,sa,0.,ca)*mat3(1.,0.,0.,0.,cb,sb,0.,-sb,cb); p=k+R*(p-k); n=R*n; } }`;
 
-export async function loadRider(base, sex, kit, tex, small) {
+const loaded = new Map();
+// The body's poses, meshes and skin are loaded once per body; makeRider() then puts as many riders on the road as you like.
+function loadBody(base, sex, small) { const k = base + sex; if (!loaded.has(k)) { const p = readBody(base, sex, small); loaded.set(k, p); p.catch(() => loaded.delete(k)); } return loaded.get(k); }
+export const forgetBodies = () => loaded.clear();
+async function readBody(base, sex, small) {
   const res = await fetch(base + `data/rider-${sex}.bin`); if (!res.ok) throw new Error('rider ' + res.status); let raw = await res.arrayBuffer(); const h8 = new Uint8Array(raw, 0, 2); if (h8[0] === 0x1f && h8[1] === 0x8b) raw = await new Response(new Blob([raw]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
   const hl = new DataView(raw).getUint32(0, true), H = JSON.parse(new TextDecoder().decode(new Uint8Array(raw, 4, hl))), TY = { uint8: Uint8Array, int8: Int8Array, uint16: Uint16Array, int16: Int16Array, float32: Float32Array, uint32: Uint32Array }; const get = k => { const a = H.a[k]; return new TY[a.t](raw, 4 + hl + a.o, a.n); };
   const nV = H.verts, nF = H.frames * H.clips, p0 = get('p0'), p1 = get('p1'), nn = get('nn'), W = 2048, tH = Math.ceil(nV * nF / W), T = new Float32Array(W * tH * 4), P = new Int32Array(nV * 3), Q = new Int32Array(nV * 2);
   for (let f = 0; f < nF; f++) { for (let c = 0; c < 3; c++) { let run = 0; for (let v = 0; v < nV; v++) { const i = (f * 3 + c) * nV + v; let d = p0[i] | p1[i] << 8; if (d > 32767) d -= 65536; if (f === 0) { run += d; P[v * 3 + c] = run; } else P[v * 3 + c] += d; } } for (let c = 0; c < 2; c++) for (let v = 0; v < nV; v++) Q[v * 2 + c] += nn[(f * 2 + c) * nV + v];
     for (let v = 0; v < nV; v++) { const o = (f * nV + v) * 4; T[o] = P[v * 3] / 8000; T[o + 1] = P[v * 3 + 1] / 8000; T[o + 2] = P[v * 3 + 2] / 8000; T[o + 3] = (Q[v * 2] + 127) * 256 + Q[v * 2 + 1] + 127; } }
   const vat = new THREE.DataTexture(T, W, tH, THREE.RGBAFormat, THREE.FloatType); vat.needsUpdate = true;
-  const k = KITS[kit] || KITS.green, pal = Array.from({ length: 19 }, () => new THREE.Vector4(.5, .5, .5, .8)); const set = (i, c, r) => pal[i].set(...c, r);
-  set(0, [.50, .285, .195], .52); set(1, k.jersey, .82); set(2, k.bibs, .72); set(3, k.sock, .9); set(4, k.shoe, .32); set(5, [.03, .03, .03], .6); set(6, k.helmet, .24); set(7, [.03, .035, .05], .04); set(8, [.018, .018, .02], .85); set(9, k.frame, .22); set(10, [.018, .018, .020], .32); set(11, [.022, .022, .023], .85); set(12, [.52, .52, .54], .30); set(13, [.02, .02, .021], .75); set(14, [.020, .020, .021], .55); set(15, [.72, .74, .74], .45); set(16, [.03, .02, .015], .8); set(17, [.6, .6, .58], .15); set(18, [.5, .01, .01], .3);
   const skin = await fetch(base + `tex/skin-${sex}.webp`).then(r => { if (!r.ok) throw new Error('skin ' + r.status); return r.blob(); }).then(b => createImageBitmap(b, small ? { resizeWidth: 1024, resizeHeight: 1024 } : {})).then(b => { const t = new THREE.Texture(b); t.flipY = false; t.minFilter = THREE.LinearMipmapLinearFilter; t.anisotropy = 4; t.needsUpdate = true; return t; });
   // name across the back and chest, drawn once
   const cv = document.createElement('canvas'); cv.width = 1024; cv.height = 256; const x = cv.getContext('2d'); x.fillStyle = '#000'; x.fillRect(0, 0, 1024, 256); x.fillStyle = '#fff'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.font = '700 132px Oswald, "Arial Narrow", Arial, sans-serif'; x.fillText('TRAINERCYCLE', 512, 132, 960); const logo = new THREE.CanvasTexture(cv); logo.anisotropy = 8;
-  const uni = { uVat: { value: vat }, uAnim: { value: new THREE.Vector4(0, 0, H.frames, W) }, uV: { value: nV }, uPal: { value: pal }, uAcc: { value: new THREE.Vector3(...k.accent) }, uLogo: { value: logo }, uH: { value: H.height }, uBrake: { value: 0 }, uHelm: { value: new THREE.Vector3(...H.helm) }, uSkin: { value: skin }, uLook: { value: new THREE.Vector4() }, uNeck0: { value: new THREE.Vector3(...H.neck[0]) }, uNeck1: { value: new THREE.Vector3(...H.neck[1]) } };
-  const FS = COMMON + SHADOW + GROUND + LIGHT + /* glsl */`uniform vec4 uPal[19]; uniform vec3 uAcc,uHelm; uniform sampler2D uLogo; uniform float uH,uBrake; uniform sampler2D uSkin;
+  const g = new THREE.BufferGeometry(), ids = new Float32Array(nV).map((_, i) => i), rs = get('rest'); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(nV * 3), 3)); g.setAttribute('vid', new THREE.BufferAttribute(ids, 1)); g.setAttribute('rest', new THREE.BufferAttribute(Float32Array.from(rs, a => a / 8000), 3)); g.setAttribute('uv', new THREE.BufferAttribute(Float32Array.from(get('uv'), (a, i) => i & 1 ? 1 - a / 65535 : a / 65535), 2)); g.setAttribute('glove', new THREE.BufferAttribute(Float32Array.from(get('glove'), a => a / 255), 1)); g.setAttribute('hw', new THREE.BufferAttribute(Float32Array.from(get('hw'), a => a / 255), 1)); g.setAttribute('mid', new THREE.BufferAttribute(Float32Array.from(get('mat')), 1)); g.setAttribute('dark', new THREE.BufferAttribute(Float32Array.from(get('dark'), a => a / 255), 1)); g.setIndex(new THREE.BufferAttribute(get('f').slice(), 1));
+  const light = f => { const G = new THREE.BufferGeometry(); for (const a in g.attributes) G.setAttribute(a, g.attributes[a]); G.setIndex(new THREE.BufferAttribute(get(f).slice(), 1)); return G; };
+  const parts = {}; for (const n of ['frame', 'fw', 'rw', 'crank', 'pl', 'pr']) { const G = new THREE.BufferGeometry(); G.setAttribute('position', new THREE.BufferAttribute(get(n + '_v').slice(), 3)); G.setAttribute('mid', new THREE.BufferAttribute(Float32Array.from(get(n + '_m')), 1)); G.setIndex(new THREE.BufferAttribute(get(n + '_f').slice(), 1)); G.computeVertexNormals(); const L = new THREE.BufferGeometry(); for (const a in G.attributes) L.setAttribute(a, G.attributes[a]); L.setIndex(new THREE.BufferAttribute(get(n + '_f1').slice(), 1)); parts[n] = [G, L, L]; }
+  return { H, nV, W, vat, skin, logo, body: [g, light('f1'), light('f2')], parts };
+}
+
+const FS = COMMON + SHADOW + GROUND + LIGHT + /* glsl */`uniform vec4 uPal[19]; uniform vec3 uAcc,uHelm; uniform sampler2D uLogo; uniform float uH,uBrake; uniform sampler2D uSkin; uniform vec2 uBk[6]; uniform float uTeam;
 #ifdef BODY
 in vec2 vUv; in float vGl;
 #endif
- in vec3 vP; in vec3 vN; in vec3 vR; flat in int vM; in float vDk; in vec3 vL;// turns a height in metres into a bent normal, whatever pose the surface is in
-vec3 bump(vec3 n,float h){ vec3 a=dFdx(vP),b=dFdy(vP),r1=cross(b,n),r2=cross(n,a); float d=dot(a,r1); vec3 g=sign(d)*(dFdx(h)*r1+dFdy(h)*r2); return normalize(abs(d)*n-g+n*1e-12); }
+ in vec3 vP; in vec3 vQ; in vec3 vN; in vec3 vR; flat in int vM; in float vDk; in vec3 vL; in vec3 vS;
+// turns a height in metres into a bent normal, whatever pose the surface is in
+vec3 bump(vec3 n,float h){ vec3 a=dFdx(vQ),b=dFdy(vQ),r1=cross(b,n),r2=cross(n,a); float d=dot(a,r1); vec3 g=sign(d)*(dFdx(h)*r1+dFdy(h)*r2); return normalize(abs(d)*n-g+n*1e-12); }
 float rdg(float x){ x=1.-abs(x*2.-1.); return x*x; }
 void main(){ int m=vM; vec3 n=normalize(vN),v=normalize(uCam-vP); if(dot(n,v)<0.&&(m==7||m==1||m==2||m==14)) n=-n; vec4 q=uPal[m]; vec3 c=q.rgb; float r=q.a,me=0.,coat=0.,ao=1.; vec3 a=vR/uH; float ax=abs(vR.x);
 #ifdef BODY
@@ -70,7 +78,14 @@ void main(){ int m=vM; vec3 n=normalize(vN),v=normalize(uCam-vP); if(dot(n,v)<0.
      float e=max(fwidth(d),.01); float hole=max(smoothstep(.30-e,.30+e,d),step(.97,vDk)); c=mix(c,uPal[1].rgb*.9,smoothstep(.004,.003,abs(q3.z-.012-yy*.012)-.006)); c=mix(c,vec3(.010),hole); r=mix(r,.8,hole); ao=1.-.7*hole; coat=1.-hole; }
   if(m==7){ me=.9; float f=1.-max(dot(n,v),0.); c=mix(vec3(.10,.09,.13),vec3(.62,.34,.14),smoothstep(.1,1.,f+n.y*.45)); r=.08; }
 #else
-  if(m==9){ coat=1.; float s=vL.y; } if(m==10){ coat=.35; float w=step(.5,fract((vL.x+vL.y+vL.z)*160.)); c*=.85+.3*w; } if(m==12) me=1.; if(m==11){ r=.9; c*=mix(1.,1.7,smoothstep(.004,.0,abs(vL.x)-.008)); } if(m==15){ c=mix(uAcc,uPal[1].rgb,smoothstep(.0,.004,abs(vL.y-.48)-.04)); }
+  if(m==9){ coat=1.; if(uTeam>.5){ // pearl white with a navy, teal and gold band, chevrons on the fork and the name along the down tube
+     vec3 teal=vec3(.075,.50,.56),navy=vec3(.010,.012,.075),gold=vec3(.66,.36,.085); vec2 p=vR.zy; float side=smoothstep(.45,.7,abs(vS.x)); vec2 d; float L,t,h;
+     d=uBk[2]-uBk[3]; L=length(d); d/=L; t=dot(p-uBk[3],d); h=dot(p-uBk[3],vec2(d.y,-d.x)); if(d.x<0.) h=-h; h=-h; // top tube, from the seat to the head tube
+     if(abs(h)<.034&&t>-.012&&t<L+.01&&p.y>uBk[1].y){ float q=(t+h*.9)/L; float e=max(fwidth(q),1e-4)*1.; float top=smoothstep(-.004,-.001,h); vec3 b=mix(navy,teal,smoothstep(.13-e,.13+e,q+h*2.5)); b=mix(b,gold,smoothstep(.60-e,.60+e,q)); b=mix(b,teal,smoothstep(.80-e,.80+e,q)); c=mix(c,b,top*(1.-smoothstep(.92-e,.92+e,q))); }
+     d=uBk[1]-uBk[0]; L=length(d); d/=L; t=dot(p-uBk[0],d)/L; h=dot(p-uBk[0],vec2(-d.y,d.x)); if(d.x<0.) h=-h; // down tube
+     if(abs(h)<.040&&t>.10&&t<.96){ float u=(t-.13)/.78; if(vR.x<0.) u=1.-u; vec2 lu=vec2(u*.94+.03+h*(vR.x<0.?-1.:1.)*-.0,h/.112+.5); lu.x-=(h)*.34*(vR.x<0.?-1.:1.); if(lu.x>0.&&lu.x<1.) c=mix(c,navy,texture(uLogo,lu).r*side); }
+     d=uBk[5]-uBk[4]; L=length(d); d/=L; t=dot(p-uBk[4],d)/L; h=dot(p-uBk[4],vec2(-d.y,d.x)); // fork legs
+     if(p.x<uBk[1].x+.02&&t>.28&&t<1.05&&abs(h)<.05){ float w=t*L*34.+abs(h)*24.; float e=fwidth(w); float st=smoothstep(.5-e,.5+e,abs(fract(w)-.5)*2.); c=mix(c,teal,st*side*smoothstep(.30,.36,t+h*2.)*smoothstep(1.02,.97,t)); } } } if(m==10){ coat=.35; float w=step(.5,fract((vL.x+vL.y+vL.z)*160.)); c*=.85+.3*w; } if(m==12) me=1.; if(m==11){ r=.9; c*=mix(1.,1.7,smoothstep(.004,.0,abs(vL.x)-.008)); } if(m==15){ c=mix(uAcc,uPal[1].rgb,smoothstep(.0,.004,abs(vL.y-.48)-.04)); }
 #endif
   vec3 L=groundL(vP.xz,1.); float s=castShadow(vP,n)*L.x; vec3 up=vec3(.17,.155,.13)*uSunCol*uSun.y/PI*s; vec3 o;
   if(m==0){ float tl=dot(c,vec3(.33)); float nl=dot(n,uSun); vec3 wrap=clamp((vec3(nl)+vec3(.36,.16,.10))/(1.+vec3(.36,.16,.10)),0.,1.); o=c/PI*(uSunCol*wrap*s+skyIrr(n)*ao); vec3 h=normalize(uSun+v); float nv=max(dot(n,v),0.); o+=uSunCol*max(nl,0.)*s*(.050*pow(max(dot(n,h),0.),42.)+.012*pow(max(dot(n,h),0.),9.)*(.4+.6*(1.-nv))); o+=skyLod(reflect(-v,n)*vec3(1,sign(reflect(-v,n).y),1),5.)*.035*(.3+pow(1.-max(dot(n,v),0.),4.)); }
@@ -79,15 +94,22 @@ void main(){ int m=vM; vec3 n=normalize(vN),v=normalize(uCam-vP); if(dot(n,v)<0.
   o+=c*up*max(-n.y*.5+.5,0.)*.55*(1.-me);
   if(m==18) o=vec3(6.,.12,.08)*(.35+.9*smoothstep(.80,.9,fract(uTime*1.6)));
   outColor=vec4(haze(o,vP),1.); }`;
-  const VB = BODY + `in float glove; out vec2 vUv; out float vGl; in float mid; in float dark; out vec3 vP; out vec3 vN; out vec3 vR; flat out int vM; out float vDk; out vec3 vL; void main(){ vec3 p,n; bodyP(p,n); vUv=uv; vGl=glove; vR=rest; vM=int(mid+.5); vDk=dark; vL=p; vec4 w=modelMatrix*vec4(p,1.); vP=w.xyz; vN=mat3(modelMatrix)*n; gl_Position=projectionMatrix*viewMatrix*w; }`;
-  const VR = `in float mid; out vec3 vP; out vec3 vN; out vec3 vR; flat out int vM; out float vDk; out vec3 vL; void main(){ vR=position; vL=position; vM=int(mid+.5); vDk=0.; vec4 w=modelMatrix*vec4(position,1.); vP=w.xyz; vN=mat3(modelMatrix)*normal; gl_Position=projectionMatrix*viewMatrix*w; }`;
-  const g = new THREE.BufferGeometry(), ids = new Float32Array(nV).map((_, i) => i), rs = get('rest'); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(nV * 3), 3)); g.setAttribute('vid', new THREE.BufferAttribute(ids, 1)); g.setAttribute('rest', new THREE.BufferAttribute(Float32Array.from(rs, a => a / 8000), 3)); g.setAttribute('uv', new THREE.BufferAttribute(Float32Array.from(get('uv'), (a, i) => i & 1 ? 1 - a / 65535 : a / 65535), 2)); g.setAttribute('glove', new THREE.BufferAttribute(Float32Array.from(get('glove'), a => a / 255), 1)); g.setAttribute('hw', new THREE.BufferAttribute(Float32Array.from(get('hw'), a => a / 255), 1)); g.setAttribute('mid', new THREE.BufferAttribute(Float32Array.from(get('mat')), 1)); g.setAttribute('dark', new THREE.BufferAttribute(Float32Array.from(get('dark'), a => a / 255), 1)); g.setIndex(new THREE.BufferAttribute(get('f').slice(), 1));
+const VB = BODY + `in float glove; out vec2 vUv; out float vGl; in float mid; in float dark; out vec3 vP; out vec3 vQ; out vec3 vN; out vec3 vR; flat out int vM; out float vDk; out vec3 vL; out vec3 vS; void main(){ vec3 p,n; bodyP(p,n); vS=n; vUv=uv; vGl=glove; vR=rest; vM=int(mid+.5); vDk=dark; vL=p; vec4 w=modelMatrix*vec4(p,1.); vP=w.xyz; vN=mat3(modelMatrix)*n; vQ=mat3(modelMatrix)*p; gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.); }`;
+const VR = `in float mid; out vec3 vP; out vec3 vQ; out vec3 vN; out vec3 vR; flat out int vM; out float vDk; out vec3 vL; out vec3 vS; void main(){ vS=normal; vR=position; vL=position; vM=int(mid+.5); vDk=0.; vec4 w=modelMatrix*vec4(position,1.); vP=w.xyz; vN=mat3(modelMatrix)*normal; vQ=mat3(modelMatrix)*position; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }`;
+
+export async function loadRider(base, sex, kit, small) { return makeRider(await loadBody(base, sex, small), kit); }
+export function makeRider({ H, nV, W, vat, skin, logo, body: bodies, parts }, kit) {
+  const k = typeof kit === 'object' ? kit : KITS[kit] || KITS.green, pal = Array.from({ length: 19 }, () => new THREE.Vector4(.5, .5, .5, .8)); const set = (i, c, r) => pal[i].set(...c, r);
+  set(0, [.50, .285, .195], .52); set(1, k.jersey, .82); set(2, k.bibs, .72); set(3, k.sock, .9); set(4, k.shoe, .32); set(5, [.03, .03, .03], .6); set(6, k.helmet, .24); set(7, [.03, .035, .05], .04); set(8, [.018, .018, .02], .85); set(9, k.frame, .22); set(10, [.018, .018, .020], .32); set(11, [.022, .022, .023], .85); set(12, [.52, .52, .54], .30); set(13, [.02, .02, .021], .75); set(14, [.020, .020, .021], .55); set(15, [.72, .74, .74], .45); set(16, [.03, .02, .015], .8); set(17, [.6, .6, .58], .15); set(18, [.5, .01, .01], .3);
+  const uni = { uVat: { value: vat }, uAnim: { value: new THREE.Vector4(0, 0, H.frames, W) }, uV: { value: nV }, uPal: { value: pal }, uAcc: { value: new THREE.Vector3(...k.accent) }, uLogo: { value: logo }, uH: { value: H.height }, uBrake: { value: 0 }, uHelm: { value: new THREE.Vector3(...H.helm) }, uSkin: { value: skin }, uLook: { value: new THREE.Vector4() }, uNeck0: { value: new THREE.Vector3(...H.neck[0]) }, uNeck1: { value: new THREE.Vector3(...H.neck[1]) }, uBk: { value: H.paint.map(a => new THREE.Vector2(a[1], a[0])) }, uTeam: { value: k.plain ? 0 : 1 } };
   const mb = mat({ uniforms: uni, defines: { BODY: 1 }, side: THREE.DoubleSide, vertexShader: VB, fragmentShader: FS }), mp = mat({ uniforms: uni, side: THREE.DoubleSide, vertexShader: VR, fragmentShader: FS }), db = mat({ uniforms: uni, side: THREE.DoubleSide, vertexShader: BODY + 'void main(){ vec3 p,n; bodyP(p,n); gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.); }', fragmentShader: 'void main(){ outColor=vec4(1.); }' });
-  const root = new THREE.Group(), lean = new THREE.Group(); root.add(lean); const body = new THREE.Mesh(g, mb); body.frustumCulled = false; body.userData.depth = db; lean.add(body);
-  const part = n => { const G = new THREE.BufferGeometry(); G.setAttribute('position', new THREE.BufferAttribute(get(n + '_v').slice(), 3)); G.setAttribute('mid', new THREE.BufferAttribute(Float32Array.from(get(n + '_m')), 1)); G.setIndex(new THREE.BufferAttribute(get(n + '_f').slice(), 1)); G.computeVertexNormals(); const o = new THREE.Mesh(G, mp); o.frustumCulled = false; return o; };
+  const root = new THREE.Group(), lean = new THREE.Group(); root.add(lean); const body = new THREE.Mesh(bodies[0], mb); body.frustumCulled = false; body.userData.depth = db; lean.add(body);
+  const part = n => { const o = new THREE.Mesh(parts[n][0], mp); o.frustumCulled = false; return o; };
   const frame = part('frame'), fw = part('fw'), rw = part('rw'), crank = part('crank'), pl = part('pl'), pr = part('pr'); fw.position.set(...H.axf); rw.position.set(...H.axr); crank.position.set(...H.bb); lean.add(frame, fw, rw, crank, pl, pr); root.userData.cast = true, root.userData.castMax = 0;
   return {
     root, info: H,
+    // 0 is the full model, 1 and 2 are for riders further away
+    detail(l) { if (this.l === l) return; this.l = l; body.geometry = bodies[l]; for (const [o, n] of [[frame, 'frame'], [fw, 'fw'], [rw, 'rw'], [crank, 'crank'], [pl, 'pl'], [pr, 'pr']]) o.geometry = parts[n][l]; },
     // phase: crank angle in radians, dist: metres rolled, stand: 0..1, roll: lean angle in radians, look: [head yaw, head pitch, breath in metres]
     pose(phase, dist, stand, roll, look) { if (look) uni.uLook.value.set(look[0], look[1], look[2], 0); const f = phase / (2 * Math.PI) * H.frames; uni.uAnim.value.x = ((f % H.frames) + H.frames) % H.frames; uni.uAnim.value.y = stand; const a = dist / H.wheel; fw.rotation.x = rw.rotation.x = -a; crank.rotation.x = -phase; const R = H.cr; for (const [o, s, sd] of [[pr, 1, 1], [pl, -1, -1]]) { const y = R * Math.cos(phase) * s, z = -R * Math.sin(phase) * s; o.position.set(H.bb[0] + sd * H.pedalx, H.bb[1] + y, H.bb[2] + z); o.rotation.x = -(17 - 9 * Math.sin(phase + (s < 0 ? Math.PI : 0) + .35)) * Math.PI / 180; } lean.rotation.z = roll + Math.sin(phase) * .055 * stand; },
   };

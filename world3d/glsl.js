@@ -11,7 +11,8 @@ export const U = {
   uCam: { value: new THREE.Vector3() },
   uNearH: { value: null }, uFarH: { value: null }, uNearN: { value: null }, uFarN: { value: null },
   uNearL: { value: null }, uFarL: { value: null }, uNearS: { value: null }, uFarS: { value: null }, uAlb: { value: null },
-  uNearBox: { value: new THREE.Vector4() }, uFarBox: { value: new THREE.Vector4() },
+  uGrid: { value: new THREE.Vector4() }, uReach: { value: new THREE.Vector3(1, 2, 3) }, // land windows: 1/width of each, cells across; how far each one is complete
+  uEyeA: { value: new THREE.Vector3() }, uEyeB: { value: new THREE.Vector3() },
   uShadow: { value: [null, null, null] },
   uShadowM: { value: [new THREE.Matrix4(), new THREE.Matrix4(), new THREE.Matrix4()] },
   uShadowTexel: { value: new THREE.Vector3(1, 1, 1) },
@@ -57,12 +58,12 @@ float castShadow(vec3 wp,vec3 n){
 
 // Height, normals, baked sunlight and ground cover, blended between the detailed area and the wider coast.
 export const GROUND = /* glsl */`
-uniform highp sampler2D uNearH,uFarH; uniform sampler2D uNearN,uFarN,uNearL,uFarL,uNearS,uFarS,uAlb; uniform vec4 uNearBox,uFarBox;
-float hbil(highp sampler2D t,vec2 u,float n){ u=u*n-.5; ivec2 i=ivec2(floor(u)); vec2 f=u-vec2(i); ivec2 m=ivec2(int(n)-1); 
-  float a=texelFetch(t,clamp(i,ivec2(0),m),0).r,b=texelFetch(t,clamp(i+ivec2(1,0),ivec2(0),m),0).r,c=texelFetch(t,clamp(i+ivec2(0,1),ivec2(0),m),0).r,d=texelFetch(t,clamp(i+ivec2(1,1),ivec2(0),m),0).r; return mix(mix(a,b,f.x),mix(c,d,f.x),f.y); }
-vec2 nearUV(vec2 p){ return (p-uNearBox.xy)*uNearBox.z; } vec2 farUV(vec2 p){ return (p-uFarBox.xy)*uFarBox.z; }
-float nearW(vec2 p){ vec2 u=nearUV(p); vec2 e=min(u,1.-u); return smoothstep(.002,.03,min(e.x,e.y)); }
-float groundH(vec2 p){ float w=nearW(p); float h=0.; if(w>0.) h+=w*hbil(uNearH,nearUV(p),uNearBox.w); if(w<1.) h+=(1.-w)*hbil(uFarH,farUV(p),uFarBox.w); return h; }
+uniform highp sampler2D uNearH,uFarH; uniform sampler2D uNearN,uFarN,uNearL,uFarL,uNearS,uFarS,uAlb; uniform vec4 uGrid; uniform vec3 uReach;
+float hbil(highp sampler2D t,vec2 u,float n){ u=u*n-.5; ivec2 i=ivec2(floor(u)); vec2 f=u-vec2(i); ivec2 m=ivec2(int(n)-1); // the window wraps round
+  float a=texelFetch(t,i&m,0).r,b=texelFetch(t,(i+ivec2(1,0))&m,0).r,c=texelFetch(t,(i+ivec2(0,1))&m,0).r,d=texelFetch(t,(i+1)&m,0).r; return mix(mix(a,b,f.x),mix(c,d,f.x),f.y); }
+vec2 nearUV(vec2 p){ return p*uGrid.x; } vec2 farUV(vec2 p){ return p*uGrid.y; }
+float nearW(vec2 p){ return 1.-smoothstep(uReach.x,uReach.y,distance(p,uCam.xz)); }
+float groundH(vec2 p){ float w=nearW(p); float h=0.; if(w>0.) h+=w*hbil(uNearH,nearUV(p),uGrid.z); if(w<1.) h+=(1.-w)*hbil(uFarH,farUV(p),uGrid.w); return h; }
 vec3 groundN(vec2 p,float w){ vec2 n=mix(texture(uFarN,farUV(p)).xy,texture(uNearN,nearUV(p)).xy,w)*2.-1.; n*=1.01; return normalize(vec3(n.x,sqrt(max(1.-dot(n,n),.02)),n.y)); }
 vec3 groundL(vec2 p,float w){ return mix(vec3(texture(uFarL,farUV(p)).rg,1.),texture(uNearL,nearUV(p)).rgb,w); }`;
 
@@ -81,7 +82,13 @@ vec3 shade(vec3 alb,vec3 n,vec3 v,float rough,float metal,float sun,float ao){
 export function mat(o) {
   return new THREE.ShaderMaterial({
     glslVersion: THREE.GLSL3, ...o, uniforms: { ...U, ...(o.uniforms || {}) },
-    vertexShader: 'precision highp float; precision highp sampler2D;\n' + o.vertexShader,
+    // The island is wide and shader numbers have about seven digits, so positions are taken from the camera in two
+    // steps: toEye() for the picture, near_() for anything that needs millimetres between neighbouring pixels.
+    vertexShader: 'precision highp float; precision highp sampler2D;\nuniform vec3 uEyeA,uEyeB; vec4 toEye(vec3 p){ return vec4(mat3(viewMatrix)*((p-uEyeA)-uEyeB),1.); } vec3 near_(vec3 p){ return p-uEyeA; }\n' + o.vertexShader,
     fragmentShader: 'precision highp float; precision highp sampler2D;\nlayout(location=0) out vec4 outColor;\n' + o.fragmentShader,
   });
 }
+
+// called before every pass: where this camera is, split into a round number and a small rest
+export function setEye(cam) { const e = cam.matrixWorld.elements, a = U.uEyeA.value.set(Math.round(e[12] / 32) * 32, Math.round(e[13] / 32) * 32, Math.round(e[14] / 32) * 32); U.uEyeB.value.set(e[12] - a.x, e[13] - a.y, e[14] - a.z); }
+export function eyeScene() { const s = new THREE.Scene(); s.onBeforeRender = (r, sc, cam) => setEye(cam); return s; }
