@@ -46,7 +46,7 @@ export class RideWorld {
   advance(dt) {
     const g = this.grade; if (this.moving) { this.v = stepSpeed(this.v, this.watts, g, this.mass, dt, this.bendLimit()); } else this.v = Math.max(0, this.v - 2.5 * dt);
     const d = this.v * dt; this.dist += d; if (g > 0) this.climbed += d * g; this.s += d * this.dir;
-    if (this.s < 45 && this.dir < 0 || this.s > this.L - 45 && this.dir > 0) { this.turn = 1; }
+    if (!this.turn && (this.s < 45 && this.dir < 0 || this.s > this.L - 45 && this.dir > 0)) this.turn = 1;
     if (this.turn) { this.turn -= dt * 1.1; if (this.turn < .5 && !this.turned) { this.dir *= -1; this.s = Math.min(this.L - 50, Math.max(50, this.s)); this.turned = true; this.cam.init = false; } if (this.turn <= 0) { this.turn = 0; this.turned = false; } } this.fade = this.turn ? Math.min(1, Math.abs(this.turn - .5) * 2.6) : Math.min(1, this.fade + dt);
     // pedals: follow the cadence, coast when it drops away
     const c = this.moving ? this.cad : 0; this.cadS = (this.cadS ?? c) + (c - (this.cadS ?? c)) * Math.min(1, dt * 3); this.phase += this.cadS / 60 * 2 * Math.PI * dt; this.standT -= dt; if (this.standT <= 0) { const up = this.standWant; this.standWant = !up && g > .055 && this.cadS > 35 && this.cadS < 84 && Math.random() < (g > .085 ? .65 : .35) ? 1 : 0; this.standT = this.standWant ? 9 + Math.random() * 9 : 16 + Math.random() * 26; } if (this.cadS < 30) this.standWant = 0; this.stand += (this.standWant - this.stand) * Math.min(1, dt * 1.8);
