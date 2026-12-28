@@ -34,6 +34,12 @@ float fbm2(vec2 p){ return vnoise(p)*.62+vnoise(p*3.1+7.1)*.38; }
 #else
 float fbm2(vec2 p){ return vnoise(p)*.5+vnoise(p*2.03+7.1)*.27+vnoise(p*4.1+3.3)*.15+vnoise(p*8.3+1.7)*.08; }
 #endif
+// a picture looked up inside an if: a chip can only skip it when it is told the level of detail, l
+#ifdef LITE
+#define TEXL(t,u,l) textureLod(t,u,l)
+#else
+#define TEXL(t,u,l) texture(t,u)
+#endif
 vec2 skyUV(vec3 d){ float el=asin(clamp(d.y,0.,1.)); return vec2(atan(d.x,-d.z)/(2.*PI),1.-sqrt(el/(PI*.5))); }
 vec3 skyDecode(vec3 e){ e*=e; return e*2./max(1.-e,.004); }
 vec3 skyLod(vec3 d,float lod){ vec2 u=skyUV(d); return skyDecode(textureLod(uSky,vec2(u.x,min(u.y,.997)),lod).rgb); }
@@ -57,10 +63,15 @@ vec3 haze(vec3 col,vec3 wp){
 export const SHADOW = /* glsl */`
 uniform highp sampler2DShadow uShadow[3]; uniform mat4 uShadowM[3]; uniform vec3 uShadowTexel; uniform float uShadowOn;
 #ifdef LITE
-float pcf(highp sampler2DShadow s,vec3 p,float r){ return texture(s,p); }
+float pcf(highp sampler2DShadow s,vec3 p,float r){ return textureLod(s,p,0.); }
 #else
 float pcf(highp sampler2DShadow s,vec3 p,float r){ float a=hash12(gl_FragCoord.xy)*6.283; vec2 c=vec2(cos(a),sin(a))*r; vec2 e=vec2(-c.y,c.x);
-  return (texture(s,vec3(p.xy+c*.35,p.z))+texture(s,vec3(p.xy-c*.6,p.z))+texture(s,vec3(p.xy+e*.8,p.z))+texture(s,vec3(p.xy-e,p.z))+texture(s,p))*.2; }
+  return (textureLod(s,vec3(p.xy+c*.35,p.z),0.)+textureLod(s,vec3(p.xy-c*.6,p.z),0.)+textureLod(s,vec3(p.xy+e*.8,p.z),0.)+textureLod(s,vec3(p.xy-e,p.z),0.)+textureLod(s,p,0.))*.2; }
+#endif
+#ifdef LITE
+#define FACING(n) (dot(n,uSun)>-.2) // no need to look for shade on a wall that faces away from the sun
+#else
+#define FACING(n) true
 #endif
 float castShadow(vec3 wp,vec3 n){
   if(uShadowOn<.5) return 1.;
@@ -110,7 +121,7 @@ vec3 shade(vec3 alb,vec3 n,vec3 v,float rough,float metal,float sun,float ao){
   vec3 col=(alb*(1.-metal)/PI*(1.-F)+min(D_ggx(nh,a),200.)*vis*F)*uSunCol*nl*sun;
   col+=alb*(1.-metal)/PI*skyIrr(n)*ao;
 #ifdef LITE
-  if(rough>.6) return col+alb*0.+.04*skyIrr(n)/PI*ao; // dull things mirror nothing worth looking up
+  if(rough>.6) return col+.04*skyIrr(n)/PI*ao; // dull things mirror nothing worth looking up
 #endif
   vec3 r=reflect(-v,n); r.y=abs(r.y); vec3 Fr=f0+(max(vec3(1.-rough),f0)-f0)*pow(1.-nv,5.);
   col+=Fr*mix(skyLod(r,rough*8.),skyIrr(n)/PI,smoothstep(.5,1.,rough))*ao*mix(1.,.6,rough);
