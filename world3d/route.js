@@ -33,6 +33,7 @@ export class Route {
       else { const far = k => Math.hypot(p[k][0] - x, p[k][2] - z); let a = Math.round(i), b; for (let e = 0; e < 16 && far(a) > U; e++) a += far(Math.max(0, a - 1)) < far(a) ? -1 : 1; b = a; while (a > 0 && far(a) < U) a--; while (b < n - 1 && far(b) < U) b++; if (far(a) < U - 2.5 || far(b) < U - 2.5 || this.rounds.some(e => e.c && Math.hypot(e.c.x - x, e.c.z - z) < 8 && b * this.step > e.a && a * this.step < e.b)) continue; let m = a; for (let k = a; k <= b; k++) if (far(k) < far(m)) m = k; const A = [x - p[a][0], z - p[a][2]], B = [p[b][0] - x, p[b][2] - z], la = Math.hypot(...A), lb = Math.hypot(...B); Object.assign(o, { s: m * this.step, a: a * this.step, b: b * this.step, c: { x, y: p[m][1], z }, A: [A[0] / la, A[1] / la], B: [B[0] / lb, B[1] / lb] }); }
       this.rounds.push(o);
     }
+    this.minis = []; for (const [x, z, r] of this.place.minis || []) for (let i = 1; i < n - 1; i++) { const d = k => Math.hypot(p[k][0] - x, p[k][2] - z); if (d(i) < 6 && d(i) <= d(i - 1) && d(i) < d(i + 1)) { const h = Math.hypot(p[i + 1][0] - p[i - 1][0], p[i + 1][2] - p[i - 1][2]); this.minis.push([i * this.step, ((x - p[i][0]) * (p[i + 1][2] - p[i - 1][2]) - (z - p[i][2]) * (p[i + 1][0] - p[i - 1][0])) / h, r]); } } // how far to the left (at -1 hand) of the line each stands
     // everything along the roads, in metres along this ride
     const put = (key, make) => this.parts.flatMap(q => (LINES[q.id][key] || []).map(o => { let out = false; const v = make(o, s => { const m = this.own(q, s); if (m === null) out = true; return m; }, q.d); return out ? null : v; })).filter(Boolean); // what lies off the stretch we ride is left out
     this.climbs = put('climbs', (c, at) => ({ ...c, a: at(c.a), b: at(c.b) }));
@@ -72,9 +73,12 @@ export class Route {
   // Roundabouts are ridden round, not through: out of the straight on a gentle arc, round the island on the lane, and back.
   round(s, more = 0) { return this.rounds.find(o => s > o.a - more && s < o.b + more) || null; }
   swing(s, dir) { // how far out the lane is at s, and how fast that changes
-    const o = this.round(s); if (!o) return [0, 0]; const u = (s - o.s) * dir, a = Math.abs(u), q = o.r * BEND, U = o.r * ROUND, sg = Math.sign(u);
+    const o = this.round(s); if (!o) return this.minis.length ? this.mini(s, dir) : [0, 0]; const u = (s - o.s) * dir, a = Math.abs(u), q = o.r * BEND, U = o.r * ROUND, sg = Math.sign(u);
     if (a < U * o.r / (o.r + q)) { const y = Math.sqrt(o.r * o.r - a * a); return [y, -u / y]; } const d = U - a, y = Math.sqrt(q * q - d * d); return [q - y, -sg * d / y];
   }
+  // A mini roundabout is a painted dome beside or on the line: whoever would ride over it keeps out to its other side,
+  // on a long gentle bow. 1.45 is where a rider is anyway, .95 the room left beside the paint
+  mini(s, dir) { const W = 12; for (const [a, side, r] of this.minis) { const u = s - a; if (Math.abs(u) >= W) continue; const y = side * dir * -this.hand + r + .95 - 1.45; if (y > 0) return [y * (1 + Math.cos(Math.PI * u / W)) / 2, -y * Math.PI / W * Math.sin(Math.PI * u / W) / 2]; } return [0, 0]; }
   // the lane a rider going in direction dir follows, before moving to its right (or left, where people drive on the left).
   // The heading is given along the ride, as at() does; k is how much longer the lane is than the ride here
   lane(s, dir, out = {}) {
