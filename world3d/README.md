@@ -19,7 +19,7 @@ picture are `world-hud.js` and the trainer and heart rate strap are `world-train
 | `town.js` | roundabouts, pavements, crossings, lamps, palms, pools, beaches, piers and boats; positions in `land/places.json` |
 | `plain.js` | the flat land: windmill towers, water tanks, the walls of Alcúdia, the big churches; positions in `land/places-bay.json` |
 | `tunnel.js` | the tunnel under En Fumat and the rock gap above Sa Calobra |
-| `*-britain.js` `route-info-broughton.js` | Broughton's versions of the ground, road, plants, places and signs, its landmarks (`landmarks-britain.js`), and its roads and rides; picked by `modules` in `PLACES` |
+| `*-britain.js` `route-info-broughton.js` | Broughton's versions of the ground, road, plants, places and signs, its landmarks (`landmarks-britain.js`), and its roads and rides; picked by `modules` in `PLACES`. A module may offer `steps`, the same work as a generator: `World.extend` then runs it a few milliseconds at a time (`drain` in `stream.js` runs it in one go). `redo` in `places-britain.js` marks side roads and pavements that are made again when a rider turns onto them |
 | `group.js` | the club riders who come along: two abreast, one behind another when it is quick or something is coming |
 | `glsl.js` | shared lighting, shadows, ground and haze |
 | `shadows.js` `post.js` | sun shadow maps; contact shadows, bloom, tone curve, edge smoothing |

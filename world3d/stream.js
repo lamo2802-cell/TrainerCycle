@@ -30,3 +30,6 @@ export class Mesher { // collects quads and triangles: position, texture coordin
   get empty() { return !this.I.length; }
   geo() { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(this.P, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(this.T, 2)); if (this.extra) g.setAttribute('info', new THREE.Float32BufferAttribute(this.E, this.extra)); g.setIndex(this.I); g.computeVertexNormals(); return g; }
 }
+
+// Work that can be done in one go or, for a turn at a junction, a little at a time: it is written as a generator
+export const drain = g => { let r; while (!(r = g.next()).done); return r.value; };

@@ -1,6 +1,7 @@
 // What grows around Broughton: oak, ash and hawthorn, trimmed hedges along the roads and fields, wheat and barley, and the
 // long grass, nettles and cow parsley of a country verge. It draws with the same machinery as plants.js.
 import * as THREE from './lib/three.module.min.js';
+import { drain } from './stream.js';
 import { Plants as Base, V, rng, h2, Build, puff, tuft } from './plants.js';
 
 // a spreading broadleaved tree: a trunk that forks, and clumps of leaf round the outside of a domed crown
@@ -32,7 +33,7 @@ export class Plants extends Base {
   constructor(world) { super(world, me => me.kinds()); herbs(world).catch(() => {}); }
   kinds() {
     const { q } = this, D = q.plants, tree = q.level >= 2 ? 80 : q.level ? 52 : 32, bush = q.level >= 2 ? 46 : q.level ? 30 : 16, far = [650, 1000, 1500, 1900][q.level], short = c => (1 - c.w) * (1 - c.ar) * (1 - c.u);
-    this.lines(); const wood = c => c.d > 5.6 ? c.w : 0, OAK = [2, 2, 3], ASH = [4, 5, 2];
+    drain(this.lines(this.w.things)); const wood = c => c.d > 5.6 ? c.w : 0, OAK = [2, 2, 3], ASH = [4, 5, 2];
     const oak = [broad(3, { H: 11, W: 11.5, trunk: .34, cells: OAK, clumps: 46, leaf: 1.25 }), broad(12, { H: 9.5, W: 9, trunk: .27, cells: OAK, clumps: 38, leaf: 1.15 })], ash = [broad(7, { H: 13, W: 9, trunk: .27, cells: ASH, clumps: 40, leaf: 1.25, base: .34, open: .08 }), broad(19, { H: 11.5, W: 7.5, trunk: .22, cells: ASH, clumps: 34, leaf: 1.15, base: .28 })];
     const G = [.98, 1.22, .62], F = [.96, 1.12, .66], open = c => c.u < .4 && c.d > c.hw + .9;
     return [
@@ -49,21 +50,26 @@ export class Plants extends Base {
       { name: 'garden shrub', at: 'shrub', models: [hedgeBit(83, 1), sprig(85, [5, 4, 3], 4, 1.2, 1.1)], gap: 3, r0: bush, r1: [90, 160, 240, 320][q.level], cell: 32, tint: [1.0, 1.16, .74], trans: .6, cast: 1 },
     ];
   }
+  // another road was laid from a junction: take in the hedges and trees that came with it
+  *steps(x, z, grown) {
+    if (this.rg) yield* this.roads(this.w.routes[this.w.routes.length - 1]); yield* this.widen(this.w.routes[this.w.routes.length - 1]); for (const H of this.w.later.splice(0)) yield* this.lines(H); const rg = this.rg; this.join(x, z, grown); this.rg = rg;
+  }
   // hedges and single trees come from the map of the ride: points along every line, sorted into squares of the ground
-  lines() {
-    const H = this.w.things || {}, at = this.pts = { hedge: new Map(), oak: new Map(), ash: new Map(), shrub: new Map() }, put = (k, size, x, z, s, rot, v) => { const C = size, key = Math.floor(x / C) * 65536 + Math.floor(z / C); let a = at[k].get(key); if (!a) at[k].set(key, a = []); a.push(x, z, s, rot, v); }, near = this.near = new Map();
-    let seed = 1; for (const [kind, h, trees, c] of H.h || []) { if (kind !== 0) continue; let left = 0; for (let i = 0; i < c.length - 2; i += 2) { const dx = c[i + 2] - c[i], dz = c[i + 3] - c[i + 1], l = Math.hypot(dx, dz), rot = Math.atan2(dz, dx); for (let s = left; s < l; s += STEP) { const x = c[i] + dx * s / l, z = c[i + 1] + dz * s / l, n = seed++, r = h2(n, 3, 1), g = h2(Math.floor(n / 9), 5, 2); near.set(Math.floor(x / 2) * 262144 + Math.floor(z / 2), 1); if (g < .035) continue; put('hedge', 32, x, z, h * (.90 + r * .20), rot, r); if (r * 1.55 / 1 < trees * STEP / 1.55) { const o = h2(n, 9, 4); put(o < .5 ? 'oak' : 'ash', 64, x + (r - .5), z, .5 + h2(n, 7, 7) * .5, o * 6, o * 2 % 1); } } left = Math.max(0, left + Math.ceil((l - left) / STEP) * STEP - l); } }
+  *lines(H) {
+    const at = this.pts ||= { hedge: new Map(), oak: new Map(), ash: new Map(), shrub: new Map() }, put = (k, size, x, z, s, rot, v) => { const C = size, key = Math.floor(x / C) * 65536 + Math.floor(z / C); let a = at[k].get(key); if (!a) at[k].set(key, a = []); a.push(x, z, s, rot, v); for (const L of LS) if (L.at === k) L.cells.delete(key); }, near = this.near ||= new Map(), LS = (this.layers || []).filter(L => L.at);
+    let seed = this.seed || 1, n = 0; for (const [kind, h, trees, c] of H.h || []) { if (++n % 60 === 0) yield; if (kind !== 0) continue; let left = 0; for (let i = 0; i < c.length - 2; i += 2) { const dx = c[i + 2] - c[i], dz = c[i + 3] - c[i + 1], l = Math.hypot(dx, dz), rot = Math.atan2(dz, dx); for (let s = left; s < l; s += STEP) { const x = c[i] + dx * s / l, z = c[i + 1] + dz * s / l, n = seed++, r = h2(n, 3, 1), g = h2(Math.floor(n / 9), 5, 2); near.set(Math.floor(x / 2) * 262144 + Math.floor(z / 2), 1); if (g < .035) continue; put('hedge', 32, x, z, h * (.90 + r * .20), rot, r); if (r * 1.55 / 1 < trees * STEP / 1.55) { const o = h2(n, 9, 4); put(o < .5 ? 'oak' : 'ash', 64, x + (r - .5), z, .5 + h2(n, 7, 7) * .5, o * 6, o * 2 % 1); } } left = Math.max(0, left + Math.ceil((l - left) / STEP) * STEP - l); } }
     for (const [x, z, s] of H.g || []) { const n = seed++; put('shrub', 32, x, z, s, h2(n, 2, 2) * 6, h2(n, 9, 4)); }
-    for (const [x, z, k] of H.t || []) { const n = seed++, o = h2(n, 9, 4); put(o < .4 ? 'oak' : 'ash', 64, x, z, k || .45 + h2(n, 7, 7) * .5, o * 6, o * 2 % 1); }
+    for (const [x, z, k] of H.t || []) { const n = seed++, o = h2(n, 9, 4); put(o < .4 ? 'oak' : 'ash', 64, x, z, k || .45 + h2(n, 7, 7) * .5, o * 6, o * 2 % 1); } this.seed = seed;
   }
   cell(L, i, j, li) {
     if (!L.at) return super.cell(L, i, j, li); const key = i * 65536 + j; let c = L.cells.get(key); if (c) return c; const out = [], p = this.pts[L.at].get(key) || [], h = L.at === 'hedge';
     for (let k = 0; k < p.length; k += 5) { const x = p[k], z = p[k + 1], y = this.w.terrain.height(x, z), d = this.roadDist(x, z); if (y < .9 || d < (h || L.at === 'shrub' ? this.halfAt(x, z) + .95 : 5)) continue; out.push(x, y - (h ? .05 : .1), z, p[k + 2], h ? -p[k + 3] : p[k + 3], p[k + 4], 0, p[k + 4] * 7.7 % 1); }
     c = new Float32Array(out); L.cells.set(key, c); return c;
   }
+  *widen(R) { if (this.wide) for (let i = 0; i < R.n; i++) for (let v = -1; v <= 1; v++) for (let u = -1; u <= 1; u++) { if (!u && !v && i % 1500 === 0) yield; const p = R.p[i], k = (Math.floor(p[0] / 12) + u) * 65536 + Math.floor(p[2] / 12) + v; if ((this.wide.get(k) || 0) < R.hw[i]) this.wide.set(k, R.hw[i]); } }
   // half the width of the tarmac nearest to a point
   halfAt(x, z) {
-    const R = this.w.route; if (!this.wide) { this.wide = new Map(); for (let i = 0; i < R.n; i++) for (let v = -1; v <= 1; v++) for (let u = -1; u <= 1; u++) { const p = R.p[i], k = (Math.floor(p[0] / 12) + u) * 65536 + Math.floor(p[2] / 12) + v; if ((this.wide.get(k) || 0) < R.hw[i]) this.wide.set(k, R.hw[i]); } }
+    if (!this.wide) { this.wide = new Map(); for (const R of this.w.routes) drain(this.widen(R)); }
     return this.wide.get(Math.floor(x / 12) * 65536 + Math.floor(z / 12)) || 2.9;
   }
   look(x, z) {
