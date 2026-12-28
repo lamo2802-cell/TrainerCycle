@@ -71,7 +71,7 @@ export function makeWalls(route, land, material, stream, scene, none) {
     const M = new Mesher();
     for (const side of [-1, 1]) {
       let s = s0; while (s < s1 - .4) {
-        if (knot(s)) { s += 3; continue; } const a = at(s, side * 9), b = at(s, side * 14), drop = Math.max(a[1] - h(a), (b[1] - h(b)) * .75);
+        if (knot(s) || route.railSide(s) === side) { s += 3; continue; } const a = at(s, side * 9), b = at(s, side * 14), drop = Math.max(a[1] - h(a), (b[1] - h(b)) * .75);
         if (drop > (a[1] < 90 || route.flat(s) ? 1.9 : 1.1) && !other(at(s + 1.4, side * 6.6))) {
           const n = Math.round(s), L = Math.min(s1 - s, 2.6 + ((n * 7919) % 10) * .06), H = .62 + ((n * 104729) % 7) * .015, i = side * 3.62, q = side * 4.10, seg = 2;
           for (let k = 0; k < seg; k++) { const u0 = s + L * k / seg, u1 = s + L * (k + 1) / seg, v0 = u0 - s0, v1 = u1 - s0, A = at(u0, i), B = at(u1, i), C = at(u0, q), D = at(u1, q);
@@ -82,7 +82,7 @@ export function makeWalls(route, land, material, stream, scene, none) {
         } else s += 3;
       }
       yield; // retaining wall face
-      let run = null; for (let t = s0; t <= s1 + .01; t += 2) { const a = at(t, side * 4.12), b = at(t, side * 6.4), y = h(b); if (a[1] - y > .9 && !knot(t)) { const bot = [a[0] + (b[0] - a[0]) * .28, y - .8, a[2] + (b[2] - a[2]) * .28], top = [a[0], a[1] - .05, a[2]], v = t - s0; if (run) M.quad(run[1], bot, top, run[0], [v - 2, run[1][1]], [v, bot[1]], [v, top[1]], [v - 2, run[0][1]]); run = [top, bot]; } else run = null; }
+      let run = null; for (let t = s0; t <= s1 + .01; t += 2) { const a = at(t, side * 4.12), b = at(t, side * 6.4), y = h(b); if (a[1] - y > .9 && !knot(t) && route.railSide(t) !== side) { const bot = [a[0] + (b[0] - a[0]) * .28, y - .8, a[2] + (b[2] - a[2]) * .28], top = [a[0], a[1] - .05, a[2]], v = t - s0; if (run) M.quad(run[1], bot, top, run[0], [v - 2, run[1][1]], [v, bot[1]], [v, top[1]], [v - 2, run[0][1]]); run = [top, bot]; } else run = null; }
       yield;
     }
     return M.empty ? null : new THREE.Mesh(M.geo(), material);

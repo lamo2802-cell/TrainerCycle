@@ -41,6 +41,7 @@ export class Route {
     this.towns = put('towns', (o, at, d) => ({ ...o, s: at(o.s), side: o.side * d }));
     this.stones = this.parts.flatMap(q => (LINES[q.id].stones || []).flatMap(o => { const out = []; for (let k = o.first; k <= o.last; k++) out.push({ s: this.own(q, o.from + k * 1000), road: o.road, cap: o.cap, n: k }); return out; })).filter(o => o.s > 0 && o.s < len);
     this.tunnels = put('tunnels', (o, at) => { const a = at(o.a), b = at(o.b); return { a: Math.min(a, b), b: Math.max(a, b) }; });
+    const rail = put('rail', (o, at, d) => { const a = at(o.a), b = at(o.b); return { a: Math.min(a, b), b: Math.max(a, b), side: o.side * d }; }); this.railSide = s => rail.find(o => s >= o.a && s <= o.b)?.side || 0; // which side of us the tram is on
     this.gaps = put('gaps', (s, at) => ({ s: at(s) })).map(o => o.s);
     this.rocks = put('rocks', (s, at) => ({ s: at(s) })).map(o => o.s);
     this.signs = put('signs', (o, at, d) => ({ ...o, at: o.s, s: at(o.s), dir: o.dir * d }));

@@ -104,11 +104,11 @@ export function makeTown(world, kit, data, tiles, walk) {
 
   // ---- street lamps: where the map has them, and in a row along the road through each town
   const lamps = (data.lamp || []).map(([x, z]) => { const q = onRoad(x, z, 14); if (!q) return [x, z, 0]; const p = route.at(q.s, {}); return [x, z, Math.atan2(-(p.z - z), p.x - x)]; }), taken = new Set(lamps.map(l => Math.round(l[0] / 24) + '_' + Math.round(l[1] / 24)));
-  kit.town.forEach((on, i) => { if (!on || i % 15 || route.turnings?.[i]) return; const p = route.p[i], f = route.f[i], s = i % 30 ? 1 : -1, x = p[0] - f[1] * 4.75 * s, z = p[2] + f[0] * 4.75 * s; if (taken.has(Math.round(x / 24) + '_' + Math.round(z / 24)) || sg(x, z) || route.round(i * route.step, 2)) return; lamps.push([x, z, Math.atan2(-(p[2] - z), p[0] - x)]); });
+  kit.town.forEach((on, i) => { if (!on || i % 15 || route.turnings?.[i]) return; const p = route.p[i], f = route.f[i], s = -route.railSide(i * route.step) || (i % 30 ? 1 : -1), x = p[0] - f[1] * 4.75 * s, z = p[2] + f[0] * 4.75 * s; if (taken.has(Math.round(x / 24) + '_' + Math.round(z / 24)) || sg(x, z) || route.round(i * route.step, 2)) return; lamps.push([x, z, Math.atan2(-(p[2] - z), p[0] - x)]); });
   strew('lamp', lamp, lamps, low ? 260 : 480, ([x, z, a]) => clear(x, z, 3.4) ? [x, H(x, z), z, 1, a] : null);
 
   // ---- palms along the seafront and wherever the map has a tree in town
-  strew('palm0', () => palm(7, 6.4), data.tree || [], low ? 420 : 800, ([x, z]) => clear(x, z, 3.6) && H(x, z) < 9 ? [x, H(x, z), z, .8 + .5 * rnd(x, z), rnd(z, x) * 6.28] : null);
+  strew('palm0', () => palm(7, 6.4), data.tree || [], low ? 420 : 800, ([x, z]) => clear(x, z, 3.6) && H(x, z) < 9 && !kit.track(x, z) ? [x, H(x, z), z, .8 + .5 * rnd(x, z), rnd(z, x) * 6.28] : null);
 
   // ---- swimming pools
   const wet = [12, 0, 0, 0]; for (const p of data.pool || []) stream.add({ x: p[0], z: p[1], r: 420, ground: 1, into: flat, *make() { const c = []; let y = -1e9; for (let i = 0; i < p.length; i += 2) { c.push(new THREE.Vector2(p[i], p[i + 1])); y = Math.max(y, H(p[i], p[i + 1])); } const M = new Mesher(4), mx = c.reduce((a, q) => a + q.x, 0) / c.length, mz = c.reduce((a, q) => a + q.y, 0) / c.length, out = c.map(q => { const d = Math.hypot(q.x - mx, q.y - mz) || 1; return [q.x + (q.x - mx) / d * .55, q.y + (q.y - mz) / d * .55]; });
