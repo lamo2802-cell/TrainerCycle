@@ -416,6 +416,36 @@ export const LINES = {
     unlined: [[3866, 14032], [17682, 36586], [36986, 44444], [48644, 49048]], // with a centre line: only that one
     lanes: [[49188, 49712]],
   },
+  randa: { // from the Petra road over Sant Joan and Montuïri to Randa, and up to the monastery of Cura
+    file: 'road-randa.bin', placesFile: 'places-randa.json', streetFile: 'street-randa.json', plain: [[0, 20800]],
+    rounds: [[6908, 20.9, 'olives', 8511.6, 26322.9], [15128, 28.5, 'lawn', 3545.3, 30058.5]],
+    climbs: [
+      { id: 'randa', name: 'Puig de Randa', a: 22100, b: 26658 },
+      { id: 'randa-montuiri', name: 'Coll de Randa', a: 15300, b: 21000, quiet: 1 },
+    ],
+    places: [
+      { s: 6056, name: 'Sant Joan', note: 'A small farming town in the very middle of the island' },
+      { s: 13914, name: 'Montuïri', note: 'The old mill town on its ridge, under Sant Bartomeu' },
+      { s: 21990, name: 'Randa', note: 'The village with the spring, where the climb begins' },
+      { s: 23358, name: 'Santuari de Gràcia', note: 'A chapel tucked under an overhanging cliff' },
+      { s: 24258, name: 'Sant Honorat', note: 'The second of the three monasteries on the hill' },
+      { s: 26247, name: 'Morro d’en Moll', note: 'Half of Mallorca lies below you' },
+      { s: 26658, name: 'Santuari de Cura', note: 'Ramon Llull’s hill, and the monastery on top of it' },
+    ],
+    towns: [{ s: 5260, name: 'Sant Joan', side: 1 }, { s: 6780, name: 'Sant Joan', side: -1 }, { s: 13240, name: 'Montuïri', side: 1 }, { s: 14980, name: 'Montuïri', side: -1 }, { s: 21660, name: 'Randa', side: 1 }, { s: 22300, name: 'Randa', side: -1 }],
+    signs: [
+      { s: 160, dir: 1, rows: [['up', 'Sant Joan', '', 6056], ['up', 'Montuïri', '', 13914]] },
+      { s: 7160, dir: 1, rows: [['up', 'Montuïri', '', 13914], ['up', 'Randa', '', 21990]] },
+      { s: 5060, dir: -1, rows: [['up', 'Petra']] },
+      { s: 14860, dir: 1, rows: [['left', 'Randa', '', 21990], ['up', 'Palma', 'Ma-15']] },
+      { s: 15420, dir: -1, rows: [['up', 'Montuïri', '', 13914], ['right', 'Manacor', 'Ma-15']] },
+      { s: 21900, dir: 1, rows: [['left', 'Santuari de Cura', '', 26658], ['right', 'Algaida']] },
+    ],
+    centre: [[0, 5300], [6960, 13240], [15180, 21960], [22300, 26640]],
+    unlined: [[5300, 13480], [13480, 15080], [21960, 26796]],
+    lanes: [[13600, 14120]],
+    wild: [[23000, 26796]], // houses on the hill, but no street with pavements
+  },
   port: { file: 'road-port.bin' }, // the streets of Port de Pollença between the two
 };
 export const RIDES = [
@@ -431,6 +461,8 @@ export const RIDES = [
   { id: 'soller-orient-inca', name: 'Coll de Sóller and Orient', ends: ['Port de Sóller', 'Inca'], parts: [['soller', -1, 22414, 24738], ['deia', 1, 0, 440], ['orient', 1]], text: 'The old hairpins over Coll de Sóller, coffee in Bunyola, the oak woods of Coll d’Honor and the quiet valley of Orient, then down by Alaró to Inca.' },
   { id: 'bay-of-alcudia', name: 'The bay and the plain', ends: ['Port de Pollença', 'Port de Pollença'], loop: ['By Alcúdia first', 'By Sa Pobla first'], parts: [['bay', 1]], text: 'The flat ride: along the bay to Can Picafort, then home past the windmills and potato fields of Muro and Sa Pobla.' },
   { id: 'petra-sineu', name: 'Petra and Sineu', ends: ['Port de Pollença', 'Port de Pollença'], loop: ['By Alcúdia first', 'By Sa Pobla first'], parts: [['bay', 1, 0, 21754], ['pla', 1], ['bay', 1, 31728, 57620]], text: 'The long flat ride: out to the coffee stop in Petra, through the old market town of Sineu, and home by Llubí and Muro.' },
+  { id: 'petra-randa', name: 'Puig de Randa', ends: ['Petra', 'Santuari de Cura'], parts: [['pla', 1, 18950, 20486], ['randa', 1]], text: 'From the coffee stop in Petra by the quiet farm towns of Sant Joan and Montuïri to Randa, then 4.5 km up to the monastery with half the island below.' },
+  { id: 'pollenca-randa', name: 'Pollença to Randa', ends: ['Port de Pollença', 'Santuari de Cura'], parts: [['bay', 1, 0, 21754], ['pla', 1, 0, 20486], ['randa', 1]], text: 'Across the whole plain to the holy mountain: the bay, Santa Margalida and Petra, then Montuïri and the climb to Cura.' },
   { id: 'inca-batalla', name: 'Coll de sa Batalla', ends: ['Inca', 'Coll de sa Batalla'], parts: [['inca', -1]], text: 'The classic climb from Inca: through Selva and Caimari, then 8 km of steady hairpins to the Repsol garage.' },
   // the road home from Pollença is the road out, so it is only drawn once
   { id: 'lluc-caimari', name: 'Lluc and Caimari', ends: ['Port de Pollença', 'Port de Pollença'], loop: ['By Lluc first', 'By Campanet first'], parts: [['calobra', 1, 262, 26452], ['inca', 1, 0, 8526], ['campanet', 1], ['bay', 1, 45742, 57620]], again: [['bay', 51980, 57620]], files: '-caimari.json', text: 'Over Coll de Femenia to the garage, down the hairpins to Caimari, and home on the old lane past Campanet.' },
