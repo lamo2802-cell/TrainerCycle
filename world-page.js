@@ -117,7 +117,7 @@ async function start(withTrainer){
     if (withTrainer && !(await app.canStart())){ busy = false; ready(); return; }
     go.textContent = 'Loading 0%'; real = withTrainer; { const end = route.place.margin || 60; startS = Math.max(end, Math.min(L - end, along(from))); }
     const { RideWorld, CAMERAS } = await import('./world3d/ride.js'); cameras = CAMERAS;
-    ride = await RideWorld.create({ canvas:$('view'), ride:route.id, quality:$('oQ').value, sex:$('oSex').value, kit:$('oKit').value, others:$('oOthers').value === '1', group:route.place.modules?.group && +$('oGroup').value ? { n:+$('oGroup').value } : null, ftp, mass:(weight || 75) + 9, start:startS, dir, onProgress:p => { go.textContent = 'Loading '+Math.round(p * 100)+'%'; } });
+    ride = await RideWorld.create({ canvas:$('view'), ride:route.id, quality:$('oQ').value, sex:$('oSex').value, kit:$('oKit').value, others:$('oOthers').value === '1', group:route.place.modules?.group && +$('oGroup').value ? { n:+$('oGroup').value } : null, ftp, mass:(weight || 73) + 9, start:startS, dir, onProgress:p => { go.textContent = 'Loading '+Math.round(p * 100)+'%'; } });
     window.__ride = ride; ride.onLost = () => { banner('The picture stopped', 'Your ride is still being recorded. End the ride to save it.'); lostPicture = true; };
     if ($('oSnd').value === '1') ride.setSound(true); const v = pref.get('camera', 'chase'); if (cameras.some(c => c[0] === v)) ride.setView(v);
     hud = new Hud($('hud'), { route:ride.w.route, ftp, weight }); attempt = new Attempt(climbs, 'now', real || preview); hud.layout(ride.dir); $('hud').className = 'hud on '+pref.get('hud', ''); $('ctl').hidden = false; $('watts').hidden = real;
