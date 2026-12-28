@@ -110,7 +110,7 @@ export async function createWorld({ canvas, quality = 'high', ride, start = 0, b
   world.fresh = () => { shadows.frame = 0; }; // draw all shadows again, after things have moved that will not be there
   const fwd = new THREE.Vector3(), cov = {}; let clock = 0; world.focus = new THREE.Vector3();
   // a jump to another part of the road: load the land there before drawing it
-  world.jump = async (s, onStep) => { const p = world.route.at(s); await land.settle(p.x, p.z, onStep); stream.fill(p.x, p.z); world.plants.last = null; };
+  world.jump = async (s, onStep) => { const p = world.route.at(s); await land.settle(p.x, p.z, onStep); stream.fill(p.x, p.z); world.plants.last = null; world.fresh(); };
   world.draw = (time) => {
     const dt = Math.min(.1, Math.max(0, time - clock)); clock = time; land.follow(camera.position.x, camera.position.z, dt); while (land.arrive.length) world.plants.regrow(...land.arrive.shift()); stream.update(camera.position.x, camera.position.z, world.hurry ? 3 : 1.4); if (tunnels.length > 1) { let t = null, d = 1e9; for (const q of tunnels) { const e = Math.hypot(q.mx - camera.position.x, q.mz - camera.position.z) - q.len / 2; if (e < d) { d = e; t = q; } } if (t !== tunnels.on) (tunnels.on = t).use(); }
     for (const f of world.places.live) f(world.focus, dt); world.cars.update(world.focus); camera.updateMatrixWorld(); U.uCam.value.copy(camera.position); U.uTime.value = time; camera.getWorldDirection(fwd); fwd.y = 0; fwd.normalize(); terrain.update(camera); sea.position.set(camera.position.x, 0, camera.position.z); sea.updateMatrixWorld();
