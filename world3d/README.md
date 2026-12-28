@@ -48,3 +48,7 @@ The Formentor road is shown as it is in summer by day, closed to cars past the b
 would, not at surveyed positions; the direction boards are at the real junctions.
 
 The scripts that made `land/`, `data/` and `tex/` are kept in the project files under `majorca-world/source/`.
+
+## Climbs, signs and times
+
+Each climb in `route-info.js` gets a brown board and a dotted line on the road at its foot and top (`signs.js`, `places.js`). `../world-climbs.js` times riders between those lines and reads earlier attempts out of saved rides, by the climb's name and end points, so changing either makes old attempts disappear from the list.
