@@ -46,7 +46,8 @@ export class Route {
     this.signs = put('signs', (o, at, d) => ({ ...o, at: o.s, s: at(o.s), dir: o.dir * d }));
     this.closed = this.parts.filter(q => LINES[q.id].closed).map(q => { const c = LINES[q.id].closed; return { gates: c.gates.map(s => this.own(q, s)), d: q.d }; })[0] || null; // d: the way cars would drive in
     const spans = key => this.parts.flatMap(q => (LINES[q.id][key] || []).map(([a, b]) => this.span(q, a, b))).filter(Boolean), paint = spans('centre'), lanes = spans('lanes'), unlined = spans('unlined'), plain = this.parts.flatMap(q => { const p = LINES[q.id].plain; return !p ? [] : p === true ? [[q.i0 * this.step, q.i1 * this.step]] : p.map(([a, b]) => this.span(q, a, b)); }).filter(Boolean); this.flat = s => plain.some(q => s >= q[0] && s <= q[1]); /* farmland, however high */ this.unlined = s => unlined.some(q => s >= q[0] && s <= q[1]); this.narrow = s => lanes.some(q => s >= q[0] && s <= q[1]); this.painted = s => paint.some(q => s >= q[0] && s <= q[1]);
-    const back = spans('again').concat((ride.again || []).map(([id, a, b]) => this.span([...this.parts].reverse().find(q => q.id === id), a, b))); const old = paved && this.meet(paved); this.again = s => back.some(q => s >= q[0] && s <= q[1]) || !!old && old[Math.max(0, Math.min(n - 1, Math.round(s / this.step)))] === 1; // already drawn: this stretch was ridden before
+    // again: there is a road here already; laid: so close that even its surface need not be drawn
+    const back = spans('again').concat((ride.again || []).map(([id, a, b]) => this.span([...this.parts].reverse().find(q => q.id === id), a, b))); const old = paved && this.meet(paved); this.laid = s => back.some(q => s >= q[0] && s <= q[1]) || !!old && old[Math.max(0, Math.min(n - 1, Math.round(s / this.step)))] > 1; this.again = s => back.some(q => s >= q[0] && s <= q[1]) || !!old && old[Math.max(0, Math.min(n - 1, Math.round(s / this.step)))] > 0; // already drawn: this stretch was ridden before
     if (back.length || old) for (const k of ['towns', 'stones', 'tunnels', 'signs']) this[k] = this[k].filter(o => !this.again(o.s ?? o.a));
     for (const [i, o] of this.rounds.entries()) o.again = o.c ? this.rounds.some((e, k) => k < i && e.c && Math.hypot(e.c.x - o.c.x, e.c.z - o.c.z) < 8) || !!paved?.rings.some(e => Math.hypot(e.x - o.c.x, e.z - o.c.z) < 8) : this.again(o.s); // ridden round again, but already drawn
     // Frenet-like frame per point: forward and right in plan
@@ -58,7 +59,7 @@ export class Route {
   }
   // which points lie on a road that is already there. Just beyond, the new road starts a little lower, so that its edge
   // comes out from under the old one instead of fighting with it
-  meet(paved) { const p = this.p, out = new Uint8Array(this.n); for (let i = 0; i < this.n; i++) { const d = paved.near(p[i], 8); if (d < 3.5) out[i] = 1; if (d > .3 && d < 7.5) p[i] = [p[i][0], p[i][1] - .06 * Math.min(1, d / 3.5, (7.5 - d) / 4), p[i][2]]; } return out; }
+  meet(paved) { const p = this.p, out = new Uint8Array(this.n); for (let i = 0; i < this.n; i++) { const d = paved.near(p[i], 8); if (d < 3.5) out[i] = d < 1.2 ? 2 : 1; if (d > .3 && d < 7.5) p[i] = [p[i][0], p[i][1] - .06 * Math.min(1, d / 1.2, (7.5 - d) / 4), p[i][2]]; } return out; }
   // position, heading and gradient at distance s along the ride
   at(s, out = {}) {
     const u = Math.min(this.n - 1.001, Math.max(0, s / this.step)), i = Math.floor(u), t = u - i, p = this.p, m = (k, c) => p[Math.min(this.n - 1, Math.max(0, k))][c];
