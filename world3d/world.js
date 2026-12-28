@@ -9,6 +9,7 @@ import { Stream } from './stream.js';
 import { makeSky, makeSea, makeBackdrop } from './skysea.js';
 import { Route, Paved } from './route.js';
 import { LINES } from './route-info.js';
+import { Cars } from './cars.js';
 import { makeRoad, makeWalls, makeBridge, stoneMat, KNOT } from './road.js';
 import { Tunnel } from './tunnel.js';
 import * as PlacesHere from './places.js';
@@ -67,7 +68,7 @@ export async function createWorld({ canvas, quality = 'high', ride, start = 0, b
   const post = new Post(renderer, q), shadows = new Shadows(renderer, q);
   const depthMat = new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, side: THREE.DoubleSide, vertexShader: 'void main(){ gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }', fragmentShader: 'out vec4 o; void main(){ o=vec4(1.); }' });
   const world = { scene, camera, renderer, terrain, land, stream, route, tunnels, q, tex: T, plants: null, fade: 1, routes: [route], paved: new Paved(), had: new Set() }, old = [places]; world.paved.add(route); places = { ...places };
-  world.places = placesFile.makePlaces(world, places, stone, street, signsFile?.makeSigns);
+  world.cars = new Cars(world); world.places = placesFile.makePlaces(world, places, stone, street, signsFile?.makeSigns);
 
   land.arrive.length = 0; world.plants = new plantsFile.Plants(world); stream.fill(s0.x, s0.z);
   world.dispose = () => { land.close(); forgetBodies(); };
@@ -87,7 +88,7 @@ export async function createWorld({ canvas, quality = 'high', ride, start = 0, b
     await world.note(fresh);
     // what stands along the new road already, so that the new things leave room for it
     const cells = new Set(), cell = (x, z) => Math.floor(x / 64) * 65536 + Math.floor(z / 64); for (const p of next.p) for (const [u, v] of [[-40, -40], [40, -40], [-40, 40], [40, 40]]) cells.add(cell(p[0] + u, p[2] + v)); const near = {}; for (const k of ['b', 'r']) { near[k] = []; for (const o of old) for (const e of o[k] || []) { const c = e.find(Array.isArray); if (c.some((_, i) => i % 2 === 0 && cells.has(cell(c[i], c[i + 1])))) near[k].push(e); if (++n % 400 === 0) await rest(); } } data.old = near; old.push({ ...fresh, r: data.r, b: data.b });
-    await rest(); const w = Object.create(world); w.route = next; w.grown = w.planted = undefined; world.paved.add(next); world.routes.push(next); await rest(); if (roadFile?.steps) await soft(roadFile.steps(next, street, world.paved));
+    await rest(); const w = Object.create(world); w.route = next; w.grown = w.planted = undefined; world.paved.add(next); world.routes.push(next); world.cars.keep([next.p]); await rest(); if (roadFile?.steps) await soft(roadFile.steps(next, street, world.paved));
     (roadFile?.makeRoad || makeRoad)(next, T, stream, scene, land, street, world.paved); await rest(); const more = makeWalls(next, land, stone, stream, scene, place.walls === false); knot(next, more); for (const q of next.tunnels) tunnels.push(new Tunnel(next, q, land, T, stream, more)); await rest();
     const bare = world.bare, args = [w, data, stone, street, signsFile?.makeSigns], made = placesFile.steps ? await soft(placesFile.steps(...args)) : placesFile.makePlaces(...args); if (w.bare !== bare) { const mine = w.bare; world.bare = (x, z) => bare(x, z) || mine(x, z); } world.places.live.push(...made.live || []); if (w.planted) (world.planted ||= []).push(...w.planted); await rest();
     const j = next.p[Math.min(next.n - 1, Math.round(ride.lead ?? 0))]; world.plants.steps ? await soft(world.plants.steps(j[0], j[2], w.grown)) : world.plants.join?.(j[0], j[2], w.grown); { let n = 0; for (const o of [...stream.items]) { if (++n % 60 === 0) await rest(); if (o.roads) stream.redo(o); } } return next;
@@ -102,7 +103,7 @@ export async function createWorld({ canvas, quality = 'high', ride, start = 0, b
   world.jump = async (s, onStep) => { const p = world.route.at(s); await land.settle(p.x, p.z, onStep); stream.fill(p.x, p.z); world.plants.last = null; };
   world.draw = (time) => {
     const dt = Math.min(.1, Math.max(0, time - clock)); clock = time; land.follow(camera.position.x, camera.position.z, dt); while (land.arrive.length) world.plants.regrow(...land.arrive.shift()); stream.update(camera.position.x, camera.position.z, world.hurry ? 3 : 1.4); if (tunnels.length > 1) { let t = null, d = 1e9; for (const q of tunnels) { const e = Math.hypot(q.mx - camera.position.x, q.mz - camera.position.z) - q.len / 2; if (e < d) { d = e; t = q; } } if (t !== tunnels.on) (tunnels.on = t).use(); }
-    for (const f of world.places.live) f(world.focus, dt); camera.updateMatrixWorld(); U.uCam.value.copy(camera.position); U.uTime.value = time; camera.getWorldDirection(fwd); fwd.y = 0; fwd.normalize(); terrain.update(camera); sea.position.set(camera.position.x, 0, camera.position.z); sea.updateMatrixWorld();
+    for (const f of world.places.live) f(world.focus, dt); world.cars.update(world.focus); camera.updateMatrixWorld(); U.uCam.value.copy(camera.position); U.uTime.value = time; camera.getWorldDirection(fwd); fwd.y = 0; fwd.normalize(); terrain.update(camera); sea.position.set(camera.position.x, 0, camera.position.z); sea.updateMatrixWorld();
     // eyes adjust: open up a little when the road goes into shade
     { const f = world.focus, L = land.sample(f.x, f.z, cov); if (L) { const o = world.plants.look(f.x, f.z), lit = tunnels.some(t => t.inside(f, 0)) ? 0 : cov.sun / 255 * (1 - .6 * o.t), want = .70 * (1.95 - .95 * Math.min(1, lit * 1.2)) * (1.12 - .12 * cov.sky / 255); world.ex = world.ex === undefined ? want : world.ex + (want - world.ex) * (world.cut && world.cut.distanceToSquared(f) < 900 ? Math.min(1, (time - (world.et ?? time)) * .55) : 1); world.et = time; (world.cut ||= new THREE.Vector3()).copy(f); post.fin.uniforms.ex.value = world.ex; } }
     if (world.plants) world.plants.update(camera, time); shadows.update(scene, world.focus, fwd, swap);

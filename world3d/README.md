@@ -6,7 +6,7 @@ picture are `world-hud.js` and the trainer and heart rate strap are `world-train
 
 | File | What it does |
 | --- | --- |
-| `ride.js` | `RideWorld`: speed from power and slope, other cyclists, cameras, sound, even frame pacing |
+| `ride.js` | `RideWorld`: speed from power and slope, other cyclists, cameras, even frame pacing |
 | `turns.js` | junctions: found from the lines themselves, so a new road brings its own. What each way is called, and the ride that leaves the present one there (`plan`). `RideWorld.junction` offers the ways, `choose` picks one, `World.extend` then builds only the new road next to what stands, and `fork` moves the rider onto it where both lines are the same. Every line needs its own places and street files for this. The buttons are `../world-turn.js` |
 | `route.js` `route-info.js` | the line of a ride (position, slope, latitude and longitude); the roads (`LINES`) with their climbs, places and towns, the rides made by joining them (`RIDES`) and the parts of the world they are in (`PLACES`) |
 | `world.js` | puts the scene together, quality presets (`low`, `medium`, `high`, `ultra`), `jump(s)` to any point |
@@ -23,7 +23,10 @@ picture are `world-hud.js` and the trainer and heart rate strap are `world-train
 | `headland.js` | Sa Foradada, the headland with a hole through it: a mesh (`land/foradada.bin`, from `source/isl/rock.py`), because the land is a sheet of heights. Loaded when a places file has `rock` |
 | `tunnel.js` | the road tunnels (`tunnels` on a line) and the rock gap above Sa Calobra |
 | `*-britain.js` `route-info-broughton.js` | Broughton's versions of the ground, road, plants, places and signs, its landmarks (`landmarks-britain.js`), and its roads and rides; picked by `modules` in `PLACES`. A module may offer `steps`, the same work as a generator: `World.extend` then runs it a few milliseconds at a time (`drain` in `stream.js` runs it in one go). `redo` in `places-britain.js` marks side roads and pavements that are made again when a rider turns onto them |
-| `group.js` | the club riders who come along: two abreast, one behind another when it is quick or something is coming |
+| `sound.js` | everything you hear, made in code: freewheel, chain, tyres, wind, birds, sea, riders near you. The wind must stay under the bike |
+| `cars.js` | parked cars: eight shapes drawn by instances. `Cars.free()` leaves out any car near a line somebody rides, or close to a junction |
+| `junctions-britain.js` | every junction and roundabout on the Broughton roads: who gives way comes from the map (`land-broughton/junctions.json`), not from the way the ride goes |
+| `group.js` | the club riders who come along, changing places now and then: two abreast, one behind another when it is quick or something is coming |
 | `glsl.js` | shared lighting, shadows, ground and haze |
 | `shadows.js` `post.js` | sun shadow maps; contact shadows, bloom, tone curve, edge smoothing |
 | `land/` | the land: `n/` detailed tiles (576 m, 2.25 m apart) along the road, `f/` wide tiles (3456 m, 13.5 m apart), the road and the places |
