@@ -75,9 +75,9 @@ $('place').addEventListener('change', () => { if ($('place').value !== ''){ setF
 addEventListener('resize', () => { clearTimeout(drawSetup.t); drawSetup.t = setTimeout(() => { if (ride) hud?.layout(ride.dir); else if (route){ drawSetup(); setFrom(from); } }, 150); });
 
 // ---- trainer and heart rate ----
-let raw = { watts:0, cadence:null, at:0 }, recent = [], bpm = null, strap = false;
+let raw = { watts:0, cadence:null, at:0, turned:0 }, recent = [], bpm = null, strap = false;
 devices = createDevices({
-  onBike(d){ const now = performance.now(); if (d.cadence != null) raw.cadence = d.cadence; if (d.power != null){ raw.watts = d.power; raw.at = now; recent.push([now, d.power]); } if (d.heartRate && !strap) bpm = d.heartRate; },
+  onBike(d){ const now = performance.now(); if (d.cadence != null){ raw.cadence = d.cadence; raw.turned = now; } if (d.power != null){ raw.watts = d.power; raw.at = now; recent.push([now, d.power]); } if (d.heartRate && !strap) bpm = d.heartRate; },
   onHr(v){ strap = v != null; bpm = v; },
   onChange(link){ const el = $(link.kind === 'trainer' ? 'dTrainer' : 'dHr'), on = link.connected; el.className = 'dev '+(on ? 'on' : link.state); el.querySelector('.st').textContent = link.text; el.querySelector('button').textContent = on ? 'Change' : link.name ? 'Connect '+link.name : 'Connect'; ready(); },
 });
@@ -113,11 +113,11 @@ function resume(){ if (!began) began = Date.now(); state = 'riding'; still = 0; 
 function pause(how){ state = how; banner(how === 'auto' ? 'Paused' : 'Ride paused', how === 'auto' ? 'Pedal to carry on' : 'Press play to carry on'); $('bPause').setAttribute('aria-label', 'Resume'); $('bPause').innerHTML = '<svg viewBox="0 0 24 24"><path d="M8 5l11 7-11 7z"/></svg>'; }
 function tick(){
   if (!ride) return; const now = performance.now(), gap = Math.min(5000, now - lastTick); lastTick = now;
-  const fresh = now - raw.at < 3500, w = real ? power() : +$('w').value, c = real ? (fresh ? raw.cadence : null) : w < 5 ? 0 : Math.min(98, 66 + w * .085), pedalling = real ? fresh && (raw.watts > 15 || (raw.cadence || 0) > 15) : w >= 5;
+  const fresh = now - raw.at < 3500, w = real ? power() : +$('w').value, c = real ? (now - raw.turned < 3000 ? raw.cadence : null) : w < 5 ? 0 : Math.min(98, 66 + w * .085), pedalling = real ? fresh && (raw.watts > 15 || (raw.cadence || 0) > 15) : w >= 5;
   if (pedalling && (state === 'ready' || auto())) resume();
   // rolling downhill without pedalling is riding; standing still is not
   if (state === 'riding' && real){ still = !pedalling && ride.v < .7 ? still + gap : 0; if (still > 3000) pause('auto'); }
-  const on = state === 'riding'; ride.set({ watts:real ? power(1.5) : w, cadence:c ?? (w > 15 ? 80 : 0), moving:on });
+  const on = state === 'riding'; ride.set({ watts:real ? power(1.5) : w, cadence:real && raw.watts < 6 ? 0 : c ?? (w > 15 ? 80 : 0), moving:on });
   if (on){
     if (document.hidden || lostPicture){ for (let t = gap / 1000; t > 0; t -= .1) ride.advance(Math.min(.1, t)); ride.last = 0; } // no picture is being drawn, so move the ride along here
     carry += gap; while (carry >= 1000){ carry -= 1000; second(fresh ? Math.max(0, raw.watts) : real ? 0 : w, c); }
