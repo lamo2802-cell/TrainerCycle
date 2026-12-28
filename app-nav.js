@@ -64,7 +64,7 @@ function startItems(){
   const items = [];
   if (has) items.push({ href:t.href, icon:KIND_ICON[t.kind] || 'bike', label:t.name, text: t.kind === 'run' || t.kind === 'swim' ? 'Today\'s session · log it when you\'re done' : 'Today\'s session', today:true });
   items.push({ href:'live.html', icon:'bike', label:'Live Ride', text: has && t.kind === 'ride' ? 'Or ride something else on your trainer' : t ? 'Ride on your smart trainer' : 'Today\'s plan session is lined up for you' });
-  items.push({ href:'world.html', icon:'world', label:'TrainerCycle World', text:'Ride the roads of Mallorca in 3D' });
+  items.push({ href:'world.html', icon:'world', label:'TrainerCycle World', text:'Ride Mallorca or the lanes round Broughton in 3D' });
   items.push({ href:'builder.html', icon:'workouts', label:'Pick a workout', text:'Find a ride that fits the time you have' });
   items.push({ href:'trainerstrength.html', icon:'strength', label:'Strength session', text:'TrainerStrength' });
   return items;

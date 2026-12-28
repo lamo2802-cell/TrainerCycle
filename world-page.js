@@ -13,10 +13,12 @@ let user = null, supabase = null, app = null, rides = [], ftp = 200, weight = nu
 let routes = [], route = null, dir = pref.get('dir') === '-1' ? -1 : 1, from = 0, ride = null, hud = null, devices = null, busy = false, climbs = null, attempt = null;
 
 // ---- the start page ----
-for (const [id, key] of [['oSex', 'sex'], ['oKit', 'kit'], ['oHill', 'hill'], ['oOthers', 'others'], ['oQ', 'quality'], ['oSnd', 'sound']]){
+for (const [id, key] of [['oSex', 'sex'], ['oKit', 'kit'], ['oHill', 'hill'], ['oOthers', 'others'], ['oGroup', 'group'], ['oQ', 'quality'], ['oSnd', 'sound']]){
   const v = pref.get(key, null), el = $(id); if (v !== null && [...el.options].some(o => o.value === v)) el.value = v;
-  el.addEventListener('change', () => { pref.set(key, el.value); if (id === 'oHill') devices?.setStrength(+el.value); });
+  el.addEventListener('change', () => { pref.set(id === 'oKit' ? kitKey() : key, el.value); if (id === 'oHill') devices?.setStrength(+el.value); });
 }
+// each place has its own usual jersey, and remembers the one you picked there
+const kitKey = () => route && route.place !== PLACES.mallorca ? 'kit_'+route.place.kit : 'kit';
 let L = 0; const along = s => dir > 0 ? s : L - s; // distance along the way we're going <-> distance along the road
 function drawSetup(){
   const n = 200; drawProfile($('prof'), section(route, along(0), along(L), n), { lo:0, pad:8, base:.1 });
@@ -28,7 +30,7 @@ function drawSetup(){
 function setFrom(v, keep){
   from = Math.max(0, Math.min(L - 1000, v)); const x = from / L * 100; $('pin').style.left = $('gone').style.width = x+'%'; if (+$('from').value !== from) $('from').value = from; if (!keep) $('place').value = [...$('place').options].some(o => o.value !== '' && +o.value === from) ? String(from) : '';
   const a = along(from), b = along(L), next = route.climbAt(a, dir) || route.climbsFor(dir).find(c => (c.a - a) * dir >= 0); const up = Math.round(route.gain(a, b) / 10) * 10;
-  $('sum').innerHTML = '<b>'+km(L - from)+' km</b> to '+route.ends[dir > 0 ? 1 : 0]+', <b>'+up+' m</b> of climbing. <span>'+(next ? (route.climbAt(a, dir) ? 'You start on ' : 'First climb: ')+next.name+'.' : 'No big climbs left on this side.')+'</span>'; $('from').setAttribute('aria-valuetext', km(from)+' kilometres in');
+  $('sum').innerHTML = '<b>'+km(L - from)+' km</b> '+(route.ride.loop ? 'back to ' : 'to ')+route.ends[dir > 0 ? 1 : 0]+', <b>'+up+' m</b> of climbing. <span>'+(next ? (route.climbAt(a, dir) ? 'You start on ' : 'First climb: ')+next.name+'.' : route.ride.loop ? 'No more climbs from here.' : 'No big climbs left on this side.')+'</span>'; $('from').setAttribute('aria-valuetext', km(from)+' kilometres in');
   showTimes(); const p = route.at(a, {}), [mx, my] = onMap(p.x, p.z); $('at').setAttribute('cx', mx); $('at').setAttribute('cy', my);
 }
 // your times on the climbs still ahead
@@ -43,16 +45,21 @@ const onMap = (x, z) => { const m = route.place.map; return [(x - m.x) / m.size 
 function drawMap(){
   const m = route.place.map, pic = $('map').previousElementSibling, src = BASE+m.file; if (pic.getAttribute('src') !== src){ pic.src = src; pic.width = m.w; pic.height = m.h; } $('map').setAttribute('viewBox', '0 0 '+m.w+' '+m.h);
   const line = (r, cls) => '<path class="'+cls+'" d="M'+r.p.filter((_, i) => i % 14 === 0 || i === r.n - 1).map(p => onMap(p[0], p[2]).map(v => v.toFixed(1)).join(' ')).join('L')+'"/>', ends = [0, route.length].map(s => { const p = route.at(s, {}), [x, y] = onMap(p.x, p.z); return '<circle cx="'+x.toFixed(1)+'" cy="'+y.toFixed(1)+'" r="9"/>'; }).join('');
-  $('map').innerHTML = routes.filter(r => r !== route && r.place === route.place && r.parts.length < 2).map(r => line(r, 'other')).join('')+line(route, 'edge')+line(route, 'mine')+ends+m.names.map(([n, x, z, k]) => { const [a, b] = onMap(x, z), [dx, dy, t] = { end:[22, 36, 'start'], start:[-18, -22, 'end'], cape:[62, -32, 'end'], below:[0, 46, 'middle'] }[k]; return '<text x="'+(a + dx).toFixed(0)+'" y="'+(b + dy).toFixed(0)+'" text-anchor="'+t+'">'+n+'</text>'; }).join('')+'<circle id="at" r="14"/>';
+  $('map').innerHTML = routes.filter(r => r !== route && r.place === route.place && r.parts.length < 2).map(r => line(r, 'other')).join('')+line(route, 'edge')+line(route, 'mine')+ends+m.names.map(([n, x, z, k]) => { const [a, b] = onMap(x, z), [dx, dy, t] = { end:[22, 36, 'start'], start:[-18, -22, 'end'], cape:[62, -32, 'end'], below:[0, 46, 'middle'], mid:[0, 0, 'middle'] }[k]; return '<text x="'+(a + dx).toFixed(0)+'" y="'+(b + dy).toFixed(0)+'" text-anchor="'+t+'">'+n+'</text>'; }).join('')+'<circle id="at" r="14"/>';
 }
 function setRide(id){
-  route = routes.find(r => r.id === id) || routes[0]; L = route.length; pref.set('ride', route.id); for (const b of $('rides').children){ const on = b.dataset.ride === route.id; b.setAttribute('aria-checked', String(on)); b.tabIndex = on ? 0 : -1; }
-  $('about').textContent = route.ride.text; if (!pref.get('kit', '')) $('oKit').value = route.place.kit; for (const b of document.querySelectorAll('[data-dir]')) b.textContent = 'To '+route.ends[+b.dataset.dir > 0 ? 1 : 0]; drawMap(); setDir(dir);
+  const was = route?.place; route = routes.find(r => r.id === id) || routes[0]; L = route.length; pref.set('ride', route.id); pref.set('ride_'+route.place.kit, route.id); if (route.place !== was) listRides(route.place); for (const b of $('places').children) b.setAttribute('aria-checked', String(b.place === route.place)); for (const b of $('rides').children){ const on = b.dataset.ride === route.id; b.setAttribute('aria-checked', String(on)); b.tabIndex = on ? 0 : -1; }
+  $('about').textContent = route.ride.text; $('oKit').value = pref.get(kitKey(), '') || route.place.kit; $('oGroup').parentElement.hidden = !route.place.modules?.group; $('lead').textContent = route.place.lead;
+  for (const b of document.querySelectorAll('[data-dir]')) b.textContent = route.ride.loop ? (+b.dataset.dir > 0 ? 'As the club rides it' : 'The other way round') : 'To '+route.ends[+b.dataset.dir > 0 ? 1 : 0]; drawMap(); setDir(dir);
 }
-function listRides(){
-  $('rides').innerHTML = ''; for (const r of routes){ const b = document.createElement('button'); b.type = 'button'; b.setAttribute('role', 'radio'); b.dataset.ride = r.id; b.innerHTML = '<b></b><span></span>'; b.firstChild.textContent = r.ride.name; b.lastChild.textContent = km(r.length, 0)+' km, '+Math.round(r.gain(0, r.length) / 10) * 10+' m up'; b.addEventListener('click', () => setRide(r.id)); $('rides').append(b); }
+// one button for each place, then the rides of the place that is picked
+function listPlaces(){
+  for (const p of new Set(routes.map(r => r.place))){ const b = document.createElement('button'); b.type = 'button'; b.setAttribute('role', 'radio'); b.textContent = p.name; b.place = p; b.addEventListener('click', () => { if (route.place !== p) setRide(pref.get('ride_'+p.kit, '') || routes.find(r => r.place === p).id); }); $('places').append(b); }
 }
-$('rides').addEventListener('keydown', e => { const d = { ArrowDown:1, ArrowRight:1, ArrowUp:-1, ArrowLeft:-1 }[e.key]; if (!d) return; e.preventDefault(); const i = (routes.indexOf(route) + d + routes.length) % routes.length; setRide(routes[i].id); $('rides').children[i].focus(); });
+function listRides(place){
+  $('rides').innerHTML = ''; for (const r of routes.filter(r => r.place === place)){ const b = document.createElement('button'); b.type = 'button'; b.setAttribute('role', 'radio'); b.dataset.ride = r.id; b.innerHTML = '<b></b><span></span>'; b.firstChild.textContent = r.ride.name; b.lastChild.textContent = km(r.length, 0)+' km, '+Math.round(r.gain(0, r.length) / 10) * 10+' m up'; b.addEventListener('click', () => setRide(r.id)); $('rides').append(b); }
+}
+$('rides').addEventListener('keydown', e => { const d = { ArrowDown:1, ArrowRight:1, ArrowUp:-1, ArrowLeft:-1 }[e.key]; if (!d) return; e.preventDefault(); const mine = routes.filter(r => r.place === route.place), i = (mine.indexOf(route) + d + mine.length) % mine.length; setRide(mine[i].id); $('rides').children[i].focus(); });
 const fromKey = () => 'from_'+route.id+'_'+dir;
 function setDir(d){ dir = d; pref.set('dir', d); for (const b of document.querySelectorAll('[data-dir]')) b.setAttribute('aria-checked', String(+b.dataset.dir === d)); drawSetup(); setFrom(+pref.get(fromKey(), 0) || 0); }
 document.querySelectorAll('[data-dir]').forEach(b => b.addEventListener('click', () => route && setDir(+b.dataset.dir)));
@@ -83,7 +90,7 @@ async function start(withTrainer){
     if (withTrainer && !(await app.canStart())){ busy = false; ready(); return; }
     go.textContent = 'Loading 0%'; real = withTrainer; startS = Math.max(60, Math.min(L - 60, along(from)));
     const { RideWorld, CAMERAS } = await import('./world3d/ride.js'); cameras = CAMERAS;
-    ride = await RideWorld.create({ canvas:$('view'), ride:route.id, quality:$('oQ').value, sex:$('oSex').value, kit:$('oKit').value, others:$('oOthers').value === '1', ftp, mass:(weight || 75) + 9, start:startS, dir, onProgress:p => { go.textContent = 'Loading '+Math.round(p * 100)+'%'; } });
+    ride = await RideWorld.create({ canvas:$('view'), ride:route.id, quality:$('oQ').value, sex:$('oSex').value, kit:$('oKit').value, others:$('oOthers').value === '1', group:route.place.modules?.group && +$('oGroup').value ? { n:+$('oGroup').value } : null, ftp, mass:(weight || 75) + 9, start:startS, dir, onProgress:p => { go.textContent = 'Loading '+Math.round(p * 100)+'%'; } });
     window.__ride = ride; ride.onLost = () => { banner('The picture stopped', 'Your ride is still being recorded. End the ride to save it.'); lostPicture = true; };
     if ($('oSnd').value === '1') ride.setSound(true); const v = pref.get('camera', 'chase'); if (cameras.some(c => c[0] === v)) ride.setView(v);
     hud = new Hud($('hud'), { route:ride.w.route, ftp, weight }); attempt = new Attempt(climbs, 'now', real || preview); hud.layout(ride.dir); $('hud').className = 'hud on '+pref.get('hud', ''); $('ctl').hidden = false; $('watts').hidden = real;
@@ -165,7 +172,7 @@ export function polyline(pts){
 function record(rows, start, up){
   const nums = k => rows.map(r => r[k]).filter(v => v !== '' && v != null).map(Number), avg = a => a.length ? a.reduce((x, y) => x + y, 0) / a.length : null, watts = nums('power'), hrs = nums('hr'), cad = nums('cadence').filter(x => x > 0), n = rows.length;
   const np = watts.length ? Math.round((watts.reduce((a, p) => a + p ** 4, 0) / watts.length) ** .25) : null, a = near(rows[0]), b = near(rows[n - 1]), round = v => v == null ? null : Math.round(v);
-  return { id:'ride_'+Date.now().toString(36)+'_'+Math.random().toString(36).slice(2, 8), workout_name:a.place+': '+(a.name === b.name ? a.name : a.name+' to '+b.name), category:null, workout_id:null, plan_id:null, plan_day_index:null, started_at:new Date(start).toISOString(), duration_sec:n,
+  return { id:'ride_'+Date.now().toString(36)+'_'+Math.random().toString(36).slice(2, 8), workout_name:a.place+': '+(route.ride.loop && a.name === b.name ? route.ride.name : a.name === b.name ? a.name : a.name+' to '+b.name), category:null, workout_id:null, plan_id:null, plan_day_index:null, started_at:new Date(start).toISOString(), duration_sec:n,
     avg_power:round(avg(watts)), np, intensity_factor:np && ftp ? Math.round(np / ftp * 100) / 100 : null, tss:np && ftp ? Math.round(n * (np / ftp) ** 2 / 36) : null, avg_hr:round(avg(hrs)), max_hr:hrs.length ? Math.max(...hrs) : null, avg_cadence:round(avg(cad)),
     distance_m:Math.round(rows[n - 1].dist) || null, elevation_m:up || null, completed:true, samples:rows, power_bests:app.powerBests(rows), route_polyline:polyline(rows.map(r => [r.lat, r.lng])), user_id:user.id };
 }
@@ -198,7 +205,7 @@ async function signIn(){
 }
 (async () => {
   try {
-    const loading = Promise.all(RIDES.map(r => Route.load(BASE, r.id))); if (!preview) await signIn(); climbs = new Climbs(preview ? 'tc_world_tries' : 'tc_climbs_'+user.id); routes = await loading; listRides(); setRide(pref.get('ride', '')); ready(); if (preview){ document.querySelectorAll('.dev').forEach(e => e.closest('section').hidden = true); $('back').hidden = true; return; }
+    const loading = Promise.all(RIDES.map(r => Route.load(BASE, r.id))); if (!preview) await signIn(); climbs = new Climbs(preview ? 'tc_world_tries' : 'tc_climbs_'+user.id); routes = await loading; listPlaces(); setRide(pref.get('ride', '')); ready(); if (preview){ document.querySelectorAll('.dev').forEach(e => e.closest('section').hidden = true); $('back').hidden = true; return; }
     devices.auto(); recover(); climbs.read(supabase, user.id, everyClimb(), Object.values(PLACES).map(p => p.name), showTimes).catch(() => {});
   } catch(e){ console.error(e); $('msg').textContent = 'The route couldn\'t load. Check your connection and reload the page.'; $('go').textContent = 'Not ready'; }
 })();

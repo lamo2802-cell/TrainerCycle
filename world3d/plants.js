@@ -73,13 +73,15 @@ const VIEWS = 16, FADE = .70; // flat cards hold this many sides of a plant; sol
 // flat bare soil is farmland: hardly any scrub on it
 const field = c => 1 - .94 * Math.min(1, Math.max(0, c.so - .2) * 2);
 
+export { V, rng, h2, Build, puff, tuft };
 export class Plants {
-  constructor(world) {
+  // kinds: another set of layers, for a place where other things grow (plants-britain.js)
+  constructor(world, kinds) {
     this.w = world; const { q, tex } = world; this.q = q; this.time = { value: 0 };
     const S = { uLeaf: { value: tex.leaf }, uLeafN: { value: tex.leafN }, uBarkC: { value: tex.bark_c }, uBarkN: { value: tex.bark_n }, uRockC: { value: tex.rock_c }, uRockN: { value: tex.rock_n } }; this.S = S; const D = q.plants;
     const tree = q.level >= 2 ? 85 : q.level ? 55 : 34, bush = q.level >= 2 ? 48 : q.level ? 32 : 18, far = [650, 1000, 1500, 1900][q.level];
     // layer: models, spacing, how far the solid models go, how far the cards go, colour
-    this.layers = [
+    this.layers = kinds ? kinds(this) : [
       { name: 'pine', reach: 3.6, models: [pine(3), pine(8), pine(21)], gap: 5.4, r0: tree, r1: far, cell: 64, tint: [1, 1, 1], trans: .7, size: r => .62 + r * .62, want: (c, r) => c.d > 7.4 ? (c.t * .95 + (c.r < .4 && c.d < 60 ? .05 : .008)) * (r < .56 ? 1 : 0) : 0, cast: 1 },
       { name: 'oak', reach: 3.6, models: [oak(5), oak(17)], gap: 5.4, r0: tree * .9, r1: far * .85, cell: 64, tint: [1, 1, 1], trans: .4, size: r => .5 + r * .62, off: 2.7, want: (c, r) => c.d > 7 ? (c.t * .9 + .02) * (r > .40 ? 1 : 0) : 0, cast: 1 },
       { name: 'lentisk', reach: 1.7, models: [shrub(4, 4, 1.5, .95), shrub(9, 5, 1.3, .8)], gap: 3.1 / Math.sqrt(D), r0: bush, r1: [130, 220, 340, 460][q.level], cell: 32, tint: [1, 1, 1], trans: .45, size: r => .45 + r * r * 1.15, want: c => c.d > 5.0 ? (.26 + .22 * (1 - c.r) + .25 * c.t) * (c.s > 1.5 ? .3 : 1) * field(c) : 0, cast: 1 },

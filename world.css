@@ -75,3 +75,4 @@ select{ height:44px; border-radius:10px; background:#1D242D; border:1px solid va
 }
 @media (orientation:landscape) and (max-height:500px){ :root{ --u:clamp(10.5px, 2.9vh, 14px); } .hd-toast{ top:calc(var(--u)*5.6 + var(--st)); } .hd-cl,.hd-rt{ width:min(calc(var(--u)*23), 38vw); } .watts{ width:20vw; padding:6px 10px 0; } }
 @media (prefers-reduced-motion:reduce){ .hd-toast,.hd-cl,.setup{ transition:none; } }
+.su-places{ margin-bottom:12px; } .su-places + .su-map{ margin-top:0; border-radius:12px; }

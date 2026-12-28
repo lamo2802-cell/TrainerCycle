@@ -1,11 +1,14 @@
 // The roads of the world and the rides made from them. Shared by the page and the 3D scene.
 // A place is a stretch of country on its own metre grid. To add one, spread its places, lines and rides in from its own file.
-//   land: its folder; utm, zone: where its grid starts; left: drive on the left; walls, goats, sea: false to leave them out
+//   land: its folder; utm, zone: where its grid starts; left: drive on the left; walls, goats, sea: false to leave them out; river: brown water
 //   modules: { plants, signs, places, ground }: functions that import another version of plants.js, signs.js or places.js,
 //   or a file whose GROUND_FRAGMENT colours the ground; kit: the usual jersey; map: the picture on the start page
+import * as BROUGHTON from './route-info-broughton.js';
+
 export const PLACES = {
+  ...BROUGHTON.PLACES,
   mallorca: {
-    name: 'Mallorca', land: 'land/', utm: [494006, 4409196], zone: 31, kit: 'green',
+    name: 'Mallorca', lead: 'The real roads of Mallorca’s north coast. Pick a ride, and your trainer follows every slope.', land: 'land/', utm: [494006, 4409196], zone: 31, kit: 'green',
     map: { file: 'data/map.webp', x: -21000, z: -18600, size: 48600, w: 1080, h: 667, names: [['Port de Pollença', 13130, -8360, 'end'], ['Sa Calobra', -13000, -1500, 'start'], ['Cap de Formentor', 24100, -14300, 'cape'], ['Lluc', -3400, 2200, 'below']] },
   },
 };
@@ -14,6 +17,7 @@ export const placeOf = ride => PLACES[ride.place || 'mallorca'];
 // A line is one real road, measured in metres from its start. A ride is one or more lines joined end to end.
 // A line can name its own `placesFile` and `streetFile`; `again: [[a, b]]` marks where it runs back over its earlier road.
 export const LINES = {
+  ...BROUGHTON.LINES,
   calobra: { // Ma-2200, Ma-10 and Ma-2141, from Port de Pollença
     file: 'road.bin', off: 262, // its first metres were cut off when the start moved to the real seafront junction
     rounds: [[950, 30.6, 'seaplane'], [1480, 14, 'palms'], [6026, 20.6, 'olives']], // roundabouts: where, radius of the lane, what stands in the middle
@@ -110,4 +114,5 @@ export const RIDES = [
   { id: 'pollenca-sa-calobra', name: 'Sa Calobra', ends: ['Port de Pollença', 'Sa Calobra'], parts: [['calobra', 1]], text: 'Over Coll de Femenia and past Lluc to the most famous climb on the island.' },
   { id: 'cap-de-formentor', name: 'Cap de Formentor', ends: ['Port de Pollença', 'Cap de Formentor'], parts: [['formentor', 1]], text: 'Up to the Colomer viewpoint, down to the beach and out to the lighthouse.' },
   { id: 'formentor-sa-calobra', name: 'Coast to coast', ends: ['Cap de Formentor', 'Sa Calobra'], parts: [['formentor', -1], ['port', 1], ['calobra', 1]], text: 'Lighthouse to harbour: both roads in one long ride.' },
+  ...BROUGHTON.RIDES,
 ];

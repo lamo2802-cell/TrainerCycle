@@ -1,0 +1,72 @@
+// What grows around Broughton: oak, ash and hawthorn, trimmed hedges along the roads and fields, wheat and barley, and the
+// long grass, nettles and cow parsley of a country verge. It draws with the same machinery as plants.js.
+import * as THREE from './lib/three.module.min.js';
+import { Plants as Base, V, rng, h2, Build, puff, tuft } from './plants.js';
+
+// a spreading broadleaved tree: a trunk that forks, and clumps of leaf round the outside of a domed crown
+function broad(seed, { H, W, trunk, cells, clumps, leaf, base = .30, open = 0 }) {
+  const R = rng(seed), B = new Build(), lean = V((R() - .5) * .06 * H, 0, (R() - .5) * .06 * H), fork = V(lean.x * .4, H * base, lean.z * .4), crown = V(lean.x, H * (base + (1 - base) * .48), lean.z);
+  B.limb([V(0, -.7, 0), V(0, .25, 0), fork.clone().multiplyScalar(.5), fork], trunk * 1.25, trunk * .8, 9); const n = 6; const tips = [];
+  for (let i = 0; i < n; i++) { const a = i / n * 6.283 + R() * .7, up = .30 + R() * .42, e = V(lean.x + Math.cos(a) * W * .34, H * (base + (1 - base) * up), lean.z + Math.sin(a) * W * .34), m = fork.clone().lerp(e, .5).add(V(Math.cos(a) * .2, H * .05, Math.sin(a) * .2)); B.limb([fork, m, e], trunk * .55, trunk * .14, 6); tips.push(e); }
+  B.limb([fork, crown.clone().add(V(R() - .5, 0, R() - .5)), V(lean.x, H * .86, lean.z)], trunk * .7, trunk * .1, 6);
+  for (let i = 0; i < clumps; i++) { const y = 1 - 1.72 * (i + .5) / clumps, s = Math.sqrt(Math.max(.05, 1 - y * y)), a = i * 2.4 + R() * .6, k = .70 + R() * .30, c = V(lean.x + Math.cos(a) * s * W * .5 * k, crown.y + y * H * (1 - base) * .50 * k, lean.z + Math.sin(a) * s * W * .5 * k); if (R() < open) continue; puff(B, R, c, W * (.13 + R() * .05), 20, leaf, cells, crown, W * .5, .78); }
+  return { geo: B.geo(), h: H * 1.08, r: W * .62 };
+}
+// two metres of hedge, one metre high before it is scaled: flat on top where the flail has been, ragged below
+function hedgeBit(seed, wild) {
+  const R = rng(seed), B = new Build(), crown = V(0, .55, 0); for (let i = 0; i < 7; i++) B.limb([V((i - 3) * .32 + (R() - .5) * .2, -.25, (R() - .5) * .2), V((i - 3) * .32 + (R() - .5) * .4, .3, (R() - .5) * .3), V((i - 3) * .32 + (R() - .5) * .5, .7, (R() - .5) * .4)], .022, .008, 4);
+  for (let i = 0; i < 96; i++) { const x = (R() - .5) * 2.3, f = R(), top = f > .62, sd = R() > .5 ? 1 : -1, y = top ? .80 + R() * (wild ? .30 : .10) : .05 + R() * .80, z = top ? (R() - .5) * .75 : sd * (.26 + R() * .16), d = top ? V((R() - .5) * .5, 1, (R() - .5) * .5) : V((R() - .5) * .6, .25 + R() * .5, sd); d.normalize(); const up = d.clone().multiplyScalar(.7).add(V((R() - .5) * .8, .6, (R() - .5) * .5)).normalize(), rt = V(R() - .5, R() - .5, R() - .5).cross(up).normalize(), w = .40 + R() * .20; B.card(V(x, y, z).addScaledVector(up, -w * .55), up, rt, w, w, [2, 3, 4, 5][Math.floor(R() * 4)], d.add(V(0, .2, 0)).normalize(), Math.min(1, .34 + y * .62), .25); }
+  return { geo: B.geo(), h: 1.32, r: 1.32 };
+}
+// stems with flat white flower heads, or broad leaves, for the verge
+const sprig = (seed, cells, n, w, h) => tuft(seed, cells, n, w, h);
+
+const STEP = 1.55;
+// cow parsley and ears of wheat go into the two empty squares of the leaf picture
+async function herbs(world) {
+  const t = world.tex.leaf, n = t.image.width / 4, r = await fetch(new URL('land-broughton/herbs.webp', import.meta.url)); if (!r.ok) return;
+  const b = await createImageBitmap(await r.blob(), { premultiplyAlpha: 'none', colorSpaceConversion: 'none', resizeWidth: n * 2, resizeHeight: n }), s = new THREE.Texture(b); s.flipY = false; s.generateMipmaps = false; s.minFilter = THREE.LinearFilter; s.colorSpace = t.colorSpace; s.needsUpdate = true;
+  world.renderer.initTexture(t); world.renderer.copyTextureToTexture(s, t, null, new THREE.Vector2(n * 2, n * 2)); s.dispose(); world.herbs = true;
+}
+export class Plants extends Base {
+  constructor(world) { super(world, me => me.kinds()); herbs(world).catch(() => {}); }
+  kinds() {
+    const { q } = this, D = q.plants, tree = q.level >= 2 ? 80 : q.level ? 52 : 32, bush = q.level >= 2 ? 46 : q.level ? 30 : 16, far = [650, 1000, 1500, 1900][q.level], short = c => (1 - c.w) * (1 - c.ar) * (1 - c.u);
+    this.lines(); const wood = c => c.d > 5.6 ? c.w : 0, OAK = [2, 2, 3], ASH = [4, 5, 2];
+    const oak = [broad(3, { H: 11, W: 11.5, trunk: .34, cells: OAK, clumps: 46, leaf: 1.25 }), broad(12, { H: 9.5, W: 9, trunk: .27, cells: OAK, clumps: 38, leaf: 1.15 })], ash = [broad(7, { H: 13, W: 9, trunk: .27, cells: ASH, clumps: 40, leaf: 1.25, base: .34, open: .08 }), broad(19, { H: 11.5, W: 7.5, trunk: .22, cells: ASH, clumps: 34, leaf: 1.15, base: .28 })];
+    const G = [.98, 1.22, .62], F = [.96, 1.12, .66], open = c => c.u < .4 && c.d > c.hw + .9;
+    return [
+      { name: 'oak', reach: 4.2, models: oak, gap: 7.6, r0: tree, r1: far, cell: 64, tint: G, trans: .75, size: r => .62 + r * .5, want: (c, r) => wood(c) * .92 * (r < .55 ? 1 : 0), cast: 1 },
+      { name: 'ash', reach: 3.4, models: ash, gap: 7.6, r0: tree, r1: far, cell: 64, off: 3.8, tint: [1.0, 1.16, .66], trans: .8, size: r => .6 + r * .5, want: (c, r) => wood(c) * .9 * (r > .45 ? 1 : 0), cast: 1 },
+      { name: 'standard oak', at: 'oak', models: oak.map(m => ({ ...m })), gap: 9, r0: tree, r1: far, cell: 64, tint: G, trans: .75, cast: 1 },
+      { name: 'standard ash', at: 'ash', models: ash.map(m => ({ ...m })), gap: 9, r0: tree, r1: far, cell: 64, tint: [1.0, 1.16, .66], trans: .8, cast: 1 },
+      { name: 'hedge', at: 'hedge', models: [hedgeBit(5), hedgeBit(23), hedgeBit(41, 1)], gap: 4.6, r0: bush * 1.15, r1: [320, 520, 800, 1100][q.level], cell: 32, tint: F, trans: .6, cast: 1 },
+      { name: 'understorey', reach: 1.6, models: [hedgeBit(61, 1)], gap: 3.4 / Math.sqrt(D), r0: bush * .8, r1: [90, 160, 240, 320][q.level], cell: 32, off: 1.7, tint: [1.05, 1.2, .7], trans: .6, size: r => .8 + r * 1.1, want: c => c.d > 5.2 ? c.w * .42 : 0, cast: 1 },
+      { name: 'crop', models: [tuft(51, [11, 9, 11, 9], 4, .95, .86), tuft(57, [9, 11, 11], 4, .9, .84)], gap: .62 / Math.sqrt(D), r0: [16, 26, 40, 52][q.level], r1: 0, cell: 8, off: .3, tint: [.92, 1.24, .70], trans: 1, size: r => .82 + r * .22, want: c => c.d > 6.4 && c.ar > .5 && c.edge > 1.6 ? c.gr * 1.3 : 0 },
+      { name: 'verge', models: [tuft(31, [9, 8, 7], 4, .62, .60), tuft(37, [7, 9], 4, .6, .52)], gap: .44 / Math.sqrt(D), r0: [12, 22, 34, 44][q.level], r1: 0, cell: 8, off: .2, tint: [.84, 1.20, .60], trans: 1, size: r => .42 + r * .72, want: c => c.d < c.hw + .35 ? 0 : c.u > .45 ? 0 : c.d < 7.5 ? (c.d < c.hw + 1.2 ? .5 : 1) * (1 - c.w * .5) : short(c) * .30 },
+      { name: 'cow parsley', models: [tuft(71, [10], 3, .85, .98), tuft(77, [10], 2, .8, 1.08)], gap: .95 / Math.sqrt(D), r0: [16, 30, 48, 64][q.level], r1: 0, cell: 8, off: .5, tint: [1.0, 1.12, .92], trans: .8, size: r => .55 + r * .55, want: c => open(c) && c.d < 8 ? (c.d > c.hw + 1.7 ? .62 : .12) * c.patch : open(c) && c.edge < 1.5 ? .3 * c.patch : 0, cast: 1 },
+      { name: 'nettles', models: [sprig(73, [4, 5], 3, .5, .5), sprig(79, [5, 4], 3, .55, .55)], gap: 1.0 / Math.sqrt(D), r0: [12, 22, 34, 46][q.level], r1: 0, cell: 8, off: .3, tint: [.86, 1.14, .60], trans: .9, size: r => .4 + r * .6, want: c => open(c) && c.edge < 1.5 ? .5 : open(c) && c.d < 8 && c.d > c.hw + 2 ? .12 * (1 - c.patch) : 0, cast: 1 },
+      { name: 'garden shrub', at: 'shrub', models: [hedgeBit(83, 1), sprig(85, [5, 4, 3], 4, 1.2, 1.1)], gap: 3, r0: bush, r1: [90, 160, 240, 320][q.level], cell: 32, tint: [1.0, 1.16, .74], trans: .6, cast: 1 },
+    ];
+  }
+  // hedges and single trees come from the map of the ride: points along every line, sorted into squares of the ground
+  lines() {
+    const H = this.w.things || {}, at = this.pts = { hedge: new Map(), oak: new Map(), ash: new Map(), shrub: new Map() }, put = (k, size, x, z, s, rot, v) => { const C = size, key = Math.floor(x / C) * 65536 + Math.floor(z / C); let a = at[k].get(key); if (!a) at[k].set(key, a = []); a.push(x, z, s, rot, v); }, near = this.near = new Map();
+    let seed = 1; for (const [kind, h, trees, c] of H.h || []) { if (kind !== 0) continue; let left = 0; for (let i = 0; i < c.length - 2; i += 2) { const dx = c[i + 2] - c[i], dz = c[i + 3] - c[i + 1], l = Math.hypot(dx, dz), rot = Math.atan2(dz, dx); for (let s = left; s < l; s += STEP) { const x = c[i] + dx * s / l, z = c[i + 1] + dz * s / l, n = seed++, r = h2(n, 3, 1), g = h2(Math.floor(n / 9), 5, 2); near.set(Math.floor(x / 2) * 262144 + Math.floor(z / 2), 1); if (g < .035) continue; put('hedge', 32, x, z, h * (.90 + r * .20), rot, r); if (r * 1.55 / 1 < trees * STEP / 1.55) { const o = h2(n, 9, 4); put(o < .5 ? 'oak' : 'ash', 64, x + (r - .5), z, .5 + h2(n, 7, 7) * .5, o * 6, o * 2 % 1); } } left = Math.max(0, left + Math.ceil((l - left) / STEP) * STEP - l); } }
+    for (const [x, z, s] of H.g || []) { const n = seed++; put('shrub', 32, x, z, s, h2(n, 2, 2) * 6, h2(n, 9, 4)); }
+    for (const [x, z] of H.t || []) { const n = seed++, o = h2(n, 9, 4); put(o < .4 ? 'oak' : 'ash', 64, x, z, .45 + h2(n, 7, 7) * .5, o * 6, o * 2 % 1); }
+  }
+  cell(L, i, j, li) {
+    if (!L.at) return super.cell(L, i, j, li); const key = i * 65536 + j; let c = L.cells.get(key); if (c) return c; const out = [], p = this.pts[L.at].get(key) || [], h = L.at === 'hedge';
+    for (let k = 0; k < p.length; k += 5) { const x = p[k], z = p[k + 1], y = this.w.terrain.height(x, z), d = this.roadDist(x, z); if (y < .9 || d < (h || L.at === 'shrub' ? this.halfAt(x, z) + .95 : 5)) continue; out.push(x, y - (h ? .05 : .1), z, p[k + 2], h ? -p[k + 3] : p[k + 3], p[k + 4], 0, p[k + 4] * 7.7 % 1); }
+    c = new Float32Array(out); L.cells.set(key, c); return c;
+  }
+  // half the width of the tarmac nearest to a point
+  halfAt(x, z) {
+    const R = this.w.route; if (!this.wide) { this.wide = new Map(); for (let i = 0; i < R.n; i++) for (let v = -1; v <= 1; v++) for (let u = -1; u <= 1; u++) { const p = R.p[i], k = (Math.floor(p[0] / 12) + u) * 65536 + Math.floor(p[2] / 12) + v; if ((this.wide.get(k) || 0) < R.hw[i]) this.wide.set(k, R.hw[i]); } }
+    return this.wide.get(Math.floor(x / 12) * 65536 + Math.floor(z / 12)) || 2.9;
+  }
+  look(x, z) {
+    const o = super.look(x, z), w = this.w; o.u = o.lawn; o.w = o.t; o.ar = o.so; o.hw = this.halfAt(x, z); o.edge = 9; for (let v = -1; v <= 1; v++) for (let u = -1; u <= 1; u++) if (this.near.has(Math.floor(x / 2 + u) * 262144 + Math.floor(z / 2 + v))) o.edge = 1; o.gr = 1; return o;
+  }
+}

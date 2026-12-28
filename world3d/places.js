@@ -7,7 +7,7 @@ import { readStreet, makeStreet } from './street.js';
 import { makeSigns } from './signs.js';
 import { makeTown } from './town.js';
 
-const TILE = 576, rnd = (a, b = 0) => { let h = Math.imul(Math.round(a * 10), 374761393) + Math.imul(Math.round(b * 10), 668265263) | 0; h = Math.imul(h ^ h >>> 13, 1274126177); return ((h ^ h >>> 16) >>> 0) / 4294967296; };
+const TILE = 576; export const rnd = (a, b = 0) => { let h = Math.imul(Math.round(a * 10), 374761393) + Math.imul(Math.round(b * 10), 668265263) | 0; h = Math.imul(h ^ h >>> 13, 1274126177); return ((h ^ h >>> 16) >>> 0) / 4294967296; };
 const VS = `in vec4 info; out vec3 vP; out vec3 vQ; out vec3 vN; out vec2 vU; flat out vec4 vI; void main(){ vP=position; vQ=near_(vP); vN=normal; vU=uv; vI=info; gl_Position=projectionMatrix*toEye(vP); }`;
 
 // info: kind, seed, height of the wall, length of the wall
@@ -73,7 +73,7 @@ void main(){ vec2 p=vP.xz; vec3 n=normalize(vN); if(n.y<0.) n=-n; float d=distan
   });
 }
 
-function boardMat() {
+export function boardMat() {
   return mat({
     uniforms: { uT: { value: null } }, side: THREE.DoubleSide, vertexShader: VS,
     fragmentShader: COMMON + SHADOW + GROUND + LIGHT + /* glsl */`in vec3 vP; in vec3 vN; in vec2 vU; uniform sampler2D uT;
@@ -134,7 +134,7 @@ function dress(M, ring, base, H, seed, sd, land, country, shop, names) {
 }
 // a small parked car: rounded sections joined from tail to nose; the shader adds windows, doors and wheel arches
 const CAR = [[-2.04, .62, .66, .60, .69], [-2.02, .78, .80, .68, .82], [-1.93, .92, .84, .70, .97], [-1.72, .95, .85, .64, 1.20], [-1.45, .95, .85, .60, 1.38], [-.85, .94, .85, .59, 1.45], [0, .93, .85, .59, 1.46], [.32, .92, .85, .60, 1.40], [.80, .91, .85, .66, 1.12], [1.02, .90, .84, .68, .97], [1.50, .84, .83, .62, .88], [1.88, .72, .79, .56, .76], [2.03, .56, .68, .50, .60]];
-function car(M, x, z, fx, fz, y, slope, sd) {
+export function car(M, x, z, fx, fz, y, slope, sd) {
   const van = sd > .86, P = (u, v, h) => [x + fx * u - fz * v, y + h + slope * u, z + fz * u + fx * v], grow = h => van && h > .95 ? .95 + (h - .95) * 1.55 : h, rows = [], uvs = [];
   for (const [u, belt, w, rw, top] of CAR) { const half = [[w * .93, .24], [w, .42], [w, .66 * Math.min(1, belt / .8)], [w * .97, belt], [rw + .03, belt + (top - belt) * .9], [rw * .82, top], [rw * .4, top + .025]], all = [...half.map(([v, h]) => [-v, h]), ...half.reverse()]; rows.push(all.map(([v, h]) => P(u, v, grow(h)))); uvs.push(all.map(([, h]) => [u, h])); }
   const e = [8, sd * 7.7 % 1, Math.atan2(fz, fx), 0]; M.skin(rows, uvs, e); for (const q of [rows[0], rows[rows.length - 1]]) for (let i = 0; i < 6; i++) M.quad(q[i], q[i + 1], q[12 - i], q[13 - i], [1.5, .5], [1.5, .5], [1.5, .5], [1.5, .5], e);
@@ -143,13 +143,13 @@ function car(M, x, z, fx, fz, y, slope, sd) {
     const m = [[.62, .90, .93], [.80, .90, .93], [.80, .90, 1.04], [.62, .90, 1.04]].map(([u, v, h]) => P(u, s * v, h)), m2 = [[.62, 1.0, .94], [.72, 1.0, .94], [.72, 1.0, 1.04], [.62, 1.0, 1.04]].map(([u, v, h]) => P(u, s * v, h)); M.quad(...m2, [0, 0], [0, 0], [0, 0], [0, 0], [4, .35, 1, 1]); M.quad(m[0], m2[0], m2[3], m[3], [0, 0], [0, 0], [0, 0], [0, 0], [4, .35, 1, 1]); M.quad(m[3], m2[3], m2[2], m[2], [0, 0], [0, 0], [0, 0], [0, 0], [4, .35, 1, 1]); }
   M.quad(P(2.045, -.26, .40), P(2.045, .26, .40), P(2.045, .26, .50), P(2.045, -.26, .50), [0, 1], [1, 1], [1, 1], [0, 1], [4, .05, 1, 1]); M.quad(P(-2.055, -.26, .62), P(-2.055, .26, .62), P(-2.05, .26, .72), P(-2.05, -.26, .72), [0, 1], [1, 1], [1, 1], [0, 1], [4, .05, 1, 1]);
 }
-function box(M, B, u0, u1, v0, v1, y0, y1, e) {
+export function box(M, B, u0, u1, v0, v1, y0, y1, e) {
   const at = (u, v, y) => [B.x * u - B.z * v, y, B.z * u + B.x * v], c = [[u0, v0], [u1, v0], [u1, v1], [u0, v1]];
   for (let i = 0; i < 4; i++) { const a = c[i], b = c[(i + 1) % 4], L = Math.hypot(b[0] - a[0], b[1] - a[1]); M.quad(at(...a, y0), at(...b, y0), at(...b, y1), at(...a, y1), [0, 0], [L, 0], [L, y1 - y0], [0, y1 - y0], e); }
   M.quad(...c.map(q => at(...q, y1)), ...c, e); M.quad(...c.map(q => at(...q, y0)), ...c, e);
 }
 const slab = (M, B, y, t, e) => box(M, B, B.u0, B.u1, B.v0, B.v1, y, y + t, e);
-function post(M, p, y0, y1, r, e) { box(M, { x: 1, z: 0 }, p[0] - r, p[0] + r, p[2] - r, p[2] + r, y0, y1, e); }
+export function post(M, p, y0, y1, r, e) { box(M, { x: 1, z: 0 }, p[0] - r, p[0] + r, p[2] - r, p[2] + r, y0, y1, e); }
 
 export function makePlaces(world, data, stone, streetData, signs = makeSigns) {
   const { scene, stream, land, route, tex } = world, hm = houseMat(tex), sm = sideMat(tex), bm = boardMat();
