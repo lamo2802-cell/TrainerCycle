@@ -174,7 +174,7 @@ $('menu').addEventListener('click', async e => {
   else if (d === 'erg'){ wk.erg = !wk.erg; menuText(); }
   else if (d === 'hills'){ const o = [1, .75, .5], v = o[(o.indexOf(+$('oHill').value) + 1) % 3]; $('oHill').value = String(v).replace(/^0/, ''); pref.set('hill', $('oHill').value); devices.setStrength(v); menuText(); }
   else if (d === 'sound'){ ride.setSound(!ride.snd); pref.set('sound', ride.snd ? '1' : '0'); menuText(); }
-  else if (d === 'turn'){ openMenu(false); if (!ride.turn) ride.turn = 1; }
+  else if (d === 'turn'){ openMenu(false); ride.turnBack(); }
   else if (d === 'full'){ openMenu(false); if (document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen().catch(() => {}); }
   else if (d === 'end'){ openMenu(false); end(); }
 });
