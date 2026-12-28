@@ -5,19 +5,19 @@ import { mat } from './glsl.js';
 import { Mesher } from './stream.js';
 import { ROUND } from './route.js';
 
-const C = (r, g, b) => [11, r, g, b], WHITE = C(.62, .61, .57), HULL = C(.72, .73, .72), KERB = [5, .9, 1, 1], SLAB = [5, .5, 1, 1], STEEL = C(.20, .21, .22), O = [0, 0];
+export const C = (r, g, b) => [11, r, g, b], WHITE = C(.62, .61, .57), HULL = C(.72, .73, .72), KERB = [5, .9, 1, 1], SLAB = [5, .5, 1, 1], STEEL = C(.20, .21, .22), O = [0, 0];
 
 // ---- things that are drawn many times: each is built once, around its own foot, and set down with a place, a size and a turn
 const VS = `in vec4 info; in vec4 iPos; in vec2 iTurn; out vec3 vP; out vec3 vQ; out vec3 vN; out vec2 vU; flat out vec4 vI; vec3 turn(vec3 p){ float c=cos(iTurn.x),s=sin(iTurn.x); return vec3(p.x*c+p.z*s,p.y,-p.x*s+p.z*c); } void main(){ vP=turn(position)*iPos.w+iPos.xyz; vQ=near_(vP); vN=turn(normal); vU=uv; vI=info; if(info.x>10.5&&info.x<11.5) vI.yzw*=iTurn.y; gl_Position=projectionMatrix*toEye(vP); }`;
 
-const tube = (M, pts, r, e, seg = 7) => { // a round bar through some points, r: thickness at each
+export const tube = (M, pts, r, e, seg = 7) => { // a round bar through some points, r: thickness at each
   const rows = pts.map((p, i) => { const a = pts[Math.max(0, i - 1)], b = pts[Math.min(pts.length - 1, i + 1)], t = new THREE.Vector3(b[0] - a[0], b[1] - a[1], b[2] - a[2]).normalize(), x = new THREE.Vector3(0, 0, 1).cross(t); if (x.lengthSq() < .01) x.set(1, 0, 0); x.normalize(); const y = new THREE.Vector3().crossVectors(t, x), q = []; for (let k = 0; k <= seg; k++) { const w = k / seg * 6.2832, c = Math.cos(w) * r[i], s = Math.sin(w) * r[i]; q.push([p[0] + x.x * c + y.x * s, p[1] + x.y * c + y.y * s, p[2] + x.z * c + y.z * s]); } return q; });
   M.skin(rows, rows.map((q, i) => q.map((_, k) => [k, i])), e);
 };
-const block = (M, x0, x1, y0, y1, z0, z1, e) => { const p = [[x0, z0], [x1, z0], [x1, z1], [x0, z1]]; for (let i = 0; i < 4; i++) { const a = p[i], b = p[(i + 1) % 4]; M.quad([a[0], y0, a[1]], [b[0], y0, b[1]], [b[0], y1, b[1]], [a[0], y1, a[1]], O, O, O, O, e); } M.quad(...p.map(q => [q[0], y1, q[1]]), O, O, O, O, e); M.quad(...p.map(q => [q[0], y0, q[1]]), O, O, O, O, e); };
+export const block = (M, x0, x1, y0, y1, z0, z1, e) => { const p = [[x0, z0], [x1, z0], [x1, z1], [x0, z1]]; for (let i = 0; i < 4; i++) { const a = p[i], b = p[(i + 1) % 4]; M.quad([a[0], y0, a[1]], [b[0], y0, b[1]], [b[0], y1, b[1]], [a[0], y1, a[1]], O, O, O, O, e); } M.quad(...p.map(q => [q[0], y1, q[1]]), O, O, O, O, e); M.quad(...p.map(q => [q[0], y0, q[1]]), O, O, O, O, e); };
 const seeded = s => () => { s = Math.imul(s ^ s >>> 15, s | 1); s ^= s + Math.imul(s ^ s >>> 7, s | 61); return ((s ^ s >>> 14) >>> 0) / 4294967296; };
 
-function palm(seed, H) { // a date palm: rough trunk, a crown of arching feathers and some old ones hanging below
+export function palm(seed, H) { // a date palm: rough trunk, a crown of arching feathers and some old ones hanging below
   const M = new Mesher(4), R = seeded(seed), lean = (R() - .5) * .7, trunk = [], th = []; for (let i = 0; i <= 14; i++) { const t = i / 14; trunk.push([lean * t * t, t * H - .2, 0]); th.push((.21 - .05 * t) * (i % 2 ? 1.08 : .94) * (t > .92 ? 1.35 : 1)); } tube(M, trunk, th, C(.145, .115, .085), 8);
   const top = [lean, H - .2, 0]; for (let f = 0; f < 44; f++) {
     const old = f > 36, a = f * 2.39996 + R() * .3, up = old ? -.5 - R() * .5 : 1.15 - f / 36 * 1.35 + R() * .15, L = (old ? 1.7 : 2.9) * (.85 + R() * .3), dx = Math.cos(a), dz = Math.sin(a), g = old ? C(.20, .155, .085) : f > 18 ? C(.085, .115, .034) : C(.055, .100, .030), n = 9; let x = 0, y = 0, an = up; const line = [];
@@ -47,6 +47,13 @@ function seaplane() { // the flying boat on its mast in the middle of the harbou
   wing(-2.3, 2.3, 2.2, 5.1, 6.3, .07, w); M.quad([0, 1.4, 4.6], [0, 1.4, 6.4], [0, 3.6, 6.7], [0, 3.6, 5.7], O, O, O, O, red); return M.geo();
 }
 
+function horse() { // the horse on the big roundabout above the port of Alcúdia, rearing on its rock
+  const M = new Mesher(4), h = C(.085, .055, .038), dark = C(.03, .022, .018), rock = [1, .97, 99, 99]; for (const [w, y0, y1] of [[1.7, -.6, .5], [1.25, .5, 1.0], [.85, 1, 1.35]]) block(M, -w, w, y0, y1, -w * 1.15, w * 1.15, rock);
+  tube(M, [[0, 2.75, .95], [0, 3.0, .75], [0, 3.45, .25], [0, 3.95, -.25], [0, 4.3, -.55]], [.30, .52, .50, .50, .38], h, 10); tube(M, [[0, 4.15, -.5], [0, 4.85, -.75], [0, 5.35, -1.0]], [.36, .25, .18], h, 9); tube(M, [[0, 5.3, -.9], [0, 5.35, -1.3], [0, 5.05, -1.65]], [.19, .19, .10], h, 8); tube(M, [[0, 4.4, -.35], [0, 5.0, -.52], [0, 5.55, -.78]], [.10, .14, .08], dark, 6);
+  for (const s of [-1, 1]) { tube(M, [[s * .28, 2.95, .7], [s * .34, 2.4, .45], [s * .33, 1.95, .8], [s * .32, 1.35, .7]], [.30, .20, .11, .10], h, 7); tube(M, [[s * .25, 4.05, -.5], [s * .3, 4.0, -1.05], [s * .29, 3.5, -1.2 - s * .12], [s * .29, 3.15, -1.0]], [.20, .13, .09, .08], h, 7); tube(M, [[s * .08, 5.45, -.92], [s * .1, 5.68, -.95]], [.05, .015], h, 4); }
+  tube(M, [[0, 2.95, 1.05], [0, 2.9, 1.45], [0, 2.2, 1.6], [0, 1.6, 1.5]], [.08, .14, .15, .04], dark, 6); return M.geo();
+}
+
 const inside = (p, x, z) => { let c = false; for (let i = 0, j = p.length - 2; i < p.length; j = i, i += 2) if ((p[i + 1] > z) !== (p[j + 1] > z) && x < (p[j] - p[i]) * (z - p[i + 1]) / (p[j + 1] - p[i + 1]) + p[i]) c = !c; return c; };
 const bounds = p => { let a = 1e9, b = -1e9, c = 1e9, d = -1e9; for (let i = 0; i < p.length; i += 2) { a = Math.min(a, p[i]); b = Math.max(b, p[i]); c = Math.min(c, p[i + 1]); d = Math.max(d, p[i + 1]); } return [a, b, c, d]; };
 
@@ -63,7 +70,7 @@ export function makeTown(world, kit, data, tiles, walk) {
   const ro = {}, onRoad = kit.street.near, clear = (x, z, d) => { const q = onRoad(x, z, d + 2); return !q || q.d > d; };
 
   // ---- roundabouts: a flat ring of tarmac, the island, and what stands on it
-  for (const o of route.rounds) {
+  for (const o of route.rounds) { if (o.again) continue;
     const c = route.at(o.s, {}), y = c.y + .07, R = o.r, ri = R - 3.1, U = R * ROUND, P = (r, a, h = 0) => [c.x + Math.cos(a) * r, y + h, c.z + Math.sin(a) * r], N = 72;
     stream.add({ x: c.x, z: c.z, r: 900, ground: 1, into: flat, *make() {
       const G = new THREE.Group(), T = new Mesher(4), e = [0, 0, 99, 0]; // tarmac: the ring, then the two arms the ride uses, as wide as the lanes on them
@@ -76,11 +83,11 @@ export function makeTown(world, kit, data, tiles, walk) {
       }
       yield; for (const [r, w, on] of [[ri + .28, .12, 1], [R + 3.05, .2, .5]]) for (let k = 0; k < N * 2; k++) { if (on < 1 && k % 2) continue; const a = k / N * 3.1416, b = (k + 1) / N * 3.1416; W.quad(P(r, a, .015), P(r, b, .015), P(r + w, b, .015), P(r + w, a, .015), O, O, O, O, WHITE); }
       // the island: kerb, a ring of paving, then planted ground that rises to the middle
-      const rise = Math.min(1.1, R * .035), rings = [[ri, .16], [ri - 1.4, .19], [ri * .72, .2 + rise * .55], [ri * .4, .2 + rise * .9], [0, .2 + rise]]; for (let k = 0; k < N; k++) { const a = k / N * 6.2832, b = (k + 1) / N * 6.2832, arc = ri * 6.2832 / N; K.quad(P(ri, a, -.1), P(ri, b, -.1), P(ri, b, .16), P(ri, a, .16), O, [arc, 0], [arc, .1], [0, .1], KERB); rings.slice(1).forEach(([r, h], i) => K.quad(P(rings[i][0], a, rings[i][1]), P(rings[i][0], b, rings[i][1]), P(r, b, h), P(r, a, h), [k * arc, 0], [k * arc + arc, 0], [k * arc + arc, 1.4], [k * arc, 1.4], i ? [13, .3, 0, 0] : SLAB)); }
+      const rise = Math.min(1.1, R * .035), rings = [[ri, .16], [ri - 1.4, .19], [ri * .72, .2 + rise * .55], [ri * .4, .2 + rise * .9], [0, .2 + rise]]; for (let k = 0; k < N; k++) { const a = k / N * 6.2832, b = (k + 1) / N * 6.2832, arc = ri * 6.2832 / N; K.quad(P(ri, a, -.1), P(ri, b, -.1), P(ri, b, .16), P(ri, a, .16), O, [arc, 0], [arc, .1], [0, .1], KERB); rings.slice(1).forEach(([r, h], i) => K.quad(P(rings[i][0], a, rings[i][1]), P(rings[i][0], b, rings[i][1]), P(r, b, h), P(r, a, h), [k * arc, 0], [k * arc + arc, 0], [k * arc + arc, 1.4], [k * arc, 1.4], i ? [13, o.look === 'horse' || o.look === 'lawn' ? .9 : .3, 0, 0] : SLAB)); }
       const t = new THREE.Mesh(T.geo(), sm); t.renderOrder = .8; G.add(t); const w = new THREE.Mesh(W.geo(), paint); w.renderOrder = 1.2; G.add(w, new THREE.Mesh(K.geo(), hm)); return G; } });
     // planting
-    const top = .2 + Math.min(1.1, R * .035) * .8, palms = [], n = o.look === 'seaplane' ? 7 : o.look === 'olives' ? 0 : Math.max(3, Math.round(ri / 4)); for (let k = 0; k < n; k++) { const a = k / n * 6.2832 + .4, r = ri * (o.look === 'seaplane' ? .72 : .52); palms.push([...P(r, a, top - .25), .82 + .3 * rnd(k, R), k * 2.1]); }
-    stream.add({ x: c.x, z: c.z, r: 1100, ground: 1, into: solid, *make() { const G = new THREE.Group(); if (palms.length) G.add(many('palm0', () => palm(7, 6.4), palms)); if (o.look === 'seaplane') G.add(many('plane', seaplane, [[c.x, y + 8.4, c.z, .95, .7, 1]])); return G; } });
+    const top = .2 + Math.min(1.1, R * .035) * .8, palms = [], n = o.look === 'seaplane' ? 7 : o.look !== 'palms' ? 0 : Math.max(3, Math.round(ri / 4)); for (let k = 0; k < n; k++) { const a = k / n * 6.2832 + .4, r = ri * (o.look === 'seaplane' ? .72 : .52); palms.push([...P(r, a, top - .25), .82 + .3 * rnd(k, R), k * 2.1]); }
+    stream.add({ x: c.x, z: c.z, r: 1100, ground: 1, into: solid, *make() { const G = new THREE.Group(); if (palms.length) G.add(many('palm0', () => palm(7, 6.4), palms)); if (o.look === 'horse') G.add(many('horse', horse, [[c.x, y + .9, c.z, 1.1, 2.2, 1]])); if (o.look === 'seaplane') G.add(many('plane', seaplane, [[c.x, y + 8.4, c.z, .95, .7, 1]])); return G; } });
     if (o.look === 'olives') for (let k = 0; k < 7; k++) { const p = P(k ? ri * .6 : 0, k * 1.05); (world.planted ||= []).push([p[0], p[2], .62 + .2 * rnd(k, 3), y + top - .3]); }
   }
 
@@ -118,5 +125,5 @@ export function makeTown(world, kit, data, tiles, walk) {
   // ---- parasols in rows on the wide parts of the beach
   const shade = []; for (const p of data.beach || []) { const [x0, x1, z0, z1] = bounds(p); for (let z = z0; z < z1; z += 4.6) for (let x = x0; x < x1; x += 4.6) if (rnd(Math.floor(x / 60), Math.floor(z / 60)) < .62 && inside(p, x, z) && inside(p, x + 3, z) && inside(p, x - 3, z) && inside(p, x, z + 3) && inside(p, x, z - 3)) shade.push([x, z]); }
   strew('parasol', parasol, shade, low ? 260 : 560, ([x, z]) => { const y = H(x, z); return y > .3 && y < 3 && clear(x, z, 7) ? [x, y, z, 1, 2.2 + rnd(x, z) * .3, .9 + .2 * rnd(z, x)] : null; });
-  return { inside, bounds };
+  return { inside, bounds, strew, many };
 }
