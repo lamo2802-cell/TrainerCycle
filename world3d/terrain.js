@@ -20,6 +20,28 @@ ${more ? `  if(near>0.){ vec3 g=texture(uSoilC,vec3(p/2.1,1.)).rgb*.65+texture(u
   float s=L.x*(d<420.?castShadow(vP,n):1.); vec3 c=a*k*(1.+vRel*.05); vec3 o=c*(uSunCol*max(dot(n,uSun),0.)*s/PI+skyIrr(n)/PI*L.y+uSunCol*.026*L.y);
   outColor=vec4(haze(o,vP),1.); }`;
 
+// For weak chips: the same country in a fraction of the work. Rock where it is steep, straw, earth and pine needles from one
+// picture each, and paving, lawns and sand in the towns.
+const LITE = /* glsl */`
+in vec3 vP; in float vRel; uniform sampler2D uRockC,uNearC; uniform lowp sampler2DArray uSoilC;
+void main(){
+  vec2 p=vP.xz; float d=distance(vP,uCam); if(distance(p,uCam.xz)>uReach.z) discard; { vec3 t=tunnel(vP); t.x+=1.; if(t.x<uTunA.w+2.&&inTunnel(vec3(min(t.x,uTunA.w-.01),t.yz),3.8,5.1)) discard; }
+  float w=nearW(p),r=gPix(p); vec3 n=groundN(p,w),L=groundL(p,w); vec4 sp=gMix(uNearS,uFarS,p,w,r); vec3 raw=gMix(uNearC,uAlb,p,w,r).rgb; raw=raw*raw*(raw*.2+.8);
+  float g=dot(raw,vec3(.3,.6,.1)); vec3 sat=mix(vec3(g),raw,mix(.9,.45,smoothstep(.02,.12,raw.r-raw.g)))*(1.-.35*smoothstep(.16,.4,g));
+  float s=(w>.5?sp.a:.502)*2.-1.,pave=w>0.?textureLod(uNearL,nearUV(p),NEARLOD(r)).a*w:0.,lawn=smoothstep(.06,1.,s),sand=smoothstep(.06,1.,-s),flat_=max(pave,max(lawn,sand));
+  float f=fbm2(p*.19),steep=smoothstep(.90,.66,n.y),rd=L.z*40.,near=1.-smoothstep(180.,700.,d);
+  float rk=smoothstep(.30,.62,max(sp.r*1.05,steep*1.25)+(f-.5)*.6*(1.-steep))*(1.-flat_); if(rd<9.) rk*=mix(smoothstep(4.6,8.,rd),1.,steep); float tr=smoothstep(.25,.7,sp.g+(f-.5)*.4)*(1.-steep);
+  vec3 a=abs(n); vec2 q=a.y>.75?p:a.x>a.z?vec2(p.y,vP.y):vec2(p.x,vP.y),q0=p/7.4; // rock from the side on steep faces
+  vec4 rc=textureGrad(uRockC,q/7.4,dFdx(q0),dFdy(q0)); vec3 so=texture(uSoilC,vec3(p/2.7,tr>.5?2.:f>.5?1.:0.)).rgb; so*=so;
+  float dl=dot(so,vec3(.3,.6,.1))/(tr>.5?.030:f>.5?.085:.075); vec3 hue=mix(sat/max(g,.01),vec3(1.),.35); hue=mix(hue,vec3(1.20,1.,.70),smoothstep(-.05,.25,hue.g-max(hue.r*.86,hue.b))*.85); // summer grass is straw, not lawn
+  float lum=g*mix(.45,.9,smoothstep(0.,.10,g)); vec3 close=mix(hue*clamp(lum*1.1,.045,.125),vec3(.080,.056,.034),tr*.8)*clamp(.35+.65*dl,.35,1.8)*(.72+.56*f);
+  vec3 col=mix(mix(sat,g*hue,.45)*1.1*(.72+.56*f)*mix(vec3(1.),vec3(.62,.70,.55),tr*.5),close,near);
+  vec3 rock=rc.rgb*rc.rgb*mix(vec3(1.),hue,.6)*vec3(1.06,1.,.90)*clamp(g*1.5/.27,.45,1.1)*(.5+.85*f); col=mix(col,mix(g*hue*1.2*(.55+.8*rc.a),rock,near),rk);
+  if(flat_>.01){ float dk=.7+.3*dl; col=mix(col,vec3(.066,.104,.030)*dk*(.8+.4*f),lawn); col=mix(col,mix(vec3(g*.8),vec3(.20,.185,.165),.5)*(.8+.4*f)*mix(1.,dk,.3),pave); col=mix(col,vec3(.50,.41,.28)*(.86+.28*f),sand); }
+  col*=mix(1.,.45,1.-smoothstep(.2,1.3,vP.y)); float sun=L.x*(d<260.?castShadow(vP,n):1.);
+  vec3 N=normalize(n+vec3(rc.a-.45,0.,f-.5)*rk*.9); vec3 o=col*(uSunCol*max(dot(N,uSun),0.)*sun/PI+skyIrr(N)/PI*L.y+uSunCol*.028*L.y*(1.+1.4*(1.-near)));
+  outColor=vec4(haze(o,vP),1.); }`;
+
 export class Terrain {
   constructor(land, tex, q, ground, plain) {
     this.land = land; this.q = q; this.plain = !!plain;
@@ -40,8 +62,10 @@ void main(){
   float d=distance(vec3(p.x,groundH(p),p.y),uCam); float r=s*uK.y; float m=clamp((d/r-.62)/.33,0.,1.);
   vec2 gi=g*32.; vec2 od=fract(gi*.5)*2.; p-=od*(s/32.)*m;
   float h=groundH(p); vRel=0.;
+#ifndef LITEV
   if(s<100.){ float w=nearW(p); vec3 L=groundL(p,w); vec3 sp=texture(uNearS,nearUV(p)).rgb; float rd=L.z*40.; vec3 n=groundN(p,w); float st=smoothstep(.95,.7,n.y);
     float a=max(sp.r*.85,st)*smoothstep(4.9,8.5,rd)*(1.-smoothstep(70.,130.,d)); if(a>.01&&h>0.){ a*=1.-groundU(p,w).x; float e=reliefH(p+h*.35)-.42; vRel=e*a; h+=e*a*1.7; } }
+#endif
   vP=vec3(p.x,h,p.y); gl_Position=projectionMatrix*toEye(vP); }`,
       fragmentShader: COMMON + SHADOW + GROUND + LIGHT + (frag || ground || /* glsl */`
 in vec3 vP; in float vRel; uniform sampler2D uRockC,uRockN,uNearC; uniform lowp sampler2DArray uSoilC,uSoilN; // layers: earth, grass, needles
@@ -110,8 +134,8 @@ void main(){
   o+=col*sat*uSunCol*.035*(1.-L.y)*2.2;
   outColor=vec4(haze(o,vP),1.); }`),
     });
-    this.material = make(); this.kinds = [null, () => make(plain || SIMPLE(true)), () => make(SIMPLE(false))]; this.kind = 0;
-    this.mesh = new THREE.Mesh(g, this.material); this.mesh.frustumCulled = false; g.instanceCount = 0;
+    this.material = make(q.lite ? plain || LITE : undefined); this.kinds = [null, () => make(plain || SIMPLE(true)), () => make(SIMPLE(false))]; this.kind = 0;
+    this.mesh = new THREE.Mesh(g, this.material); this.mesh.frustumCulled = false; this.mesh.renderOrder = 4; /* after the things that stand on it, which hide much of it */ g.instanceCount = 0;
     this.box = new THREE.Box3(); this.fr = new THREE.Frustum(); this.pm = new THREE.Matrix4();
   }
   height(x, z) { return this.land.height(x, z); }

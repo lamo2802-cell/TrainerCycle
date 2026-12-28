@@ -1,7 +1,7 @@
 // TrainerCycle World: the scene. createWorld() loads the land around a starting point and draws into a canvas; ride.js
 // moves the riders and the camera through it.
 import * as THREE from './lib/three.module.min.js';
-import { U, eyeScene } from './glsl.js';
+import { U, eyeScene, setLite } from './glsl.js';
 import { Land } from './land.js';
 import { heights } from './decode.js';
 import { Terrain } from './terrain.js';
@@ -20,11 +20,14 @@ import { loadRider, forgetBodies, KITS } from './rider.js';
 import { Shadows } from './shadows.js';
 
 export { KITS };
+// lite: shorter shaders, a plainer ground, no glow round bright things and far shadows drawn less often
+// life: the most moving cars and people on show at once
 export const QUALITY = {
-  low: { level: 0, px: 1, maxPixels: 1.0e6, msaa: 0, ao: 0, aniso: 2, terrainLeaf: 32, terrainK: 1.7, shadowSize: 1024, shadowExt: [7, 30, 150], plants: .35 },
-  medium: { level: 1, px: 1.25, maxPixels: 2.1e6, msaa: 4, ao: 0, aniso: 4, terrainLeaf: 32, terrainK: 2.4, shadowSize: 1536, shadowExt: [7, 38, 210], plants: .65 },
-  high: { level: 2, px: 1.5, maxPixels: 3.7e6, msaa: 4, ao: 1, aniso: 8, terrainLeaf: 16, terrainK: 2.7, shadowSize: 2048, shadowExt: [7, 42, 260], plants: 1 },
-  ultra: { level: 3, px: 2, maxPixels: 8.3e6, msaa: 4, ao: 1, aniso: 16, terrainLeaf: 16, terrainK: 3.4, shadowSize: 3072, shadowExt: [8, 48, 300], plants: 1.4 },
+  basic: { level: 0, lite: 1, px: 1, maxPixels: 6.6e5, msaa: 0, ao: 0, aniso: 2, terrainLeaf: 64, terrainK: 1.3, shadowSize: 1024, shadowExt: [7, 30, 110], plants: .28, life: [2, 6] },
+  low: { level: 0, px: 1, maxPixels: 1.0e6, msaa: 0, ao: 0, aniso: 2, terrainLeaf: 32, terrainK: 1.7, shadowSize: 1024, shadowExt: [7, 30, 150], plants: .35, life: [4, 10] },
+  medium: { level: 1, px: 1.25, maxPixels: 2.1e6, msaa: 4, ao: 0, aniso: 4, terrainLeaf: 32, terrainK: 2.4, shadowSize: 1536, shadowExt: [7, 38, 210], plants: .65, life: [6, 20] },
+  high: { level: 2, px: 1.5, maxPixels: 3.7e6, msaa: 4, ao: 1, aniso: 8, terrainLeaf: 16, terrainK: 2.7, shadowSize: 2048, shadowExt: [7, 42, 260], plants: 1, life: [10, 40] },
+  ultra: { level: 3, px: 2, maxPixels: 8.3e6, msaa: 4, ao: 1, aniso: 16, terrainLeaf: 16, terrainK: 3.4, shadowSize: 3072, shadowExt: [8, 48, 300], plants: 1.4, life: [14, 60] },
 };
 
 // several pictures of one size as the layers of a single texture
@@ -37,7 +40,7 @@ function stack(renderer, pics, aniso) {
 }
 
 export async function createWorld({ canvas, quality = 'high', ride, start = 0, base = new URL('.', import.meta.url).href, onProgress = () => {} }) {
-  const q = QUALITY[quality], renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance', stencil: false }); renderer.autoClear = false; renderer.outputColorSpace = THREE.LinearSRGBColorSpace; renderer.shadowMap.enabled = false;
+  const q = QUALITY[quality], renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance', stencil: false }); renderer.autoClear = false; setLite(q.lite); renderer.outputColorSpace = THREE.LinearSRGBColorSpace; renderer.shadowMap.enabled = false;
   const aniso = Math.min(q.aniso, renderer.capabilities.getMaxAnisotropy());
   let done = 0; const total = 27; const tick = x => { onProgress(Math.min(1, ++done / total)); return x; };
   const tex = (path, o = {}) => fetch(base + path).then(r => { if (!r.ok) throw new Error(path + ' ' + r.status); return r.blob(); }).then(b => createImageBitmap(b, { premultiplyAlpha: 'none', colorSpaceConversion: 'none', imageOrientation: 'none', ...(o.resize && q.level === 0 ? { resizeWidth: 512, resizeHeight: 512 } : {}) })).then(b => { const t = new THREE.Texture(b); t.flipY = false; t.wrapS = t.wrapT = o.clamp ? THREE.ClampToEdgeWrapping : THREE.RepeatWrapping; t.anisotropy = o.aniso ?? aniso; t.minFilter = THREE.LinearMipmapLinearFilter; t.needsUpdate = true; return tick(t); });

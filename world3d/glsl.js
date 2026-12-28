@@ -29,7 +29,11 @@ vec3 tunnel(vec3 p){ if(uTunA.w<1.) return vec3(-99.); vec2 q=p.xz-uTunA.xz; flo
 bool inTunnel(vec3 t,float side,float top){ return t.x>0.&&t.x<uTunA.w&&abs(t.y)<side&&t.z>-1.5&&t.z<top; }
 float hash12(vec2 p){ vec3 q=fract(vec3(p.xyx)*.1031); q+=dot(q,q.yzx+33.33); return fract((q.x+q.y)*q.z); }
 float vnoise(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f); return mix(mix(hash12(i),hash12(i+vec2(1,0)),f.x),mix(hash12(i+vec2(0,1)),hash12(i+vec2(1,1)),f.x),f.y); }
+#ifdef LITE
+float fbm2(vec2 p){ return vnoise(p)*.62+vnoise(p*3.1+7.1)*.38; }
+#else
 float fbm2(vec2 p){ return vnoise(p)*.5+vnoise(p*2.03+7.1)*.27+vnoise(p*4.1+3.3)*.15+vnoise(p*8.3+1.7)*.08; }
+#endif
 vec2 skyUV(vec3 d){ float el=asin(clamp(d.y,0.,1.)); return vec2(atan(d.x,-d.z)/(2.*PI),1.-sqrt(el/(PI*.5))); }
 vec3 skyDecode(vec3 e){ e*=e; return e*2./max(1.-e,.004); }
 vec3 skyLod(vec3 d,float lod){ vec2 u=skyUV(d); return skyDecode(textureLod(uSky,vec2(u.x,min(u.y,.997)),lod).rgb); }
@@ -37,6 +41,9 @@ vec3 skyIrr(vec3 n){ return 1.7*vec3(1.06,1.,.93)*max(vec3(0.),uSH[0]*.282095+uS
 // Aerial perspective: distant hills lose contrast and pick up the colour of the sky behind them.
 vec3 haze(vec3 col,vec3 wp){
   vec3 d=wp-uCam; float t=length(d); d/=max(t,1e-3);
+#ifdef LITE
+  if(t<40.) return col; t-=40.; // nothing to see this close
+#endif
   float y0=uCam.y,y1=wp.y,Hm=900.,Hr=7500.; float dy=y1-y0;
   float dm=abs(dy)>1.?Hm*(exp(-y0/Hm)-exp(-y1/Hm))/dy:exp(-y0/Hm);
   float dr=abs(dy)>1.?Hr*(exp(-y0/Hr)-exp(-y1/Hr))/dy:exp(-y0/Hr);
@@ -49,8 +56,12 @@ vec3 haze(vec3 col,vec3 wp){
 
 export const SHADOW = /* glsl */`
 uniform highp sampler2DShadow uShadow[3]; uniform mat4 uShadowM[3]; uniform vec3 uShadowTexel; uniform float uShadowOn;
+#ifdef LITE
+float pcf(highp sampler2DShadow s,vec3 p,float r){ return texture(s,p); }
+#else
 float pcf(highp sampler2DShadow s,vec3 p,float r){ float a=hash12(gl_FragCoord.xy)*6.283; vec2 c=vec2(cos(a),sin(a))*r; vec2 e=vec2(-c.y,c.x);
   return (texture(s,vec3(p.xy+c*.35,p.z))+texture(s,vec3(p.xy-c*.6,p.z))+texture(s,vec3(p.xy+e*.8,p.z))+texture(s,vec3(p.xy-e,p.z))+texture(s,p))*.2; }
+#endif
 float castShadow(vec3 wp,vec3 n){
   if(uShadowOn<.5) return 1.;
   vec3 a=(uShadowM[0]*vec4(wp+n*uShadowTexel.x*1.5,1.)).xyz; vec3 q=abs(a-.5);
@@ -69,10 +80,24 @@ float hbil(highp sampler2D t,vec2 u,float n){ u=u*n-.5; ivec2 i=ivec2(floor(u));
 vec2 nearUV(vec2 p){ return p*uGrid.x; } vec2 farUV(vec2 p){ return p*uGrid.y; }
 float nearW(vec2 p){ return 1.-smoothstep(uReach.x,uReach.y,distance(p,uCam.xz)); }
 float groundH(vec2 p){ float w=nearW(p); float h=0.; if(w>0.) h+=w*hbil(uNearH,nearUV(p),uGrid.z); if(w<1.) h+=(1.-w)*hbil(uFarH,farUV(p),uGrid.w); return h; }
+#ifdef LITE
+// one of the two maps instead of both and a blend, wherever only one counts. The size of a pixel on the ground is worked out
+// once, as a chip can only skip a picture whose level of detail it is told
+float gPix(vec2 p){ vec2 a=dFdx(p),b=dFdy(p); return .25*log2(max(dot(a,a)*dot(b,b),1e-16)); }
+#define NEARLOD(r) ((r)+log2(uGrid.x*uGrid.z))
+#define FARLOD(r) ((r)+log2(uGrid.y*uGrid.w))
+vec4 gMix(sampler2D a,sampler2D b,vec2 p,float w,float r){ vec4 c=vec4(0.); if(w>0.) c+=w*textureLod(a,nearUV(p),NEARLOD(r)); if(w<1.) c+=(1.-w)*textureLod(b,farUV(p),FARLOD(r)); return c; }
+vec3 groundN(vec2 p,float w){ vec2 n=gMix(uNearN,uFarN,p,w,gPix(p)).xy*2.-1.; n*=1.01; return normalize(vec3(n.x,sqrt(max(1.-dot(n,n),.02)),n.y)); }
+vec3 groundL(vec2 p,float w){ float r=gPix(p); vec3 c=vec3(0.); if(w>0.) c+=w*textureLod(uNearL,nearUV(p),NEARLOD(r)).rgb; if(w<1.) c+=(1.-w)*vec3(textureLod(uFarL,farUV(p),FARLOD(r)).rg,1.); return c; }
+#else
 vec3 groundN(vec2 p,float w){ vec2 n=mix(texture(uFarN,farUV(p)).xy,texture(uNearN,nearUV(p)).xy,w)*2.-1.; n*=1.01; return normalize(vec3(n.x,sqrt(max(1.-dot(n,n),.02)),n.y)); }
+#endif
 // how far the ground is paved, a lawn, or sand
 vec3 groundU(vec2 p,float w){ float s=mix(.502,texture(uNearS,nearUV(p)).a,w)*2.-1.; return vec3(texture(uNearL,nearUV(p)).a*w,smoothstep(.06,1.,s),smoothstep(.06,1.,-s)); }
-vec3 groundL(vec2 p,float w){ return mix(vec3(texture(uFarL,farUV(p)).rg,1.),texture(uNearL,nearUV(p)).rgb,w); }`;
+#ifndef LITE
+vec3 groundL(vec2 p,float w){ return mix(vec3(texture(uFarL,farUV(p)).rg,1.),texture(uNearL,nearUV(p)).rgb,w); }
+#endif
+`;
 
 export const LIGHT = /* glsl */`
 float D_ggx(float nh,float a){ float a2=a*a,d=nh*nh*(a2-1.)+1.; return a2/(PI*d*d); }
@@ -84,17 +109,24 @@ vec3 shade(vec3 alb,vec3 n,vec3 v,float rough,float metal,float sun,float ao){
   float vis=1./(4.*(nl*(1.-k)+k)*(nv*(1.-k)+k)+1e-3); vec3 F=f0+(1.-f0)*pow(1.-vh,5.);
   vec3 col=(alb*(1.-metal)/PI*(1.-F)+min(D_ggx(nh,a),200.)*vis*F)*uSunCol*nl*sun;
   col+=alb*(1.-metal)/PI*skyIrr(n)*ao;
+#ifdef LITE
+  if(rough>.6) return col+alb*0.+.04*skyIrr(n)/PI*ao; // dull things mirror nothing worth looking up
+#endif
   vec3 r=reflect(-v,n); r.y=abs(r.y); vec3 Fr=f0+(max(vec3(1.-rough),f0)-f0)*pow(1.-nv,5.);
   col+=Fr*mix(skyLod(r,rough*8.),skyIrr(n)/PI,smoothstep(.5,1.,rough))*ao*mix(1.,.6,rough);
   return col; }`;
+
+// lite: shorter shaders for weak graphics chips, for everything made from now on
+let lite = false;
+export const setLite = on => { lite = !!on; };
 
 export function mat(o) {
   return new THREE.ShaderMaterial({
     glslVersion: THREE.GLSL3, ...o, uniforms: { ...U, ...(o.uniforms || {}) },
     // The island is wide and shader numbers have about seven digits, so positions are taken from the camera in two
     // steps: toEye() for the picture, near_() for anything that needs millimetres between neighbouring pixels.
-    vertexShader: 'precision highp float; precision highp sampler2D;\nuniform vec3 uEyeA,uEyeB; vec4 toEye(vec3 p){ return vec4(mat3(viewMatrix)*((p-uEyeA)-uEyeB),1.); } vec3 near_(vec3 p){ return p-uEyeA; }\n' + o.vertexShader,
-    fragmentShader: 'precision highp float; precision highp sampler2D;\nlayout(location=0) out vec4 outColor;\n' + o.fragmentShader,
+    vertexShader: 'precision highp float; precision highp sampler2D;\n' + (lite ? '#define LITEV 1\n' : '') + 'uniform vec3 uEyeA,uEyeB; vec4 toEye(vec3 p){ return vec4(mat3(viewMatrix)*((p-uEyeA)-uEyeB),1.); } vec3 near_(vec3 p){ return p-uEyeA; }\n' + o.vertexShader,
+    fragmentShader: 'precision highp float; precision highp sampler2D;\nlayout(location=0) out vec4 outColor;\n' + (lite ? '#define LITE 1\n' : '') + o.fragmentShader,
   });
 }
 
