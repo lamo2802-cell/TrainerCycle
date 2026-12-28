@@ -6,6 +6,7 @@ import { Mesher } from './stream.js';
 import { car, box, post, rnd, boardMat } from './places.js';
 import { shape } from './road-britain.js';
 import { makeLandmarks } from './landmarks-britain.js';
+import { clearVillage, makeVillage } from './broughton-village.js';
 
 const TILE = 576, VS = `in vec4 info; out vec3 vP; out vec3 vQ; out vec3 vN; out vec2 vU; flat out vec4 vI; void main(){ vP=position; vQ=near_(vP); vN=normal; vU=uv; vI=info; gl_Position=projectionMatrix*toEye(vP); }`;
 
@@ -98,7 +99,7 @@ function roof(M, R, y, t, o, sd, kr, kg, hip = 0) { // ridge along the length
 const rect = q => ({ X: q[0], Z: q[1], x: Math.cos(q[2]), z: Math.sin(q[2]), l: q[3], w: q[4] });
 const bx = (M, R, u0, u1, v0, v1, y0, y1, e) => box(M, { x: R.x, z: R.z }, R.X * R.x + R.Z * R.z + u0, R.X * R.x + R.Z * R.z + u1, -R.X * R.z + R.Z * R.x + v0, -R.X * R.z + R.Z * R.x + v1, y0, y1, e);
 
-function building(M, land, [kind, h, solar, rs, name, shop]) {
+function building(M, land, [kind, h, solar, rs, name, shop], street) { // street: beside the ride, where a blank end wall would show
   const Rs = []; for (let i = 0; i < rs.length; i += 5) Rs.push(rect(rs.slice(i, i + 5))); const A = Rs[0], sd = rnd(A.X, A.Z), old = sd < .45;
   const ground = R => { let lo = 1e9, hi = -1e9; for (const [u, v] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { const p = at(R, u * R.l / 2, v * R.w / 2, 0), y = land.height(p[0], p[2]); lo = Math.min(lo, y); hi = Math.max(hi, y); } return [lo, hi]; };
   if (kind === 2) return church(M, land, Rs, sd, name, ground);
@@ -111,7 +112,7 @@ function building(M, land, [kind, h, solar, rs, name, shop]) {
     if (kind === 8) { bx(M, R, -R.l / 2, R.l / 2, -R.w / 2, R.w / 2, base + .3, base + 2.5, [4, .05, 1, 1]); roof(M, R, base + 2.5, .16, .1, .85, 6, 4); return; }
     if (kind === 1) { bx(M, R, -R.l / 2, R.l / 2, -R.w / 2, R.w / 2, base + 3.2, base + 3.7, [4, .05, 1, 1]); for (const u of [-1, 1]) for (const v of [-1, 1]) bx(M, R, u * R.l * .42 - .12, u * R.l * .42 + .12, v * R.w * .38 - .12, v * R.w * .38 + .12, y0, base + 3.2, [4, .85, 1, 1]); return; }
     // houses: bungalows and two storeys, a lower wing where the plan has one
-    const big = kind === 9, two = h > 0 ? h > 4.1 : sd < .62, H = i && area < 26 ? 2.35 : big ? Math.max(3.4, Math.min(12, h * .95)) : two ? 4.9 + rnd(A.Z, 1) * .35 : 2.45; walls(M, R, y0, base + H, base, sd, 0, R.w > 7 && sd > .3 ? 0 : 1);
+    const big = kind === 9, two = h > 0 ? h > 4.1 : sd < .62, H = i && area < 26 ? 2.35 : big ? Math.max(3.4, Math.min(12, h * .95)) : two ? 4.9 + rnd(A.Z, 1) * .35 : 2.45; walls(M, R, y0, base + H, base, sd, 0, R.w > 7 && sd > .3 || shop || street && R.w > 3.4 ? 0 : 1);
     if (i && area < 26 && sd > .4 || big && R.w > 14) { bx(M, R, -R.l / 2 - .12, R.l / 2 + .12, -R.w / 2 - .12, R.w / 2 + .12, base + H, base + H + .2, [3, .2, 0, 0]); return; }
     const t = R.w > 11 ? .5 : .74 + rnd(A.X, 2) * .2, hip = !old && !i && !big && rnd(A.X, 5) < .28 ? .8 : 0, top = roof(M, R, base + H, t, .28, sd, 2, 1, hip);
     if (i || big) return;
@@ -136,7 +137,7 @@ function church(M, land, Rs, sd, name, ground) {
 }
 
 export function makePlaces(world, data, stone, street, makeSigns) {
-  const { scene, stream, land, route, tex } = world, hm = brickMat(tex), sm = laneMat(tex), wm = wireMat(); shape(route, street);
+  const shop = clearVillage(data), { scene, stream, land, route, tex } = world, hm = brickMat(tex), sm = laneMat(tex), wm = wireMat(); shape(route, street);
   const solid = new THREE.Group(), flat = new THREE.Group(), thin = new THREE.Group(); solid.userData.cast = true; scene.add(solid, flat, thin); const live = [];
   const tiles = new Map(), tile = (x, z) => { const i = Math.floor(x / TILE), j = Math.floor(z / TILE), k = i + '_' + j; let t = tiles.get(k); if (!t) tiles.set(k, t = { x: (i + .5) * TILE, z: (j + .5) * TILE, b: [], r: [], f: [], p: [], far: [] }); return t; };
   { const sh = data.sh || []; for (const b of data.b) { const R = b[3], r = Math.hypot(R[3], R[4]) / 2 + .3; if (sh.some(s => Math.abs(s[0] - R[0]) < r && Math.abs(s[1] - R[1]) < r && Math.hypot(s[0] - R[0], s[1] - R[1]) < r)) b[5] = 1; } }
@@ -151,14 +152,15 @@ export function makePlaces(world, data, stone, street, makeSigns) {
   const bare = new Set(), bk = (x, z) => Math.floor(x / 2) * 262144 + Math.floor(z / 2); for (const [cl, hw, , , c] of data.r) if (cl < 9) for (const p of walk(c, 1.6)) for (let v = -hw; v <= hw; v += 1.3) bare.add(bk(p[0] - p[3] * v, p[1] + p[2] * v));
   for (const b of data.b) for (let i = 0; i < b[3].length; i += 5) { const R = rect(b[3].slice(i, i + 5)); for (let u = -R.l / 2 - .8; u <= R.l / 2 + .8; u += 1.6) for (let v = -R.w / 2 - .8; v <= R.w / 2 + .8; v += 1.6) { const p = at(R, u, v, 0); bare.add(bk(p[0], p[2])); } } world.bare = (x, z) => bare.has(bk(x, z));
 
+  const beside = R => { const x = Math.floor(R[0] / 4), z = Math.floor(R[1] / 4); for (let v = -5; v <= 5; v++) for (let u = -5; u <= 5; u++) if (rg.has((x + u) * 65536 + z + v)) return true; return false; };
   for (const t of tiles.values()) {
     const big = t.b.filter(b => b[0] === 2 || b[0] === 4 || b[0] === 7 || b[3][3] * b[3][4] > 420), sm_ = t.b.filter(b => !big.includes(b));
-    for (const [list, r] of [[sm_, 1500], [big, 4200]]) if (list.length) stream.add({ x: t.x, z: t.z, r, ground: r < 2000 ? 1 : 0, into: solid, *make() { const M = new Mesher(4); let n = 0; for (const b of list) { building(M, land, b); if (++n % 3 === 0) yield; } yield; return M.empty ? null : new THREE.Mesh(M.geo(), hm); } });
+    for (const [list, r] of [[sm_, 1500], [big, 4200]]) if (list.length) stream.add({ x: t.x, z: t.z, r, ground: r < 2000 ? 1 : 0, into: solid, *make() { const M = new Mesher(4); let n = 0; for (const b of list) { building(M, land, b, beside(b[3])); if (++n % 3 === 0) yield; } yield; return M.empty ? null : new THREE.Mesh(M.geo(), hm); } });
     if (t.r.length) stream.add({ x: t.x, z: t.z, r: 950, ground: 1, into: flat, *make() {
       const P = [], T = [], E = [], I = []; for (const [cl, hw, id, br, c] of t.r) { let prev = -1, m = 0; let homes = 0; for (const [x, z] of walk(c, 25)) if (home(x, z)) homes++; const e = [cl === 7 ? 1 : cl === 6 && !homes && rnd(id, 3) < .6 ? 2 : 0, cl < 5 ? -.3 - rnd(id, 1) * .3 : rnd(id, 1), hw, 0], pts = [...walk(c, 3)], z0 = pts[0], z1 = pts[pts.length - 1], h0 = br ? land.height(z0[0], z0[1]) : 0, h1 = br ? land.height(z1[0], z1[1]) : 0; for (let q = 0; q < pts.length; q++) { const [x, z, , , s] = pts[q], a = pts[Math.max(0, q - 1)], b = pts[Math.min(pts.length - 1, q + 1)], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, fx = (b[0] - a[0]) / l, fz = (b[1] - a[1]) / l, k = P.length / 3; for (let v = -2; v <= 2; v++) { const X = x - fz * hw * v / 2, Z = z + fx * hw * v / 2; P.push(X, Math.max(land.height(X, Z), br ? h0 + (h1 - h0) * q / pts.length : -99) + .07, Z); T.push(hw * v / 2, s); E.push(...e); } if (prev >= 0) for (let v = 0; v < 4; v++) I.push(prev + v, prev + v + 1, k + v, prev + v + 1, k + v + 1, k + v); prev = k; if (++m % 60 === 0) yield; } }
       const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(T, 2)); g.setAttribute('info', new THREE.Float32BufferAttribute(E, 4)); g.setIndex(I); g.computeVertexNormals(); const o = new THREE.Mesh(g, sm); o.renderOrder = .5; return o; } });
     // post and rail, or post and wire, where the map has a fence; brick where it has a wall
-    if (t.f.length) stream.add({ x: t.x, z: t.z, r: 520, ground: 1, into: solid, *make() { const M = new Mesher(4); let m = 0; for (const [k, h, c] of t.f) { let a = null; const rail = rnd(c[0], c[1]) < .4; for (const p of walk(c, k === 2 ? 4 : 2.6)) { const y = land.height(p[0], p[1]); if (k === 1) post(M, [p[0], y, p[1]], y - .4, y + h, .05, [11, rnd(p[0], p[1]), 0, 0]); if (a) for (const [u0, u1] of k === 2 ? [[-.3, h]] : rail ? [[.35, .45], [.68, .78], [1.0, 1.1]] : [[.4, .43], [.75, .78], [1.08, 1.11]]) M.quad([a[0], a[2] + u0, a[1]], [p[0], y + u0, p[1]], [p[0], y + u1, p[1]], [a[0], a[2] + u1, a[1]], [a[3], u0], [p[4], u0], [p[4], u1], [a[3], u1], k === 2 ? [1, rnd(c[0]), 0, 0] : [rail ? 11 : 4, rail ? .5 : .85, 0, 0]); a = [p[0], p[1], y, p[4]]; if (++m % 40 === 0) yield; } } return M.empty ? null : new THREE.Mesh(M.geo(), hm); } });
+    if (t.f.length) stream.add({ x: t.x, z: t.z, r: 520, ground: 1, into: solid, *make() { const M = new Mesher(4); let m = 0; for (const [k, h, c] of t.f) { let a = null; const rail = rnd(c[0], c[1]) < .4; for (const p of walk(c, k === 2 ? 4 : 2.6)) { const y = land.height(p[0], p[1]); if (k === 3) { post(M, [p[0], y, p[1]], y - .4, y + h + .05, .055, [5, .9, 0, 0]); if (a) M.quad([a[0], a[2] - .1, a[1]], [p[0], y - .1, p[1]], [p[0], y + h, p[1]], [a[0], a[2] + h, a[1]], [a[3], 0], [p[4], 0], [p[4], h], [a[3], h], [11, rnd(c[0], c[1]), 0, 0]); a = [p[0], p[1], y, p[4]]; if (++m % 40 === 0) yield; continue; } if (k === 1) post(M, [p[0], y, p[1]], y - .4, y + h, .05, [11, rnd(p[0], p[1]), 0, 0]); if (a) for (const [u0, u1] of k === 2 ? [[-.3, h]] : rail ? [[.35, .45], [.68, .78], [1.0, 1.1]] : [[.4, .43], [.75, .78], [1.08, 1.11]]) M.quad([a[0], a[2] + u0, a[1]], [p[0], y + u0, p[1]], [p[0], y + u1, p[1]], [a[0], a[2] + u1, a[1]], [a[3], u0], [p[4], u0], [p[4], u1], [a[3], u1], k === 2 ? [1, rnd(c[0]), 0, 0] : [rail ? 11 : 4, rail ? .5 : .85, 0, 0]); a = [p[0], p[1], y, p[4]]; if (++m % 40 === 0) yield; } } return M.empty ? null : new THREE.Mesh(M.geo(), hm); } });
   }
 
   // parked cars along village streets
@@ -167,28 +169,34 @@ export function makePlaces(world, data, stone, street, makeSigns) {
     const M = new Mesher(4); let n = 0; for (const [cl, hw, id, , c] of t.r) { if (cl < 3 || cl > 6 || hw < 1.7) continue; const drive = cl === 6; for (const [x, z, fx, fz] of walk(c, 7)) { const r = rnd(x, z); if (r > (drive ? .14 : .2)) continue; const s = rnd(z, x) < .6 ? 1 : -1, o = drive ? .3 : hw - .7, X = x - fz * o * s, Z = z + fx * o * s; if (!clear(x, z, id)) continue; const a = land.height(X - fx * 1.3, Z - fz * 1.3), b = land.height(X + fx * 1.3, Z + fz * 1.3); car(M, X, Z, fx * s, fz * s, (a + b) / 2 + .06, (b - a) / 2.6 * s, r / .2 % 1); if (++n % 2 === 0) yield; } }
     return M.empty ? null : new THREE.Mesh(M.geo(), hm); } });
 
+  // kerb and pavement along both sides of the side streets that have houses on them
+  for (const t of tiles.values()) if (t.b.length >= 8 && t.r.some(r => r[0] > 2 && r[0] < 6)) stream.add({ x: t.x, z: t.z, r: 520, ground: 1, into: solid, *make() {
+    const M = new Mesher(4), kerb = [5, .9, 1, 1]; let n = 0; for (const [cl, hw, id, br, c] of t.r) { if (cl < 3 || cl > 5 || br) continue; const slab = [5, rnd(id, 5) < .4 ? .3 : .6, 1, 1], w = 1.45, pts = [...walk(c, 3)]; for (const sd of [-1, 1]) { let a = null; for (const [x, z, fx, fz, s] of pts) { const h = clear(x, z, id) && home(x - fz * 14 * sd, z + fx * 14 * sd) ? .12 : 0; const P = (o, y) => { const X = x - fz * o * sd, Z = z + fx * o * sd; return [X, land.height(X, Z) + y, Z]; }, b = { h, s, k: P(hw, -.1), t: P(hw, h ? .13 : .04), e: P(hw + w, h ? .15 : .04), f: P(hw + w, -.25) };
+      if (a && (h || a.h)) { M.quad(a.k, b.k, b.t, a.t, [a.s, 0], [s, 0], [s, .2], [a.s, .2], kerb); M.quad(a.t, b.t, b.e, a.e, [a.s, 0], [s, 0], [s, w], [a.s, w], slab); M.quad(a.f, b.f, b.e, a.e, [a.s, 0], [s, 0], [s, .2], [a.s, .2], kerb); } a = b; if (++n % 50 === 0) yield; } } }
+    return M.empty ? null : new THREE.Mesh(M.geo(), hm); } });
+
   // ---- the village street: kerbs and pavements, then a low wall, hedge or fence in front of the gardens
   const q = {}, pt = (i, x, y) => { const p = route.p[i], f = route.f[i]; return [p[0] - f[1] * x, p[1] + y, p[2] + f[0] * x]; }, K = i => route.kerb[i], open = (i, sd, x) => { const p = pt(i, sd * x, 0); return !near(p[0], p[2]); };
   // what stands in front of each garden, in plots of 14 m: nothing, a wall, a fence or a hedge; a gap for the drive
   const homes = new Set(); for (const b of data.b) if (b[0] === 0 || b[0] === 9) homes.add(Math.floor(b[3][0] / 16) * 65536 + Math.floor(b[3][1] / 16));
   const home = (x, z) => { for (let v = -1; v <= 1; v++) for (let u = -1; u <= 1; u++) if (homes.has((Math.floor(x / 16) + u) * 65536 + Math.floor(z / 16) + v)) return true; return false; };
-  const paved = (i, sd) => i >= 0 && i < route.n - 1 && K(i) && K(i + 1) && open(i, sd, 5.4) && open(i + 1, sd, 5.4), wide = (i, sd) => (rnd(Math.floor(i / 300), 3) < .5 ? 1 : -1) === sd ? 1.75 : 1.35;
-  const PLOT = 7, plots = [new Map(), new Map()]; data.g = [];
+  const self = (i, sd) => { const p = pt(i, sd * (route.hw[i] + 1.6), 0); return !route.self(p[0], p[2], i); }, paved = (i, sd) => i >= 0 && i < route.n - 1 && K(i) && K(i + 1) && open(i, sd, 5.4) && open(i + 1, sd, 5.4) && self(i, sd) && self(i + 1, sd), wide = (i, sd) => (rnd(Math.floor(i / 300), 3) < .5 ? 1 : -1) === sd ? 1.75 : 1.35;
+  const PLOT = 7, plots = [new Map(), new Map()]; data.g = data.g ? [...data.g] : [];
   for (let k = 0; k * PLOT < route.n - PLOT; k++) for (const sd of [-1, 1]) {
-    const i = k * PLOT, m = pt(i + 3, sd * (route.hw[i + 3] + 13), 0); if (!K(i + 3) || route.again((i + 3) * route.step) || !home(m[0], m[2])) continue; const r = rnd(m[0], m[2]), w = route.hw[i + 3] + wide(i, sd), o = { r, kind: r < .34 ? 1 : r < .62 ? 2 : r < .78 ? 3 : 0, drive: rnd(m[2], 4) < .72 }; plots[sd < 0 ? 0 : 1].set(k, o);
+    const i = k * PLOT, m = pt(i + 3, sd * (route.hw[i + 3] + 13), 0); if (!K(i + 3) || route.again((i + 3) * route.step) || !home(m[0], m[2])) continue; const r = rnd(m[0], m[2]), w = route.hw[i + 3] + wide(i, sd), o = { r, kind: r < .42 ? 1 : r < .72 ? 2 : r < .79 ? 3 : 0, drive: rnd(m[2], 4) < .72 }; plots[sd < 0 ? 0 : 1].set(k, o);
     if (o.kind === 2) { const c = []; for (let j = o.drive ? 2 : 0; j <= PLOT; j++) if (paved(i + j, sd)) { const q = pt(i + j, sd * (route.hw[i + j] + wide(i, sd) + .55), 0); c.push(q[0], q[2]); } if (c.length > 2) data.h.push([0, .8 + r * 1.1, 0, c]); }
     for (let n = 0; n < 5; n++) { const j = 2 + Math.floor(rnd(m[0], n) * 5), q = pt(i + j, sd * (w + 1.3 + rnd(m[2], n + 9) * 6), 0); if (rnd(n, m[0]) < .62 && !world.bare(q[0], q[2]) && !near(q[0], q[2])) data.g.push([q[0], q[2], .45 + rnd(m[2] + n, 3) * .75]); }
   }
   for (let a = 0; a < route.n - 1; a += 46) { if (!route.kerb.subarray(a, a + 46).some((v, j) => v && !route.again((a + j) * route.step))) continue; const c = route.p[Math.min(route.n - 1, a + 23)]; stream.add({ x: c[0], z: c[2], r: 560, ground: 1, into: solid, *make() {
     const M = new Mesher(4), slab = [5, rnd(c[0], 1) < .4 ? .3 : .6, 1, 1], kerb = [5, .9, 1, 1], Y = (g, y) => [g[0], y, g[2]];
     for (const sd of [-1, 1]) for (let i = a; i < Math.min(route.n - 1, a + 46); i++) { if (route.again((i + .5) * route.step)) continue;
-      if (!paved(i, sd)) continue; const wd = wide(i, sd), k0 = sd * (route.hw[i] + .02), k1 = sd * (route.hw[i + 1] + .02), g = sd * .13, w0 = k0 + sd * wd, w1 = k1 + sd * wd, s = i * 2, k = Math.floor(i / PLOT), plot = plots[sd < 0 ? 0 : 1].get(k), j = i - k * PLOT, drive = plot?.drive && j < 2, h0 = !paved(i - 1, sd) || drive && j < 1 ? .02 : drive ? .03 : .135, h1 = !paved(i + 1, sd) || drive && j < 1 ? .03 : .135; // the kerb drops at the ends and across each drive
+      if (!paved(i, sd)) continue; const wd = wide(i, sd), k0 = sd * (route.hw[i] + .02), k1 = sd * (route.hw[i + 1] + .02), g = sd * .13, w0 = k0 + sd * wd, w1 = k1 + sd * wd, s = i * 2, k = Math.floor(i / PLOT), plot = plots[sd < 0 ? 0 : 1].get(k), j = i - k * PLOT, drive = plot?.drive && j < 2, h0 = !paved(i - 1, sd) || drive && j < 1 ? .02 : drive ? .03 : .135, h1 = !paved(i + 1, sd) || drive && j < 1 ? .03 : j === PLOT - 1 && plots[sd < 0 ? 0 : 1].get(k + 1)?.drive ? .02 : .135; // the kerb drops at the ends and across each drive
       M.quad(pt(i, k0, -.1), pt(i + 1, k1, -.1), pt(i + 1, k1, h1), pt(i, k0, h0), [s, 0], [s + 2, 0], [s + 2, .2], [s, .2], kerb); M.quad(pt(i, k0, h0), pt(i + 1, k1, h1), pt(i + 1, k1 + g, h1), pt(i, k0 + g, h0), [s, 0], [s + 2, 0], [s + 2, .2], [s, .2], kerb); M.quad(pt(i, k0 + g, h0), pt(i + 1, k1 + g, h1), pt(i + 1, w1, h1 + .03), pt(i, w0, h0 + .03), [s, 0], [s + 2, 0], [s + 2, wd], [s, wd], slab); M.quad(pt(i, w0, -.6), pt(i + 1, w1, -.6), pt(i + 1, w1, h1 + .03), pt(i, w0, h0 + .03), [s, 0], [s + 2, 0], [s + 2, .2], [s, .2], kerb);
       if (!plot) continue; const G = (i, x, y) => { const p = pt(i, x, 0); return [p[0], land.height(p[0], p[2]) + y, p[2]]; };
       if (drive) { // tarmac, slabs or gravel up to the house, sometimes with a car on it
         const e = [5, plot.r * 7 % 1 < .35 ? .3 : .6, 1, 1]; for (let v = 0; v < 8; v += 2) { const q = [G(i, w0 + sd * v, .05), G(i + 1, w1 + sd * v, .05), G(i + 1, w1 + sd * (v + 2), .05), G(i, w0 + sd * (v + 2), .05)]; if (!v) { q[0] = pt(i, w0, h0 + .03); q[1] = pt(i + 1, w1, h1 + .03); } if (world.bare(...[0, 2].map(n => (q[2][n] + q[3][n]) / 2))) break; M.quad(...q, [s, v], [s + 2, v], [s + 2, v + 2], [s, v + 2], e); }
         if (j === 1 && plot.r * 13 % 1 < .5) { const A = G(i, w0 + sd * 2.4, 0), B = G(i, w0 + sd * 5, 0), l = Math.hypot(B[0] - A[0], B[2] - A[2]), X = (A[0] + B[0]) / 2, Z = (A[2] + B[2]) / 2; if (!world.bare(B[0], B[2]) && !near(X, Z)) car(M, X, Z, (B[0] - A[0]) / l, (B[2] - A[2]) / l, (A[1] + B[1]) / 2 + .06, (B[1] - A[1]) / l, plot.r * 29 % 1); } continue; }
-      if (plot.kind !== 1 && plot.kind !== 3) continue; const r = plot.r, p = pt(i, w0 + sd * .12, 0), n = pt(i + 1, w1 + sd * .12, 0), u = pt(i, w0 + sd * .33, 0), v = pt(i + 1, w1 + sd * .33, 0), y0 = land.height(u[0], u[2]), y1 = land.height(v[0], v[2]), h = plot.kind === 1 ? .55 + r : r < .72 ? 1.05 : 1.7, e = plot.kind === 1 ? [1, r * 2.4 % 1 * .87, 0, 0] : [11, r, 0, 0], b0 = Math.min(y0, p[1]) - .3, b1 = Math.min(y1, n[1]) - .3, t0 = p[1] + .16 + h, t1 = n[1] + .16 + h;
+      if (plot.kind !== 1 && plot.kind !== 3) continue; const r = plot.r, p = pt(i, w0 + sd * .12, 0), n = pt(i + 1, w1 + sd * .12, 0), u = pt(i, w0 + sd * .33, 0), v = pt(i + 1, w1 + sd * .33, 0), y0 = land.height(u[0], u[2]), y1 = land.height(v[0], v[2]), h = plot.kind === 1 ? .5 + r * .9 : r < .77 ? 1.0 : 1.6, e = plot.kind === 1 ? [1, r * 2.0, 0, 0] : [11, r, 0, 0], b0 = Math.min(y0, p[1]) - .3, b1 = Math.min(y1, n[1]) - .3, t0 = p[1] + .16 + h, t1 = n[1] + .16 + h;
       M.quad(Y(p, b0), Y(n, b1), Y(n, t1), Y(p, t0), [s, 0], [s + 2, 0], [s + 2, h + .3], [s, h + .3], e); M.quad(Y(u, b0), Y(v, b1), Y(v, t1), Y(u, t0), [s, 0], [s + 2, 0], [s + 2, h + .3], [s, h + .3], e); M.quad(Y(p, t0), Y(n, t1), Y(v, t1), Y(u, t0), [s, 0], [s + 2, 0], [s + 2, .2], [s, .2], plot.kind === 1 ? kerb : e);
       if (j === (plot.drive ? 2 : 0)) M.quad(Y(p, b0), Y(u, b0), Y(u, t0), Y(p, t0), [0, 0], [.21, 0], [.21, h + .3], [0, h + .3], e); if (j === PLOT - 1) M.quad(Y(n, b1), Y(v, b1), Y(v, t1), Y(n, t1), [0, 0], [.21, 0], [.21, h + .3], [0, h + .3], e);
     }
@@ -205,7 +213,7 @@ export function makePlaces(world, data, stone, street, makeSigns) {
       const W = new Wires(), M = new Mesher(4), y = Math.min(P[1], land.height(P[0], P[2])), H = 7.4, top = [P[0], y + H, P[2]]; pole(M, [P[0], y, P[2]], H); post(M, [P[0], 0, P[2]], y + H - .45, y + H - .25, .2, [4, .85, 0, 0]); if (L) { const yb = Math.min(L.p[1], land.height(L.p[0], L.p[2])); W.sag([P[0], y + H - .3, P[2]], [L.p[0], yb + H - .3, L.p[2]], .45, .018); }
       if (K(i)) { let n = 0; for (const t of [tile(P[0], P[2])]) for (const h of t.b) { if (h[0] || n > 3) continue; const R = h[3], d = Math.hypot(R[0] - P[0], R[1] - P[2]); if (d > 9 && d < 34 && rnd(R[0], 5) < .6) { W.sag(top, [R[0], land.height(R[0], R[1]) + 5, R[1]], .5, .012, 5); n++; } } } yield; const g = new THREE.Group(), w = W.mesh(wm); if (w) g.add(w); g.add(new THREE.Mesh(M.geo(), hm)); return g; } }); } }
 
-  const kit = { solid, flat, thin, hm, sm, wm, box, post, car, bx, rect, rnd, near, pt, live, Wires, Mesher, boardMat: t => { const m = boardMat(); m.uniforms.uT.value = t; return m; } };
-  world.things = data; makeSigns?.(world, kit, street); makeLandmarks(world, kit, data, street);
+  const kit = { solid, flat, thin, hm, sm, wm, box, post, car, bx, rect, rnd, near, pt, live, Wires, Mesher, walls, roof, boardMat: t => { const m = boardMat(); m.uniforms.uT.value = t; return m; } };
+  world.things = data; makeVillage(world, kit, shop); makeSigns?.(world, kit, street); makeLandmarks(world, kit, data, street);
   return { solid, flat, live };
 }
