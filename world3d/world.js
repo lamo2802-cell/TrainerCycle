@@ -73,7 +73,7 @@ export async function createWorld({ canvas, quality = 'high', ride, start = 0, b
   land.arrive.length = 0; world.plants = new plantsFile.Plants(world); stream.fill(s0.x, s0.z);
   world.dispose = () => { land.close(); forgetBodies(); };
   const m4 = new THREE.Matrix4(), vx = new THREE.Vector3(), vy = new THREE.Vector3(), vz = new THREE.Vector3(), at = {};
-  world.addRider = async (sex = 'male', kit = 'green') => { const r = await loadRider(base, sex, kit, q.level === 0); scene.add(r.root); r.root.matrixAutoUpdate = false; return r; };
+  world.addRider = async (sex = 'male', kit = 'green', alter) => { const r = await loadRider(base, sex, kit, q.level === 0, alter); scene.add(r.root); r.root.matrixAutoUpdate = false; return r; };
   // put a rider on the road: s along the route, dir +1 towards its far end, side in metres from the centre line
   world.seat = (r, s, dir, side, roll, way = world.route) => { way.lane(s, dir, at); const g = at.grade * dir / at.k; side *= way.hand; vz.set(-at.fx * dir, -g, -at.fz * dir).normalize(); vy.set(0, 1, 0); vx.crossVectors(vy, vz).normalize(); vy.crossVectors(vz, vx); m4.makeBasis(vx, vy, vz); m4.setPosition(at.x + vx.x * side, at.y + .085 - Math.abs(side) * .012 * (at.k > 1 ? 0 : 1), at.z + vx.z * side); r.root.matrix.copy(m4); r.root.matrixWorldNeedsUpdate = true; return at; };
   // Another road, joined to those that are there: a ride planned at a junction (turns.js), of which only the part that is

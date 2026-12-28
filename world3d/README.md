@@ -30,6 +30,7 @@ picture are `world-hud.js` and the trainer and heart rate strap are `world-train
 | `junctions-britain.js` | every junction and roundabout on the Broughton roads: who gives way comes from the map (`land-broughton/junctions.json`), not from the way the ride goes |
 | `lines-britain.js` | the white lines of the Broughton roads, for every point of a ride: which kind (centre, warning, double, edge, cycle lane) follows the speed limit, the view ahead and the next junction, as the Traffic Signs Manual chapter 5 lays down; double lines and roads with no line come from the map. Limits and road types are in `street-*.json`, from OpenStreetMap's own tags |
 | `group.js` | the club riders who come along, changing places now and then: two abreast, one behind another when it is quick or something is coming |
+| `tandem.js` | the tandem on the Broughton rides: overtakes or comes the other way every few minutes. Its frame is put together from the pieces of the ordinary one; the back rider is a second rider hung in the first one's group. Loaded through `modules.tandem` of a place |
 | `glsl.js` | shared lighting, shadows, ground and haze |
 | `shadows.js` `post.js` | sun shadow maps; contact shadows, bloom, tone curve, edge smoothing |
 | `land/` | the land: `n/` detailed tiles (576 m, 2.25 m apart) along the road, `f/` wide tiles (3456 m, 13.5 m apart), the road and the places |

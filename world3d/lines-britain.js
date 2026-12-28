@@ -1,6 +1,6 @@
 // The white lines along a British road, worked out for every point of a ride the way the Traffic Signs Manual (chapter 5)
 // lays them: a broken line down the middle of roads wide enough for two lanes, longer marks (the warning line) where a driver
-// can't see far enough and before junctions, double lines only where the map says so, edge lines on the A roads in the country.
+// can't see far enough and before junctions, double lines only where the map says so, edge lines on the A and B roads in the country.
 // Marks are 2 m with 4 m between up to 40 mph and 3 m with 6 m above that; warning marks 4 and 2, or 6 and 3.
 // route.ln: 0 no line, 1 and 2 middle and warning line up to 40 mph, 3 and 4 the same above, 5 double, 6 and 7 double with only
 // the left or right one solid (as seen riding on), + 8 with edge lines, + 16 with cycle lanes. route.mph: the speed limit.
