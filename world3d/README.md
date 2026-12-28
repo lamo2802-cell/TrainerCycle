@@ -18,7 +18,9 @@ picture are `world-hud.js` and the trainer and heart rate strap are `world-train
 | `goats.js` | the goats: where the herds are, how they behave when a rider comes, their shape (`data/goat.bin`) and coats |
 | `town.js` | roundabouts, pavements, crossings, lamps, palms, pools, beaches, piers and boats; positions in `land/places.json` |
 | `plain.js` | the flat land: windmill towers, water tanks, the walls of Alcúdia, the big churches; positions in `land/places-bay.json` |
-| `tunnel.js` | the tunnel under En Fumat and the rock gap above Sa Calobra |
+| `lakes.js` | the reservoirs by Puig Major (`lake` in `land/places-soller.json`), the dam, and the radar dome on the summit |
+| `tram.js` | the tram of Sóller, its rails and wire (`rail` in `land/places-soller.json`); `rail` on a line says which side of the road it is on, so that walls and signs leave room (`Route.railSide()`) |
+| `tunnel.js` | the road tunnels (`tunnels` on a line) and the rock gap above Sa Calobra |
 | `*-britain.js` `route-info-broughton.js` | Broughton's versions of the ground, road, plants, places and signs, its landmarks (`landmarks-britain.js`), and its roads and rides; picked by `modules` in `PLACES`. A module may offer `steps`, the same work as a generator: `World.extend` then runs it a few milliseconds at a time (`drain` in `stream.js` runs it in one go). `redo` in `places-britain.js` marks side roads and pavements that are made again when a rider turns onto them |
 | `group.js` | the club riders who come along: two abreast, one behind another when it is quick or something is coming |
 | `glsl.js` | shared lighting, shadows, ground and haze |
@@ -48,7 +50,7 @@ tarmac from Poly Haven asphalt_pit_lane and asphalt_floor (CC0). The club jersey
 - **Colour of the ground near the roads, and where woods, fields, lawns and paving are:** PNOA aerial photos (c) Instituto Geográfico Nacional (scne.es), CC BY 4.0, evened out to match the wider map.
 - **Hills in the far distance:** Copernicus GLO-30 DEM. Produced using Copernicus WorldDEM-30 (c) DLR e.V. 2010-2014 and (c) Airbus Defence and
   Space GmbH 2014-2018, provided under COPERNICUS by the European Union and ESA; all rights reserved.
-- **Ground colour further away:** contains modified Copernicus Sentinel data 2026 (Sentinel-2 L2A).
+- **Ground colour further away:** the same PNOA photos (IGN); how green the shaded slopes are, and Broughton, contain modified Copernicus Sentinel data 2026 (Sentinel-2 L2A).
 - **Roads, houses, field walls, car parks, bus stops, speed limits and place names:** (c) OpenStreetMap contributors, ODbL, through Overture Maps (2026-12-16.0). The credit has to stay visible wherever the world is offered.
 - **Rider body:** MakeHuman data (CC0), through the `anny` package. Skin pictures are MakeHuman's too (CC0), from the npm package
   `ara3d-data`, cut down to the parts that show. The bike, clothing, helmet and hair are our own.

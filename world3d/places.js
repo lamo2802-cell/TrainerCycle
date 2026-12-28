@@ -7,6 +7,8 @@ import { readStreet, makeStreet } from './street.js';
 import { makeSigns } from './signs.js';
 import { makeTown } from './town.js';
 import { makePlain } from './plain.js';
+import { makeLakes } from './lakes.js';
+import { makeTram } from './tram.js';
 
 const TILE = 576; export const rnd = (a, b = 0) => { let h = Math.imul(Math.round(a * 10), 374761393) + Math.imul(Math.round(b * 10), 668265263) | 0; h = Math.imul(h ^ h >>> 13, 1274126177); return ((h ^ h >>> 16) >>> 0) / 4294967296; };
 const VS = `in vec4 info; out vec3 vP; out vec3 vQ; out vec3 vN; out vec2 vU; flat out vec4 vI; void main(){ vP=position; vQ=near_(vP); vN=normal; vU=uv; vI=info; gl_Position=projectionMatrix*toEye(vP); }`;
@@ -213,7 +215,7 @@ export function makePlaces(world, data, stone, streetData, signs = makeSigns) {
     const M = new Mesher(4), o = {}, e = [5, .5, 1, 1], q = (i, x, y) => { const p = route.p[i], f = route.f[i]; return [p[0] - f[1] * x, p[1] + y, p[2] + f[0] * x]; }, open = (i, sd) => { const p = q(i, sd * 5.2, 0); return !data.near(p[0], p[2]) && !(route.turnings[i] && [3.1, 4.9].some(x => { const p = q(i, sd * x, 0); return world.paved.near([p[0], null, p[2]], 3) < 2.95; })); }; // nor where a rider turned off
     // where the ground stands above the street, a stone wall holds it back and the pavement is narrower
     const bank = (i, sd) => { let up = 0; for (const x of [5.4, 6.6, 7.8]) { const p = q(i, sd * x, 0); up = Math.max(up, land.height(p[0], p[2]) - p[1]); } let end = 0; while (end < 9 && town[i - end] && town[i + end]) end++; return up > .55 ? Math.min(2.7, up + .12, end * .32) : 0; }, MARES = [1, .9, 99, 99];
-    for (const sd of [-1, 1]) for (let i = a; i < Math.min(route.n - 1, a + 46); i++) { if (!town[i] || route.round(i * route.step, 3) || !open(i, sd) || !open(i + 1, sd)) continue; const k = sd * 2.93, h0 = bank(i, sd), h1 = bank(i + 1, sd), wall = h0 && h1, w = sd * (wall ? 3.95 : 5.05), s = i * 2; if (wall) { const t = sd * 4.45; M.quad(q(i, w, -.2), q(i + 1, w, -.2), q(i + 1, w, h1), q(i, w, h0), [s, 0], [s + 2, 0], [s + 2, h1 + .2], [s, h0 + .2], MARES); M.quad(q(i, w, h0), q(i + 1, w, h1), q(i + 1, t, h1), q(i, t, h0), [s, 0], [s + 2, 0], [s + 2, .5], [s, .5], MARES); } M.quad(q(i, k, .14), q(i + 1, k, .14), q(i + 1, w, .17), q(i, w, .17), [s, 0], [s + 2, 0], [s + 2, 1.9], [s, 1.9], e); M.quad(q(i, k, -.1), q(i + 1, k, -.1), q(i + 1, k, .14), q(i, k, .14), [s, 0], [s + 2, 0], [s + 2, .1], [s, .1], [5, .9, 1, 1]); M.quad(q(i, w, -.5), q(i + 1, w, -.5), q(i + 1, w, .17), q(i, w, .17), [s, 0], [s + 2, 0], [s + 2, .1], [s, .1], [5, .9, 1, 1]); }
+    for (const sd of [-1, 1]) for (let i = a; i < Math.min(route.n - 1, a + 46); i++) { if (!town[i] || route.round(i * route.step, 3) || !open(i, sd) || !open(i + 1, sd)) continue; const k = sd * 2.93, h0 = bank(i, sd), h1 = bank(i + 1, sd), rail = route.railSide(i * route.step) === sd, wall = !rail && h0 && h1, w = sd * (wall || rail ? 3.95 : 5.05), s = i * 2; if (wall) { const t = sd * 4.45; M.quad(q(i, w, -.2), q(i + 1, w, -.2), q(i + 1, w, h1), q(i, w, h0), [s, 0], [s + 2, 0], [s + 2, h1 + .2], [s, h0 + .2], MARES); M.quad(q(i, w, h0), q(i + 1, w, h1), q(i + 1, t, h1), q(i, t, h0), [s, 0], [s + 2, 0], [s + 2, .5], [s, .5], MARES); } M.quad(q(i, k, .14), q(i + 1, k, .14), q(i + 1, w, .17), q(i, w, .17), [s, 0], [s + 2, 0], [s + 2, 1.9], [s, 1.9], e); M.quad(q(i, k, -.1), q(i + 1, k, -.1), q(i + 1, k, .14), q(i, k, .14), [s, 0], [s + 2, 0], [s + 2, .1], [s, .1], [5, .9, 1, 1]); M.quad(q(i, w, -.5), q(i + 1, w, -.5), q(i + 1, w, .17), q(i, w, .17), [s, 0], [s + 2, 0], [s + 2, .1], [s, .1], [5, .9, 1, 1]); }
     yield; return M.empty ? null : new THREE.Mesh(M.geo(), hm); } }); }
 
   // and a few pulled in beside the road at the places people stop, where the ground is level enough
@@ -235,8 +237,8 @@ export function makePlaces(world, data, stone, streetData, signs = makeSigns) {
   const line = s => { const M = new Mesher(4), y = x => .098 - Math.abs(x) * .012; for (let x0 = -2.44; x0 < 2.4; x0 += .78) { const x1 = x0 + .42; M.quad(at(s - .21, x0, y(x0)), at(s - .21, x1, y(x1)), at(s + .21, x1, y(x1)), at(s + .21, x0, y(x0)), [0, 0], [1, 0], [1, 1], [0, 1], [4, .05, 1, 1]); } return M; };
   for (const s of new Set(route.climbs.flatMap(c => [c.a, c.b]).filter(s => fresh(s) !== null))) near(s, 300, function* () { return new THREE.Mesh(line(s).geo(), hm); });
   for (const t of route.towns) near(t.s, 420, function* () { // white place-name boards, black edge
-    const G = new THREE.Group(), side = 1, d = t.side, M = new Mesher(4), p0 = at(t.s, 4.5 * side * d), p1 = at(t.s, 6.3 * side * d); for (const p of [p0, p1]) post(M, p, land.height(p[0], p[2]) - .4, p[1] + 2.3, .035, [4, .85, 1, 1]); G.add(new THREE.Mesh(M.geo(), hm)); yield;
-    G.add(board(panel(t.s, 4.3, 6.5, 1.55, 2.3, d), picture(512, 176, (x, w, h) => { x.fillStyle = '#111'; x.fillRect(0, 0, w, h); x.fillStyle = '#f4f3ee'; x.fillRect(8, 8, w - 16, h - 16); x.fillStyle = '#111'; x.textAlign = 'center'; x.textBaseline = 'middle'; fit(x, t.name, 92, w - 60); x.fillText(t.name, w / 2, h / 2 + 4); }))); return G;
+    const G = new THREE.Group(), d = t.side, e = route.railSide(t.s) === d ? 3.3 : 0, M = new Mesher(4), p0 = at(t.s, (4.5 + e) * d), p1 = at(t.s, (6.3 + e) * d); for (const p of [p0, p1]) post(M, p, land.height(p[0], p[2]) - .4, p[1] + 2.3, .035, [4, .85, 1, 1]); G.add(new THREE.Mesh(M.geo(), hm)); yield;
+    G.add(board(panel(t.s, 4.3 + e, 6.5 + e, 1.55, 2.3, d), picture(512, 176, (x, w, h) => { x.fillStyle = '#111'; x.fillRect(0, 0, w, h); x.fillStyle = '#f4f3ee'; x.fillRect(8, 8, w - 16, h - 16); x.fillStyle = '#111'; x.textAlign = 'center'; x.textBaseline = 'middle'; fit(x, t.name, 92, w - 60); x.fillText(t.name, w / 2, h / 2 + 4); }))); return G;
   }, 1);
   // kilometre stones
   const km = (s, name, n, cap) => near(s, 230, function* () { const G = new THREE.Group(); for (const d of [1, -1]) G.add(board(panel(s, 3.35, 3.85, -.1, .72, d), picture(96, 160, (x, w, h) => { x.fillStyle = cap; x.beginPath(); x.moveTo(0, h); x.lineTo(0, 40); x.arc(w / 2, 48, w / 2, Math.PI, 0); x.lineTo(w, h); x.fill(); x.fillStyle = '#f2f0ea'; x.fillRect(0, 62, w, h - 62); x.fillStyle = '#16181a'; x.textAlign = 'center'; x.font = '700 27px Arial'; x.fillText(name, w / 2, 48); x.font = '700 52px Arial'; x.fillText(n, w / 2, 122); }))); return G; }, 1);
@@ -270,6 +272,8 @@ export function makePlaces(world, data, stone, streetData, signs = makeSigns) {
   }, 1);
 
   const street = readStreet(route, streetData, world.had), kit = { solid, flat, hm, sm, at, box, post, car, boxOf, rnd, board, picture, near: data.near, taken, own, side: other, town, street, houseMat: vs => houseMat(tex, vs), boardMat: t => { const m = boardMat(); m.uniforms.uT.value = t; return m; } };
+  { const cells = new Set(), key = (x, z) => Math.floor(x) * 262144 + Math.floor(z); for (const p of data.rail || []) for (const q of p) for (let u = -3; u <= 3; u++) for (let v = -3; v <= 3; v++) if (u * u + v * v < 8) cells.add(key(q[0] + u, q[2] + v)); kit.track = (x, z) => cells.has(key(x, z)); } // is this on the tram's rails?
   const townKit = makeTown(world, kit, data, tiles, walk); makePlain(world, kit, data, townKit); const { live } = makeStreet(world, kit, street); signs(world, kit, street);
+  if (data.lake?.length) makeLakes(world, kit, data.lake); if (data.rail?.length) live.push(makeTram(world, kit, data.rail));
   return { solid, flat, live };
 }
