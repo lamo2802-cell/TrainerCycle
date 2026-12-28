@@ -98,9 +98,16 @@ export async function createWorld({ canvas, quality = 'high', ride, start = 0, b
   };
   // has everything within r metres of a point been built?
   world.built = (x, z, r) => !stream.items.some(o => !o.obj && !o.none && Math.hypot(o.x - x, o.z - z) < Math.min(o.r, r));
-  const swap = (on, lvl) => { if (world.plants) { if (!on) world.plants.pickView(camera); else if (lvl !== undefined) world.plants.pickShadow(lvl, shadows); } for (const o of scene.children) { if (on) { if (o.userData.vis === undefined) o.userData.vis = o.visible; o.visible = !!o.userData.cast && (o.userData.castMin ?? 0) <= (lvl ?? 0) && (o.userData.castMax ?? 9) >= (lvl ?? 0); } else { o.visible = o.userData.vis; o.userData.vis = undefined; } }
+  const swap = (on, lvl) => { if (world.plants) { if (!on) world.plants.pickView(camera); else if (lvl !== undefined) world.plants.pickShadow(lvl, shadows); } for (const o of scene.children) { if (on) { if (o.userData.vis === undefined) o.userData.vis = o.visible; o.visible = !!o.userData.cast && o.userData.vis && (o.userData.castMin ?? 0) <= (lvl ?? 0) && (o.userData.castMax ?? 9) >= (lvl ?? 0); } else { o.visible = o.userData.vis; o.userData.vis = undefined; } }
     scene.traverse(o => { if (!o.isMesh || !o.parent) return; if (on) { if (!o.userData.m0) { o.userData.m0 = o.material; o.material = o.userData.depth || depthMat; } } else if (o.userData.m0) { o.material = o.userData.m0; o.userData.m0 = null; } }); };
   world.resize = (w, h, dpr = devicePixelRatio || 1) => { let s = Math.min(dpr, q.px); s = Math.min(s, Math.sqrt(q.maxPixels / (w * h))) * (world.scale || 1); const W = Math.max(2, Math.round(w * s)), H = Math.max(2, Math.round(h * s)); renderer.setPixelRatio(1); renderer.setSize(W, H, false); post.size(W, H); camera.aspect = w / h; if (world.lift) camera.setViewOffset(w, h, 0, h * world.lift, w, h); else camera.clearViewOffset(); camera.updateProjectionMatrix(); };
+  // have every shader made at once, on as many threads as the browser has for it, instead of one after the other in the first picture
+  world.ready = async () => {
+    const was = []; scene.traverse(o => { if (o.isMesh) was.push([o, o.material]); });
+    try { for (const [o] of was) o.material = o.userData.depth || depthMat; renderer.compile(scene, camera); } catch (_) { /* the first picture makes them */ } finally { for (const [o, m] of was) o.material = m; }
+    await Promise.race([renderer.compileAsync(scene, camera).catch(() => {}), new Promise(r => setTimeout(r, 60000))]);
+  };
+  world.fresh = () => { shadows.frame = 0; }; // draw all shadows again, after things have moved that will not be there
   const fwd = new THREE.Vector3(), cov = {}; let clock = 0; world.focus = new THREE.Vector3();
   // a jump to another part of the road: load the land there before drawing it
   world.jump = async (s, onStep) => { const p = world.route.at(s); await land.settle(p.x, p.z, onStep); stream.fill(p.x, p.z); world.plants.last = null; };
