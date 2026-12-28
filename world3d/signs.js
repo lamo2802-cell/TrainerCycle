@@ -8,12 +8,14 @@ const SIZE = 2048, CELL = 128, CHUNK = 260;
 
 // ---- the picture with every sign on it
 class Atlas {
-  constructor(px) { this.c = document.createElement('canvas'); this.c.width = this.c.height = px; this.x = this.c.getContext('2d'); this.x.scale(px / SIZE, px / SIZE); this.cells = new Map(); this.cx = 0; this.cy = 0; this.rh = 0; }
+  constructor(px) { this.px = px; this.pages = []; this.cells = new Map(); this.page(); }
+  // a long ride has more signs than one picture holds
+  page() { const c = document.createElement('canvas'); c.width = c.height = this.px; this.x = c.getContext('2d'); this.x.scale(this.px / SIZE, this.px / SIZE); this.pages.push(c); this.cx = 0; this.cy = 0; this.rh = 0; }
   // a w x h patch, drawn the first time it is asked for
   cell(key, w, h, draw) {
-    let r = this.cells.get(key); if (r) return r; if (this.cx + w > SIZE) { this.cx = 0; this.cy += this.rh; this.rh = 0; } if (this.cy + h > SIZE) return null; const X = this.x;
+    let r = this.cells.get(key); if (r) return r; if (this.cx + w > SIZE) { this.cx = 0; this.cy += this.rh; this.rh = 0; } if (this.cy + h > SIZE) this.page(); const X = this.x;
     X.save(); X.beginPath(); X.rect(this.cx, this.cy, w, h); X.clip(); X.translate(this.cx, this.cy); X.textAlign = 'center'; X.textBaseline = 'middle'; X.lineJoin = 'round'; draw(X, w, h); X.restore();
-    r = { u0: (this.cx + 1.5) / SIZE, v0: (this.cy + 1.5) / SIZE, u1: (this.cx + w - 1.5) / SIZE, v1: (this.cy + h - 1.5) / SIZE, w, h }; this.cx += w; this.rh = Math.max(this.rh, h); this.cells.set(key, r); return r;
+    r = { u0: (this.cx + 1.5) / SIZE, v0: (this.cy + 1.5) / SIZE, u1: (this.cx + w - 1.5) / SIZE, v1: (this.cy + h - 1.5) / SIZE, w, h, n: this.pages.length - 1 }; this.cx += w; this.rh = Math.max(this.rh, h); this.cells.set(key, r); return r;
   }
 }
 const RED = '#c4161c', BLUE = '#12479b', INK = '#141414', WHITE = '#f6f5f0', SANS = '"Arial Narrow", Oswald, Arial, sans-serif';
@@ -100,21 +102,21 @@ export function makeSigns(world, kit, street) {
   for (const s of route.rocks) for (const d of [1, -1]) add(s - d * 150, d, small(A, 'rocks'), { w: .8 });
 
   // ---- posts and panels, a stretch at a time
-  const tex = new THREE.CanvasTexture(A.c); tex.flipY = false; tex.anisotropy = Math.min(8, world.q.aniso); const mat = kit.boardMat(tex), metal = [4, .85, 1, 1], groups = new Map();
+  const mats = A.pages.map(c => { const tex = new THREE.CanvasTexture(c); tex.flipY = false; tex.anisotropy = Math.min(8, world.q.aniso); return kit.boardMat(tex); }), metal = [4, .85, 1, 1], groups = new Map();
   for (const q of list) { const k = Math.floor(q.s / CHUNK); if (!groups.has(k)) groups.set(k, []); groups.get(k).push(q); }
   for (const [k, all] of groups) { const c = xz(Math.min(end, (k + .5) * CHUNK)); stream.add({ x: c[0], z: c[1], r: 460, ground: 1, into: kit.solid, *make() {
-    const M = new Mesher(4), B = new Mesher(4), G = new THREE.Group();
+    const M = new Mesher(4), Bs = mats.map(() => new Mesher(4)), G = new THREE.Group();
     for (const q of all) {
       const o = route.at(q.s, {}), sd = q.side ?? q.d, at = x => [o.x - o.fz * x * sd, o.z + o.fx * x * sd]; let off = q.off; const h = x => land.height(...at(x)), rough = h(off + .3) - o.y; if (!q.big && (rough > 1.3 || rough < -1.6)) off = 3.86;
       const w = q.w, H = w * q.cell.h / q.cell.w, mid = off + (q.big ? w / 2 : 0), gy = Math.max(o.y, Math.min(o.y + 2.6, Math.max(h(off), h(off + (q.big ? w : .3))) - (q.big ? .5 : .2))), y = gy + q.y, m = at(mid);
       // turned a little towards the riders it is for; the arrow boards in a bend face the way in
       const c = Math.cos(.06 * q.d), s = Math.sin(.06 * q.d); let fx = (o.fx * c - o.fz * s) * q.d, fz = (o.fx * s + o.fz * c) * q.d; if (q.from !== undefined) { const u = route.at(q.from, {}), l = Math.hypot(m[0] - u.x, m[1] - u.z) || 1; fx = (m[0] - u.x) / l; fz = (m[1] - u.z) / l; }
       const R = [-fz, fx], p = (u, v, back) => [m[0] + R[0] * u + fx * back, v, m[1] + R[1] * u + fz * back], e = q.cell;
-      B.quad(p(-w / 2, y, 0), p(w / 2, y, 0), p(w / 2, y + H, 0), p(-w / 2, y + H, 0), [e.u0, e.v1], [e.u1, e.v1], [e.u1, e.v0], [e.u0, e.v0], [0, 0, 0, 0]);
+      Bs[e.n].quad(p(-w / 2, y, 0), p(w / 2, y, 0), p(w / 2, y + H, 0), p(-w / 2, y + H, 0), [e.u0, e.v1], [e.u1, e.v1], [e.u1, e.v0], [e.u0, e.v0], [0, 0, 0, 0]);
       for (const u of q.big ? [-w * .36, w * .36] : [0]) { const t = p(u, 0, q.big ? .09 : .05), g = land.height(t[0], t[2]); kit.post(M, t, Math.max(g, o.y - 5) - .3, y + H * (q.big ? .96 : .8), q.big ? .045 : .03, metal); }
       yield;
     }
-    G.add(new THREE.Mesh(M.geo(), kit.hm), new THREE.Mesh(B.geo(), mat)); return G;
+    G.add(new THREE.Mesh(M.geo(), kit.hm)); Bs.forEach((B, i) => { if (!B.empty) G.add(new THREE.Mesh(B.geo(), mats[i])); }); return G;
   } }); }
   return list;
 }
