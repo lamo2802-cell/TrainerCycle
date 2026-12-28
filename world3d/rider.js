@@ -7,7 +7,20 @@ export const KITS = {
   green: { jersey: [.012, .16, .075], accent: [.80, .86, .80], bibs: [.012, .013, .015], sock: [.78, .79, .78], shoe: [.80, .80, .79], helmet: [.80, .81, .80], frame: [.74, .75, .74] },
   coral: { jersey: [.62, .105, .075], accent: [.86, .80, .74], bibs: [.014, .014, .02], sock: [.82, .80, .78], shoe: [.82, .82, .80], helmet: [.82, .82, .80], frame: [.74, .75, .74] },
   sky: { jersey: [.045, .20, .46], accent: [.85, .86, .86], bibs: [.012, .015, .03], sock: [.05, .16, .36], shoe: [.05, .05, .055], helmet: [.05, .055, .065], frame: [.74, .75, .74] },
+  // the Broughton Wheelers club jersey
+  club: { club: 1, jersey: [.80, .81, .81], accent: [.0, .33, .44], bibs: [.012, .013, .015], sock: [.80, .81, .81], shoe: [.80, .80, .79], helmet: [.80, .81, .80], frame: [.74, .75, .74] },
 };
+// The club badge: a ring with the name round it and a bicycle in the middle
+let badge = null;
+function clubBadge() {
+  if (badge) return badge; const S = 512, cv = document.createElement('canvas'); cv.width = cv.height = S; const x = cv.getContext('2d'); x.fillStyle = '#000'; x.fillRect(0, 0, S, S); x.translate(S / 2, S / 2); x.strokeStyle = x.fillStyle = '#fff'; x.lineCap = x.lineJoin = 'round'; x.textAlign = 'center'; x.textBaseline = 'middle';
+  x.lineWidth = 12; x.beginPath(); x.arc(0, 0, 244, 0, 7); x.stroke(); x.font = '700 58px Montserrat, "Arial Rounded MT Bold", Arial, sans-serif';
+  const arc = (t, r, mid, dir, step) => [...t].forEach((c, i) => { const a = mid + (i - (t.length - 1) / 2) * step * dir; x.save(); x.rotate(a); x.translate(0, -r * dir); x.fillText(c, 0, 0); x.restore(); }); arc('BROUGHTON', 192, 0, 1, .262); arc('WHEELERS', 192, 0, -1, .262);
+  x.font = '700 30px Montserrat, Arial, sans-serif'; x.fillText('EST.', -186, 0); x.fillText('2026', 186, 0); x.lineWidth = 5; for (const s of [-1, 1]) for (const y of [-26, 26]) { x.beginPath(); x.moveTo(s * 150, y); x.lineTo(s * 216, y); x.stroke(); }
+  x.lineWidth = 9; for (const s of [-68, 68]) { x.beginPath(); x.arc(s, 34, 45, 0, 7); x.stroke(); } const l = (...p) => { x.beginPath(); p.forEach(([a, b], i) => i ? x.lineTo(a, b) : x.moveTo(a, b)); x.stroke(); };
+  l([-68, 34], [-34, -32], [46, -32], [-6, 36], [-68, 34]); l([-6, 36], [-42, -52]); l([-60, -54], [-26, -54]); l([68, 34], [42, -56], [66, -56]); x.beginPath(); x.arc(66, -45, 11, -1.57, 1.57); x.stroke();
+  badge = new THREE.CanvasTexture(cv); badge.anisotropy = 8; return badge;
+}
 const BODY = /* glsl */`
 uniform highp sampler2D uVat; uniform vec4 uAnim; uniform int uV; // phase in frames, standing mix, frames per clip, texture width
 in float vid; in float hw; in vec3 rest; in vec2 arm; uniform vec4 uLook; uniform vec4 uArm[8]; uniform vec3 uGrip[2]; // waving: turns of upper and lower arm, the same relative to the riding pose, shoulder and elbow at rest and now
@@ -96,13 +109,23 @@ async function readBody(base, sex, small) {
   return { H, sex, nV, W, vat, skin, logo, body: [g, light('f1'), light('f2')], parts };
 }
 
-const FS = COMMON + SHADOW + GROUND + LIGHT + /* glsl */`uniform vec4 uPal[19]; uniform vec3 uAcc,uHelm; uniform sampler2D uLogo; uniform float uH,uBrake; uniform sampler2D uSkin; uniform vec2 uBk[6]; uniform float uTeam;
+const FS = COMMON + SHADOW + GROUND + LIGHT + /* glsl */`uniform vec4 uPal[19]; uniform vec3 uAcc,uHelm; uniform sampler2D uLogo; uniform float uH,uBrake; uniform sampler2D uSkin; uniform vec2 uBk[6]; uniform vec4 uSleeve; uniform vec2 uSleeve2; uniform float uTeam,uClub; uniform sampler2D uBadge;
 #ifdef BODY
 in vec2 vUv; in float vGl;
 #endif
  in vec3 vP; in vec3 vQ; in vec3 vN; in vec3 vR; flat in int vM; in float vDk; in vec3 vL; in vec3 vS;
 // turns a height in metres into a bent normal, whatever pose the surface is in
 vec3 bump(vec3 n,float h){ vec3 a=dFdx(vQ),b=dFdy(vQ),r1=cross(b,n),r2=cross(n,a); float d=dot(a,r1); vec3 g=sign(d)*(dFdx(h)*r1+dFdy(h)*r2); return normalize(abs(d)*n-g+n*1e-12); }
+#ifdef BODY
+// White, with a teal and a black band round the body, teal sides and hem, a black line round each sleeve and the badge on the chest and between the shoulders
+vec3 clubJersey(vec3 w,vec3 p,vec3 n){ float x=abs(p.x),y=p.y/uH; vec3 teal=uAcc,black=vec3(.010,.011,.012),c=w; float e=max(fwidth(y),2e-4),ex=max(fwidth(p.x),4e-4);
+  vec2 S=uSleeve.xy,D=normalize(uSleeve.zw-S); float t=dot(vec2(x,p.y)-S,D),off=abs(D.x*(p.y-S.y)-D.y*(x-S.x)),arm=smoothstep(.0,.004,t-.030)*smoothstep(.088,.084,off)*step(.150,x);
+#define BAND(v,m,h,k) (smoothstep(-(k),(k),(h)-abs((v)-(m))))
+  float side=1.-smoothstep(.032-ex,.032+ex,abs(p.z-uSleeve2.x)); side*=1.-smoothstep(.728-e,.728+e,y);
+  float body=1.-arm; c=mix(c,teal,BAND(y,.728,.0130,e)*body); c=mix(c,black,BAND(y,.678,.0120,e)*body); c=mix(c,teal,side*body*step(.09,x)); c=mix(c,teal,(1.-smoothstep(.572-e,.572+e,y))*body*smoothstep(.0,.01,p.z-uSleeve2.x)); 
+  float q=max(fwidth(t),4e-4); c=mix(c,black,BAND(t,uSleeve2.y,.0075,q)*arm);
+  bool back=p.z>uSleeve2.x; vec3 b=back?vec3(0.,.8000,.062):vec3(-.088,.7900,.041); vec2 u=vec2((p.x-b.x)*(back?1.:-1.),p.y-b.y*uH)/(2.*b.z)+.5; if(u.x>0.&&u.x<1.&&u.y>0.&&u.y<1.&&arm<.5) c=mix(c,black,smoothstep(.10,.55,texture(uBadge,u).r)); return c; }
+#endif
 float rdg(float x){ x=1.-abs(x*2.-1.); return x*x; }
 void main(){ int m=vM; vec3 n=normalize(vN),v=normalize(uCam-vP); if(dot(n,v)<0.&&(m==7||m==1||m==2||m==14)) n=-n; vec4 q=uPal[m]; vec3 c=q.rgb; float r=q.a,me=0.,coat=0.,ao=1.; vec3 a=vR/uH; float ax=abs(vR.x);
 #ifdef BODY
@@ -111,8 +134,8 @@ void main(){ int m=vM; vec3 n=normalize(vN),v=normalize(uCam-vP); if(dot(n,v)<0.
     float st=vnoise(vec2(atan(vR.x,vR.z)*60.,vR.y*30.)); c=mix(c,vec3(.030,.020,.014)*(.6+.9*st),vDk*.92); r=mix(.46,.55,vDk);
     float ge=max(fwidth(vGl),.002); float gk=smoothstep(.5-ge,.5+ge,vGl); if(gk>.5){ m=8; q=uPal[8]; c=q.rgb; r=q.a; } else c*=1.-.5*smoothstep(.40,.5,vGl); }
   if(m==8&&near>0.) n=bump(n,(vnoise(vR.xz*170.)*.0005+vnoise(vR.xy*60.)*.0012)*near);
-  if(m==1){ float hem=uH*.545; float band=smoothstep(.004,.0,abs(vR.y-uH*.735)-.012); float sl=smoothstep(uH*.158,uH*.160,ax); float yoke=smoothstep(uH*.752,uH*.754,vR.y-ax*.12); vec3 j=c; c=mix(c,c*.42,yoke); c=mix(c,uAcc,band*(1.-sl)); 
-     if(vR.y<uH*.735+.036&&vR.y>uH*.735-.12&&ax<.17){ vec2 lu=vec2(vR.x*(vR.z>0.?1.:-1.)/.30+.5,(vR.y-(uH*.735-.062))/.075+.5); if(lu.x>0.&&lu.x<1.&&lu.y>0.&&lu.y<1.) c=mix(c,uAcc,texture(uLogo,lu).r); }
+  if(m==1){ float hem=uH*.545; float band=smoothstep(.004,.0,abs(vR.y-uH*.735)-.012); float sl=smoothstep(uH*.158,uH*.160,ax); float yoke=smoothstep(uH*.752,uH*.754,vR.y-ax*.12); vec3 j=c; c=mix(c,c*.42,yoke); c=mix(c,uAcc,band*(1.-sl)); if(uClub>.5) c=clubJersey(j,vR,vS); 
+     if(uClub<.5&&vR.y<uH*.735+.036&&vR.y>uH*.735-.12&&ax<.17){ vec2 lu=vec2(vR.x*(vR.z>0.?1.:-1.)/.30+.5,(vR.y-(uH*.735-.062))/.075+.5); if(lu.x>0.&&lu.x<1.&&lu.y>0.&&lu.y<1.) c=mix(c,uAcc,texture(uLogo,lu).r); }
      if(vR.z>0.02){ float py=uH*.615; float ln=smoothstep(.0022,.0008,abs(vR.y-py))*step(ax,uH*.075)+smoothstep(.0020,.0007,min(abs(ax-uH*.026),abs(ax-uH*.075)))*step(vR.y,py); c*=1.-.55*ln; } else c*=1.-.5*smoothstep(.0022,.0008,ax);
      // creases: across the stomach where the rider bends, out of the armpits, along the lower back, round the sleeves
      float fr=smoothstep(.01,-.05,vR.z),y=a.y,sg=sign(vR.x); vec2 wq=vec2(vR.x*5.,vR.y*7.); float wp=vnoise(wq+sg*3.);
@@ -158,7 +181,7 @@ export async function loadRider(base, sex, kit, small) { return makeRider(await 
 export function makeRider({ H, sex, nV, W, vat, skin, logo, body: bodies, parts }, kit) {
   const k = typeof kit === 'object' ? kit : KITS[kit] || KITS.green, pal = Array.from({ length: 19 }, () => new THREE.Vector4(.5, .5, .5, .8)); const set = (i, c, r) => pal[i].set(...c, r);
   set(0, [.50, .285, .195], .52); set(1, k.jersey, .82); set(2, k.bibs, .72); set(3, k.sock, .9); set(4, k.shoe, .32); set(5, [.03, .03, .03], .6); set(6, k.helmet, .24); set(7, [.03, .035, .05], .04); set(8, [.018, .018, .02], .85); set(9, k.frame, .22); set(10, [.018, .018, .020], .32); set(11, [.022, .022, .023], .85); set(12, [.52, .52, .54], .30); set(13, [.02, .02, .021], .75); set(14, [.020, .020, .021], .55); set(15, [.72, .74, .74], .45); set(16, [.03, .02, .015], .8); set(17, [.6, .6, .58], .15); set(18, [.5, .01, .01], .3);
-  const uni = { uVat: { value: vat }, uAnim: { value: new THREE.Vector4(0, 0, H.frames, W) }, uV: { value: nV }, uPal: { value: pal }, uAcc: { value: new THREE.Vector3(...k.accent) }, uLogo: { value: logo }, uH: { value: H.height }, uBrake: { value: 0 }, uHelm: { value: new THREE.Vector3(...H.helm) }, uSkin: { value: skin }, uLook: { value: new THREE.Vector4() }, uNeck0: { value: new THREE.Vector3(...H.neck[0]) }, uNeck1: { value: new THREE.Vector3(...H.neck[1]) }, uBk: { value: H.paint.map(a => new THREE.Vector2(a[1], a[0])) }, uTeam: { value: k.plain ? 0 : 1 }, uArm: { value: Array.from({ length: 8 }, () => new THREE.Vector4()) }, uGrip: { value: [new THREE.Vector3(), new THREE.Vector3()] } }; const lift = waver(ARM[sex], uni.uArm); let waving = 0;
+  const uni = { uVat: { value: vat }, uAnim: { value: new THREE.Vector4(0, 0, H.frames, W) }, uV: { value: nV }, uPal: { value: pal }, uAcc: { value: new THREE.Vector3(...k.accent) }, uLogo: { value: logo }, uH: { value: H.height }, uBrake: { value: 0 }, uHelm: { value: new THREE.Vector3(...H.helm) }, uSkin: { value: skin }, uLook: { value: new THREE.Vector4() }, uNeck0: { value: new THREE.Vector3(...H.neck[0]) }, uNeck1: { value: new THREE.Vector3(...H.neck[1]) }, uBk: { value: H.paint.map(a => new THREE.Vector2(a[1], a[0])) }, uTeam: { value: k.plain ? 0 : 1 }, uClub: { value: k.club ? 1 : 0 }, uBadge: { value: k.club ? clubBadge() : logo }, uSleeve: { value: new THREE.Vector4(Math.abs(ARM[sex].S[0]), ARM[sex].S[1], Math.abs(ARM[sex].E[0]), ARM[sex].E[1]) }, uSleeve2: { value: new THREE.Vector2(-.03, .128) }, uArm: { value: Array.from({ length: 8 }, () => new THREE.Vector4()) }, uGrip: { value: [new THREE.Vector3(), new THREE.Vector3()] } }; const lift = waver(ARM[sex], uni.uArm); let waving = 0;
   const mb = mat({ uniforms: uni, defines: { BODY: 1 }, side: THREE.DoubleSide, vertexShader: VB, fragmentShader: FS }), mp = mat({ uniforms: uni, side: THREE.DoubleSide, vertexShader: VR, fragmentShader: FS }), db = mat({ uniforms: uni, side: THREE.DoubleSide, vertexShader: BODY + 'void main(){ vec3 p,n; bodyP(p,n); gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.); }', fragmentShader: 'void main(){ outColor=vec4(1.); }' });
   const root = new THREE.Group(), lean = new THREE.Group(); root.add(lean); const body = new THREE.Mesh(bodies[0], mb); body.frustumCulled = false; body.userData.depth = db; lean.add(body);
   const part = n => { const o = new THREE.Mesh(parts[n][0], mp); o.frustumCulled = false; return o; };

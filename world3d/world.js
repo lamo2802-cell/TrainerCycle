@@ -42,8 +42,9 @@ export async function createWorld({ canvas, quality = 'high', ride, start = 0, b
   const tex = (path, o = {}) => fetch(base + path).then(r => { if (!r.ok) throw new Error(path + ' ' + r.status); return r.blob(); }).then(b => createImageBitmap(b, { premultiplyAlpha: 'none', colorSpaceConversion: 'none', imageOrientation: 'none', ...(o.resize && q.level === 0 ? { resizeWidth: 512, resizeHeight: 512 } : {}) })).then(b => { const t = new THREE.Texture(b); t.flipY = false; t.wrapS = t.wrapT = o.clamp ? THREE.ClampToEdgeWrapping : THREE.RepeatWrapping; t.anisotropy = o.aniso ?? aniso; t.minFilter = THREE.LinearMipmapLinearFilter; t.needsUpdate = true; return tick(t); });
   const names = ['rock', 'ground', 'grass', 'litter', 'asphalt', 'wall', 'bark']; const T = {};
   const route = await Route.load(base, ride).then(tick), place = route.place, folder = base + place.land, other = place.modules || {};
-  const [land, plantsFile, signsFile, placesFile, groundFile] = await Promise.all([Land.open(folder, renderer, aniso, q.level === 0).then(tick), other.plants?.() || PlantsHere, other.signs?.(), other.places?.() || PlacesHere, other.ground?.()]), j = land.info;
+  const [land, plantsFile, signsFile, placesFile, groundFile, roadFile] = await Promise.all([Land.open(folder, renderer, aniso, q.level === 0).then(tick), other.plants?.() || PlantsHere, other.signs?.(), other.places?.() || PlacesHere, other.ground?.(), other.road?.()]), j = land.info;
   const jobs = []; for (const n of names) for (const k of ['_c', '_n']) jobs.push(tex('tex/' + n + k + '.webp', { resize: 1 }).then(t => { T[n + k] = t; }));
+  if (roadFile?.load) jobs.push(roadFile.load(tex, T));
   // the roads of this ride may each bring their own files
   const files = key => Promise.all([...new Set(route.parts.map(p => LINES[p.id][key + 'File'] || key + '.json'))].map(f => fetch(folder + f).then(r => { if (!r.ok) throw new Error(f + ' ' + r.status); return r.json(); })));
   const street = Object.assign({}, ...await files('street').then(tick)); land.flat = treads(street);
@@ -58,11 +59,11 @@ export async function createWorld({ canvas, quality = 'high', ride, start = 0, b
   const az = j.sun[0] * Math.PI / 180, el = j.sun[1] * Math.PI / 180; U.uSun.value.set(Math.sin(az) * Math.cos(el), Math.sin(el), -Math.cos(az) * Math.cos(el));
   const scene = eyeScene(); scene.matrixWorldAutoUpdate = true; const camera = new THREE.PerspectiveCamera(52, 1, .3, 60000);
   const terrain = new Terrain(land, T, q, groundFile?.GROUND_FRAGMENT), stream = new Stream(land), stone = stoneMat(T); scene.add(terrain.mesh);
-  makeRoad(route, T, stream, scene); const walls = makeWalls(route, land, stone, stream, scene, place.walls === false);
+  (roadFile?.makeRoad || makeRoad)(route, T, stream, scene, land, street); const walls = makeWalls(route, land, stone, stream, scene, place.walls === false);
   if (route.on('calobra', KNOT) !== null) { const k = route.at(route.on('calobra', KNOT)); stream.add({ x: k.x, z: k.z, r: 1500, ground: 1, into: walls, make: () => makeBridge(route, land, stone) }); }
   const tunnels = route.tunnels.map(t => new Tunnel(route, t, land, T, stream, walls));
   const back = { ...j.back, data: heights(land.back, j.back.n, .1, j.off) }; land.back = null;
-  const sea = makeSea(T.wave, q); if (place.sea !== false) scene.add(sea); scene.add(makeBackdrop(back)); scene.add(makeSky());
+  const sea = makeSea(T.wave, q, place.river); if (place.sea !== false) scene.add(sea); scene.add(makeBackdrop(back)); scene.add(makeSky());
   const post = new Post(renderer, q), shadows = new Shadows(renderer, q);
   const depthMat = new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, side: THREE.DoubleSide, vertexShader: 'void main(){ gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }', fragmentShader: 'out vec4 o; void main(){ o=vec4(1.); }' });
   const world = { scene, camera, renderer, terrain, land, stream, route, tunnels, q, tex: T, plants: null, fade: 1 };
