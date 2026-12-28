@@ -27,7 +27,7 @@ const sprig = (seed, cells, n, w, h) => tuft(seed, cells, n, w, h);
 // where the field was brown earth.
 const field = (near, crop) => /* glsl */` { vec2 q=vP.xz; float w=nearW(q); vec3 t=mix(texture(uAlb,farUV(q)).rgb,texture(uNearC,nearUV(q)).rgb,w); t=t*t*(t*.2+.8); float l=max(dot(t,vec3(.3,.6,.1)),.004); ${crop ? 'if((t.g-t.r*.82)/max(t.r+t.g,.004)*5.+.1<.35+.3*vT.x) discard;' : ''} vec3 g=mix(vec3(.052,.088,.026),vec3(.090,.112,.040),fbm2(q*.037+4.)); g*=clamp(l*1.05/dot(g,vec3(.3,.6,.1)),.62,1.55)*mix(vec3(1.),mix(t/l,vec3(1.),.45),.55);
       float a=dot(col,vec3(.3,.6,.1)); g*=vec3(1.06,.88,1.2); col=mix(mix(col,g*a/.085,${near.toFixed(2)}),g*mix(1.,a/.085,.35),smoothstep(uFar*.25,uFar*.75,vD)); }`;
-const STEP = 1.55;
+const STEP = 1.55, ASIDE = [0, .3, -.3, .6, -.6, .9, -.9, 1.3, -1.3, 1.8, -1.8];
 // cow parsley and ears of wheat go into the two empty squares of the leaf picture
 async function herbs(world) {
   const t = world.tex.leaf, n = t.image.width / 4, r = await fetch(new URL('land-broughton/herbs.webp', import.meta.url)); if (!r.ok) return;
@@ -71,7 +71,10 @@ export class Plants extends Base {
     // white flowers show from far off, so they are drawn a long way out; most squares there have neither a road nor a hedge
     if (L.edge && !L.cells.has(i * 65536 + j)) { const C = L.cell, o = this.w.land.sample((i + .5) * C, (j + .5) * C, this.e ||= {}); let far = !o || o.d > 8 + C; for (let v = -1; far && v <= C / 2; v++) for (let u = -1; u <= C / 2; u++) if (this.near.has((i * C / 2 + u) * 262144 + j * C / 2 + v)) { far = false; break; } if (far) { const c = new Float32Array(0); L.cells.set(i * 65536 + j, c); return c; } }
     if (!L.at) return super.cell(L, i, j, li); const key = i * 65536 + j; let c = L.cells.get(key); if (c) return c; const out = [], p = this.pts[L.at].get(key) || [], h = L.at === 'hedge';
-    for (let k = 0; k < p.length; k += 5) { const x = p[k], z = p[k + 1], y = this.w.terrain.height(x, z), d = this.roadDist(x, z); if (y < .9 || d < (h || L.at === 'shrub' ? this.halfAt(x, z) + .95 : 5) || this.w.inside?.(x, z, L.at === 'shrub' || h ? -.5 : -2.5)) continue; out.push(x, y - (h ? .05 : .1), z, p[k + 2], h ? -p[k + 3] : p[k + 3], p[k + 4], 0, p[k + 4] * 7.7 % 1); }
+    // nothing grows into a building, over a pavement or a lane, or through a wall: a piece of hedge moves aside a little, or is left out
+    const w = this.w, low = h || L.at === 'shrub', free = (x, z, s, rx, rz) => this.roadDist(x, z) > (low ? this.halfAt(x, z) + .4 + .55 * s : 5) && !w.inside?.(x, z, low ? -.5 : -2.5) && !w.blocked?.(x, z, low ? .55 * s : .4) && !(h && (w.blocked?.(x + rx * .7 * s, z + rz * .7 * s, .25) || w.blocked?.(x - rx * .7 * s, z - rz * .7 * s, .25)));
+    for (let k = 0; k < p.length; k += 5) { let x = p[k], z = p[k + 1], s = p[k + 2]; const rx = Math.cos(p[k + 3]), rz = Math.sin(p[k + 3]); if (low && w.hides?.(x, z, .5 * s)) s = Math.min(s, .55); else if (!low && w.hides?.(x, z, 1)) continue;
+      const o = (h ? ASIDE : [0]).find(o => free(x - rz * o, z + rx * o, s, rx, rz)); if (o === undefined) continue; x -= rz * o; z += rx * o; const y = w.terrain.height(x, z); if (y < .9) continue; out.push(x, y - (h ? .05 : .1), z, s, h ? -p[k + 3] : p[k + 3], p[k + 4], 0, p[k + 4] * 7.7 % 1); }
     c = new Float32Array(out); L.cells.set(key, c); return c;
   }
   *widen(R) { if (this.wide) for (let i = 0; i < R.n; i++) for (let v = -1; v <= 1; v++) for (let u = -1; u <= 1; u++) { if (!u && !v && i % 1500 === 0) yield; const p = R.p[i], k = (Math.floor(p[0] / 12) + u) * 65536 + Math.floor(p[2] / 12) + v; if ((this.wide.get(k) || 0) < R.hw[i]) this.wide.set(k, R.hw[i]); } }
