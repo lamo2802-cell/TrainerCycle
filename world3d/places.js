@@ -192,22 +192,9 @@ export function makePlaces(world, data, stone, streetData) {
   // a panel across or beside the road, readable by riders going in direction dir
   const panel = (s, x0, x1, y0, y1, dir) => { const M = new Mesher(4), a = [at(s, x0 * dir, y0), at(s, x1 * dir, y0), at(s, x1 * dir, y1), at(s, x0 * dir, y1)], q = route.at(s, {}), o = [-q.fx * .06 * dir, 0, -q.fz * .06 * dir]; face(M, ...a.map(p => [p[0] + o[0], p[1], p[2] + o[2]])); return M; };
 
-  const arch = (s, dir, front, back) => near(s, 1300, function* () {
-    const G = new THREE.Group(), M = new Mesher(4), W = 4.75, q = route.at(s, {}), F = { x: -q.fz, z: q.fx }; const c = q.x * F.x + q.z * F.z, e = -q.x * F.z + q.z * F.x;
-    for (const sd of [-1, 1]) { const g = Math.min(q.y, land.height(q.x + F.x * W * sd, q.z + F.z * W * sd)) - .4; box(M, F, c + sd * W - .2, c + sd * W + .2, e - .2, e + .2, g, q.y + 5.75, [4, .45, 1, 1]); box(M, F, c + sd * W - .23, c + sd * W + .23, e - .23, e + .23, q.y + 1.1, q.y + 1.5, [4, .55, 1, 1]); }
-    box(M, F, c - W, c + W, e - .13, e + .13, q.y + 4.5, q.y + 5.75, [4, .45, 1, 1]); G.add(new THREE.Mesh(M.geo(), hm)); yield;
-    for (const [d, [kick, title, line]] of [[dir, front], [-dir, back]]) { const t = picture(1024, 136, (x, w, h) => { x.fillStyle = '#0b1c2c'; x.fillRect(0, 0, w, h); x.fillStyle = '#1fb7b4'; x.fillRect(0, h - 9, w, 9); x.fillStyle = '#e2b13c'; x.fillRect(0, h - 9, 180, 9); x.textBaseline = 'middle'; x.fillStyle = '#e2b13c'; fit(x, kick, 46, 210); x.fillText(kick, 28, 64); x.fillStyle = '#fff'; x.textAlign = 'center'; fit(x, title, 92, 500, 800); x.fillText(title, 512, 68); x.textAlign = 'right'; x.fillStyle = '#bfe9e7'; fit(x, line, 46, 220); x.fillText(line, w - 28, 64); }); const o = panel(s, -W, W, 4.5, 5.75, d); for (let i = 0; i < 12; i += 3) { const k = .08 * d; o.P[i] -= q.fx * k; o.P[i + 2] -= q.fz * k; } G.add(board(o, t)); yield; }
-    return G;
-  }, 1);
-  const line = s => { const M = new Mesher(4); const a = s - .3, b = s + .3; for (let i = 0; i < 10; i++) { const x0 = -2.6 + i * .52, x1 = x0 + .52, y = x => .098 - Math.abs(x) * .012; for (let k = 0; k < 2; k++) { const u = k ? s : a, v = k ? b : s; M.quad(at(u, x0, y(x0)), at(u, x1, y(x1)), at(v, x1, y(x1)), at(v, x0, y(x0)), [0, 0], [1, 0], [1, 1], [0, 1], [4, (i + k) & 1 ? .05 : .35, 1, 1]); } } return M; };
-  const fmt = m => (m / 1000).toFixed(1) + ' km';
-  for (const c of route.climbs) {
-    const dir = Math.sign(c.b - c.a), L = Math.abs(c.b - c.a), rise = route.at(c.b, {}).y - route.at(c.a, {}).y; c.gain = rise;
-    if (!route.climbs.some(o => o !== c && Math.abs(o.b - c.a) < 60 && Math.sign(o.b - o.a) === dir)) arch(c.a, dir, ['Climb start', c.name, `${fmt(L)}  ${(rise / L * 100).toFixed(1)}%`], ['Climb foot', c.name, 'Well ridden']);
-    if (c.quiet) continue; // shares its top with the climb from the other side
-    const next = route.climbs.find(o => o !== c && Math.abs(o.a - c.b) < 60 && Math.sign(o.b - o.a) === dir); arch(c.b, dir, ['Summit', c.name, next ? `${next.name} next` : 'Top of the climb'], ['Summit', c.back || c.name, 'Top of the climb']);
-    near(c.b, 260, function* () { return new THREE.Mesh(line(c.b).geo(), hm); });
-  }
+  // where each climb starts and ends: a dotted white line across the road (the signs beside it are in signs.js)
+  const line = s => { const M = new Mesher(4), y = x => .098 - Math.abs(x) * .012; for (let x0 = -2.44; x0 < 2.4; x0 += .78) { const x1 = x0 + .42; M.quad(at(s - .21, x0, y(x0)), at(s - .21, x1, y(x1)), at(s + .21, x1, y(x1)), at(s + .21, x0, y(x0)), [0, 0], [1, 0], [1, 1], [0, 1], [4, .05, 1, 1]); } return M; };
+  for (const s of new Set(route.climbs.flatMap(c => [c.a, c.b]))) near(s, 300, function* () { return new THREE.Mesh(line(s).geo(), hm); });
   for (const t of route.towns) near(t.s, 420, function* () { // white place-name boards, black edge
     const G = new THREE.Group(), side = 1, d = t.side, M = new Mesher(4), p0 = at(t.s, 4.5 * side * d), p1 = at(t.s, 6.3 * side * d); for (const p of [p0, p1]) post(M, p, land.height(p[0], p[2]) - .4, p[1] + 2.3, .035, [4, .85, 1, 1]); G.add(new THREE.Mesh(M.geo(), hm)); yield;
     G.add(board(panel(t.s, 4.3, 6.5, 1.55, 2.3, d), picture(512, 176, (x, w, h) => { x.fillStyle = '#111'; x.fillRect(0, 0, w, h); x.fillStyle = '#f4f3ee'; x.fillRect(8, 8, w - 16, h - 16); x.fillStyle = '#111'; x.textAlign = 'center'; x.textBaseline = 'middle'; fit(x, t.name, 92, w - 60); x.fillText(t.name, w / 2, h / 2 + 4); }))); return G;

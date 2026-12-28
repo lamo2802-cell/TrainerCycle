@@ -36,6 +36,7 @@ export class Route {
     // Frenet-like frame per point: forward and right in plan
     this.f = this.p.map((_, i) => { const a = this.p[Math.max(0, i - 1)], b = this.p[Math.min(n - 1, i + 1)], x = b[0] - a[0], z = b[2] - a[2], l = Math.hypot(x, z) || 1; return [x / l, z / l]; });
     this.g = this.p.map((_, i) => { const a = this.p[Math.max(0, i - 3)], b = this.p[Math.min(n - 1, i + 3)]; return (b[1] - a[1]) / ((Math.min(n - 1, i + 3) - Math.max(0, i - 3)) * this.step); });
+    for (const c of this.climbs) c.gain = this.at(c.b, {}).y - this.at(c.a, {}).y;
   }
   // position, heading and gradient at distance s along the ride
   at(s, out = {}) {

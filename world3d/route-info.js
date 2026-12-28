@@ -4,14 +4,14 @@ export const LINES = {
   calobra: { // Ma-2200, Ma-10 and Ma-2141, from Port de Pollença
     file: 'road.bin',
     // a: foot of the climb, b: top. b > a is climbed riding away from the start of the line, b < a riding back
-    // quiet: another arch already stands at the top
+    // quiet: shares its top with the climb from the other side; sign: the name on the roadside board; top: the name at the top
     climbs: [
       { id: 'femenia', name: 'Coll de Femenia', a: 12000, b: 20270 },
       { id: 'batalla', name: 'Coll de sa Batalla', a: 24930, b: 26480 },
-      { id: 'escorca', name: 'Escorca climb', a: 26480, b: 28730 },
-      { id: 'reis', name: 'Coll dels Reis', a: 35160, b: 37750, back: 'Coll dels Reis' },
+      { id: 'escorca', name: 'Escorca climb', sign: 'Escorca', a: 26480, b: 28730 },
+      { id: 'reis', name: 'Coll dels Reis', a: 35160, b: 37750 },
       { id: 'calobra', name: 'Sa Calobra', a: 47250, b: 37750, quiet: 1 },
-      { id: 'escorca-back', name: 'Escorca climb', a: 34430, b: 28730, quiet: 1 },
+      { id: 'escorca-back', name: 'Escorca climb', sign: 'Escorca', a: 34430, b: 28730, quiet: 1 },
       { id: 'pixarells', name: 'Pixarells', a: 24930, b: 23280 },
     ],
     places: [
@@ -61,7 +61,7 @@ export const LINES = {
       { id: 'creueta-back', name: 'Coll de sa Creueta', a: 8640, b: 5110, quiet: 1 },
       { id: 'fumat', name: 'En Fumat', a: 12540, b: 15835 },
       { id: 'fumat-back', name: 'En Fumat', a: 16915, b: 15835, quiet: 1 },
-      { id: 'far', name: 'Lighthouse climb', a: 18855, b: 18000 },
+      { id: 'far', name: 'Lighthouse climb', sign: 'Far de Formentor', a: 18855, b: 18000 },
     ],
     places: [
       { s: 0, name: 'Port de Pollença', note: 'The seafront' },

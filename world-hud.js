@@ -8,6 +8,9 @@ export const zoneOf = pct => ZONES.findIndex(z => pct < z.max);
 export const slopeColour = g => g < -1.5 ? '#5B7FB8' : g < 1.5 ? '#7F8C9B' : g < 4 ? '#3DBE7A' : g < 6.5 ? '#E8B93D' : g < 9 ? '#F08A3C' : '#E5484D';
 export const km = (m, d = 1) => (m / 1000).toFixed(d);
 export const clock = s => { s = Math.max(0, Math.floor(s)); const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), x = String(s % 60).padStart(2, '0'); return h ? h+':'+String(m).padStart(2, '0')+':'+x : m+':'+x; };
+// a gap in time, and how long ago a ride was
+export const span = s => { s = Math.round(Math.abs(s)); return s < 60 ? s+' s' : clock(s); };
+export const ago = (at, now = Date.now()) => { const d = Math.floor((new Date(now).setHours(0, 0, 0, 0) - new Date(at).setHours(0, 0, 0, 0)) / 864e5); return d <= 0 ? 'today' : d === 1 ? 'yesterday' : new Date(at).toLocaleDateString('en-GB', { day:'numeric', month:'short', ...(new Date(at).getFullYear() !== new Date(now).getFullYear() ? { year:'numeric' } : {}) }); };
 
 // Heights and slopes between two points of the route, in the direction of travel
 export function section(route, from, to, n){
@@ -33,7 +36,7 @@ const HTML = `
 </div>
 <div class="hd-toast" id="hToast" role="status"></div>
 <div class="hd-bot">
-  <div class="hd-cl" id="hCl"><div class="hd-ct"><b id="hCn"></b><span id="hCi"></span></div><div class="hd-cp"><canvas id="hCc"></canvas><i class="hd-dot" id="hCd"></i></div><div class="hd-cf" id="hCf"></div></div>
+  <div class="hd-cl" id="hCl"><div class="hd-ct"><b id="hCn"></b><span id="hCi"></span></div><div class="hd-cp"><canvas id="hCc"></canvas><i class="hd-dot hd-gh" id="hCg"></i><i class="hd-dot" id="hCd"></i></div><div class="hd-pb" id="hCp"><b id="hPt"></b><i id="hPg"></i><span id="hPn"></span></div><div class="hd-cf" id="hCf"></div></div>
   <div class="hd-rt"><div class="hd-ct"><b id="hRn"></b><span id="hRi"></span></div><div class="hd-cp"><canvas id="hRc"></canvas><i class="hd-dot" id="hRd"></i></div></div>
 </div>`;
 
@@ -63,12 +66,26 @@ export class Hud {
       if (c){ this.dot('hCd', done / len, this.cy(y)); const left = len - done; this.text('hCi', (left < 1000 ? Math.round(left / 10) * 10+' m' : km(left)+' km')+' to the top'); this.text('hCf', Math.max(0, Math.round(top - y))+' m still to climb · average '+this.avg.toFixed(1)+'%'); }
       else { this.text('hCi', 'starts in '+Math.round(Math.abs(show.a - ride.s) / 50) * 50+' m'); this.text('hCf', km(len)+' km · '+Math.round(top - this.r.at(show.a, {}).y)+' m up · average '+this.avg.toFixed(1)+'%'); }
     }
-    this.announce(ride);
+    if (show) this.times(show, c, d.attempt); this.announce(ride);
+  }
+  // your best on this climb: the numbers before it starts, then how far ahead or behind you are
+  times(show, on, a){
+    const all = a ? a.all.of(show.id) : [], pb = on && a.pb || a && a.all.best(show.id), gap = on ? a.gap : null; this.$('hCp').classList.toggle('on', !!pb || !!(on && a.run)); const gh = this.$('hCg'); gh.style.display = 'none'; if (!pb && !(on && a.run)) return;
+    if (on && a.run) this.text('hPt', clock(a.run.t - a.run.t0)); else this.text('hPt', 'PB '+clock(pb.t));
+    const g = gap == null || a.run.d < 60 ? '' : Math.abs(gap) < .5 ? 'level' : span(gap)+(gap < 0 ? ' ahead' : ' behind'); this.text('hPg', g); this.$('hPg').className = gap < 0 ? 'up' : 'down';
+    const last = all.slice(-3).reverse().map(x => clock(x.t)).join(', '); this.text('hPn', on && a.run ? (pb ? 'PB '+clock(pb.t) : 'First time up') : on ? 'Timed from the foot' : all.length > 1 ? 'Last: '+last : 'Ridden once, '+ago(pb.at));
+    const x = on ? a.ghost : null; if (x != null && x < 1){ gh.style.display = ''; this.dot('hCg', x, this.cy(this.r.at(show.a + (show.b - show.a) * x, {}).y)); }
+  }
+  // over the top: how it went against the attempts before
+  finished({ climb, attempt, before }){
+    const t = clock(attempt.t), best = before.reduce((m, a) => Math.min(m, a.t), Infinity), w = attempt.w ? ' · '+attempt.w+' W' : ''; this.top = climb.id; this.shown = null;
+    if (!before.length) return this.toast(climb.name+' in '+t, 'Your first time up'+w); if (attempt.t < best) return this.toast('New PB: '+t, climb.name+', '+span(Math.max(1, best - attempt.t))+' faster'+w);
+    const place = before.filter(a => a.t < attempt.t).length + 1; this.toast(climb.name+' in '+t, span(attempt.t - best)+' off your PB · '+['', 'best', '2nd', '3rd'][place]+(place > 3 ? place+'th' : '')+' of '+(before.length + 1)+w);
   }
   dot(id, x, y){ const e = this.$(id), p = e.parentElement; e.style.transform = `translate(${(x * p.clientWidth).toFixed(1)}px,${(y * p.clientHeight).toFixed(1)}px)`; }
   announce(ride){
     const s = ride.s, was = this.was; this.was = s; if (was == null || Math.abs(s - was) > 400 || s === was) return; const past = x => (x - was) * ride.dir > 0 && (s - x) * ride.dir >= 0;
-    for (const c of this.r.climbsFor(ride.dir)){ if (past(c.a)) return this.toast(c.name, km(Math.abs(c.b - c.a))+' km climb, '+Math.round(this.r.at(c.b, {}).y - this.r.at(c.a, {}).y)+' m up'); if (past(c.b)) return this.toast('Top of '+c.name, 'Climb done'); }
+    for (const c of this.r.climbsFor(ride.dir)){ if (past(c.a)) return this.toast(c.name, km(Math.abs(c.b - c.a))+' km climb, '+Math.round(this.r.at(c.b, {}).y - this.r.at(c.a, {}).y)+' m up'); if (past(c.b)){ if (this.top === c.id){ this.top = null; return; } return this.toast('Top of '+c.name, 'Climb done'); } }
     for (const p of this.r.places) if (p.s > 200 && past(p.s - 90 * ride.dir) && !this.r.climbsFor(ride.dir).some(c => c.name === p.name && Math.abs(c.b - p.s) < 200)) return this.toast(p.name, p.note || '');
   }
 }

@@ -2,14 +2,15 @@
 // The 3D world is in world3d/, the numbers over it in world-hud.js, Bluetooth in world-trainer.js.
 // window.TC_PREVIEW = true runs it without an account: the power slider only, and nothing is saved.
 import { Route, RIDES } from './world3d/route.js';
-import { Hud, section, drawProfile, km } from './world-hud.js?v=2';
+import { Hud, section, drawProfile, km, clock, ago } from './world-hud.js?v=3';
+import { Climbs, Attempt } from './world-climbs.js?v=1';
 import { createDevices } from './world-trainer.js?v=1';
 import { notify, ask, showSheet } from './sheet.js?v=3';
 
 const $ = id => document.getElementById(id), preview = !!window.TC_PREVIEW, BASE = new URL('./world3d/', import.meta.url).href;
 const pref = { get(k, d){ try { return localStorage.getItem('tc_world_'+k) ?? d; } catch(_){ return d; } }, set(k, v){ try { localStorage.setItem('tc_world_'+k, v); } catch(_){} } };
 let user = null, supabase = null, app = null, rides = [], ftp = 200, weight = null, smoothing = 3;
-let routes = [], route = null, dir = pref.get('dir') === '-1' ? -1 : 1, from = 0, ride = null, hud = null, devices = null, busy = false;
+let routes = [], route = null, dir = pref.get('dir') === '-1' ? -1 : 1, from = 0, ride = null, hud = null, devices = null, busy = false, climbs = null, attempt = null;
 
 // ---- the start page ----
 for (const [id, key] of [['oSex', 'sex'], ['oKit', 'kit'], ['oHill', 'hill'], ['oOthers', 'others'], ['oQ', 'quality'], ['oSnd', 'sound']]){
@@ -28,8 +29,15 @@ function setFrom(v, keep){
   from = Math.max(0, Math.min(L - 1000, v)); const x = from / L * 100; $('pin').style.left = $('gone').style.width = x+'%'; if (+$('from').value !== from) $('from').value = from; if (!keep) $('place').value = [...$('place').options].some(o => o.value !== '' && +o.value === from) ? String(from) : '';
   const a = along(from), b = along(L), next = route.climbAt(a, dir) || route.climbsFor(dir).find(c => (c.a - a) * dir >= 0); const up = Math.round(route.gain(a, b) / 10) * 10;
   $('sum').innerHTML = '<b>'+km(L - from)+' km</b> to '+route.ends[dir > 0 ? 1 : 0]+', <b>'+up+' m</b> of climbing. <span>'+(next ? (route.climbAt(a, dir) ? 'You start on ' : 'First climb: ')+next.name+'.' : 'No big climbs left on this side.')+'</span>'; $('from').setAttribute('aria-valuetext', km(from)+' kilometres in');
-  const p = route.at(a, {}), [mx, my] = onMap(p.x, p.z); $('at').setAttribute('cx', mx); $('at').setAttribute('cy', my);
+  showTimes(); const p = route.at(a, {}), [mx, my] = onMap(p.x, p.z); $('at').setAttribute('cx', mx); $('at').setAttribute('cy', my);
 }
+// your times on the climbs still ahead
+function showTimes(){
+  const a = along(from), list = climbs ? route.climbsFor(dir).filter(c => (c.a - a) * dir >= -30).map(c => ({ c, all:climbs.of(c.id) })) : []; $('times').hidden = !list.some(x => x.all.length); if ($('times').hidden) return;
+  const ul = $('times').querySelector('ul'); ul.innerHTML = ''; for (const { c, all } of list){ const li = document.createElement('li'), best = climbs.best(c.id), last = all[all.length - 1]; li.innerHTML = '<b></b><i></i><span></span>'; li.children[0].textContent = c.name; li.children[1].textContent = best ? clock(best.t) : '–'; li.children[2].textContent = !best ? 'Not ridden yet' : all.length < 2 ? 'Ridden '+ago(best.at) : 'PB '+ago(best.at)+' · '+(last === best ? all.length+' attempts' : 'last '+clock(last.t)+' · '+all.length+' attempts'); ul.append(li); }
+}
+// every climb of the world, once, for finding them in saved rides
+const everyClimb = () => [...new Map(routes.flatMap(r => r.climbs.map(c => { const at = s => { const p = r.at(s, {}); return Route.lonlat(p.x, p.z); }; return [c.id, { id:c.id, name:c.name, a:at(c.a), b:at(c.b), length:Math.abs(c.b - c.a) }]; }))).values()];
 // the map: world3d/data/map.webp shows this part of the island, in metres on the world's own grid
 const MAP = { x:-21000, z:-18600, size:48600, w:1080, h:667 }, onMap = (x, z) => [(x - MAP.x) / MAP.size * MAP.w, (z - MAP.z) / MAP.size * MAP.w];
 const NAMES = [['Port de Pollença', 13130, -8360, 'end'], ['Sa Calobra', -13000, -1500, 'start'], ['Cap de Formentor', 24100, -14300, 'cape'], ['Lluc', -3400, 2200, 'below']];
@@ -75,10 +83,10 @@ async function start(withTrainer){
     if (withTrainer && !(await app.canStart())){ busy = false; ready(); return; }
     go.textContent = 'Loading 0%'; real = withTrainer; startS = Math.max(60, Math.min(L - 60, along(from)));
     const { RideWorld, CAMERAS } = await import('./world3d/ride.js'); cameras = CAMERAS;
-    ride = await RideWorld.create({ canvas:$('view'), ride:route.id, quality:$('oQ').value, sex:$('oSex').value, kit:$('oKit').value, others:$('oOthers').value === '1', mass:(weight || 75) + 9, start:startS, dir, onProgress:p => { go.textContent = 'Loading '+Math.round(p * 100)+'%'; } });
+    ride = await RideWorld.create({ canvas:$('view'), ride:route.id, quality:$('oQ').value, sex:$('oSex').value, kit:$('oKit').value, others:$('oOthers').value === '1', ftp, mass:(weight || 75) + 9, start:startS, dir, onProgress:p => { go.textContent = 'Loading '+Math.round(p * 100)+'%'; } });
     window.__ride = ride; ride.onLost = () => { banner('The picture stopped', 'Your ride is still being recorded. End the ride to save it.'); lostPicture = true; };
     if ($('oSnd').value === '1') ride.setSound(true); const v = pref.get('camera', 'chase'); if (cameras.some(c => c[0] === v)) ride.setView(v);
-    hud = new Hud($('hud'), { route:ride.w.route, ftp, weight }); hud.layout(ride.dir); $('hud').className = 'hud on '+pref.get('hud', ''); $('ctl').hidden = false; $('watts').hidden = real;
+    hud = new Hud($('hud'), { route:ride.w.route, ftp, weight }); attempt = new Attempt(climbs, 'now', real || preview); hud.layout(ride.dir); $('hud').className = 'hud on '+pref.get('hud', ''); $('ctl').hidden = false; $('watts').hidden = real;
     began = 0; elapsed = 0; log = []; recent = []; lap = 0; lapName = ''; still = 0; state = 'ready'; if (!real) resume(); else banner('Start pedalling', 'The clock starts when you do');
     ride.start(); $('setup').classList.add('gone'); setTimeout(() => { $('setup').hidden = true; }, 750); lastTick = performance.now(); timer = setInterval(tick, 200); wake(true);
   } catch(e){ console.error(e); ride?.dispose?.(); ride = null; msg.textContent = /WebGL|context/i.test(e.message) ? 'This browser can\'t show 3D graphics. Try Chrome on a newer phone, tablet or computer.' : 'The world couldn\'t load. Check your connection and try again.'; }
@@ -101,7 +109,8 @@ function tick(){
   }
   if (real) devices.setGrade(state === 'saved' ? 0 : ride.grade * 100);
   if (real && on && !devices.trainer.connected) banner('Trainer lost', 'Reconnecting by itself'); else if (on && $('banner').textContent.startsWith('Trainer lost')) banner('');
-  hud.update(ride, { watts:w, cadence:c, hr:bpm, elapsed }, now);
+  const done = attempt.update(ride, elapsed + carry / 1000, on ? w : null, Date.now()); if (done) hud.finished(done);
+  hud.update(ride, { watts:w, cadence:c, hr:bpm, elapsed, attempt }, now);
 }
 function second(w, c){
   const p = ride.w.route.at(ride.s, {}), [lat, lng] = Route.lonlat(p.x, p.z), k = ride.w.route.climbAt(ride.s, ride.dir), name = k ? k.name : ''; if (name !== lapName){ if (log.length) lap++; lapName = name; }
@@ -189,7 +198,7 @@ async function signIn(){
 }
 (async () => {
   try {
-    const loading = Promise.all(RIDES.map(r => Route.load(BASE, r.id))); if (!preview) await signIn(); routes = await loading; listRides(); setRide(pref.get('ride', '')); ready(); if (preview){ document.querySelectorAll('.dev').forEach(e => e.closest('section').hidden = true); $('back').hidden = true; return; }
-    devices.auto(); recover();
+    const loading = Promise.all(RIDES.map(r => Route.load(BASE, r.id))); if (!preview) await signIn(); climbs = new Climbs(preview ? 'tc_world_tries' : 'tc_climbs_'+user.id); routes = await loading; listRides(); setRide(pref.get('ride', '')); ready(); if (preview){ document.querySelectorAll('.dev').forEach(e => e.closest('section').hidden = true); $('back').hidden = true; return; }
+    devices.auto(); recover(); climbs.read(supabase, user.id, everyClimb(), showTimes).catch(() => {});
   } catch(e){ console.error(e); $('msg').textContent = 'The route couldn\'t load. Check your connection and reload the page.'; $('go').textContent = 'Not ready'; }
 })();

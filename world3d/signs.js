@@ -49,19 +49,32 @@ function board(A, rows, brown) {
       let px = 42; do { x.font = `700 ${px}px ${SANS}`; px -= 2; } while (x.measureText(name).width > b - a && px > 14); x.fillStyle = ink; x.textAlign = 'left'; x.fillText(name, a, y + 3); });
   });
 }
+// a brown board for a col: its name, then its height or the numbers of the climb ahead, as pairs of [text, share of the width]
+const peak = (x, X, Y, c) => { fill(x, [[X - 30, Y + 20], [X - 6, Y - 20], [X + 6, Y - 2], [X + 13, Y - 11], [X + 32, Y + 20]], c); fill(x, [[X - 12, Y - 10], [X - 6, Y - 20], [X + 1, Y - 9], [X - 3, Y - 5], [X - 7, Y - 9]], '#6b3f20'); };
+function col(A, name, facts) {
+  return A.cell('c' + name + facts, 460, 156, (x, w, h) => {
+    x.fillStyle = '#fff'; x.beginPath(); x.roundRect(0, 0, w, h, 14); x.fill(); x.fillStyle = '#6b3f20'; x.beginPath(); x.roundRect(6, 6, w - 12, h - 12, 9); x.fill(); peak(x, 52, 50, '#fff');
+    let px = 60; do { x.font = `700 ${px}px ${SANS}`; px -= 2; } while (x.measureText(name).width > w - 122 && px > 20); x.fillStyle = '#fff'; x.textAlign = 'left'; x.fillText(name, 98, 52);
+    x.fillRect(22, 88, w - 44, 2.5); x.font = `700 42px ${SANS}`; x.textAlign = 'center'; facts.forEach((f, i) => x.fillText(f, w * (i + .5) / facts.length, 120));
+  });
+}
 
 // ---- where the signs go
 export function makeSigns(world, kit, street) {
   const { route, stream, land } = world, A = new Atlas(world.q.level ? SIZE : SIZE / 2), list = [], end = route.length, taken = { 1: [], [-1]: [] };
-  const arches = route.climbs.flatMap(c => [c.a, c.b]), P = route.p, st = route.step, xz = s => { const q = route.at(s, {}); return [q.x, q.z]; };
-  const blocked = (s, d, room) => s < 25 || s > end - 25 || route.tunnelAt(s, 25) || route.gaps.some(g => Math.abs(g - s) < 20) || arches.some(a => Math.abs(a - s) < 14) || route.stones.some(k => Math.abs(k.s - s) < 4) || route.towns.some(t => t.side === d && Math.abs(t.s - s) < room) || taken[d].some(t => Math.abs(t - s) < room);
+  const ends = route.climbs.flatMap(c => [c.a, c.b]), P = route.p, st = route.step, xz = s => { const q = route.at(s, {}); return [q.x, q.z]; };
+  const blocked = (s, d, room, col) => s < 25 || s > end - 25 || route.tunnelAt(s, 25) || route.gaps.some(g => Math.abs(g - s) < 20) || !col && ends.some(a => Math.abs(a - s) < 14) || route.stones.some(k => Math.abs(k.s - s) < 4) || route.towns.some(t => t.side === d && Math.abs(t.s - s) < room) || taken[d].some(t => Math.abs(t - s) < room);
   // room for a sign: step back from where it is wanted until there is a free place clear of side roads
   const add = (s, d, cell, o = {}) => {
-    if (!cell) return false; const room = o.room ?? 16; for (let k = 0; k < (o.tries ?? 5); k++) { const S = s - d * k * 9; if (blocked(S, d, room)) continue; const q = route.at(S, {}), x = (o.off ?? 4.25) + (o.w || .7) / 2; if (kit.near(q.x - q.fz * x * d, q.z + q.fx * x * d)) continue; taken[d].push(S); list.push({ s: S, d, cell, w: .7, y: 1.75, off: 4.25, ...o }); return true; }
+    if (!cell) return false; const room = o.room ?? 16; for (let k = 0; k < (o.tries ?? 5); k++) { const S = s - d * k * (o.step ?? 9); if (blocked(S, d, room, o.col)) continue; const q = route.at(S, {}), x = (o.off ?? 4.25) + (o.w || .7) / 2; if (kit.near(q.x - q.fz * x * d, q.z + q.fx * x * d)) continue; taken[d].push(S); list.push({ s: S, d, cell, w: .7, y: 1.75, off: 4.25, ...o }); return true; }
     return false;
   };
 
-  // directions first: they matter most and need the most room
+  // the cols: a board at the foot with what is to come, and one at the top, for riders from both sides, with the height
+  const big = { w: 2.2, y: 1.35, off: 3.95, big: 1, col: 1, room: 9, tries: 7, step: 3 };
+  for (const c of route.climbs) { const d = Math.sign(c.b - c.a), L = Math.abs(c.b - c.a); add(c.a + d * 5, d, col(A, c.sign || c.name, [`${(L / 1000).toFixed(1)} km`, `${(c.gain / L * 100).toFixed(1).replace(/\.0$/, '')} %`, `+${Math.round(c.gain)} m`]), big); }
+  for (const c of route.climbs) if (!c.quiet) for (const d of [1, -1]) add(c.b - d * 3, d, col(A, c.sign || c.name, [`alt. ${Math.round(route.at(c.b, {}).y)} m`]), big);
+  // directions next: they matter most and need the most room
   for (const q of route.signs) { const rows = q.rows.map(([a, name, tag, to]) => [a, name, tag || '', to === undefined ? '' : String(Math.max(1, Math.round(Math.abs(to - q.at) / 1000)))]), c = board(A, rows, q.brown); if (c) add(q.s, q.dir, c, { w: 2.5, y: 1.35, off: 3.95, big: 1, room: 24, tries: 7 }); }
   for (const p of route.places) if (/^Mirador/.test(p.name)) for (const d of [1, -1]) add(p.s - d * 110, d, board(A, [['up', p.name, '', '']], 1), { w: 2.3, y: 1.5, off: 3.95, big: 1, tries: 3 });
   for (const b of street.stops) add(b.s, b.d, small(A, 'bus'), { w: .62, y: 2.0, tries: 3, room: 10 });

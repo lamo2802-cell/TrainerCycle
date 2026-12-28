@@ -11,7 +11,7 @@
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="icon-192.png">
 <meta name="theme-color" content="#10141A">
-<link rel="stylesheet" href="world.css?v=2">
+<link rel="stylesheet" href="world.css?v=3">
 <script>if('serviceWorker' in navigator){navigator.serviceWorker.register('service-worker.js');}</script>
 </head>
 <body>
@@ -31,6 +31,7 @@
       <div class="su-from"><span>Start at</span><select id="place" aria-label="Start at a place or climb"></select></div>
       <div class="su-prof"><canvas id="prof"></canvas><div class="su-names" id="names"></div><div class="su-gone" id="gone"></div><i class="su-pin" id="pin"></i><input id="from" type="range" min="0" max="47800" step="50" value="0" aria-label="Start point along the route"></div>
       <div class="su-sum" id="sum"></div>
+      <div class="su-times" id="times" hidden><h2>Your climb times</h2><ul></ul></div>
     </section>
     <section class="su-card" aria-label="Your devices">
       <div class="dev" id="dTrainer"><span class="dot"></span><div><b>Trainer</b><span class="st">Not connected</span></div><button type="button">Connect</button></div>
@@ -60,6 +61,6 @@
 </div>
 <div class="banner" id="banner" hidden></div>
 <div class="watts" id="watts" hidden><label for="w"><span>Your power</span><b><i id="wv">220</i> W</b></label><input id="w" type="range" min="0" max="600" step="5" value="220"></div>
-<script type="module" src="world-page.js?v=2"></script>
+<script type="module" src="world-page.js?v=3"></script>
 </body>
 </html>
