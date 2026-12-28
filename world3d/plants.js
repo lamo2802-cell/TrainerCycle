@@ -75,7 +75,8 @@ const field = c => 1 - .94 * Math.min(1, Math.max(0, c.so - .12) * 2.6);
 
 // orchards, vineyards, reed beds and fields under crops, as outlines from the map: 0, 1, 2, 3
 class Fields {
-  constructor(list) { this.grid = new Map(); this.list = list.map(([kind, c]) => { let a = 1e9, b = -1e9, e = 1e9, f = -1e9, long = 0, dir = 0; for (let i = 0, j = c.length - 2; i < c.length; j = i, i += 2) { a = Math.min(a, c[i]); b = Math.max(b, c[i]); e = Math.min(e, c[i + 1]); f = Math.max(f, c[i + 1]); const l = Math.hypot(c[i] - c[j], c[i + 1] - c[j + 1]); if (l > long) { long = l; dir = Math.atan2(c[i + 1] - c[j + 1], c[i] - c[j]); } } const o = { kind, c, x0: a, x1: b, z0: e, z1: f, cos: Math.cos(dir), sin: Math.sin(dir), r: h2(Math.round(a), Math.round(e), 77) }; for (let v = Math.floor(e / 64); v * 64 < f; v++) for (let u = Math.floor(a / 64); u * 64 < b; u++) { const k = u * 65536 + v; if (!this.grid.has(k)) this.grid.set(k, []); this.grid.get(k).push(o); } return o; }); }
+  constructor(list) { this.grid = new Map(); this.add(list); }
+  add(list) { list.forEach(([kind, c]) => { let a = 1e9, b = -1e9, e = 1e9, f = -1e9, long = 0, dir = 0; for (let i = 0, j = c.length - 2; i < c.length; j = i, i += 2) { a = Math.min(a, c[i]); b = Math.max(b, c[i]); e = Math.min(e, c[i + 1]); f = Math.max(f, c[i + 1]); const l = Math.hypot(c[i] - c[j], c[i + 1] - c[j + 1]); if (l > long) { long = l; dir = Math.atan2(c[i + 1] - c[j + 1], c[i] - c[j]); } } const o = { kind, c, x0: a, x1: b, z0: e, z1: f, cos: Math.cos(dir), sin: Math.sin(dir), r: h2(Math.round(a), Math.round(e), 77) }; for (let v = Math.floor(e / 64); v * 64 < f; v++) for (let u = Math.floor(a / 64); u * 64 < b; u++) { const k = u * 65536 + v; if (!this.grid.has(k)) this.grid.set(k, []); this.grid.get(k).push(o); } }); }
   in(o, x, z) { if (x < o.x0 || x > o.x1 || z < o.z0 || z > o.z1) return false; const p = o.c; let c = false; for (let i = 0, j = p.length - 2; i < p.length; j = i, i += 2) if ((p[i + 1] > z) !== (p[j + 1] > z) && x < (p[j] - p[i]) * (z - p[i + 1]) / (p[j + 1] - p[i + 1]) + p[i]) c = !c; return c; }
   near(x0, z0, x1, z1) { const s = new Set(); for (let v = Math.floor(z0 / 64); v * 64 < z1; v++) for (let u = Math.floor(x0 / 64); u * 64 < x1; u++) for (const o of this.grid.get(u * 65536 + v) || []) if (o.x0 < x1 && o.x1 > x0 && o.z0 < z1 && o.z1 > z0) s.add(o); return [...s]; }
 }
@@ -102,8 +103,8 @@ export class Plants {
       { name: 'rock', rock: 1, reach: 2.4, models: [boulder(3, 3), boulder(11, 3), boulder(29, 3)], gap: 2.3 / Math.sqrt(D), r0: [45, 75, 120, 160][q.level], r1: 0, cell: 32, off: .9, size: r => .10 + Math.pow(r, 5) * 1.15, want: c => c.d > 4.7 ? (.16 + .42 * c.r) * field(c) : 0, cast: 1 },
       { name: 'pebbles', rock: 1, models: [boulder(5, 1), boulder(17, 1)], gap: .8 / Math.sqrt(D), r0: [0, 15, 24, 30][q.level], r1: 0, cell: 8, off: .4, size: r => .025 + r * r * r * .10, want: c => c.d > 3.1 ? c.d < 5 ? .5 : .1 + .35 * c.r : 0 },
     ];
-    // what the farmers planted, and the reeds of the marshes: in rows, wherever this ride passes any
-    const grown = world.grown || [], has = k => grown.some(g => g[0] === k), l = q.level; this.fields = grown.length ? new Fields(grown) : null;
+    // what the farmers planted, and the reeds of the marshes: in rows
+    const grown = world.grown || [], has = k => !kinds || grown.some(g => g[0] === k), l = q.level; this.fields = !kinds || grown.length ? new Fields(grown) : null; // here a turn at a junction can lead to any of them
     if (has(0)) this.layers.push({ name: 'orchard', kind: 0, row: 6.4, step: 5.8, jit: .7, reach: 2.6, models: [orchard(5, 0), orchard(9, 0), orchard(12, 1)], pick: f => f.r < .6 ? 0 : .7, gap: 6, r0: tree * .9, r1: far * .8, cell: 64, tint: [1.1, 1.12, 1.05], trans: .5, size: r => .75 + r * .4, cast: 1 });
     if (has(1)) this.layers.push({ name: 'vine', kind: 1, row: 2.6, step: 1.25, jit: .1, reach: 1.4, models: [shrub(41, 5, 1.2, 1.05)], gap: 1.8, r0: bush, r1: [110, 180, 280, 380][l], cell: 32, tint: [1.05, 1.1, .8], trans: .8, size: r => .85 + r * .3, cast: 1 });
     if (has(2)) this.layers.push({ name: 'reed', kind: 2, row: 1.25 / Math.sqrt(D), step: 1.25 / Math.sqrt(D), jit: 1.2, reach: 1.6, wet: 1, models: [tuft(52, [7, 8], 7, 1.25, 2.5), tuft(57, [8, 7], 7, 1.2, 2.2)], gap: 1.25 / Math.sqrt(D), r0: [28, 40, 55, 70][l], r1: [160, 260, 420, 600][l], cell: 32, tint: [1.15, 1.02, .8], trans: 1, size: r => .7 + r * .45, thin: 1, cast: 1 });
@@ -113,13 +114,15 @@ export class Plants {
     this.last = null;
   }
   roadDist(x, z) { // exact distance to the centre line; the baked map is only good to a metre or two
-    if (!this.rg) { this.rg = new Map(); this.w.route.p.forEach((p, i) => { if (this.w.route.tunnelAt(i * this.w.route.step, -8)) return; const k = Math.floor(p[0] / 16) * 4096 + Math.floor(p[2] / 16); let a = this.rg.get(k); if (!a) this.rg.set(k, a = []); a.push(p); }); }
+    if (!this.rg) { this.rg = new Map(); for (const route of this.w.routes) route.p.forEach((p, i) => { if (route.tunnelAt(i * route.step, -8)) return; const k = Math.floor(p[0] / 16) * 4096 + Math.floor(p[2] / 16); let a = this.rg.get(k); if (!a) this.rg.set(k, a = []); a.push(p); }); }
     let b = 1e9; const i = Math.floor(x / 16), j = Math.floor(z / 16); for (let v = -1; v <= 1; v++) for (let u = -1; u <= 1; u++) { const a = this.rg.get((i + u) * 4096 + j + v); if (a) for (const p of a) b = Math.min(b, (p[0] - x) ** 2 + (p[2] - z) ** 2); } return Math.sqrt(b);
   }
+  // another road was laid: keep it clear, and take in the orchards and fields along it
+  join(x, z, grown = []) { this.rg = this.gaps = null; if (grown.length && this.fields) this.fields.add(grown); this.regrow(x - 70, z - 70, 140); }
   bare(x, z) { return this.w.bare(x, z); } // no plants on car parks
   look(x, z) { // ground cover at a point
     const w = this.w, o = this._o || (this._o = {}); if (!w.land.sample(x, z, o)) { o.d = 0; o.r = o.t = o.so = o.paved = o.lawn = o.sand = 0; o.y = -20; o.s = 9; o.patch = 0; return o; }
-    const near = o.near; if (near && o.d < 14) o.d = Math.min(o.d, this.roadDist(x, z)); for (const g of this.gaps ||= w.route.gaps.map(s => w.route.at(s, {}))) if (Math.hypot(g.x - x, g.z - z) < 15) o.d = 0;
+    const near = o.near; if (near && o.d < 14) o.d = Math.min(o.d, this.roadDist(x, z)); for (const g of this.gaps ||= w.routes.flatMap(r => r.gaps.map(s => r.at(s, {})))) if (Math.hypot(g.x - x, g.z - z) < 15) o.d = 0;
     const e = near ? 1.5 : 8, y = w.terrain.height(x, z), sx = (w.terrain.height(x + e, z) - y) / e, sz = (w.terrain.height(x, z + e) - y) / e; o.t = Math.min(1, o.t * 1.15); o.y = y; o.s = Math.hypot(sx, sz); o.patch = .35 + 1.1 * h2(Math.floor(x / 7), Math.floor(z / 7), 5); return o;
   }
   // plants set out in rows across the fields of one kind

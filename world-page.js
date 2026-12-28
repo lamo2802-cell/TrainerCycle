@@ -2,15 +2,16 @@
 // The 3D world is in world3d/, the numbers over it in world-hud.js, Bluetooth in world-trainer.js.
 // window.TC_PREVIEW = true runs it without an account: the power slider only, and nothing is saved.
 import { Route, RIDES, PLACES } from './world3d/route.js';
-import { Hud, section, drawProfile, km, clock, ago } from './world-hud.js?v=4';
-import { Climbs, Attempt } from './world-climbs.js?v=2';
+import { Hud, section, drawProfile, km, clock, ago } from './world-hud.js?v=5';
+import { Climbs, Attempt } from './world-climbs.js?v=3';
+import { TurnPanel } from './world-turn.js?v=1';
 import { createDevices } from './world-trainer.js?v=1';
 import { notify, ask, showSheet } from './sheet.js?v=3';
 
 const $ = id => document.getElementById(id), preview = !!window.TC_PREVIEW, BASE = new URL('./world3d/', import.meta.url).href;
 const pref = { get(k, d){ try { return localStorage.getItem('tc_world_'+k) ?? d; } catch(_){ return d; } }, set(k, v){ try { localStorage.setItem('tc_world_'+k, v); } catch(_){} } };
 let user = null, supabase = null, app = null, rides = [], ftp = 200, weight = null, smoothing = 3;
-let routes = [], route = null, dir = pref.get('dir') === '-1' ? -1 : 1, from = 0, ride = null, hud = null, devices = null, busy = false, climbs = null, attempt = null;
+let routes = [], route = null, dir = pref.get('dir') === '-1' ? -1 : 1, from = 0, ride = null, hud = null, devices = null, busy = false, climbs = null, attempt = null, fork = null, turned = false;
 
 // ---- the start page ----
 for (const [id, key] of [['oSex', 'sex'], ['oKit', 'kit'], ['oHill', 'hill'], ['oOthers', 'others'], ['oGroup', 'group'], ['oQ', 'quality'], ['oSnd', 'sound']]){
@@ -94,12 +95,13 @@ async function start(withTrainer){
   if (busy) return; busy = true; const go = $('go'), msg = $('msg'); go.disabled = true; $('look').hidden = true; msg.textContent = '';
   try {
     if (withTrainer && !(await app.canStart())){ busy = false; ready(); return; }
-    go.textContent = 'Loading 0%'; real = withTrainer; startS = Math.max(60, Math.min(L - 60, along(from)));
+    go.textContent = 'Loading 0%'; real = withTrainer; { const end = route.place.margin || 60; startS = Math.max(end, Math.min(L - end, along(from))); }
     const { RideWorld, CAMERAS } = await import('./world3d/ride.js'); cameras = CAMERAS;
     ride = await RideWorld.create({ canvas:$('view'), ride:route.id, quality:$('oQ').value, sex:$('oSex').value, kit:$('oKit').value, others:$('oOthers').value === '1', group:route.place.modules?.group && +$('oGroup').value ? { n:+$('oGroup').value } : null, ftp, mass:(weight || 75) + 9, start:startS, dir, onProgress:p => { go.textContent = 'Loading '+Math.round(p * 100)+'%'; } });
     window.__ride = ride; ride.onLost = () => { banner('The picture stopped', 'Your ride is still being recorded. End the ride to save it.'); lostPicture = true; };
     if ($('oSnd').value === '1') ride.setSound(true); const v = pref.get('camera', 'chase'); if (cameras.some(c => c[0] === v)) ride.setView(v);
     hud = new Hud($('hud'), { route:ride.w.route, ftp, weight }); attempt = new Attempt(climbs, 'now', real || preview); hud.layout(ride.dir); $('hud').className = 'hud on '+pref.get('hud', ''); $('ctl').hidden = false; $('watts').hidden = real;
+    fork = new TurnPanel($('fork')); turned = false; ride.onRoad = (way, road) => { turned = true; attempt.onto(road, ride.s, ride.dir); hud.onto(road, way, ride); };
     began = 0; elapsed = 0; log = []; recent = []; lap = 0; lapName = ''; still = 0; state = 'ready'; if (!real) resume(); else banner('Start pedalling', 'The clock starts when you do');
     ride.start(); $('setup').classList.add('gone'); setTimeout(() => { $('setup').hidden = true; }, 750); lastTick = performance.now(); timer = setInterval(tick, 200); wake(true);
   } catch(e){ console.error(e); ride?.dispose?.(); ride = null; msg.textContent = /WebGL|context/i.test(e.message) ? 'This browser can\'t show 3D graphics. Try Chrome on a newer phone, tablet or computer.' : 'The world couldn\'t load. Check your connection and try again.'; }
@@ -123,7 +125,7 @@ function tick(){
   if (real) devices.setGrade(state === 'saved' ? 0 : ride.grade * 100);
   if (real && on && !devices.trainer.connected) banner('Trainer lost', 'Reconnecting by itself'); else if (on && $('banner').textContent.startsWith('Trainer lost')) banner('');
   const done = attempt.update(ride, elapsed + carry / 1000, on ? w : null, Date.now()); if (done) hud.finished(done);
-  hud.update(ride, { watts:w, cadence:c, hr:bpm, elapsed, attempt }, now);
+  hud.update(ride, { watts:w, cadence:c, hr:bpm, elapsed, attempt }, now); $('hud').classList.toggle('asking', fork.update(ride));
 }
 function second(w, c){
   const p = ride.w.route.at(ride.s, {}), [lat, lng] = ride.w.route.lonlat(p.x, p.z), k = ride.w.route.climbAt(ride.s, ride.dir), name = k ? k.name : ''; if (name !== lapName){ if (log.length) lap++; lapName = name; }
@@ -142,7 +144,7 @@ function menuText(){ const m = $('menu'), q = d => m.querySelector('[data-do='+d
 function openMenu(on){ $('menu').hidden = !on; $('bMore').setAttribute('aria-expanded', String(on)); if (on) menuText(); }
 $('bMore').addEventListener('click', e => { e.stopPropagation(); openMenu($('menu').hidden); });
 document.addEventListener('click', e => { if (!$('menu').hidden && !$('menu').contains(e.target)) openMenu(false); });
-document.addEventListener('keydown', e => { if (!ride || /INPUT|SELECT/.test(e.target.tagName)) return; if (e.key === 'Escape') openMenu(false); else if (e.key === ' ' && e.target.tagName !== 'BUTTON'){ e.preventDefault(); $('bPause').click(); } else if (e.key === 'c') $('bCam').click(); });
+document.addEventListener('keydown', e => { if (!ride || /INPUT|SELECT/.test(e.target.tagName)) return; if (e.key === 'Escape') openMenu(false); else if (e.key === ' ' && e.target.tagName !== 'BUTTON'){ e.preventDefault(); $('bPause').click(); } else if (e.key === 'c') $('bCam').click(); else if ($('menu').hidden && fork?.key(e.key, ride)) e.preventDefault(); });
 $('menu').addEventListener('click', async e => {
   const d = e.target.dataset.do; if (!d) return;
   if (d === 'view'){ const v = VIEWS[(VIEWS.indexOf(pref.get('hud', '')) + 1) % 3]; pref.set('hud', v); $('hud').className = 'hud on '+v; menuText(); }
@@ -178,7 +180,7 @@ export function polyline(pts){
 function record(rows, start, up){
   const nums = k => rows.map(r => r[k]).filter(v => v !== '' && v != null).map(Number), avg = a => a.length ? a.reduce((x, y) => x + y, 0) / a.length : null, watts = nums('power'), hrs = nums('hr'), cad = nums('cadence').filter(x => x > 0), n = rows.length;
   const np = watts.length ? Math.round((watts.reduce((a, p) => a + p ** 4, 0) / watts.length) ** .25) : null, a = near(rows[0]), b = near(rows[n - 1]), round = v => v == null ? null : Math.round(v);
-  return { id:'ride_'+Date.now().toString(36)+'_'+Math.random().toString(36).slice(2, 8), workout_name:a.place+': '+(route.ride.loop && a.name === b.name ? route.ride.name : a.name === b.name ? a.name : a.name+' to '+b.name), category:null, workout_id:null, plan_id:null, plan_day_index:null, started_at:new Date(start).toISOString(), duration_sec:n,
+  return { id:'ride_'+Date.now().toString(36)+'_'+Math.random().toString(36).slice(2, 8), workout_name:a.place+': '+(route.ride.loop && !turned && a.name === b.name ? route.ride.name : a.name === b.name ? a.name : a.name+' to '+b.name), category:null, workout_id:null, plan_id:null, plan_day_index:null, started_at:new Date(start).toISOString(), duration_sec:n,
     avg_power:round(avg(watts)), np, intensity_factor:np && ftp ? Math.round(np / ftp * 100) / 100 : null, tss:np && ftp ? Math.round(n * (np / ftp) ** 2 / 36) : null, avg_hr:round(avg(hrs)), max_hr:hrs.length ? Math.max(...hrs) : null, avg_cadence:round(avg(cad)),
     distance_m:Math.round(rows[n - 1].dist) || null, elevation_m:up || null, completed:true, samples:rows, power_bests:app.powerBests(rows), route_polyline:polyline(rows.map(r => [r.lat, r.lng])), user_id:user.id };
 }

@@ -21,7 +21,7 @@ export const LINES = {
   ...BROUGHTON.LINES,
   calobra: { // Ma-2200, Ma-10 and Ma-2141, from Port de Pollença
     file: 'road.bin', off: 262, // its first metres were cut off when the start moved to the real seafront junction
-    rounds: [[950, 30.6, 'seaplane'], [1480, 14, 'palms'], [6026, 20.6, 'olives']], // roundabouts: where, radius of the lane, what stands in the middle
+    rounds: [[950, 30.6, 'seaplane', 12428.8, -7964.6], [1480, 14, 'palms', 11914.6, -7760.8], [6026, 20.6, 'olives', 7911.0, -5745.8]], // roundabouts: where, radius of the lane, what stands in the middle, and the middle itself in the world
     // a: foot of the climb, b: top. b > a is climbed riding away from the start of the line, b < a riding back
     // quiet: shares its top with the climb from the other side; sign: the name on the roadside board; top: the name at the top
     climbs: [
@@ -76,7 +76,7 @@ export const LINES = {
   },
   formentor: { // Ma-2210, from the same corner of the seafront to the lighthouse
     file: 'road-formentor.bin',
-    rounds: [[1738, 16.8, 'palms']],
+    rounds: [[1738, 16.8, 'palms', 14503.7, -8890.1]],
     climbs: [
       { id: 'creueta', name: 'Coll de sa Creueta', a: 2000, b: 5110 },
       { id: 'creueta-back', name: 'Coll de sa Creueta', a: 8640, b: 5110, quiet: 1 },
@@ -112,7 +112,7 @@ export const LINES = {
   },
   bay: { // round the bay to Can Picafort and home over the plain: Ma-2220, Ma-12, Son Morei, Muro, Sa Pobla, Ma-2200
     file: 'road-bay.bin', placesFile: 'places-bay.json', streetFile: 'street-bay.json', again: [[57030, 57620]],
-    rounds: [[686, 30.6, 'seaplane'], [1220, 21.7, 'olives'], [1644, 23.5, 'olives'], [2280, 26, 'olives'], [3326, 20, 'palms'], [8236, 16.4, 'lawn'], [9596, 24, 'horse'], [10318, 14, 'lawn'], [11308, 9.3, 'lawn'], [13180, 10.9, 'palms'], [13394, 11.3, 'palms'], [14446, 18.8, 'palms'], [15014, 12.7, 'palms'], [15868, 9.8, 'lawn'], [19244, 9.7, 'lawn'], [19600, 10.6, 'palms'], [21628, 19.1, 'palms'], [21754, 20.5, 'olives'], [32276, 17.9, 'olives'], [35726, 14, 'olives'], [36412, 8.4, 'lawn'], [38246, 18.7, 'olives'], [40164, 15.3, 'olives'], [40570, 15.4, 'olives'], [50776, 24.5, 'lawn'], [51866, 20.6, 'olives'], [56408, 14, 'palms'], [56960, 30.6, 'seaplane']],
+    rounds: [[686, 30.6, 'seaplane', 12428.8, -7964.6], [1220, 21.7, 'olives', 12296.9, -7438.0], [1644, 23.5, 'olives', 12294.3, -7022.8], [2280, 26, 'olives', 12300.6, -6390.2], [3326, 20, 'palms', 12780.0, -5641.3], [8236, 16.4, 'lawn', 15850.0, -2107.3], [9596, 24, 'horse', 16655.9, -1474.2], [10318, 14, 'lawn', 16353.6, -784.6], [11308, 9.3, 'lawn', 16005.6, 117.9], [13180, 10.9, 'palms', 15774.2, 1952.2], [13394, 11.3, 'palms', 15829.7, 2159.8], [14446, 18.8, 'palms', 16076.5, 3169.4], [15014, 12.7, 'palms', 16216.7, 3722.8], [15868, 9.8, 'lawn', 16493.7, 4530.4], [19244, 9.7, 'lawn', 18499.9, 7194.7], [19600, 10.6, 'palms', 18725.9, 7470.7], [21628, 19.1, 'palms', 18174.7, 6794.8], [21754, 20.5, 'olives', 18060.2, 6867.1], [32276, 17.9, 'olives', 10466.0, 10324.9], [35726, 14, 'olives', 8543.4, 7484.7], [36412, 8.4, 'lawn', 7934.4, 7691.4], [38246, 18.7, 'olives', 8074.7, 6295.8], [40164, 15.3, 'olives', 7845.6, 4410.1], [40570, 15.4, 'olives', 7775.7, 4070.4], [50776, 24.5, 'lawn', 7826.4, -4773.3], [51866, 20.6, 'olives', 7911.0, -5745.8], [56408, 14, 'palms', 11914.6, -7760.8], [56960, 30.6, 'seaplane', 12428.8, -7964.6]],
     climbs: [
       { id: 'muro', name: 'Muro', a: 27000, b: 31392 },
       { id: 'muro-back', name: 'Muro', a: 33500, b: 31392, quiet: 1 },
@@ -157,7 +157,7 @@ export const LINES = {
   },
   pla: { // over the plain from Can Picafort to Santa Margalida, Petra, Sineu and Llubí, and into Muro. plain: farmland, so no goats and few parapets
     file: 'road-pla.bin', placesFile: 'places-pla.json', streetFile: 'street-pla.json', plain: true,
-    rounds: [[8180, 24.1, 'lawn'], [15150, 24.9, 'olives'], [36298, 25.5, 'olives'], [44234, 7.6, 'lawn']],
+    rounds: [[8180, 24.1, 'lawn', 14503.3, 14028.7], [15150, 24.9, 'olives', 14601.8, 20717.6], [36298, 25.5, 'olives', 6305.6, 15386.7], [44234, 7.6, 'lawn', 10589.2, 10948.6]],
     climbs: [
       { id: 'margalida', name: 'Santa Margalida', a: 300, b: 4990 },
       { id: 'sineu', name: 'Sineu', a: 26900, b: 30036 },
@@ -222,7 +222,7 @@ export const LINES = {
     centre: [[0, 8050], [8600, 10180], [10620, 13650]],
   },
   campanet: { // from Caimari over the hill to Moscari and Campanet, then the old lane to Pollença
-    file: 'road-campanet.bin', plain: true,
+    file: 'road-campanet.bin', placesFile: 'places-campanet.json', streetFile: 'street-campanet.json', plain: true,
     climbs: [
       { id: 'moscari', name: 'Moscari', a: 1200, b: 2400 },
       { id: 'moscari-back', name: 'Moscari', a: 5000, b: 2400, quiet: 1 },

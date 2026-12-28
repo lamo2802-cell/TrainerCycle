@@ -6,17 +6,18 @@ import { Mesher } from './stream.js';
 const WHITE = [4, .05, 1, 1], ORANGE = [4, .15, 1, 1], RED = [4, .25, 1, 1], BLACK = [4, .35, 1, 1], GOLD = [4, .65, 1, 1], WOOD = [4, .75, 1, 1], STEEL = [4, .85, 1, 1], GLASS = [9, 0, 0, 0], STONE = [1, .8, 99, 99], LIME = [1, -.2, 99, 99], PAVE = [5, .5, 1, 1];
 
 // the street file, turned into metres along this ride
-export function readStreet(route, data) {
-  const out = { stops: [], lots: [], info: [], bench: [], bins: [], bikes: [] }, speeds = [], cell = new Map(), key = (x, z) => Math.floor(x / 16) + '_' + Math.floor(z / 16);
+// had: what stands there already, from before the rider turned onto this ride
+export function readStreet(route, data, had = new Set()) {
+  const first = k => !had.has(k) && !!had.add(k), out = { stops: [], lots: [], info: [], bench: [], bins: [], bikes: [] }, speeds = [], cell = new Map(), key = (x, z) => Math.floor(x / 16) + '_' + Math.floor(z / 16);
   route.p.forEach((p, i) => { if (i % 2) return; const k = key(p[0], p[2]); if (!cell.has(k)) cell.set(k, []); cell.get(k).push(i); });
   // nearest point of the road, if there is one within r (up to 32 m)
   const near = out.near = (x, z, r = 32) => { let best = -1, d = r * r; const n = Math.ceil(r / 16), a = Math.floor(x / 16), b = Math.floor(z / 16); for (let v = -n; v <= n; v++) for (let u = -n; u <= n; u++) for (const i of cell.get((a + u) + '_' + (b + v)) || []) { const p = route.p[i], e = (p[0] - x) ** 2 + (p[2] - z) ** 2; if (e < d) { d = e; best = i; } } if (best < 0) return null; const f = route.f[best], p = route.p[best]; return { s: best * route.step, d: Math.sqrt(d), side: (x - p[0]) * -f[1] + (z - p[2]) * f[0] > 0 ? 1 : -1 }; };
   for (const q of route.parts) for (const [a, b, v] of data[q.id]?.speed || []) { const r = route.span(q, a, b); if (r) speeds.push([...r, v]); }
   for (const id of new Set(route.parts.map(q => q.id))) {
     const o = data[id]; if (!o) continue; const on = s => route.on(id, s);
-    for (const [s, area, c] of o.park || []) { const p = []; for (let i = 0; i < c.length; i += 2) p.push([c[i], c[i + 1]]); out.lots.push({ id, line: s, s: on(s), area, p }); }
-    for (const [x, z] of o.bus || []) { const q = near(x, z); if (q) out.stops.push({ s: q.s, d: q.side, x, z }); }
-    for (const k of ['info', 'bench', 'bins', 'bikes']) for (const [x, z] of o[k] || []) out[k].push([x, z]);
+    for (const [x, z] of o.bus || []) { const q = near(x, z); if (q && !route.again(q.s)) out.stops.push({ s: q.s, d: q.side, x, z }); }
+    for (const [s, area, c] of o.park || []) { if (!first('park' + c[0] + ',' + c[1])) continue; const p = []; for (let i = 0; i < c.length; i += 2) p.push([c[i], c[i + 1]]); out.lots.push({ id, line: s, s: on(s), area, p }); }
+    for (const k of ['info', 'bench', 'bins', 'bikes']) for (const [x, z] of o[k] || []) if (first(k + x + ',' + z)) out[k].push([x, z]);
   }
   route.speeds = speeds; return out;
 }
@@ -82,7 +83,7 @@ export function makeStreet(world, kit, street) {
   };
 
   // ---- the summer closure of the Formentor road: a barrier with lights and a message board at each end of the car part
-  if (route.closed) route.closed.gates.forEach((s, i) => {
+  if (route.closed) route.closed.gates.forEach((s, i) => { if (route.again(s)) return;
     const d = route.closed.d, q = route.at(s, {}), F = [q.fx * d, q.fz * d], X = (x, v = 0) => { const p = route.at(s + v * d, {}); return [p.x - p.fz * x * d, p.y, p.z + p.fx * x * d]; }; let cur = null;
     put(q.x, q.z, 420, function* () {
       const G = new THREE.Group(), M = new Mesher(4), b = X(3.95), f = frame(b[0], b[2], ...F), y = b[1]; f.box(M, -.2, .2, -.22, .22, y - 1.2, y + 1.08, ORANGE); f.box(M, -.21, .21, -.23, .23, y + 1.08, y + 1.13, BLACK); // the box the arm turns on
@@ -112,7 +113,7 @@ export function makeStreet(world, kit, street) {
       if (i % 5 === 0) yield; }
     return done(M);
   });
-  const formentor = route.on('formentor', 5062) !== null;
+  const formentor = route.on('formentor', 5062) !== null && !world.had?.has('formentor'); if (formentor) world.had?.add('formentor');
   if (formentor) {
     // Mirador es Colomer: the walled walk out along the cliff, and the pointed stone to the engineer who built the road
     path(WALK[0], 2.3, 1); path(WALK[1], 2.0, 1);

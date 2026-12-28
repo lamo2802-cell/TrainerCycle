@@ -11,8 +11,8 @@ export function makeRoad(route, tex, stream, scene) {
   const group = new THREE.Group(), X = [-4.35, -3.75, -3.05, -2.9, -1.5, 0, 1.5, 2.9, 3.05, 3.75, 4.35], Y = [-.5, -.05, .02, .045, .075, .09, .075, .045, .02, -.05, -.5];
   const m = mat({
     uniforms: { uAspC: { value: tex.asphalt_c }, uAspN: { value: tex.asphalt_n }, uGndC: { value: tex.ground_c }, uGndN: { value: tex.ground_n } }, side: THREE.DoubleSide,
-    vertexShader: COMMON + GROUND + `in vec4 info; out vec3 vP; out vec3 vQ; out vec3 vN; out vec2 vU; out vec2 vF; out float vC; flat out float vS0; void main(){ vP=position; vC=info.w; float d=distance(vP.xz,uCam.xz); if(d>1100.&&info.w>=0.) vP.y=max(vP.y,groundH(vP.xz)+d*.0007); vQ=near_(vP); vN=normal; vU=uv; vF=info.xy; vS0=info.z; gl_Position=projectionMatrix*toEye(vP); }`,
-    fragmentShader: COMMON + SHADOW + GROUND + LIGHT + /* glsl */`in vec3 vP; in vec3 vQ; in vec3 vN; in vec2 vU; in vec2 vF; in float vC; flat in float vS0; uniform sampler2D uAspC,uAspN,uGndC,uGndN;
+    vertexShader: COMMON + GROUND + `in vec4 info; in float mouth; out vec3 vP; out vec3 vQ; out vec3 vN; out vec2 vU; out vec2 vF; out float vC; out float vM; flat out float vS0; void main(){ vP=position; vM=mouth; vC=info.w; float d=distance(vP.xz,uCam.xz); if(d>1100.&&info.w>=0.) vP.y=max(vP.y,groundH(vP.xz)+d*.0007); vQ=near_(vP); vN=normal; vU=uv; vF=info.xy; vS0=info.z; gl_Position=projectionMatrix*toEye(vP); }`,
+    fragmentShader: COMMON + SHADOW + GROUND + LIGHT + /* glsl */`in vec3 vP; in vec3 vQ; in vec3 vN; in vec2 vU; in vec2 vF; in float vC; in float vM; flat in float vS0; uniform sampler2D uAspC,uAspN,uGndC,uGndN;
 void main(){ float u=vU.x,sl=vU.y,s=sl+vS0,au=abs(u); // sl restarts in every piece, which keeps the fine grain sharp far down the road
   vec2 p=vP.xz; vec3 v=normalize(uCam-vP); vec3 n=normalize(vN); if(n.y<0.) n=-n; float d=distance(uCam,vP);
   vec3 t=normalize(vec3(vF.x,0.,vF.y)-n*dot(n,vec3(vF.x,0.,vF.y))); vec3 rt=normalize(cross(t,n));
@@ -28,18 +28,18 @@ void main(){ float u=vU.x,sl=vU.y,s=sl+vS0,au=abs(u); // sl restarts in every pi
   float rough=mix(an.z,.80,.3), ao=an.w; vec2 nn=(an.xy*2.-1.)*(1.-smoothstep(15.,70.,d));
   // worn white edge lines; some roads have none (.18), nor has a country lane (.3), which is narrower too
   float lane=step(.24,vC)*step(vC,.45), none=step(.1,vC)*step(vC,.45);
-  float wn=ac.a*.5+big*.6; float line=smoothstep(.065,.045,abs(au-2.62)); float worn=smoothstep(.30,.46,wn+.10); line*=mix(.35,1.,worn)*step(au,2.9)*(1.-none); if(vC>.5) line=max(line,smoothstep(.062,.048,au)*step(fract(sl/9.2),.40)*mix(.45,1.,worn)); col=mix(col,vec3(.62,.61,.57)*(.75+.35*mac),line*.88);
+  float wn=ac.a*.5+big*.6; float line=smoothstep(.065,.045,abs(au-2.62)); float worn=smoothstep(.30,.46,wn+.10); line*=mix(.35,1.,worn)*step(au,2.9)*(1.-none)*step(vM,.5); if(vC>.5) line=max(line,smoothstep(.062,.048,au)*step(fract(sl/9.2),.40)*mix(.45,1.,worn)); col=mix(col,vec3(.62,.61,.57)*(.75+.35*mac),line*.88);
   // crumbling edge, gravel and dust at the sides
-  float edge=2.84-.42*lane+(vnoise(vec2(s*1.7,sign(u)*4.))-.5)*.20+(vnoise(vec2(s*7.,sign(u)*9.))-.5)*.07; vec4 gc=texture(uGndC,p/1.9),gn=texture(uGndN,p/1.9); float k=smoothstep(edge-.03,edge+.03,au+(gc.a-.5)*.10);
+  float edge=2.84-.42*lane+(vnoise(vec2(s*1.7,sign(u)*4.))-.5)*.20+(vnoise(vec2(s*7.,sign(u)*9.))-.5)*.07; vec4 gc=texture(uGndC,p/1.9),gn=texture(uGndN,p/1.9); float k=smoothstep(edge-.03,edge+.03,au+(gc.a-.5)*.10)*(1.-smoothstep(.35,.65,vM+(gc.a-.5)*.3)); // no verge where a side road comes out
   float dust=smoothstep(2.0,2.9,au+.42*lane)*smoothstep(.45,.75,big+gc.a*.25)*.55; col=mix(col,vec3(.24,.205,.155),dust*.6);
   col=mix(col,gc.rgb*gc.rgb*1.55,k); rough=mix(rough,.95,k); ao=mix(ao,gn.w,k); nn=mix(nn,gn.xy*2.-1.,k);
   vec3 N=normalize(n+rt*nn.x*.8+t*nn.y*.8); vec3 L=groundL(p,1.); float sh=castShadow(vP,n);
   outColor=vec4(haze(shade(col,N,v,rough,0.,L.x*sh,ao*mix(1.,L.y,.8))*daylight(vP),vP),1.); }`,
   });
   const w = X.length, make = function* (a) {
-    const e = Math.min(route.n - 1, a + CHUNK), P = [], T = [], F = [], I = []; for (let i = a; i <= e; i++) { const p = route.p[i], f = route.f[i], s = i * route.step, c = route.tunnelAt(s) ? -1 : route.painted(s) ? 1 : route.narrow(s) ? .3 : route.unlined(s) ? .18 : 0; for (let k = 0; k < w; k++) { P.push(p[0] - f[1] * X[k], p[1] + Y[k], p[2] + f[0] * X[k]); T.push(X[k], (i - a) * 2); F.push(f[0], f[1], a * 2, c); } }
+    const e = Math.min(route.n - 1, a + CHUNK), P = [], T = [], F = [], O = [], I = []; for (let i = a; i <= e; i++) { const p = route.p[i], f = route.f[i], s = i * route.step, c = route.tunnelAt(s) ? -1 : route.painted(s) ? 1 : route.narrow(s) ? .3 : route.unlined(s) ? .18 : 0; for (let k = 0; k < w; k++) { P.push(p[0] - f[1] * X[k], p[1] + Y[k], p[2] + f[0] * X[k]); T.push(X[k], (i - a) * 2); F.push(f[0], f[1], a * 2, c); O.push(route.open && X[k] ? route.open[i * 2 + (X[k] > 0 ? 1 : 0)] : 0); } }
     for (let j = 0; j < e - a; j++) { if (route.round((a + j + .5) * route.step, -1) || route.again((a + j + .5) * route.step)) continue; for (let i = 0; i < w - 1; i++) { const q = j * w + i; I.push(q, q + 1, q + w, q + 1, q + w + 1, q + w); } }
-    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(T, 2)); g.setAttribute('info', new THREE.Float32BufferAttribute(F, 4)); g.setIndex(I); g.computeVertexNormals();
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(T, 2)); g.setAttribute('info', new THREE.Float32BufferAttribute(F, 4)); g.setAttribute('mouth', new THREE.Float32BufferAttribute(O, 1)); g.setIndex(I); g.computeVertexNormals();
     // both ends take their slope from the road itself, so neighbouring pieces meet without a crease
     const N = g.attributes.normal; for (const [row, i] of [[0, a], [e - a, e]]) { const f = route.f[i], G = route.g[i]; for (let k = 0; k < w; k++) { const dx = (Y[Math.min(w - 1, k + 1)] - Y[Math.max(0, k - 1)]) / (X[Math.min(w - 1, k + 1)] - X[Math.max(0, k - 1)]); const n = new THREE.Vector3(-f[0] * G + f[1] * dx, 1, -f[1] * G - f[0] * dx).normalize(); N.setXYZ(row * w + k, n.x, n.y, n.z); } }
     yield; if (!I.length) return null; const o = new THREE.Mesh(g, m); o.renderOrder = 1; return o;

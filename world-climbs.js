@@ -45,6 +45,8 @@ export class Climbs {
 // the climb being ridden now
 export class Attempt {
   constructor(climbs, ride, count){ this.all = climbs; this.ride = ride; this.count = count; } // count: false when just looking around
+  // the rider turned onto another road, which may go on up the same climb: the metres are counted anew, the time runs on
+  onto(route, s, dir){ this.s = s; if (!this.c) return; const c = route.climbsFor(dir).find(c => c.id === this.c.id); if (c) this.c = { ...this.c, a:c.a, b:c.b }; else this.c = this.run = null; }
   update(ride, t, watts, now){
     const c = ride.climb, id = c && c.id, jump = this.s != null && Math.abs(ride.s - this.s) > 200, was = this.s; this.s = ride.s; let done = null;
     if (this.c && (id !== this.c.id || jump)){ // over the top, or turned round

@@ -44,7 +44,9 @@ export class Hud {
   constructor(el, { route, ftp, weight }){ this.el = el; el.innerHTML = HTML; this.r = route; this.ftp = ftp; this.kg = weight; this.$ = id => el.querySelector('#'+id); this.last = {}; this.said = new Set(); this.zone = -1; this.shown = null; this.next = 0; }
   text(id, v){ if (this.last[id] !== v){ this.last[id] = v; this.$(id).textContent = v; } }
   // the whole route, left to right in the direction of travel
-  layout(dir){ this.dir = dir; const L = this.r.length, a = dir > 0 ? 0 : L, b = dir > 0 ? L : 0; this.ry = drawProfile(this.$('hRc'), section(this.r, a, b, 240), { lo:0 }); this.shown = null; this.next = 0; }
+  layout(dir, from = null){ this.dir = dir; if (from !== null) this.from = from; const L = this.r.length, a = dir > 0 ? this.from || 0 : L, b = dir > 0 ? L : 0; this.ry = drawProfile(this.$('hRc'), section(this.r, a, b, 240), { lo:0 }); this.shown = null; this.next = 0; }
+  // the rider turned onto another road: from here on, that one. The profile starts just before the junction
+  onto(route, way, ride){ this.r = route; this.layout(ride.dir, ride.first); this.was = null; this.laps = ride.laps; this.toast('To '+way.name, way.end !== way.name ? 'This road goes on to '+way.end : km(way.far)+' km'); }
   climb(c){ // draws a climb once, when it begins
     if (this.shown === c.id) return; this.shown = c.id; const len = Math.abs(c.b - c.a), n = Math.max(12, Math.min(60, Math.round(len / 100))); this.cy = drawProfile(this.$('hCc'), section(this.r, c.a, c.b, n), { base:.12 });
     this.avg = (this.r.at(c.b, {}).y - this.r.at(c.a, {}).y) / len * 100;
