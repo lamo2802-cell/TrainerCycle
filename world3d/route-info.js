@@ -9,7 +9,7 @@ export const PLACES = {
   ...BROUGHTON.PLACES,
   mallorca: {
     name: 'Mallorca', lead: 'Real roads of Mallorca. Pick a ride, and your trainer follows every slope.', land: 'land/', utm: [494006, 4409196], zone: 31, kit: 'green',
-    map: { file: 'data/mallorca.webp', x: -40000, z: -28000, size: 84000, w: 2400, h: 1829, names: [['Port de Pollença', 13130, -8360, 'end'], ['Sa Calobra', -13000, -1500, 'start'], ['Cap de Formentor', 24100, -14300, 'cape'], ['Lluc', -3400, 2200, 'below', 1], ['Alcúdia', 16200, -2300, 'end', 1], ['Can Picafort', 19031, 7660, 'end', 1], ['Muro', 10900, 10600, 'start', 1], ['Sa Pobla', 7960, 6950, 'start', 1], ['Petra', 15650, 24230, 'end', 1], ['Sineu', 6930, 21080, 'start', 1], ['Santa Margalida', 14650, 14500, 'end', 1], ['Inca', -1580, 12700, 'below', 1], ['Caimari', -2900, 6900, 'start', 1], ['Campanet', 3100, 6900, 'below', 1]] },
+    map: { file: 'data/mallorca.webp', x: -40000, z: -28000, size: 84000, w: 2400, h: 1829, names: [['Port de Pollença', 13130, -8360, 'end'], ['Sa Calobra', -13000, -1500, 'start'], ['Cap de Formentor', 24100, -14300, 'cape'], ['Lluc', -3400, 2200, 'below', 1], ['Alcúdia', 16200, -2300, 'end', 1], ['Can Picafort', 19031, 7660, 'end', 1], ['Muro', 10900, 10600, 'start', 1], ['Sa Pobla', 7960, 6950, 'start', 1], ['Petra', 15650, 24230, 'end', 1], ['Sineu', 6930, 21080, 'start', 1], ['Santa Margalida', 14650, 14500, 'end', 1], ['Inca', -1580, 12700, 'below', 1], ['Caimari', -2900, 6900, 'start', 1], ['Campanet', 3100, 6900, 'below', 1], ['Port de Sóller', -20000, 4100, 'start'], ['Sóller', -18400, 6900, 'below', 1]] },
   },
 };
 export const placeOf = ride => PLACES[ride.place || 'mallorca'];
@@ -248,12 +248,51 @@ export const LINES = {
     centre: [[2400, 5950]],
     lanes: [[20, 2300], [6620, 16370]], // no lines at all, and narrower
   },
+  soller: { // Ma-10 from Els Arcs past the two big reservoirs, over Puig Major and down to the harbour of Port de Sóller
+    file: 'road-soller.bin', placesFile: 'places-soller.json', streetFile: 'street-soller.json',
+    rounds: [[22414, 11.3, 'palms', -19324, 5991]],
+    climbs: [
+      { id: 'puig-major', name: 'Puig Major', a: 22000, b: 7746 },
+      { id: 'puig-major-east', name: 'Puig Major', a: 2760, b: 7746, quiet: 1 },
+    ],
+    places: [
+      { s: 120, name: 'Pont de Turixant', note: 'The old bridge below the road, by the turn for Sa Calobra' },
+      { s: 830, name: 'Turixant tunnel', note: '250 metres through the mountain, to the lake' },
+      { s: 1614, name: 'Gorg Blau', note: 'The blue lake, and an old column from a sanctuary' },
+      { s: 4774, name: 'Cúber', note: 'The lake where walkers set off for Tossals Verds' },
+      { s: 5972, name: 'Coll des Xoriguer', note: 'Look back over the lake of Cúber' },
+      { s: 7746, name: 'Puig Major', note: 'The highest road on the island, at the mouth of the Monnàber tunnel' },
+      { s: 13150, name: 'Bàlitx valley', note: 'Olive terraces all the way down to the sea' },
+      { s: 15676, name: 'Mirador de ses Barques', note: 'Port de Sóller, straight below you' },
+      { s: 17742, name: 'Fornalutx', note: 'The stone village is across the valley' },
+      { s: 19652, name: 'Sa Capelleta', note: 'A small chapel among the orange groves' },
+      { s: 22414, name: 'Sóller', note: 'The town is up the valley; the road joins the tram here' },
+      { s: 24650, name: 'Port de Sóller', note: 'The round harbour, with the tram along the beach' },
+    ],
+    towns: [{ s: 21560, name: 'Sóller', side: 1 }, { s: 22560, name: 'Sóller', side: -1 }, { s: 23640, name: 'Port de Sóller', side: 1 }],
+    stones: [{ road: 'Ma-10', from: 860, first: 33, last: 54, cap: '#e0a526' }],
+    rocks: [3300, 9300],
+    signs: [
+      { s: 90, dir: -1, rows: [['up', 'Lluc', 'Ma-10'], ['up', 'Pollença', 'Ma-10'], ['left', 'Sa Calobra', 'Ma-2141']] },
+      { s: 260, dir: 1, rows: [['up', 'Sóller', 'Ma-10', 22414]] },
+      { s: 4500, dir: 1, rows: [['up', 'Sóller', 'Ma-10', 22414], ['left', 'Embassament de Cúber']] },
+      { s: 8300, dir: -1, rows: [['up', 'Lluc', 'Ma-10'], ['up', 'Sa Calobra']] },
+      { s: 17520, dir: 1, rows: [['left', 'Fornalutx'], ['up', 'Sóller', 'Ma-10', 22414]] },
+      { s: 22250, dir: 1, rows: [['up', 'Port de Sóller', 'Ma-11', 24650], ['left', 'Palma', 'Ma-11']] },
+      { s: 22600, dir: -1, rows: [['left', 'Lluc', 'Ma-10'], ['left', 'Sa Calobra'], ['up', 'Palma', 'Ma-11']] },
+    ],
+    centre: [[0, 24000]],
+    rail: [{ a: 22436, b: 24738, side: -1 }], // the tram runs beside the road
+    tunnels: [{ a: 826, b: 1074 }, { a: 7746, b: 8146 }, { a: 14070, b: 14092 }],
+  },
   port: { file: 'road-port.bin' }, // the streets of Port de Pollença between the two
 };
 export const RIDES = [
   { id: 'pollenca-sa-calobra', name: 'Sa Calobra', ends: ['Port de Pollença', 'Sa Calobra'], parts: [['calobra', 1]], text: 'Over Coll de Femenia and past Lluc to the most famous climb on the island.' },
   { id: 'cap-de-formentor', name: 'Cap de Formentor', ends: ['Port de Pollença', 'Cap de Formentor'], parts: [['formentor', 1]], text: 'Up to the Colomer viewpoint, down to the beach and out to the lighthouse.' },
   { id: 'formentor-sa-calobra', name: 'Coast to coast', ends: ['Cap de Formentor', 'Sa Calobra'], parts: [['formentor', -1], ['port', 1], ['calobra', 1]], text: 'Lighthouse to harbour: both roads in one long ride.' },
+  { id: 'puig-major', name: 'Puig Major', ends: ['Port de Sóller', 'Els Arcs'], parts: [['soller', -1], ['calobra', -1, 34900, 35100]], text: 'The longest climb on the island: 14 km from the harbour to the highest road, then down past the mountain lakes to the Sa Calobra turn.' },
+  { id: 'pollenca-soller', name: 'Over the Tramuntana', ends: ['Port de Pollença', 'Port de Sóller'], parts: [['calobra', 1, 262, 35100], ['soller', 1]], text: 'The big mountain day: Femenia, Lluc and Puig Major, past the lakes and down to the harbour and its tram.' },
   { id: 'bay-of-alcudia', name: 'The bay and the plain', ends: ['Port de Pollença', 'Port de Pollença'], loop: ['By Alcúdia first', 'By Sa Pobla first'], parts: [['bay', 1]], text: 'The flat ride: along the bay to Can Picafort, then home past the windmills and potato fields of Muro and Sa Pobla.' },
   { id: 'petra-sineu', name: 'Petra and Sineu', ends: ['Port de Pollença', 'Port de Pollença'], loop: ['By Alcúdia first', 'By Sa Pobla first'], parts: [['bay', 1, 0, 21754], ['pla', 1], ['bay', 1, 31728, 57620]], text: 'The long flat ride: out to the coffee stop in Petra, through the old market town of Sineu, and home by Llubí and Muro.' },
   { id: 'inca-batalla', name: 'Coll de sa Batalla', ends: ['Inca', 'Coll de sa Batalla'], parts: [['inca', -1]], text: 'The classic climb from Inca: through Selva and Caimari, then 8 km of steady hairpins to the Repsol garage.' },

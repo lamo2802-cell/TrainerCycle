@@ -15,23 +15,33 @@ export function makeSky() {
   return o;
 }
 
-// river: brown tidal water full of silt instead of the clear sea
-export function makeSea(waveTex, q, river) {
-  // rings that widen with distance, following the camera
-  const P = [], I = [], S = 96, R = [0]; let r = 3; while (r < 60000) { R.push(r); r *= 1.16; }
-  for (const a of R) for (let i = 0; i < S; i++) P.push(Math.cos(i / S * 2 * Math.PI) * a, 0, Math.sin(i / S * 2 * Math.PI) * a);
-  for (let k = 0; k < R.length - 1; k++) for (let i = 0; i < S; i++) { const a = k * S + i, b = k * S + (i + 1) % S; I.push(a, b, a + S, b, b + S, a + S); }
-  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setIndex(I);
-  const m = mat({
-    uniforms: { uWave: { value: waveTex } }, defines: river ? { RIVER: 1 } : {}, side: THREE.DoubleSide,
-    vertexShader: `out vec3 vP; void main(){ vP=(modelMatrix*vec4(position,1.)).xyz; gl_Position=projectionMatrix*toEye(vP); }`,
-    fragmentShader: COMMON + GROUND + LIGHT + /* glsl */`in vec3 vP; uniform sampler2D uWave;
+// the water itself. LAKE: still, green and shut in by hills, with how far each point is from the shore
+function water(waveTex, defines) {
+  return mat({
+    uniforms: { uWave: { value: waveTex } }, defines, side: THREE.DoubleSide,
+    vertexShader: `out vec3 vP; out float vS;
+#ifdef LAKE
+in float shore;
+#endif
+void main(){ vS=0.;
+#ifdef LAKE
+  vS=shore;
+#endif
+  vP=(modelMatrix*vec4(position,1.)).xyz; gl_Position=projectionMatrix*toEye(vP); }`,
+    fragmentShader: COMMON + GROUND + LIGHT + /* glsl */`in vec3 vP; in float vS; uniform sampler2D uWave;
 vec2 wv(vec2 u){ return texture(uWave,u).xy*2.-1.; }
 void main(){ vec2 p=vP.xz; vec3 V=uCam-vP; float d=length(V); V/=d; bool in_=distance(p,uCam.xz)<uReach.z;
   float h=in_?groundH(p):-60.; float dep=max(-h,0.); float t=uTime;
+#ifdef LAKE
+  dep=(in_?clamp(vP.y-h,0.,1.4):1.2)+vS*.32;
+#endif
   vec2 wd=vec2(.83,.55);
   vec2 s=wv(p/7.+wd*t*.10)*.34+wv(p.yx/19.-wd.yx*t*.06)*.42+wv(p/63.+wd*t*.03)*.40+wv(p.yx/211.+t*.008)*.28; float lod=smoothstep(200.,9000.,d);
-  float am=mix(.34,.20,lod)*smoothstep(0.,5.,dep+.6); vec3 n=normalize(vec3(-s.x*am,1.,-s.y*am));
+  float am=mix(.34,.20,lod)*smoothstep(0.,5.,dep+.6); 
+#ifdef LAKE
+  am*=.14+.30*smoothstep(.35,.7,vnoise(p/140.+wd*t*.01)); // light airs that ruffle parts of it
+#endif
+  vec3 n=normalize(vec3(-s.x*am,1.,-s.y*am));
   float rough=mix(.09,.30,lod); float nv=max(dot(n,V),.02);
   float F=.02+.98*pow(1.-nv,5.)*(1.-.45*lod); 
   vec3 R=reflect(-V,n); R.y=abs(R.y)+.01; vec3 refl=skyLod(normalize(R),2.5+lod*2.5);
@@ -41,14 +51,31 @@ void main(){ vec2 p=vP.xz; vec3 V=uCam-vP; float d=length(V); V/=d; bool in_=dis
   float ca=pow(1.-abs(wv(p/9.+t*.05).x+wv(p.yx/11.-t*.04).y),6.)*exp(-dep*.4); bed*=1.+ca*.8;
   vec3 irr=uSunCol*uSun.y*.75+skyIrr(vec3(0,1,0)); vec3 deep=vec3(.0022,.0125,.0230); vec3 body=irr/PI*(bed*ab+deep*(1.-ab)*1.15);
   body+=irr/PI*vec3(.0,.030,.026)*exp(-dep*.10)*(1.-exp(-dep*.6));
+#ifdef LAKE
+  body=irr/PI*(bed*vec3(.8,.85,.6)*exp(-dep*vec3(.85,.42,.55))+vec3(.006,.027,.025)*(1.-exp(-dep*.5))); dep=max(dep,6.);
+#endif
 #ifdef RIVER
   body=irr/PI*mix(vec3(.105,.080,.050),vec3(.135,.108,.072),fbm2(p*.012))*(.55+.45*exp(-dep*.8)); sp*=.5; dep=max(dep,6.);
 #endif
   vec3 c=mix(body,refl,F)+sp;
   float sw=sin(dep*2.6-t*.9+fbm2(p*.08)*7.)*.5+.5; float fo=smoothstep(1.7,.0,dep)*smoothstep(.38,.75,fbm2(p*.9+t*.12)*.75+sw*.35+smoothstep(.7,.0,dep)*.3);
   float cap=smoothstep(.80,.90,vnoise(p/23.+wd*t*.05)*.6+vnoise(p/3.3+wd*t*.3)*.45)*(1.-smoothstep(300.,2500.,d))*.35*smoothstep(4.,14.,dep);
+#ifdef LAKE
+  cap=0.;
+#endif
   c=mix(c,irr/PI*.75,clamp(fo*.85+cap,0.,1.)); outColor=vec4(haze(c,vP),1.); }`,
   });
+}
+export const makeWater = waveTex => water(waveTex, { LAKE: 1 });
+
+// river: brown tidal water full of silt instead of the clear sea
+export function makeSea(waveTex, q, river) {
+  // rings that widen with distance, following the camera
+  const P = [], I = [], S = 96, R = [0]; let r = 3; while (r < 60000) { R.push(r); r *= 1.16; }
+  for (const a of R) for (let i = 0; i < S; i++) P.push(Math.cos(i / S * 2 * Math.PI) * a, 0, Math.sin(i / S * 2 * Math.PI) * a);
+  for (let k = 0; k < R.length - 1; k++) for (let i = 0; i < S; i++) { const a = k * S + i, b = k * S + (i + 1) % S; I.push(a, b, a + S, b, b + S, a + S); }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setIndex(I);
+  const m = water(waveTex, river ? { RIVER: 1 } : {});
   const o = new THREE.Mesh(g, m); o.frustumCulled = false; o.renderOrder = 10; return o;
 }
 
