@@ -17,6 +17,7 @@ export const placeOf = ride => PLACES[ride.place || 'mallorca'];
 // A line is one real road, measured in metres from its start. A ride is one or more lines joined end to end.
 // A part of a ride can also be a stretch of a line: [line, direction, from, to].
 // A line can name its own `placesFile` and `streetFile`, or a ride can name one pair for all its lines (`files`), so that nothing is drawn twice; `again: [[a, b]]` marks where it runs back over its earlier road.
+// `beside: [line]`: the houses at its end are in that line's files.
 export const LINES = {
   ...BROUGHTON.LINES,
   calobra: { // Ma-2200, Ma-10 and Ma-2141, from Port de Pollença
@@ -359,6 +360,62 @@ export const LINES = {
     centre: [[0, 38900]],
     tunnels: [{ a: 26056, b: 26092 }, { a: 30122, b: 30224 }, { a: 30336, b: 30388 }],
   },
+  orient: { // from Sóller over the old pass to Bunyola, over Coll d'Honor to Orient, then by Alaró and Lloseta to Inca
+    file: 'road-orient.bin', placesFile: 'places-orient.json', streetFile: 'street-orient.json', beside: ['inca'], plain: [[35336, 40740], [42642, 49712]],
+    rounds: [[412, 12.3, 'lawn', -19173.2, 6810.7], [910, 9, 'olives', -19025.9, 7283.3], [1644, 13.9, 'olives', -18732.9, 7946.9], [14388, 15.9, 'lawn', -20533.9, 12907.0], [16736, 12.9, 'olives', -20820.9, 15203.6], [44514, 18.6, 'olives', -5906.3, 13542.3]],
+    climbs: [
+      { id: 'coll-soller', name: 'Coll de Sóller', a: 1100, b: 9284 },
+      { id: 'coll-soller-south', name: 'Coll de Sóller', a: 14432, b: 9284 },
+      { id: 'honor', name: 'Coll d’Honor', a: 18034, b: 23906 },
+      { id: 'honor-east', name: 'Coll d’Honor', a: 26514, b: 23906, quiet: 1 },
+      { id: 'orient', name: 'Coll d’Orient', a: 34136, b: 29500 },
+      { id: 'orient-west', name: 'Coll d’Orient', a: 27028, b: 29500, quiet: 1 },
+      { id: 'tofla', name: 'Coll de Tofla', a: 42642, b: 40912 },
+    ],
+    places: [
+      { s: 1328, name: 'Can Tambor', note: 'The old train from Palma comes down the valley beside you' },
+      { s: 3750, name: 'Túnel de Sóller', note: 'The cars go through the mountain; the old road goes over it' },
+      { s: 8048, name: 'Peons Caminers', note: 'The road menders lived in this house' },
+      { s: 9284, name: 'Coll de Sóller', note: 'More than fifty hairpins, some up and some down' },
+      { s: 14332, name: 'Alfàbia', note: 'The gardens of a Moorish governor' },
+      { s: 17440, name: 'Bunyola station', note: 'Mind the rails: the wooden train crosses here' },
+      { s: 17884, name: 'Bunyola', note: 'The square by Sant Mateu, with a café on every side' },
+      { s: 23906, name: 'Coll d’Honor', note: 'Oak woods all the way over the top' },
+      { s: 26582, name: 'Vall d’Orient', note: 'A quiet green valley between the mountains' },
+      { s: 27888, name: 'Orient', note: 'One of the smallest villages on the island, under the church of Sant Jordi' },
+      { s: 29500, name: 'Coll d’Orient' },
+      { s: 31934, name: 'Castell d’Alaró', note: 'The ruined castle is up on the great rock' },
+      { s: 37038, name: 'Alaró', note: 'The village between its two flat mountains' },
+      { s: 40912, name: 'Coll de Tofla' },
+      { s: 44660, name: 'Es Cocó', note: 'The chapel of Lloseta is down by the stream' },
+      { s: 45456, name: 'Lloseta', note: 'The road runs beside the railway to Inca' },
+      { s: 49604, name: 'Inca', note: 'Through the old streets to Santa Maria la Major' },
+    ],
+    towns: [{ s: 1640, name: 'Sóller', side: -1 }, { s: 17392, name: 'Bunyola', side: 1 }, { s: 18368, name: 'Bunyola', side: -1 }, { s: 27688, name: 'Orient', side: 1 }, { s: 28058, name: 'Orient', side: -1 }, { s: 36536, name: 'Alaró', side: 1 }, { s: 37700, name: 'Alaró', side: -1 }, { s: 44584, name: 'Lloseta', side: 1 }, { s: 46244, name: 'Lloseta', side: -1 }, { s: 48224, name: 'Inca', side: 1 }],
+    signs: [
+      { s: 1560, dir: -1, rows: [['up', 'Port de Sóller', 'Ma-11'], ['up', 'Deià', 'Ma-10'], ['right', 'Sóller']] },
+      { s: 3560, dir: 1, rows: [['up', 'Palma', 'Ma-11'], ['left', 'Coll de Sóller', 'Ma-11A', 9284]] },
+      { s: 14322, dir: 1, rows: [['up', 'Palma', 'Ma-11'], ['up', 'Bunyola', '', 17884], ['left', 'Sóller', 'Ma-11']] },
+      { s: 14592, dir: -1, rows: [['right', 'Sóller', 'Ma-11'], ['up', 'Coll de Sóller', 'Ma-11A', 9284]] },
+      { s: 16612, dir: 1, rows: [['up', 'Palma', 'Ma-11'], ['left', 'Bunyola', '', 17884], ['left', 'Orient', 'Ma-2100', 27888]] },
+      { s: 16862, dir: -1, rows: [['right', 'Sóller', 'Ma-11'], ['left', 'Palma', 'Ma-11']] },
+      { s: 17812, dir: 1, rows: [['left', 'Orient', 'Ma-2100', 27888], ['up', 'Santa Maria']] },
+      { s: 18468, dir: 1, rows: [['up', 'Orient', 'Ma-2100', 27888], ['up', 'Alaró', 'Ma-2100', 37038]] },
+      { s: 28110, dir: 1, rows: [['up', 'Alaró', 'Ma-2100', 37038]] },
+      { s: 27628, dir: -1, rows: [['up', 'Bunyola', 'Ma-2100', 17884]] },
+      { s: 36926, dir: 1, rows: [['left', 'Lloseta', '', 45456], ['right', 'Alaró']] },
+      { s: 37218, dir: -1, rows: [['right', 'Orient', 'Ma-2100', 27888], ['up', 'Alaró']] },
+      { s: 43802, dir: 1, rows: [['up', 'Inca', '', 49604], ['left', 'Lloseta']] },
+      { s: 44384, dir: 1, rows: [['left', 'Inca', '', 49604], ['right', 'Binissalem']] },
+      { s: 44644, dir: -1, rows: [['right', 'Alaró', '', 37038], ['left', 'Binissalem']] },
+      { s: 45884, dir: 1, rows: [['right', 'Inca', '', 49604]] },
+      { s: 46104, dir: -1, rows: [['left', 'Alaró', '', 37038], ['up', 'Lloseta']] },
+    ],
+    crossings: [17440], // the old train
+    centre: [[0, 17682], [18398, 27728], [28080, 36036], [44544, 48644]],
+    unlined: [[3866, 14032], [17682, 36586], [36986, 44444], [48644, 49048]], // with a centre line: only that one
+    lanes: [[49188, 49712]],
+  },
   port: { file: 'road-port.bin' }, // the streets of Port de Pollença between the two
 };
 export const RIDES = [
@@ -371,6 +428,7 @@ export const RIDES = [
   { id: 'pollenca-valldemossa', name: 'Pollença to Valldemossa', ends: ['Port de Pollença', 'Valldemossa'], parts: [['calobra', 1, 262, 35100], ['soller', 1, 0, 22414], ['deia', 1]], text: 'Femenia, Lluc, Puig Major, Deià and Can Costa in one day.' },
   { id: 'valldemossa-andratx', name: 'Banyalbufar and Andratx', ends: ['Valldemossa', 'Andratx'], parts: [['deia', -1, 19112, 20338], ['andratx', 1]], text: 'The wild end of the coast road: over Coll d’en Claret, past the terraces of Banyalbufar and the watchtower, through Estellencs and over Coll de sa Gramola.' },
   { id: 'pollenca-andratx', name: 'The whole coast', ends: ['Port de Pollença', 'Andratx'], parts: [['calobra', 1, 262, 35100], ['soller', 1, 0, 22414], ['deia', 1, 0, 19112], ['andratx', 1]], text: 'The Ma-10 from end to end: every pass of the Tramuntana between Pollença and Andratx in one enormous day.' },
+  { id: 'soller-orient-inca', name: 'Coll de Sóller and Orient', ends: ['Port de Sóller', 'Inca'], parts: [['soller', -1, 22414, 24738], ['deia', 1, 0, 440], ['orient', 1]], text: 'The old hairpins over Coll de Sóller, coffee in Bunyola, the oak woods of Coll d’Honor and the quiet valley of Orient, then down by Alaró to Inca.' },
   { id: 'bay-of-alcudia', name: 'The bay and the plain', ends: ['Port de Pollença', 'Port de Pollença'], loop: ['By Alcúdia first', 'By Sa Pobla first'], parts: [['bay', 1]], text: 'The flat ride: along the bay to Can Picafort, then home past the windmills and potato fields of Muro and Sa Pobla.' },
   { id: 'petra-sineu', name: 'Petra and Sineu', ends: ['Port de Pollença', 'Port de Pollença'], loop: ['By Alcúdia first', 'By Sa Pobla first'], parts: [['bay', 1, 0, 21754], ['pla', 1], ['bay', 1, 31728, 57620]], text: 'The long flat ride: out to the coffee stop in Petra, through the old market town of Sineu, and home by Llubí and Muro.' },
   { id: 'inca-batalla', name: 'Coll de sa Batalla', ends: ['Inca', 'Coll de sa Batalla'], parts: [['inca', -1]], text: 'The classic climb from Inca: through Selva and Caimari, then 8 km of steady hairpins to the Repsol garage.' },
