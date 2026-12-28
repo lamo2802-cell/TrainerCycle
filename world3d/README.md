@@ -50,7 +50,7 @@ tarmac from Poly Haven asphalt_pit_lane and asphalt_floor (CC0). The club jersey
 - **Colour of the ground near the roads, and where woods, fields, lawns and paving are:** PNOA aerial photos (c) Instituto Geográfico Nacional (scne.es), CC BY 4.0, evened out to match the wider map.
 - **Hills in the far distance:** Copernicus GLO-30 DEM. Produced using Copernicus WorldDEM-30 (c) DLR e.V. 2010-2014 and (c) Airbus Defence and
   Space GmbH 2014-2018, provided under COPERNICUS by the European Union and ESA; all rights reserved.
-- **Ground colour further away:** contains modified Copernicus Sentinel data 2026 (Sentinel-2 L2A).
+- **Ground colour further away:** the same PNOA photos (IGN); how green the shaded slopes are, and Broughton, contain modified Copernicus Sentinel data 2026 (Sentinel-2 L2A).
 - **Roads, houses, field walls, car parks, bus stops, speed limits and place names:** (c) OpenStreetMap contributors, ODbL, through Overture Maps (2026-12-16.0). The credit has to stay visible wherever the world is offered.
 - **Rider body:** MakeHuman data (CC0), through the `anny` package. Skin pictures are MakeHuman's too (CC0), from the npm package
   `ara3d-data`, cut down to the parts that show. The bike, clothing, helmet and hair are our own.
