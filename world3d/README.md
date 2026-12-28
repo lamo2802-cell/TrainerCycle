@@ -10,7 +10,8 @@ picture are `world-hud.js` and the trainer and heart rate strap are `world-train
 | `turns.js` | junctions: found from the lines themselves, so a new road brings its own. What each way is called, and the ride that leaves the present one there (`plan`). `RideWorld.junction` offers the ways, `choose` picks one, `World.extend` then builds only the new road next to what stands, and `fork` moves the rider onto it where both lines are the same. Every line needs its own places and street files for this. The buttons are `../world-turn.js` |
 | `turnback.js` | turning round in the road, at the end of a road, at home after a loop or from the menu: brake, move over, half circle, back along the other side. `RideWorld.around/swing/face`; a group follows in single file (`group.js`) |
 | `route.js` `route-info.js` | the line of a ride (position, slope, latitude and longitude); the roads (`LINES`) with their climbs, places and towns, the rides made by joining them (`RIDES`) and the parts of the world they are in (`PLACES`) |
-| `world.js` | puts the scene together, quality presets (`low`, `medium`, `high`, `ultra`), `jump(s)` to any point |
+| `world.js` | puts the scene together, quality presets (`basic`, `low`, `medium`, `high`, `ultra`; `basic` has shorter shaders of its own, `LITE` in glsl.js), `ready()` makes all shaders at once, `jump(s)` to any point |
+| `pace.js` | how fast a rider goes for their power, and how long a ride takes (no 3D code) |
 | `land.js` `decode.js` `tiles-worker.js` | loads and unpacks land tiles round the rider while riding, off the page's own thread where possible |
 | `stream.js` | builds and drops the things beside the road a little at a time |
 | `terrain.js` `road.js` `places.js` `plants.js` `skysea.js` `rider.js` | landscape; road, walls and bridges; houses, side roads, signs and landmarks; vegetation; sky and sea; riders and bikes |

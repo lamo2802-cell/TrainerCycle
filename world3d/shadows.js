@@ -10,7 +10,7 @@ export class Shadows {
   update(scene, focus, fwd, swap) {
     const f = this.frame++; swap(true); const r = this.r;
     for (let i = 0; i < 3; i++) {
-      if (f > 3 && i && f % 2 !== i - 1) continue; // the two wide maps take turns, so every frame costs about the same
+      if (f > 3 && i && (this.q.lite ? f % (i * 3) !== i - 1 : f % (i * 2) !== i - 1)) continue; // the two wide maps take turns, and the widest, where little moves, comes round half as often
       const e = this.ext[i], c = this.cams[i], n = this.q.shadowSize, t = 2 * e / n, p = focus.clone().addScaledVector(fwd, i ? e * .72 : e * .1); const a = Math.round(p.dot(this.x) / t) * t, b = Math.round(p.dot(this.y) / t) * t, k = p.dot(this.z);
       p.copy(this.x).multiplyScalar(a).addScaledVector(this.y, b).addScaledVector(this.z, k); const D = [60, 160, 560][i]; c.left = -e; c.right = e; c.top = e; c.bottom = -e; c.near = 0; c.far = D * 2; c.position.copy(p).addScaledVector(this.z, D); c.up.copy(this.y); c.lookAt(p); c.updateMatrixWorld(); c.updateProjectionMatrix();
       U.uShadowM.value[i].multiplyMatrices(this.bias, c.projectionMatrix).multiply(c.matrixWorldInverse); r.setRenderTarget(this.maps[i]); r.clear(); swap(true, i); r.render(scene, c);

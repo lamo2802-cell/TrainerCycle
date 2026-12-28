@@ -1,7 +1,7 @@
 // TrainerCycle World: the scene. createWorld() loads the land around a starting point and draws into a canvas; ride.js
 // moves the riders and the camera through it.
 import * as THREE from './lib/three.module.min.js';
-import { U, eyeScene } from './glsl.js';
+import { U, eyeScene, setLite } from './glsl.js';
 import { Land } from './land.js';
 import { heights } from './decode.js';
 import { Terrain } from './terrain.js';
@@ -20,11 +20,14 @@ import { loadRider, forgetBodies, KITS } from './rider.js';
 import { Shadows } from './shadows.js';
 
 export { KITS };
+// lite: shorter shaders, a plainer ground, no glow round bright things and far shadows drawn less often
+// life: the most moving cars and people on show at once
 export const QUALITY = {
-  low: { level: 0, px: 1, maxPixels: 1.0e6, msaa: 0, ao: 0, aniso: 2, terrainLeaf: 32, terrainK: 1.7, shadowSize: 1024, shadowExt: [7, 30, 150], plants: .35 },
-  medium: { level: 1, px: 1.25, maxPixels: 2.1e6, msaa: 4, ao: 0, aniso: 4, terrainLeaf: 32, terrainK: 2.4, shadowSize: 1536, shadowExt: [7, 38, 210], plants: .65 },
-  high: { level: 2, px: 1.5, maxPixels: 3.7e6, msaa: 4, ao: 1, aniso: 8, terrainLeaf: 16, terrainK: 2.7, shadowSize: 2048, shadowExt: [7, 42, 260], plants: 1 },
-  ultra: { level: 3, px: 2, maxPixels: 8.3e6, msaa: 4, ao: 1, aniso: 16, terrainLeaf: 16, terrainK: 3.4, shadowSize: 3072, shadowExt: [8, 48, 300], plants: 1.4 },
+  basic: { level: 0, lite: 1, px: 1, maxPixels: 6.6e5, msaa: 0, ao: 0, aniso: 2, terrainLeaf: 64, terrainK: 1.3, shadowSize: 1024, shadowExt: [7, 30, 110], plants: .28, life: [2, 6] },
+  low: { level: 0, px: 1, maxPixels: 1.0e6, msaa: 0, ao: 0, aniso: 2, terrainLeaf: 32, terrainK: 1.7, shadowSize: 1024, shadowExt: [7, 30, 150], plants: .35, life: [4, 10] },
+  medium: { level: 1, px: 1.25, maxPixels: 2.1e6, msaa: 4, ao: 0, aniso: 4, terrainLeaf: 32, terrainK: 2.4, shadowSize: 1536, shadowExt: [7, 38, 210], plants: .65, life: [6, 20] },
+  high: { level: 2, px: 1.5, maxPixels: 3.7e6, msaa: 4, ao: 1, aniso: 8, terrainLeaf: 16, terrainK: 2.7, shadowSize: 2048, shadowExt: [7, 42, 260], plants: 1, life: [10, 40] },
+  ultra: { level: 3, px: 2, maxPixels: 8.3e6, msaa: 4, ao: 1, aniso: 16, terrainLeaf: 16, terrainK: 3.4, shadowSize: 3072, shadowExt: [8, 48, 300], plants: 1.4, life: [14, 60] },
 };
 
 // several pictures of one size as the layers of a single texture
@@ -37,12 +40,12 @@ function stack(renderer, pics, aniso) {
 }
 
 export async function createWorld({ canvas, quality = 'high', ride, start = 0, base = new URL('.', import.meta.url).href, onProgress = () => {} }) {
-  const q = QUALITY[quality], renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance', stencil: false }); renderer.autoClear = false; renderer.outputColorSpace = THREE.LinearSRGBColorSpace; renderer.shadowMap.enabled = false;
+  const q = QUALITY[quality], renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance', stencil: false }); renderer.autoClear = false; setLite(q.lite); renderer.outputColorSpace = THREE.LinearSRGBColorSpace; renderer.shadowMap.enabled = false;
   const aniso = Math.min(q.aniso, renderer.capabilities.getMaxAnisotropy());
   let done = 0; const total = 27; const tick = x => { onProgress(Math.min(1, ++done / total)); return x; };
   const tex = (path, o = {}) => fetch(base + path).then(r => { if (!r.ok) throw new Error(path + ' ' + r.status); return r.blob(); }).then(b => createImageBitmap(b, { premultiplyAlpha: 'none', colorSpaceConversion: 'none', imageOrientation: 'none', ...(o.resize && q.level === 0 ? { resizeWidth: 512, resizeHeight: 512 } : {}) })).then(b => { const t = new THREE.Texture(b); t.flipY = false; t.wrapS = t.wrapT = o.clamp ? THREE.ClampToEdgeWrapping : THREE.RepeatWrapping; t.anisotropy = o.aniso ?? aniso; t.minFilter = THREE.LinearMipmapLinearFilter; t.needsUpdate = true; return tick(t); });
   const names = ['rock', 'ground', 'grass', 'litter', 'asphalt', 'wall', 'bark']; const T = {};
-  const route = await Route.load(base, ride).then(tick), place = route.place, folder = base + place.land, other = place.modules || {};
+  const route = tick(ride instanceof Route ? new Route(ride.ride, ride.src) : await Route.load(base, ride)), place = route.place, folder = base + place.land, other = place.modules || {};
   const [land, plantsFile, signsFile, placesFile, groundFile, roadFile] = await Promise.all([Land.open(folder, renderer, aniso, q.level === 0).then(tick), other.plants?.() || PlantsHere, other.signs?.(), other.places?.() || PlacesHere, other.ground?.(), other.road?.()]), j = land.info;
   const jobs = []; for (const n of names) for (const k of ['_c', '_n']) jobs.push(tex('tex/' + n + k + '.webp', { resize: 1 }).then(t => { T[n + k] = t; }));
   if (roadFile?.load) jobs.push(roadFile.load(tex, T));
@@ -95,12 +98,19 @@ export async function createWorld({ canvas, quality = 'high', ride, start = 0, b
   };
   // has everything within r metres of a point been built?
   world.built = (x, z, r) => !stream.items.some(o => !o.obj && !o.none && Math.hypot(o.x - x, o.z - z) < Math.min(o.r, r));
-  const swap = (on, lvl) => { if (world.plants) { if (!on) world.plants.pickView(camera); else if (lvl !== undefined) world.plants.pickShadow(lvl, shadows); } for (const o of scene.children) { if (on) { if (o.userData.vis === undefined) o.userData.vis = o.visible; o.visible = !!o.userData.cast && (o.userData.castMin ?? 0) <= (lvl ?? 0) && (o.userData.castMax ?? 9) >= (lvl ?? 0); } else { o.visible = o.userData.vis; o.userData.vis = undefined; } }
+  const swap = (on, lvl) => { if (world.plants) { if (!on) world.plants.pickView(camera); else if (lvl !== undefined) world.plants.pickShadow(lvl, shadows); } for (const o of scene.children) { if (on) { if (o.userData.vis === undefined) o.userData.vis = o.visible; o.visible = !!o.userData.cast && o.userData.vis && (o.userData.castMin ?? 0) <= (lvl ?? 0) && (o.userData.castMax ?? 9) >= (lvl ?? 0); } else { o.visible = o.userData.vis; o.userData.vis = undefined; } }
     scene.traverse(o => { if (!o.isMesh || !o.parent) return; if (on) { if (!o.userData.m0) { o.userData.m0 = o.material; o.material = o.userData.depth || depthMat; } } else if (o.userData.m0) { o.material = o.userData.m0; o.userData.m0 = null; } }); };
   world.resize = (w, h, dpr = devicePixelRatio || 1) => { let s = Math.min(dpr, q.px); s = Math.min(s, Math.sqrt(q.maxPixels / (w * h))) * (world.scale || 1); const W = Math.max(2, Math.round(w * s)), H = Math.max(2, Math.round(h * s)); renderer.setPixelRatio(1); renderer.setSize(W, H, false); post.size(W, H); camera.aspect = w / h; if (world.lift) camera.setViewOffset(w, h, 0, h * world.lift, w, h); else camera.clearViewOffset(); camera.updateProjectionMatrix(); };
+  // have every shader made at once, on as many threads as the browser has for it, instead of one after the other in the first picture
+  world.ready = async () => {
+    const was = []; scene.traverse(o => { if (o.isMesh) was.push([o, o.material]); });
+    try { for (const [o] of was) o.material = o.userData.depth || depthMat; renderer.compile(scene, camera); } catch (_) { /* the first picture makes them */ } finally { for (const [o, m] of was) o.material = m; }
+    await Promise.race([renderer.compileAsync(scene, camera).catch(() => {}), new Promise(r => setTimeout(r, 60000))]);
+  };
+  world.fresh = () => { shadows.frame = 0; }; // draw all shadows again, after things have moved that will not be there
   const fwd = new THREE.Vector3(), cov = {}; let clock = 0; world.focus = new THREE.Vector3();
   // a jump to another part of the road: load the land there before drawing it
-  world.jump = async (s, onStep) => { const p = world.route.at(s); await land.settle(p.x, p.z, onStep); stream.fill(p.x, p.z); world.plants.last = null; };
+  world.jump = async (s, onStep) => { const p = world.route.at(s); await land.settle(p.x, p.z, onStep); stream.fill(p.x, p.z); world.plants.last = null; world.fresh(); };
   world.draw = (time) => {
     const dt = Math.min(.1, Math.max(0, time - clock)); clock = time; land.follow(camera.position.x, camera.position.z, dt); while (land.arrive.length) world.plants.regrow(...land.arrive.shift()); stream.update(camera.position.x, camera.position.z, world.hurry ? 3 : 1.4); if (tunnels.length > 1) { let t = null, d = 1e9; for (const q of tunnels) { const e = Math.hypot(q.mx - camera.position.x, q.mz - camera.position.z) - q.len / 2; if (e < d) { d = e; t = q; } } if (t !== tunnels.on) (tunnels.on = t).use(); }
     for (const f of world.places.live) f(world.focus, dt); world.cars.update(world.focus); camera.updateMatrixWorld(); U.uCam.value.copy(camera.position); U.uTime.value = time; camera.getWorldDirection(fwd); fwd.y = 0; fwd.normalize(); terrain.update(camera); sea.position.set(camera.position.x, 0, camera.position.z); sea.updateMatrixWorld();

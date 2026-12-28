@@ -15,7 +15,7 @@ export class Route {
   static async load(base, id) { const ride = RIDES.find(r => r.id === id) || RIDES[0]; return new Route(ride, await Promise.all(ride.parts.map(p => line(base, p[0], placeOf(ride))))); }
   // paved: the roads already in the world, when this route is laid on from a junction (see turns.js and Paved below)
   constructor(ride, parts, paved = null) {
-    this.place = placeOf(ride); this.hand = this.place.left ? -1 : 1; this.id = ride.id; this.ride = ride; this.ends = ride.ends; const p = this.p = [], join = []; this.parts = [];
+    this.src = parts; this.place = placeOf(ride); this.hand = this.place.left ? -1 : 1; this.id = ride.id; this.ride = ride; this.ends = ride.ends; const p = this.p = [], join = []; this.parts = [];
     // a part is [road, direction] or, for a stretch of a road, [road, direction, from, to] in the road's own metres
     ride.parts.forEach(([id, d, from, to], k) => { const off = LINES[id].off || 0, k0 = from === undefined ? 0 : Math.round((from - off) / 2), k1 = to === undefined ? parts[k].length - 1 : Math.round((to - off) / 2), cut = k0 > 0 || k1 < parts[k].length - 1, w = parts[k].slice(k0, k1 + 1), q = d < 0 ? w.reverse() : w; if (k) { join.push(p.length - 1); p.push(...q.slice(1)); } else p.push(...q); this.parts.push({ id, d, i0: p.length - q.length, i1: p.length - 1, k0, k1, cut }); });
     // where two roads meet at a corner, ride round it

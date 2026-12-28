@@ -30,7 +30,7 @@ void main(){ float u=vU.x,sl=vU.y,s=sl+vS0,au=abs(u); // sl restarts in every pi
   float lane=step(.24,vC)*step(vC,.45), none=step(.1,vC)*step(vC,.45)+step(.6,vC)*step(vC,.9);
   float wn=ac.a*.5+big*.6; float line=smoothstep(.065,.045,abs(au-2.62)); float worn=smoothstep(.30,.46,wn+.10); line*=mix(.35,1.,worn)*step(au,2.9)*(1.-none)*(vM<.5?1.:vM<1.5?step(fract(sl/2.),.5):0.); if(vC>.5) line=max(line,smoothstep(.062,.048,au)*step(fract(sl/9.2),.40)*mix(.45,1.,worn)); col=mix(col,vec3(.62,.61,.57)*(.75+.35*mac),line*.88);
   // crumbling edge, gravel and dust at the sides
-  float edge=2.84-.42*lane+(vnoise(vec2(s*1.7,sign(u)*4.))-.5)*.20+(vnoise(vec2(s*7.,sign(u)*9.))-.5)*.07; vec4 gc=texture(uGndC,p/1.9),gn=texture(uGndN,p/1.9); float k=smoothstep(edge-.03,edge+.03,au+(gc.a-.5)*.10)*(1.-smoothstep(.35,.65,vM+(gc.a-.5)*.3)); // no verge where a side road comes out
+  float edge=2.84-.42*lane+(vnoise(vec2(s*1.7,sign(u)*4.))-.5)*.20+(vnoise(vec2(s*7.,sign(u)*9.))-.5)*.07; vec4 gc=vec4(0.),gn=gc; { vec2 x=dFdx(p)/1.9,y=dFdy(p)/1.9; if(au>1.45){ gc=TEXG(uGndC,p/1.9,x,y); gn=TEXG(uGndN,p/1.9,x,y); } } float k=smoothstep(edge-.03,edge+.03,au+(gc.a-.5)*.10)*(1.-smoothstep(.35,.65,vM+(gc.a-.5)*.3)); // no verge where a side road comes out
   float dust=smoothstep(2.0,2.9,au+.42*lane)*smoothstep(.45,.75,big+gc.a*.25)*.55; col=mix(col,vec3(.24,.205,.155),dust*.6);
   col=mix(col,gc.rgb*gc.rgb*1.55,k); rough=mix(rough,.95,k); ao=mix(ao,gn.w,k); nn=mix(nn,gn.xy*2.-1.,k);
   vec3 N=normalize(n+rt*nn.x*.8+t*nn.y*.8); vec3 L=groundL(p,1.); float sh=castShadow(vP,n);

@@ -7,22 +7,21 @@ import { Life } from './life.js';
 import { Goats } from './goats.js';
 import { Sound } from './sound.js';
 import { Turns } from './turns.js';
+import { stepSpeed } from './pace.js';
 import * as THREE from './lib/three.module.min.js';
 
 export const CAMERAS = [['chase', 'Behind'], ['close', 'Close up'], ['side', 'Side on'], ['front', 'In front'], ['helmet', 'Rider\'s eye'], ['drone', 'Drone']];
 const G = 9.81;
 
 // Steady-state physics with inertia: speed after dt seconds at this power on this slope
-export function stepSpeed(v, watts, grade, mass, dt, limit = 25) {
-  const n = Math.max(1, Math.ceil(dt / .25)), h = dt / n, sl = Math.sin(Math.atan(grade)), cs = Math.cos(Math.atan(grade));
-  for (let i = 0; i < n; i++) { const drive = Math.max(0, watts) * .975 / Math.max(v, 1.2), a = (drive - mass * G * (sl + .004 * cs) - .5 * 1.2 * .32 * v * v) / (mass * 1.02); v = Math.max(0, v + a * h); if (v > limit) v = Math.max(limit, v - 3.2 * h); }
-  if (watts > 5 && v < .9) v = .9; return v;
-}
+export { stepSpeed };
 
+// the settings from light to heavy
+export const LEVELS = ['basic', 'low', 'medium', 'high', 'ultra'];
 export function pickQuality() { // a starting point; the frame rate then fine-tunes the resolution
   try {
     const g = document.createElement('canvas').getContext('webgl2'); if (!g) return null; const e = g.getExtension('WEBGL_debug_renderer_info'), n = String(e ? g.getParameter(e.UNMASKED_RENDERER_WEBGL) : g.getParameter(g.RENDERER)); g.getExtension('WEBGL_lose_context')?.loseContext();
-    if (/swiftshader|llvmpipe|software/i.test(n)) return 'low'; if (/RTX|Radeon (RX|Pro)|GTX 1[0-9]|Apple M\d/i.test(n)) return 'high'; if (/Adreno.*(6[0-4]\d|5\d\d|[34]\d\d)|Mali-(T|G[1-6]\d\b)|PowerVR/i.test(n)) return 'low'; if (/Adreno|Mali|Apple GPU|Xclipse/i.test(n)) return 'medium'; if (/Iris|Arc|Radeon|GeForce/i.test(n)) return 'medium'; return /Android|iPhone|iPad/i.test(navigator.userAgent) ? 'low' : 'medium';
+    if (/swiftshader|llvmpipe|software|Intel.*HD Graphics|Mali-(T|G3|G5[12])|Adreno.*([345]\d\d|6[01]\d)\b|PowerVR Rogue/i.test(n)) return 'basic'; if (/RTX|Radeon (RX|Pro)|GTX 1[0-9]|Apple M\d/i.test(n)) return 'high'; if (/Adreno.*(6[0-4]\d|5\d\d|[34]\d\d)|Mali-(T|G[1-6]\d\b)|PowerVR/i.test(n)) return 'low'; if (/Adreno|Mali|Apple GPU|Xclipse/i.test(n)) return 'medium'; if (/Iris|Arc|Radeon|GeForce/i.test(n)) return 'medium'; return /Android|iPhone|iPad/i.test(navigator.userAgent) ? 'low' : 'medium';
   } catch (_) { return 'low'; }
 }
 
@@ -32,8 +31,9 @@ const JERSEYS = [[.62, .06, .05], [.72, .50, .06], [.045, .20, .46], [.70, .70, 
 class Others {
   constructor(ride, sex) { this.r = ride; this.all = []; this.wait = 6 + Math.random() * 14; this.max = ride.w.q.level ? 4 : 2; this.sex = sex; this.busy = false; this.far = ride.w.q.level ? 420 : 260; }
   // built, and drawn once, before the ride starts, so that nobody appearing up the road costs a stutter
-  async warm() {
-    const R = this.r; while (this.all.length < this.max) await this.more(); R.place(); R.camera(9);
+  async fill() { while (this.all.length < this.max) await this.more(); }
+  warm() {
+    const R = this.r; R.place(); R.camera(9);
     for (const lod of [1, 2]) { this.all.forEach((m, i) => { m.root.visible = true; m.root.userData.cast = true; m.detail(lod); R.w.seat(m, R.s + R.dir * (6 + 4 * i), -R.dir, 1.5, 0); m.pose(1, 0, 0, 0, [0, 0, 0]); }); R.w.draw(0); }
     for (const m of this.all) m.root.visible = false;
   }
@@ -60,10 +60,16 @@ export class RideWorld {
   static async create({ canvas, quality, sex = 'male', kit = 'green', others = true, ftp = 200, mass = 84, ride, group = null, start = 60, dir = 1, onProgress }) {
     const r = new RideWorld(); r.canvas = canvas; r.quality = quality && QUALITY[quality] ? quality : pickQuality() || 'low'; r.mass = mass; r.ftp = ftp || 200; r.sip = -1; r.thirst = 100 + Math.random() * 80; r.easy = 0; r.load = 0; r.w = await createWorld({ canvas, quality: r.quality, ride, start, onProgress }); r.end = r.w.route.place.margin || 60; r.rider = await r.w.addRider(sex, kit); r.others = others ? new Others(r, sex) : null; r.goats = r.w.route.place.goats === false ? null : await Goats.load(r.w).catch(() => null);
     r.L = r.w.route.length; start = Math.min(r.L - r.end, Math.max(r.end, start)); r.dir = dir < 0 ? -1 : 1; r.s = start; r.v = 0; r.dist = 0; r.watts = 0; r.cad = 0; r.phase = 1.2; r.stand = 0; r.standWant = 0; r.standT = 0; r.view = 'chase'; r.t = 0; r.tick = 1 / 60; r.owed = 0; r.every = 1; r.gaps = []; r.beat = 0; r.seen = 0; r.late = 0; r.good = 0; r.tried = false; r.lat = 1.25; r.moving = false; r.climbed = 0; r.fade = 1; r.cam = { p: new THREE.Vector3(), l: new THREE.Vector3(), init: false }; r.fps = 60; r.at = {}; r.ahead = {}; r.roll = 0; r.look = 0; r.nod = 0; r.scale = 1; r.slow = 0; r.lost = false;
-    canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); r.lost = true; r.onLost?.(); }); r.resize(); r._rz = () => r.resize(); window.addEventListener('resize', r._rz); await r.others?.warm(); Turns.load(new URL('.', import.meta.url).href, r.w.route.ride.place || 'mallorca').then(t => { r.meets = t.along(r.w.route); r.turns = t; r.w.cars.keep([...t.lines.values()], t.list.map(j => [j.x, j.z, 14])); }).catch(() => {});
+    canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); r.lost = true; r.onLost?.(); }); r.resize(); r._rz = () => r.resize(); window.addEventListener('resize', r._rz); await r.others?.fill(); r.life = r.w.q.life?.some(n => n) === false ? null : await Life.load(r).catch(() => null); /* people and cars */ await r.w.ready(); r.others?.warm(); Turns.load(new URL('.', import.meta.url).href, r.w.route.ride.place || 'mallorca').then(t => { r.meets = t.along(r.w.route); r.turns = t; r.w.cars.keep([...t.lines.values()], t.list.map(j => [j.x, j.z, 14])); }).catch(() => {});
     if (others) { r.tandem = await (await r.w.route.place.modules?.tandem?.())?.Tandem.load(r, sex).catch(() => null); r.tandem?.warm(); }
-    r.life = r.w.q.life?.some(n => n) === false ? null : await Life.load(r).catch(() => null); // people and cars
-    if (group) r.group = await (await r.w.route.place.modules?.group?.())?.Group.load(r, group); return r; // riders who go along with you, where a place has them
+    if (group) r.group = await (await r.w.route.place.modules?.group?.())?.Group.load(r, group); r.w.fresh(); return r; // riders who go along with you, where a place has them
+  }
+  // The same ride at another picture setting, on a fresh canvas. halt() first: the old one stops drawing, but advance() still
+  // moves it along, so nothing of the ride is lost while the new one loads. Then again() hands everything over.
+  halt() { if (this.still) return; this.still = true; this.stop(); this.onLost = null; this.quiet = !this.snd; this.setSound(false); this.others = this.life = this.goats = this.group = this.tandem = this.turns = this.cross = this.back = null; this.turn = 0; window.removeEventListener('resize', this._rz); this.w.dispose(); this.w.renderer.dispose(); this.w.renderer.forceContextLoss(); }
+  static async again(old, opt) {
+    const r = await RideWorld.create({ ...opt, ride: old.w.route, start: old.s, dir: old.dir }), take = () => { for (const k of ['s', 'dir', 'v', 'dist', 'climbed', 'laps', 'phase', 'watts', 'cad', 'cadS', 'moving', 'view', 'from', 'thirst', 'load']) if (old[k] !== undefined) r[k] = old[k]; r.t = 1; };
+    take(); await r.w.jump(r.s); take(); if (r.group) { r.group.s = r.s; r.group.dir = r.dir; } r.onRoad = old.onRoad; r.cam.init = false; if (!old.quiet) r.setSound(true); return r;
   }
   resize() { const b = this.canvas.parentElement.getBoundingClientRect(); if (b.width > 1 && b.height > 1) { this.w.scale = this.scale; this.w.lift = this.lift || 0; this.w.resize(b.width, b.height); } }
   // ---- junctions with other roads we have built
@@ -201,6 +207,6 @@ export class RideWorld {
   // from where the profile starts: a ride that turned off another one begins at the junction
   get first() { return this.dir > 0 ? Math.max(0, (this.from || 0) - 300) : this.L; }
   get progress() { const a = this.first, b = this.dir > 0 ? this.L : 0; return Math.max(0, (this.s - a) / (b - a)); }
-  dispose() { this.stop(); this.group?.dispose(); this.tandem?.dispose(); this.setSound(false); window.removeEventListener('resize', this._rz); this.w.dispose(); this.w.renderer.dispose(); this.w.renderer.forceContextLoss(); }
+  dispose() { if (this.still) return; this.stop(); this.group?.dispose(); this.tandem?.dispose(); this.setSound(false); window.removeEventListener('resize', this._rz); this.w.dispose(); this.w.renderer.dispose(); this.w.renderer.forceContextLoss(); }
 }
 export { KITS, QUALITY };
