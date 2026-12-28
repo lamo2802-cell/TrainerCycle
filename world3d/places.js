@@ -25,12 +25,12 @@ function houseMat(tex, vs = VS) {
     uniforms: { uC: { value: tex.wall_c }, uN: { value: tex.wall_n } }, side: THREE.DoubleSide, vertexShader: vs,
     fragmentShader: COMMON + SHADOW + GROUND + LIGHT + /* glsl */`in vec3 vP; in vec3 vQ; in vec3 vN; in vec2 vU; flat in vec4 vI; uniform sampler2D uC,uN;
 float box(vec2 p,vec2 c,vec2 h,vec2 w){ vec2 d=(h-abs(p-c))/max(w,1e-4)+.5; d=clamp(d,0.,1.); return d.x*d.y; }
-void main(){ vec3 n=normalize(vN),v=normalize(uCam-vP); if(dot(n,v)<0.) n=-n; float k=vI.x,sd=vI.y,H=vI.z,W=vI.w; vec2 u=vU; vec2 w=fwidth(u); float d=distance(vP,uCam),r=.88,ao=1.; vec3 c; vec3 N=n; float far=smoothstep(60.,220.,d);
+void main(){ vec3 n=normalize(vN),v=normalize(uCam-vP); if(dot(n,v)<0.) n=-n; float k=vI.x,sd=vI.y,H=vI.z,W=vI.w; vec2 u=vU,ux=dFdx(u),uy=dFdy(u),w=abs(ux)+abs(uy); float d=distance(vP,uCam),r=.88,ao=1.; vec3 c; vec3 N=n; float far=smoothstep(60.,220.,d);
   vec3 up=vec3(0,1,0),T=normalize(cross(up,n)+1e-5);
   if(k<1.5){ // rendered or stone walls
     float a=fract(sd*7.31); vec3 pl=a<.38?vec3(.66,.63,.56):a<.62?vec3(.62,.52,.36):a<.8?vec3(.60,.42,.25):vec3(.64,.60,.50); pl*=.82+.3*fract(sd*3.7); if(sd<0.) pl=vec3(.80,.79,.755); // whitewash
     float dirt=fbm2(u*.55+sd*40.); c=pl*(.80+.32*dirt); c*=1.-.35*smoothstep(.9,.0,u.y+(dirt-.5)*.8); c*=1.-.18*smoothstep(.35,.75,vnoise(vec2(u.x*2.3+sd*9.,u.y*.25)))*smoothstep(H-3.,H,u.y);
-    float stone=step(.66,sd); if(stone>.5){ float lo=log2(max(max(w.x,w.y)*float(textureSize(uC,0).x)/1.7,1e-3)); vec4 s=TEXL(uC,u/1.7,lo),m=TEXL(uN,u/1.7,lo); vec3 sc=s.rgb*s.rgb*vec3(1.35,1.18,.92); c=mix(sc,vec3(.46,.37,.25)*(.8+.4*dirt),.45); vec2 t=(m.xy*2.-1.)*(1.-far); N=normalize(n+T*t.x*.5+up*t.y*.5); ao=mix(m.w,1.,far); }
+    float stone=step(.66,sd); if(stone>.5){ vec4 s=TEXG(uC,u/1.7,ux/1.7,uy/1.7),m=TEXG(uN,u/1.7,ux/1.7,uy/1.7); vec3 sc=s.rgb*s.rgb*vec3(1.35,1.18,.92); c=mix(sc,vec3(.46,.37,.25)*(.8+.4*dirt),.45); vec2 t=(m.xy*2.-1.)*(1.-far); N=normalize(n+T*t.x*.5+up*t.y*.5); ao=mix(m.w,1.,far); }
     float near2=1.-smoothstep(30.,90.,d);
     if(k<.5&&stone<.5){ float z=fract(sd*17.3); if(z<.45) c=mix(c,c*vec3(.62,.60,.58),box(vec2(0.,u.y),vec2(0.,.3),vec2(1.,.42),w)); // a darker foot, a band under the roof
       if(z>.3){ c=mix(c,vec3(.72,.69,.61)*(.85+.2*dirt),box(vec2(0.,u.y),vec2(0.,H-.12),vec2(1.,.11),w)); c*=1.-.3*box(vec2(0.,u.y),vec2(0.,H-.29),vec2(1.,.05),w); } }
