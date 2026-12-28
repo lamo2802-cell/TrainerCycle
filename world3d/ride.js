@@ -18,10 +18,12 @@ export function stepSpeed(v, watts, grade, mass, dt, limit = 25) {
   if (watts > 5 && v < .9) v = .9; return v;
 }
 
+// the settings from light to heavy
+export const LEVELS = ['basic', 'low', 'medium', 'high', 'ultra'];
 export function pickQuality() { // a starting point; the frame rate then fine-tunes the resolution
   try {
     const g = document.createElement('canvas').getContext('webgl2'); if (!g) return null; const e = g.getExtension('WEBGL_debug_renderer_info'), n = String(e ? g.getParameter(e.UNMASKED_RENDERER_WEBGL) : g.getParameter(g.RENDERER)); g.getExtension('WEBGL_lose_context')?.loseContext();
-    if (/swiftshader|llvmpipe|software/i.test(n)) return 'low'; if (/RTX|Radeon (RX|Pro)|GTX 1[0-9]|Apple M\d/i.test(n)) return 'high'; if (/Adreno.*(6[0-4]\d|5\d\d|[34]\d\d)|Mali-(T|G[1-6]\d\b)|PowerVR/i.test(n)) return 'low'; if (/Adreno|Mali|Apple GPU|Xclipse/i.test(n)) return 'medium'; if (/Iris|Arc|Radeon|GeForce/i.test(n)) return 'medium'; return /Android|iPhone|iPad/i.test(navigator.userAgent) ? 'low' : 'medium';
+    if (/swiftshader|llvmpipe|software|Intel.*HD Graphics|Mali-(T|G3|G5[12])|Adreno.*([345]\d\d|6[01]\d)\b|PowerVR Rogue/i.test(n)) return 'basic'; if (/RTX|Radeon (RX|Pro)|GTX 1[0-9]|Apple M\d/i.test(n)) return 'high'; if (/Adreno.*(6[0-4]\d|5\d\d|[34]\d\d)|Mali-(T|G[1-6]\d\b)|PowerVR/i.test(n)) return 'low'; if (/Adreno|Mali|Apple GPU|Xclipse/i.test(n)) return 'medium'; if (/Iris|Arc|Radeon|GeForce/i.test(n)) return 'medium'; return /Android|iPhone|iPad/i.test(navigator.userAgent) ? 'low' : 'medium';
   } catch (_) { return 'low'; }
 }
 
@@ -63,6 +65,13 @@ export class RideWorld {
     canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); r.lost = true; r.onLost?.(); }); r.resize(); r._rz = () => r.resize(); window.addEventListener('resize', r._rz); await r.others?.fill(); await r.w.ready(); r.others?.warm(); Turns.load(new URL('.', import.meta.url).href, r.w.route.ride.place || 'mallorca').then(t => { r.meets = t.along(r.w.route); r.turns = t; r.w.cars.keep([...t.lines.values()], t.list.map(j => [j.x, j.z, 14])); }).catch(() => {});
     if (others) { r.tandem = await (await r.w.route.place.modules?.tandem?.())?.Tandem.load(r, sex).catch(() => null); r.tandem?.warm(); }
     if (group) r.group = await (await r.w.route.place.modules?.group?.())?.Group.load(r, group); r.w.fresh(); return r; // riders who go along with you, where a place has them
+  }
+  // The same ride at another picture setting, on a fresh canvas. halt() first: the old one stops drawing, but advance() still
+  // moves it along, so nothing of the ride is lost while the new one loads. Then again() hands everything over.
+  halt() { if (this.still) return; this.still = true; this.stop(); this.onLost = null; this.quiet = !this.snd; this.setSound(false); this.others = this.goats = this.group = this.tandem = this.turns = this.cross = this.back = null; this.turn = 0; window.removeEventListener('resize', this._rz); this.w.dispose(); this.w.renderer.dispose(); this.w.renderer.forceContextLoss(); }
+  static async again(old, opt) {
+    const r = await RideWorld.create({ ...opt, ride: old.w.route, start: old.s, dir: old.dir }), take = () => { for (const k of ['s', 'dir', 'v', 'dist', 'climbed', 'laps', 'phase', 'watts', 'cad', 'cadS', 'moving', 'view', 'from', 'thirst', 'load']) if (old[k] !== undefined) r[k] = old[k]; r.t = 1; };
+    take(); await r.w.jump(r.s); take(); if (r.group) { r.group.s = r.s; r.group.dir = r.dir; } r.onRoad = old.onRoad; r.cam.init = false; if (!old.quiet) r.setSound(true); return r;
   }
   resize() { const b = this.canvas.parentElement.getBoundingClientRect(); if (b.width > 1 && b.height > 1) { this.w.scale = this.scale; this.w.lift = this.lift || 0; this.w.resize(b.width, b.height); } }
   // ---- junctions with other roads we have built
@@ -200,6 +209,6 @@ export class RideWorld {
   // from where the profile starts: a ride that turned off another one begins at the junction
   get first() { return this.dir > 0 ? Math.max(0, (this.from || 0) - 300) : this.L; }
   get progress() { const a = this.first, b = this.dir > 0 ? this.L : 0; return Math.max(0, (this.s - a) / (b - a)); }
-  dispose() { this.stop(); this.group?.dispose(); this.tandem?.dispose(); this.setSound(false); window.removeEventListener('resize', this._rz); this.w.dispose(); this.w.renderer.dispose(); this.w.renderer.forceContextLoss(); }
+  dispose() { if (this.still) return; this.stop(); this.group?.dispose(); this.tandem?.dispose(); this.setSound(false); window.removeEventListener('resize', this._rz); this.w.dispose(); this.w.renderer.dispose(); this.w.renderer.forceContextLoss(); }
 }
 export { KITS, QUALITY };

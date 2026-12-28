@@ -45,7 +45,7 @@ export async function createWorld({ canvas, quality = 'high', ride, start = 0, b
   let done = 0; const total = 27; const tick = x => { onProgress(Math.min(1, ++done / total)); return x; };
   const tex = (path, o = {}) => fetch(base + path).then(r => { if (!r.ok) throw new Error(path + ' ' + r.status); return r.blob(); }).then(b => createImageBitmap(b, { premultiplyAlpha: 'none', colorSpaceConversion: 'none', imageOrientation: 'none', ...(o.resize && q.level === 0 ? { resizeWidth: 512, resizeHeight: 512 } : {}) })).then(b => { const t = new THREE.Texture(b); t.flipY = false; t.wrapS = t.wrapT = o.clamp ? THREE.ClampToEdgeWrapping : THREE.RepeatWrapping; t.anisotropy = o.aniso ?? aniso; t.minFilter = THREE.LinearMipmapLinearFilter; t.needsUpdate = true; return tick(t); });
   const names = ['rock', 'ground', 'grass', 'litter', 'asphalt', 'wall', 'bark']; const T = {};
-  const route = await Route.load(base, ride).then(tick), place = route.place, folder = base + place.land, other = place.modules || {};
+  const route = tick(ride instanceof Route ? new Route(ride.ride, ride.src) : await Route.load(base, ride)), place = route.place, folder = base + place.land, other = place.modules || {};
   const [land, plantsFile, signsFile, placesFile, groundFile, roadFile] = await Promise.all([Land.open(folder, renderer, aniso, q.level === 0).then(tick), other.plants?.() || PlantsHere, other.signs?.(), other.places?.() || PlacesHere, other.ground?.(), other.road?.()]), j = land.info;
   const jobs = []; for (const n of names) for (const k of ['_c', '_n']) jobs.push(tex('tex/' + n + k + '.webp', { resize: 1 }).then(t => { T[n + k] = t; }));
   if (roadFile?.load) jobs.push(roadFile.load(tex, T));
