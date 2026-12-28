@@ -31,14 +31,14 @@ function carriage(motor) {
 }
 
 export function makeTram(world, kit, rails) {
-  const { stream, land } = world, { solid, flat, hm } = kit, H = (x, z) => land.height(x, z), way = rails.map(p => p.map((q, i) => { const a = p[Math.max(0, i - 1)], b = p[Math.min(p.length - 1, i + 1)], l = Math.hypot(b[0] - a[0], b[2] - a[2]) || 1; return { x: q[0], y: q[1], z: q[2], fx: (b[0] - a[0]) / l, fz: (b[2] - a[2]) / l }; }));
+  const { stream, land } = world, { solid, flat, hm } = kit, H = (x, z) => land.height(x, z), way = rails.map(p => p.map((q, i) => { const a = p[Math.max(0, i - 1)], b = p[Math.min(p.length - 1, i + 1)], l = Math.hypot(b[0] - a[0], b[2] - a[2]) || 1; return { x: q[0], y: q[1], z: q[2], cross: q[3], fx: (b[0] - a[0]) / l, fz: (b[2] - a[2]) / l }; }));
   const on = (p, u, y) => [p.x - p.fz * u, p.y + y, p.z + p.fx * u];
   const main = way.reduce((a, b) => b.length > a.length ? b : a);
   way.forEach(p => { for (let a = 0; a < p.length - 1; a += 24) { const l = p.slice(a, a + 25), m = l[l.length >> 1]; stream.add({ x: m.x, z: m.z, r: 900, ground: 1, into: flat, *make() {
-    const M = new Mesher(4); let s = a * 4; for (let i = 0; i < l.length - 1; i++) { const A = l[i], B = l[i + 1], q = (u0, y0, u1, y1, e) => M.quad(on(A, u0, y0), on(B, u0, y0), on(B, u1, y1), on(A, u1, y1), [u0, s], [u0, s + 4], [u1, s + 4], [u1, s], e), bed = A.z < PORT ? SLAB : TIED, port = bed === SLAB, w = port ? 1.55 : 1.35, h = port ? .17 : .09; s += 4;
-      q(-w, h, w, h, bed); for (const d of [-1, 1]) { if (port) q(d * w, h, d * (w + .12), -.75, [5, .9, 1, 1]); else { const [a, b, c, e] = [on(A, d * w, h), on(B, d * w, h), on(B, d * 2.3, 0), on(A, d * 2.3, 0)]; c[1] = H(c[0], c[2]) - .04; e[1] = H(e[0], e[2]) - .04; M.quad(a, b, c, e, O, O, O, O, bed); } }
+    const M = new Mesher(4); let s = a * 4; for (let i = 0; i < l.length - 1; i++) { const A = l[i], B = l[i + 1], q = (u0, y0, u1, y1, e) => M.quad(on(A, u0, y0), on(B, u0, y0), on(B, u1, y1), on(A, u1, y1), [u0, s], [u0, s + 4], [u1, s + 4], [u1, s], e), bed = A.z < PORT ? SLAB : TIED, port = bed === SLAB, w = port ? 1.55 : 1.35, over = A.cross && B.cross, h = over ? .05 : port ? .17 : .09; s += 4;
+      if (!over) q(-w, h, w, h, bed); if (!over) for (const d of [-1, 1]) { if (port) q(d * w, h, d * (w + .12), -.75, [5, .9, 1, 1]); else { const [a, b, c, e] = [on(A, d * w, h), on(B, d * w, h), on(B, d * 2.3, 0), on(A, d * 2.3, 0)]; c[1] = H(c[0], c[2]) - .04; e[1] = H(e[0], e[2]) - .04; M.quad(a, b, c, e, O, O, O, O, bed); } }
       for (const d of [-.457, .457]) { q(d - .032, h + .065, d + .032, h + .065, RAIL); for (const f of [-1, 1]) q(d + f * .032, h + .065, d + f * .045, h - .01, C(.13, .075, .045)); }
-      if (!port) for (let k = 0; k < 6; k++) { const t = (k + .5) / 6, P = (u, v) => { const x = on(A, u, .115), z = on(B, u, .115), r = t + v / 4; return x.map((c, j) => c + (z[j] - c) * r); }; M.quad(P(-.85, -.1), P(.85, -.1), P(.85, .1), P(-.85, .1), O, O, O, O, C(.10, .07, .048)); }
+      if (!port && !over) for (let k = 0; k < 6; k++) { const t = (k + .5) / 6, P = (u, v) => { const x = on(A, u, .115), z = on(B, u, .115), r = t + v / 4; return x.map((c, j) => c + (z[j] - c) * r); }; M.quad(P(-.85, -.1), P(.85, -.1), P(.85, .1), P(-.85, .1), O, O, O, O, C(.10, .07, .048)); }
       // a stone wall outside the rails where the ground falls away to the beach
       for (const d of [-1, 1]) { const f = on(A, d * 5, 0), g = on(A, d * 1.9, 0); if (!port || A.y - H(f[0], f[2]) < 1.1 || data(g) < 2 || world.paved.near([g[0], null, g[2]], 8) < 6 || kit.track(f[0], f[2])) continue; const Q = (u0, y0, u1, y1) => { const r = Math.abs(y1 - y0) + u1 - u0; M.quad(on(A, d * u0, y0), on(B, d * u0, y0), on(B, d * u1, y1), on(A, d * u1, y1), [s, y0 + 3], [s + 4, y0 + 3], [s + 4, y0 + 3 + r], [s, y0 + 3 + r], [1, .9, 99, 99]); }; Q(1.75, -.3, 1.75, .85); Q(1.75, .85, 2.2, .85); Q(2.2, .85, 2.2, -2.2); }
     } return new THREE.Mesh(M.geo(), hm); } });
@@ -53,10 +53,12 @@ export function makeTram(world, kit, rails) {
   const len = (main.length - 1) * 4, mat = kit.houseMat(VS), G = new THREE.Group(), cars = [[true, 0], [false, 9.6], [false, 18.6]]; let s = null, dir = 1, wait = 0, v = 0; G.userData.cast = true; G.visible = false; world.scene.add(G);
   const meshes = cars.map(([motor]) => { const o = new THREE.Mesh(carriage(motor), mat); o.matrixAutoUpdate = false; G.add(o); return o; }), m4 = new THREE.Matrix4(), X = new THREE.Vector3(), Y = new THREE.Vector3(), Z = new THREE.Vector3();
   const at = s => { const k = Math.max(0, Math.min(main.length - 1.001, s / 4)), i = Math.floor(k), t = k - i, a = main[i], b = main[i + 1]; return [a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t + .19, a.z + (b.z - a.z) * t]; };
+  const gate = main.flatMap((p, i) => p.cross && !main[i - 1]?.cross ? [i * 4 + 4] : []); // where a road crosses: the tram waits for whoever is coming
   let seen = 0; return (focus, dt) => {
     let best = 1e9, at0 = 0; if (s === null || seen++ % 30 === 0) { for (let i = 0; i < main.length; i += 4) { const d = Math.hypot(main[i].x - focus.x, main[i].z - focus.z); if (d < best) { best = d; at0 = i * 4; } } G.visible = best < 1500; }
     if (!G.visible) return; if (s === null) { dir = at0 > len / 2 ? 1 : -1; s = Math.max(40, Math.min(len - 40, at0 - dir * 420)); }
-    const end = dir > 0 ? len - 34 - s : s - 34; if (wait > 0) wait -= dt; else { v += Math.max(-.7 * dt, Math.min(.5 * dt, Math.min(6.2, Math.sqrt(Math.max(0, end) * 1.1)) - v)); s += dir * v * dt; if (end < .6) { dir = -dir; wait = 25; v = 0; } }
+    let end = dir > 0 ? len - 34 - s : s - 34, held = false; for (const g of gate) { const to = (g - s) * dir - 26, p = main[g / 4]; if (to > -3 && to < end && Math.hypot(p.x - focus.x, p.z - focus.z) < 75) { end = Math.max(0, to); held = true; } }
+    if (wait > 0) wait -= dt; else { v += Math.max(-.7 * dt, Math.min(.5 * dt, Math.min(6.2, Math.sqrt(Math.max(0, end) * 1.1)) - v)); s += dir * v * dt; if (end < .6 && held) v = 0; else if (end < .6) { dir = -dir; wait = 25; v = 0; } }
     // the motor car leads: it runs round its train at each end
     meshes.forEach((o, i) => { const c = s - dir * (cars[i][1] - 9.3), a = at(c - 2.4), b = at(c + 2.4); X.set((b[0] - a[0]) * dir, (b[1] - a[1]) * dir, (b[2] - a[2]) * dir).normalize(); Z.crossVectors(X, Y.set(0, 1, 0)).normalize(); Y.crossVectors(Z, X); m4.makeBasis(X, Y, Z); m4.setPosition((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2); o.matrix.copy(m4); o.matrixWorldNeedsUpdate = true; });
   };

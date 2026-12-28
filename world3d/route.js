@@ -44,7 +44,7 @@ export class Route {
     this.tunnels = put('tunnels', (o, at) => { const a = at(o.a), b = at(o.b); return { a: Math.min(a, b), b: Math.max(a, b) }; });
     const rail = put('rail', (o, at, d) => { const a = at(o.a), b = at(o.b); return { a: Math.min(a, b), b: Math.max(a, b), side: o.side * d }; }); this.railSide = s => rail.find(o => s >= o.a && s <= o.b)?.side || 0; // which side of us the tram is on
     this.gaps = put('gaps', (s, at) => ({ s: at(s) })).map(o => o.s);
-    this.rocks = put('rocks', (s, at) => ({ s: at(s) })).map(o => o.s);
+    this.rocks = put('rocks', (s, at) => ({ s: at(s) })).map(o => o.s); this.crossings = put('crossings', (s, at) => ({ s: at(s) })).map(o => o.s); // where the tram crosses
     this.signs = put('signs', (o, at, d) => ({ ...o, at: o.s, s: at(o.s), dir: o.dir * d }));
     this.closed = this.parts.filter(q => LINES[q.id].closed).map(q => { const c = LINES[q.id].closed; return { gates: c.gates.map(s => this.own(q, s)), d: q.d }; })[0] || null; // d: the way cars would drive in
     const spans = key => this.parts.flatMap(q => (LINES[q.id][key] || []).map(([a, b]) => this.span(q, a, b))).filter(Boolean), paint = spans('centre'), lanes = spans('lanes'), unlined = spans('unlined'), plain = this.parts.flatMap(q => { const p = LINES[q.id].plain; return !p ? [] : p === true ? [[q.i0 * this.step, q.i1 * this.step]] : p.map(([a, b]) => this.span(q, a, b)); }).filter(Boolean); this.flat = s => plain.some(q => s >= q[0] && s <= q[1]); /* farmland, however high */ this.unlined = s => unlined.some(q => s >= q[0] && s <= q[1]); this.narrow = s => lanes.some(q => s >= q[0] && s <= q[1]); this.painted = s => paint.some(q => s >= q[0] && s <= q[1]);

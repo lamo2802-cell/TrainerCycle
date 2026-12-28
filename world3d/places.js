@@ -9,6 +9,7 @@ import { makeTown } from './town.js';
 import { makePlain } from './plain.js';
 import { makeLakes } from './lakes.js';
 import { makeTram } from './tram.js';
+import { makeHeadland } from './headland.js';
 
 const TILE = 576; export const rnd = (a, b = 0) => { let h = Math.imul(Math.round(a * 10), 374761393) + Math.imul(Math.round(b * 10), 668265263) | 0; h = Math.imul(h ^ h >>> 13, 1274126177); return ((h ^ h >>> 16) >>> 0) / 4294967296; };
 const VS = `in vec4 info; out vec3 vP; out vec3 vQ; out vec3 vN; out vec2 vU; flat out vec4 vI; void main(){ vP=position; vQ=near_(vP); vN=normal; vU=uv; vI=info; gl_Position=projectionMatrix*toEye(vP); }`;
@@ -93,20 +94,23 @@ function boxOf(p) {
 
 // which side of a house in town has a shop: one that looks onto a street
 const shopAt = (a, b, out, kind, street) => { const W = Math.hypot(b[0] - a[0], b[1] - a[1]); if (!street || W < 4.6 || kind === 2 || kind === 7 || rnd(a[0], b[1]) > (kind === 4 ? .95 : kind === 5 ? .6 : .34)) return false; const nx = (b[1] - a[1]) / W * out, nz = -(b[0] - a[0]) / W * out, x = (a[0] + b[0]) / 2, z = (a[1] + b[1]) / 2; return street(x + nx * 4.5, z + nz * 4.5) || street(x + nx * 7.5, z + nz * 7.5); };
+// the stone villages of the mountains, where nearly every house is bare stone under a tiled roof: middle, radius, share of stone houses
+const STONE = [[-24120, 9350, 1300, 1], [-23600, 7520, 420, 1], [-26230, 13480, 480, .85], [-26620, 13480, 420, .45], [-16227, 5635, 700, .95], [-17111, 6343, 400, .95], [-25780, 8980, 300, 1], [-26780, 10330, 300, 1]]; // Deià, Llucalcari, Valldemossa old and new, Fornalutx, Biniaraix, Son Marroig, Miramar
+const stoneTown = (x, z, r) => STONE.some(([a, b, R, k]) => Math.hypot(x - a, z - b) < R && r < k);
 // part 0: walls and roof, seen from afar; 1: balconies, awnings, steps and shop names, only built close by
 function house(M, land, [tag, kind, flat], country, street, names, part) {
   const p = []; for (let i = 0; i < flat.length; i += 2) p.push([flat[i], flat[i + 1]]); const B = boxOf(p); if (!B || B.area < 9) return;
-  const big = kind === 2 && B.area >= 700, g = p.map(q => land.height(q[0], q[1])), lo = Math.min(...g), hi = Math.max(...g), y0 = lo - .7, sd = rnd(p[0][0], p[0][1]), white = p[0][0] > 24050 && p[0][1] < -14250, seed = big ? .9 : white ? -.35 : kind === 7 ? .7 + sd * .3 : country ? .3 + sd * .62 : sd * .70;
-  let H = big ? 8 : tag || (white ? (B.area > 200 ? 4.6 : 3.4) : 0) || (kind === 5 ? 12 : kind === 3 ? 6 : B.area < 36 ? 2.7 : B.area < 80 ? 3.2 : sd < (country ? .55 : .3) ? 3.5 : sd < .8 ? 6.2 : country ? 6.2 : 8.8); H = Math.max(2.3, Math.min(24, H)); const base = lo + Math.min(2.6, (hi - lo) * .75), y1 = base + H;
+  const big = kind === 2 && B.area >= 700 || kind === 9, old = !big && kind !== 3 && kind !== 6 && stoneTown(p[0][0], p[0][1], rnd(p[0][1], p[0][0])), g = p.map(q => land.height(q[0], q[1])), lo = Math.min(...g), hi = Math.max(...g), y0 = lo - .7, sd = rnd(p[0][0], p[0][1]), white = p[0][0] > 24050 && p[0][1] < -14250, seed = big ? .9 : old ? .67 + sd * .3 : white ? -.35 : kind === 7 ? .7 + sd * .3 : country ? .3 + sd * .62 : sd * .70;
+  let H = big ? 8 : tag || (white ? (B.area > 200 ? 4.6 : 3.4) : 0) || (kind === 5 ? (old ? 8 : 12) : kind === 3 ? 6 : B.area < 36 ? 2.7 : B.area < 80 ? 3.2 : sd < (country ? .55 : .3) ? 3.5 : sd < .8 ? 6.2 : country ? 6.2 : 8.8); H = Math.max(2.3, Math.min(old ? 9.6 : 24, H)); const base = lo + Math.min(2.6, (hi - lo) * .75), y1 = base + H;
   if (kind === 1) { if (part) return; // an open roof on posts
     const f = (u, v, y) => [B.x * u - B.z * v, y, B.z * u + B.x * v], t = Math.min(y1, base + 3.6), e = [4, .85, 1, 1]; slab(M, B, t, .22, e); if (B.area > 250) box(M, B, B.u0 + .3, B.u1 - .3, B.v0 + .3, B.v1 - .3, t + .22, t + .27, [10, sd, 1, 1]); // solar panels over a car park
     const n = Math.max(1, Math.round((B.u1 - B.u0) / 7.8)); for (let k = 0; k <= n; k++) for (const v of [B.v0 + .3, B.v1 - .3]) post(M, f(B.u0 + .3 + (B.u1 - B.u0 - .6) * k / n, v, 0), y0, t, .1, e); return;
   }
-  const tiled = B.fill > .8 && B.v1 - B.v0 < 15 && kind !== 5 && kind !== 3 && kind !== 6 && !(kind !== 7 && !country && sd > .72);
+  const tiled = old && B.fill > .66 && B.v1 - B.v0 < 17 || B.fill > .8 && B.v1 - B.v0 < 15 && kind !== 5 && kind !== 3 && kind !== 6 && !(kind !== 7 && !country && sd > .72);
   const at = (u, v, y) => [B.x * u - B.z * v, y, B.z * u + B.x * v]; let ring = p;
   if (tiled) ring = [at(B.u0, B.v0, 0), at(B.u1, B.v0, 0), at(B.u1, B.v1, 0), at(B.u0, B.v1, 0)].map(q => [q[0], q[2]]);
   const wallTop = tiled ? y1 : y1 + .55, n = ring.length; let turn = 0; for (let i = 0; i < n; i++) { const a = ring[i], b = ring[(i + 1) % n]; turn += a[0] * b[1] - b[0] * a[1]; } const out = Math.sign(turn) || 1, shop = ring.map((a, i) => !country && H > 2.6 && shopAt(a, ring[(i + 1) % n], out, kind, street));
-  if (part) { if (!kind || kind > 7) dress(M, ring, base, H, seed, sd, land, country, shop, names); return; }
+  if (part) { if (!kind || kind === 8) dress(M, ring, base, H, seed, sd, land, country, shop, names); return; }
   for (let i = 0; i < n; i++) { const a = ring[i], b = ring[(i + 1) % n], L = Math.hypot(b[0] - a[0], b[1] - a[1]); if (L < .05) continue; M.quad([a[0], y0, a[1]], [b[0], y0, b[1]], [b[0], wallTop, b[1]], [a[0], wallTop, a[1]], [0, y0 - base], [L, y0 - base], [L, wallTop - base], [0, wallTop - base], [kind === 1 || big ? 1 : shop[i] ? .25 : 0, seed, H, L]); }
   if (tiled) {
     const w = (B.v1 - B.v0) / 2, m = (B.v0 + B.v1) / 2, t = .36, rise = w * t, o = .32, e = [2, sd, 0, 0], u0 = B.u0 - o, u1 = B.u1 + o, sl = Math.hypot(1, t), Lu = u1 - u0, dn = o * t;
@@ -212,7 +216,7 @@ export function makePlaces(world, data, stone, streetData, signs = makeSigns) {
   // pavements where houses stand close to the road
   const town = new Uint8Array(route.n); { const g = new Map(); for (const b of data.b.concat(data.old?.b || [])) { const k = Math.floor(b[2][0] / 40) + '_' + Math.floor(b[2][1] / 40); g.set(k, (g.get(k) || 0) + 1); } for (let i = 0; i < route.n; i += 10) { const p = route.p[i], a = Math.floor(p[0] / 40), b = Math.floor(p[2] / 40); let n = 0; for (let v = -1; v <= 1; v++) for (let u = -1; u <= 1; u++) n += g.get((a + u) + '_' + (b + v)) || 0; if (n >= 7 && !route.again(i * route.step)) town.fill(1, Math.max(0, i - 20), i + 30); } }
   for (let a = 0; a < route.n - 1; a += 46) { if (!town.subarray(a, a + 46).some(v => v)) continue; const c = route.p[Math.min(route.n - 1, a + 23)]; stream.add({ x: c[0], z: c[2], r: 520, ground: 1, roads: route.turnings.subarray(Math.max(0, a - 4), a + 50).some(v => v), into: flat, *make() {
-    const M = new Mesher(4), o = {}, e = [5, .5, 1, 1], q = (i, x, y) => { const p = route.p[i], f = route.f[i]; return [p[0] - f[1] * x, p[1] + y, p[2] + f[0] * x]; }, open = (i, sd) => { const p = q(i, sd * 5.2, 0); return !data.near(p[0], p[2]) && !(route.turnings[i] && [3.1, 4.9].some(x => { const p = q(i, sd * x, 0); return world.paved.near([p[0], null, p[2]], 3) < 2.95; })); }; // nor where a rider turned off
+    const M = new Mesher(4), o = {}, e = [5, .5, 1, 1], q = (i, x, y) => { const p = route.p[i], f = route.f[i]; return [p[0] - f[1] * x, p[1] + y, p[2] + f[0] * x]; }, open = (i, sd) => { const p = q(i, sd * 5.2, 0); return !data.near(p[0], p[2]) && !kit.track(...[0, 2].map(k => q(i, sd * 4, 0)[k])) && !(route.turnings[i] && [3.1, 4.9].some(x => { const p = q(i, sd * x, 0); return world.paved.near([p[0], null, p[2]], 3) < 2.95; })); }; // nor where a rider turned off
     // where the ground stands above the street, a stone wall holds it back and the pavement is narrower
     const bank = (i, sd) => { let up = 0; for (const x of [5.4, 6.6, 7.8]) { const p = q(i, sd * x, 0); up = Math.max(up, land.height(p[0], p[2]) - p[1]); } let end = 0; while (end < 9 && town[i - end] && town[i + end]) end++; return up > .55 ? Math.min(2.7, up + .12, end * .32) : 0; }, MARES = [1, .9, 99, 99];
     for (const sd of [-1, 1]) for (let i = a; i < Math.min(route.n - 1, a + 46); i++) { if (!town[i] || route.round(i * route.step, 3) || !open(i, sd) || !open(i + 1, sd)) continue; const k = sd * 2.93, h0 = bank(i, sd), h1 = bank(i + 1, sd), rail = route.railSide(i * route.step) === sd, wall = !rail && h0 && h1, w = sd * (wall || rail ? 3.95 : 5.05), s = i * 2; if (wall) { const t = sd * 4.45; M.quad(q(i, w, -.2), q(i + 1, w, -.2), q(i + 1, w, h1), q(i, w, h0), [s, 0], [s + 2, 0], [s + 2, h1 + .2], [s, h0 + .2], MARES); M.quad(q(i, w, h0), q(i + 1, w, h1), q(i + 1, t, h1), q(i, t, h0), [s, 0], [s + 2, 0], [s + 2, .5], [s, .5], MARES); } M.quad(q(i, k, .14), q(i + 1, k, .14), q(i + 1, w, .17), q(i, w, .17), [s, 0], [s + 2, 0], [s + 2, 1.9], [s, 1.9], e); M.quad(q(i, k, -.1), q(i + 1, k, -.1), q(i + 1, k, .14), q(i, k, .14), [s, 0], [s + 2, 0], [s + 2, .1], [s, .1], [5, .9, 1, 1]); M.quad(q(i, w, -.5), q(i + 1, w, -.5), q(i + 1, w, .17), q(i, w, .17), [s, 0], [s + 2, 0], [s + 2, .1], [s, .1], [5, .9, 1, 1]); }
@@ -272,8 +276,8 @@ export function makePlaces(world, data, stone, streetData, signs = makeSigns) {
   }, 1);
 
   const street = readStreet(route, streetData, world.had), kit = { solid, flat, hm, sm, at, box, post, car, boxOf, rnd, board, picture, near: data.near, taken, own, side: other, town, street, houseMat: vs => houseMat(tex, vs), boardMat: t => { const m = boardMat(); m.uniforms.uT.value = t; return m; } };
-  { const cells = new Set(), key = (x, z) => Math.floor(x) * 262144 + Math.floor(z); for (const p of data.rail || []) for (const q of p) for (let u = -3; u <= 3; u++) for (let v = -3; v <= 3; v++) if (u * u + v * v < 8) cells.add(key(q[0] + u, q[2] + v)); kit.track = (x, z) => cells.has(key(x, z)); } // is this on the tram's rails?
+  { const cells = world.tracks ||= new Set(), key = (x, z) => Math.floor(x) * 262144 + Math.floor(z); for (const p of data.rail || []) for (const q of p) for (let u = -3; u <= 3; u++) for (let v = -3; v <= 3; v++) if (u * u + v * v < 8) cells.add(key(q[0] + u, q[2] + v)); kit.track = (x, z) => cells.has(key(x, z)); } // is this on the tram's rails?
   const townKit = makeTown(world, kit, data, tiles, walk); makePlain(world, kit, data, townKit); const { live } = makeStreet(world, kit, street); signs(world, kit, street);
-  if (data.lake?.length) makeLakes(world, kit, data.lake); if (data.rail?.length) live.push(makeTram(world, kit, data.rail));
+  if (data.lake?.length) makeLakes(world, kit, data.lake); if (data.rail?.length) live.push(makeTram(world, kit, data.rail)); if (data.rock?.length) makeHeadland(world, kit).catch(e => console.warn(e)); // it can come a little later
   return { solid, flat, live };
 }

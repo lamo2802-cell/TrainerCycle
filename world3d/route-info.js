@@ -285,6 +285,38 @@ export const LINES = {
     rail: [{ a: 22436, b: 24738, side: -1 }], // the tram runs beside the road
     tunnels: [{ a: 826, b: 1074 }, { a: 7746, b: 8146 }, { a: 14070, b: 14092 }],
   },
+  deia: { // the coast road: Ma-10 from the roundabout in Sóller over Coll d'en Bleda, through Deià and past Son Marroig to Valldemossa
+    file: 'road-deia.bin', placesFile: 'places-deia.json', streetFile: 'street-deia.json',
+    climbs: [
+      { id: 'bleda', name: 'Coll d’en Bleda', a: 400, b: 4728 },
+      { id: 'bleda-west', name: 'Coll d’en Bleda', a: 7480, b: 4728, quiet: 1 },
+      { id: 'can-costa', name: 'Can Costa', a: 11078, b: 17614 },
+      { id: 'can-costa-south', name: 'Can Costa', a: 18964, b: 17614, quiet: 1 },
+    ],
+    places: [
+      { s: 140, name: 'Tram crossing', note: 'The old tram from Sóller to its harbour crosses the road' },
+      { s: 7480, name: 'Llucalcari', note: 'A handful of stone houses above the sea' },
+      { s: 9760, name: 'Deià', note: 'The village of poets, up on its hill' },
+      { s: 12180, name: 'Sa Pedrissa', note: 'The big pine and the old tower above the coast' },
+      { s: 13434, name: 'Son Marroig', note: 'Look down at Sa Foradada, the rock with a hole through it' },
+      { s: 15522, name: 'Miramar', note: 'The monastery Ramon Llull founded in 1276' },
+      { s: 16816, name: 'Ermita de la Trinitat', note: 'A quiet hermitage in the oak woods' },
+      { s: 17614, name: 'Can Costa', note: 'The top of the climb from Deià' },
+      { s: 20086, name: 'Valldemossa', note: 'The Charterhouse where Chopin spent a winter' },
+    ],
+    towns: [{ s: 720, name: 'Sóller', side: -1 }, { s: 9020, name: 'Deià', side: 1 }, { s: 10380, name: 'Deià', side: -1 }, { s: 19560, name: 'Valldemossa', side: 1 }],
+    stones: [{ road: 'Ma-10', from: 1450, first: 56, last: 73, cap: '#e0a526' }],
+    signs: [
+      { s: 470, dir: 1, rows: [['right', 'Deià', 'Ma-10', 9760], ['right', 'Valldemossa', 'Ma-10', 20086], ['up', 'Palma', 'Ma-11']] },
+      { s: 660, dir: -1, rows: [['left', 'Port de Sóller', 'Ma-11'], ['left', 'Lluc', 'Ma-10'], ['right', 'Palma', 'Ma-11']] },
+      { s: 10420, dir: 1, rows: [['up', 'Valldemossa', 'Ma-10', 20086]] },
+      { s: 8960, dir: -1, rows: [['up', 'Sóller', 'Ma-10', 0]] },
+      { s: 19100, dir: 1, rows: [['left', 'Valldemossa', 'Ma-1110', 20086], ['left', 'Palma', 'Ma-1110'], ['right', 'Andratx', 'Ma-10']] },
+      { s: 19300, dir: -1, rows: [['right', 'Deià', 'Ma-10', 9760], ['right', 'Sóller', 'Ma-10', 0], ['up', 'Andratx', 'Ma-10']] },
+    ],
+    crossings: [140], // the tram
+    centre: [[0, 19980]],
+  },
   port: { file: 'road-port.bin' }, // the streets of Port de Pollença between the two
 };
 export const RIDES = [
@@ -293,6 +325,8 @@ export const RIDES = [
   { id: 'formentor-sa-calobra', name: 'Coast to coast', ends: ['Cap de Formentor', 'Sa Calobra'], parts: [['formentor', -1], ['port', 1], ['calobra', 1]], text: 'Lighthouse to harbour: both roads in one long ride.' },
   { id: 'puig-major', name: 'Puig Major', ends: ['Port de Sóller', 'Els Arcs'], parts: [['soller', -1], ['calobra', -1, 34900, 35100]], text: 'The longest climb on the island: 14 km from the harbour to the highest road, then down past the mountain lakes to the Sa Calobra turn.' },
   { id: 'pollenca-soller', name: 'Over the Tramuntana', ends: ['Port de Pollença', 'Port de Sóller'], parts: [['calobra', 1, 262, 35100], ['soller', 1]], text: 'The big mountain day: Femenia, Lluc and Puig Major, past the lakes and down to the harbour and its tram.' },
+  { id: 'deia-valldemossa', name: 'Deià and Valldemossa', ends: ['Port de Sóller', 'Valldemossa'], parts: [['soller', -1, 22414, 24738], ['deia', 1]], text: 'The coast road high above the sea: Coll d’en Bleda, the hill village of Deià and the long climb of Can Costa past Son Marroig.' },
+  { id: 'pollenca-valldemossa', name: 'The whole coast', ends: ['Port de Pollença', 'Valldemossa'], parts: [['calobra', 1, 262, 35100], ['soller', 1, 0, 22414], ['deia', 1]], text: 'The Ma-10 from end to end of the high mountains: Femenia, Lluc, Puig Major, Deià and Can Costa in one day.' },
   { id: 'bay-of-alcudia', name: 'The bay and the plain', ends: ['Port de Pollença', 'Port de Pollença'], loop: ['By Alcúdia first', 'By Sa Pobla first'], parts: [['bay', 1]], text: 'The flat ride: along the bay to Can Picafort, then home past the windmills and potato fields of Muro and Sa Pobla.' },
   { id: 'petra-sineu', name: 'Petra and Sineu', ends: ['Port de Pollença', 'Port de Pollença'], loop: ['By Alcúdia first', 'By Sa Pobla first'], parts: [['bay', 1, 0, 21754], ['pla', 1], ['bay', 1, 31728, 57620]], text: 'The long flat ride: out to the coffee stop in Petra, through the old market town of Sineu, and home by Llubí and Muro.' },
   { id: 'inca-batalla', name: 'Coll de sa Batalla', ends: ['Inca', 'Coll de sa Batalla'], parts: [['inca', -1]], text: 'The classic climb from Inca: through Selva and Caimari, then 8 km of steady hairpins to the Repsol garage.' },
