@@ -12,7 +12,7 @@ const inside = (p, x, z) => { let c = false; for (let i = 0, j = p.length - 1; i
 
 // the mini roundabout: where the three roads meet, how far out this file makes the kerbs, and Ermine Street's line
 const NODE = [-139.68, -2987.53], REACH = 15, ERMINE = [NODE, [-147.5, -2982.4], [-153.9, -2980.7], [-177.5, -2975.8]];
-export const corner = (x, z) => Math.hypot(x - NODE[0], z - NODE[1]) < REACH;
+export const corner = (x, z, r = REACH) => Math.hypot(x - NODE[0], z - NODE[1]) < r;
 // the Dog and Rat, u along its front from the Appleby Lane end, v to the back
 const PUB = { X: -135.88, Z: -3002.97, x: Math.cos(.8805), z: Math.sin(.8805), m: -1 }, PLAN = [[-5.7, 17.5], [-5.7, 6.3], [-4.15, 1.83], [0, 0], [22.6, 0], [22.6, 17.5]], from = (F, u, v) => { v *= F.m || 1; return [F.X + F.x * u - F.z * v, F.Z + F.z * u + F.x * v]; }; // m: -1 where v runs to the left of u
 const CHURCH = { X: 156.1, Z: -2964.75, x: Math.cos(-.034), z: Math.sin(-.034) }, COTTAGE = { X: 193.2, Z: -2982.5, x: Math.cos(-.317), z: Math.sin(-.317) };
@@ -38,7 +38,7 @@ export function clearVillage(data) {
   return made;
 }
 // nothing grows here
-export const built = (x, z) => corner(x, z) && Math.hypot(x - NODE[0], z - NODE[1]) < 8 || FULL.some(p => inside(p, x, z)) || inside(PARK, x, z) || Math.abs(x - 153) < 16.5 && Math.abs(z + 2964.6) < 7.5;
+export const built = (x, z) => corner(x, z, 8) || FULL.some(p => inside(p, x, z)) || inside(PARK, x, z) || Math.abs(x - 153) < 16.5 && Math.abs(z + 2964.6) < 7.5;
 
 function sheet() {
   const c = document.createElement('canvas'); c.width = 1024; c.height = 1024; const x = c.getContext('2d'); x.textAlign = 'center'; x.textBaseline = 'middle';
@@ -116,7 +116,7 @@ export function makeVillage(world, kit, made) {
   function junction(L) {
     const C = [...route.place.minis[0]], HW = 3.2, EW = 2.9;
     // height of the road by a spot: the ride's own line where it runs, the land away from it
-    const high = (x, z) => { let d = 1e9, y = 0; for (let i = 0; i < L.length - 1; i++) { const p = L[i], q = L[i + 1], dx = q[0] - p[0], dz = q[1] - p[1], t = Math.max(0, Math.min(1, ((x - p[0]) * dx + (z - p[1]) * dz) / (dx * dx + dz * dz))), e = Math.hypot(p[0] + dx * t - x, p[1] + dz * t - z); if (e < d) { d = e; y = p[2] + (q[2] - p[2]) * t; } } const f = Math.max(0, Math.min(1, (d - 3.2) / 5)), g = f * f * (3 - 2 * f), h = H(x, z); return Math.max(y * (1 - g) + h * g, h * g + (1 - g) * -99) + (.062 + .062 * Math.max(0, 1 - d * d / 10.24)) * (1 - g) + .09 * g; };
+    const high = (x, z) => { let d = 1e9, y = 0; for (let i = 0; i < L.length - 1; i++) { const p = L[i], q = L[i + 1], dx = q[0] - p[0], dz = q[1] - p[1], t = Math.max(0, Math.min(1, ((x - p[0]) * dx + (z - p[1]) * dz) / (dx * dx + dz * dz))), e = Math.hypot(p[0] + dx * t - x, p[1] + dz * t - z); if (e < d) { d = e; y = p[2] + (q[2] - p[2]) * t; } } const f = Math.max(0, Math.min(1, (d - 5) / 4)), g = f * f * (3 - 2 * f), h = H(x, z); return Math.max(d > 3.6 ? h + .11 : -99, y * (1 - g) + h * g + (.037 + .056 * Math.max(0, 1 - d * d / 10.24) + .03 * Math.min(1, Math.max(0, Math.min(dist([x, z], L[0]), dist([x, z], L[L.length - 1])) - 3.4) / 3)) * (1 - g) + .14 * g); };
     // the edges of the three roads, each walked away from the middle, and the kerb line round between them
     const erm = fine(ERMINE).filter(p => dist(p, NODE) <= REACH + 1.4), pub = fine(shift(L, -HW)), far = fine(shift(L, HW)), e1 = fine(shift(erm, EW)), e2 = fine(shift(erm, -EW)); // e1: on the Appleby Lane side
     const north = join(far, e1, 6.5), south = join([...e2].reverse(), [...far].slice(Math.floor(far.length * .35)), 6.5), round = [pub, [...south].reverse(), [...north].reverse()].flatMap((c, i, all) => { const n = all[(i + 1) % 3][0]; return [...c, ...fine([c[c.length - 1], n]).slice(1, -1)]; }); // straight across the end of each road
@@ -125,11 +125,11 @@ export function makeVillage(world, kit, made) {
       // one length of tarmac over the whole of it, in rings round the middle
       const o = NODE, n = round.length, R = 7; for (let i = 0; i < n; i++) { const p = round[i], q = round[(i + 1) % n]; for (let k = 0; k < R; k++) { const f = (s, t) => [o[0] + (s[0] - o[0]) * t, o[1] + (s[1] - o[1]) * t], a = f(p, k / R), b = f(q, k / R), c = f(q, (k + 1) / R), d = f(p, (k + 1) / R); M.quad(P(a, 0), P(b, 0), P(c, 0), P(d, 0), a, b, c, d, tar); } if (i % 24 === 0) yield; }
       // kerb and footway; s: the footway is on the left (-1) or right of the walk
-      for (const [line, s, w] of [[pub, -1, 1.75], [north, 1, 1.6], [south, 1, 1.6]]) { const k1 = shift(line, s * .13), out = shift(line, s * w); let v = 0; for (let i = 0; i < line.length - 1; i++) { const a = line[i], b = line[i + 1], l = dist(a, b); if (l < .02) continue; const y = .13;
+      for (const [line, s, w] of [[pub, -1, 1.75], [north, 1, 1.6], [south, 1, 1.6]]) { const k1 = shift(line, s * .13), out = shift(line, s * w); for (const i of [0, line.length - 1]) M.quad(P(line[i], -.6), P(out[i], -.6), P(out[i], .13), P(line[i], .1), [0, 0], [w, 0], [w, .2], [0, .2], kerb); let v = 0; for (let i = 0; i < line.length - 1; i++) { const a = line[i], b = line[i + 1], l = dist(a, b); if (l < .02) continue; const y = .1;
         M.quad(P(a, -.15), P(b, -.15), P(b, y), P(a, y), [v, 0], [v + l, 0], [v + l, .2], [v, .2], kerb); M.quad(P(a, y), P(b, y), P(k1[i + 1], y), P(k1[i], y), [v, 0], [v + l, 0], [v + l, .2], [v, .2], kerb); M.quad(P(k1[i], y), P(k1[i + 1], y), P(out[i + 1], y + .03), P(out[i], y + .03), k1[i], k1[i + 1], out[i + 1], out[i], tar); M.quad(P(out[i], y + .03), P(out[i + 1], y + .03), P(out[i + 1], -.7), P(out[i], -.7), [v, 0], [v + l, 0], [v + l, .2], [v, .2], kerb); v += l; } yield; }
       // paint
-      const paint = (a, b, w, e = white) => { const l = dist(a, b), m = Math.max(1, Math.ceil(l / .9)), sx = -(b[1] - a[1]) / l * w / 2, sz = (b[0] - a[0]) / l * w / 2, f = t => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]; for (let i = 0; i < m; i++) { const p = f(i / m), q = f((i + 1) / m); M.quad(P([p[0] - sx, p[1] - sz], .012), P([p[0] + sx, p[1] + sz], .012), P([q[0] + sx, q[1] + sz], .012), P([q[0] - sx, q[1] - sz], .012), [0, 0], [1, 0], [1, 1], [0, 1], e); } };
-      const pol = (r, a, y = .012) => P([C[0] + Math.cos(a) * r, C[1] + Math.sin(a) * r], y), y0 = high(...C), dome = (r, a, y) => [C[0] + Math.cos(a) * r, y0 + y, C[1] + Math.sin(a) * r];
+      const paint = (a, b, w, e = white) => { const l = dist(a, b), m = Math.max(1, Math.ceil(l / .9)), sx = -(b[1] - a[1]) / l * w / 2, sz = (b[0] - a[0]) / l * w / 2, f = t => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]; for (let i = 0; i < m; i++) { const p = f(i / m), q = f((i + 1) / m); M.quad(P([p[0] - sx, p[1] - sz], .03), P([p[0] + sx, p[1] + sz], .03), P([q[0] + sx, q[1] + sz], .03), P([q[0] - sx, q[1] - sz], .03), [0, 0], [1, 0], [1, 1], [0, 1], e); } };
+      const pol = (r, a, y = .03) => P([C[0] + Math.cos(a) * r, C[1] + Math.sin(a) * r], y), y0 = high(...C), dome = (r, a, y) => [C[0] + Math.cos(a) * r, y0 + y, C[1] + Math.sin(a) * r];
       for (let i = 0; i < 36; i++) { const a = i / 36 * 6.28319, b = (i + 1) / 36 * 6.28319, r = C[2]; M.quad(pol(r, a), pol(r, b), dome(r * .7, b, .075), dome(r * .7, a, .075), [0, 0], [1, 0], [1, 1], [0, 1], white); M.tri(dome(r * .7, a, .075), dome(r * .7, b, .075), [C[0], y0 + .11, C[1]], [0, 0], [1, 0], [.5, 1], white); }
       // each road with its line, walked away from the middle: the give way line across the lane that comes in, the triangle and the middle line behind it
       const i0 = L.reduce((k, p, i) => dist(p, C) < dist(L[k], C) ? i : k, 0), arms = [L.slice(0, i0 + 1).reverse(), L.slice(i0), erm], heads = [];
