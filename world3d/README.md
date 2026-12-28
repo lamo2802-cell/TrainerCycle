@@ -1,7 +1,7 @@
 # TrainerCycle World: Mallorca and Broughton in 3D
 
-A real-time WebGL2 world of the roads from Port de Pollença to Sa Calobra (47.6 km: Ma-2200, Ma-10 and Ma-2141) and to Cap de Formentor
-(19.4 km: Ma-2210), used by `world.html`. There is no build step: the browser loads these modules directly. The page itself is `world-page.js`, the numbers over the
+A real-time WebGL2 world of the roads from Port de Pollença to Sa Calobra (47.6 km: Ma-2200, Ma-10 and Ma-2141), to Cap de Formentor
+(19.4 km: Ma-2210) and round the bay of Alcúdia and the plain (57.6 km: Alcúdia, Can Picafort, Muro, Sa Pobla), used by `world.html`. There is no build step: the browser loads these modules directly. The page itself is `world-page.js`, the numbers over the
 picture are `world-hud.js` and the trainer and heart rate strap are `world-trainer.js`.
 
 | File | What it does |
@@ -16,6 +16,7 @@ picture are `world-hud.js` and the trainer and heart rate strap are `world-train
 | `street.js` | car parks, bus stops, viewpoints, the summer barriers on the Formentor road, the lighthouse; positions in `land/street.json` |
 | `goats.js` | the goats: where the herds are, how they behave when a rider comes, their shape (`data/goat.bin`) and coats |
 | `town.js` | roundabouts, pavements, crossings, lamps, palms, pools, beaches, piers and boats; positions in `land/places.json` |
+| `plain.js` | the flat land: windmill towers, water tanks, the walls of Alcúdia, the big churches; positions in `land/places-bay.json` |
 | `tunnel.js` | the tunnel under En Fumat and the rock gap above Sa Calobra |
 | `*-britain.js` `route-info-broughton.js` | Broughton's versions of the ground, road, plants, places and signs, its landmarks (`landmarks-britain.js`), and its roads and rides; picked by `modules` in `PLACES` |
 | `group.js` | the club riders who come along: two abreast, one behind another when it is quick or something is coming |
@@ -23,7 +24,7 @@ picture are `world-hud.js` and the trainer and heart rate strap are `world-train
 | `shadows.js` `post.js` | sun shadow maps; contact shadows, bloom, tone curve, edge smoothing |
 | `land/` | the land: `n/` detailed tiles (576 m, 2.25 m apart) along the road, `f/` wide tiles (3456 m, 13.5 m apart), the road and the places |
 | `land-broughton/` | the same for Broughton, with `places-*.json` and `street-*.json` per ride |
-| `data/` `tex/` | rider animation, sky, cover picture, map for the start page; tiling surface textures |
+| `data/` `tex/` | rider animation, sky, cover picture, map for the start page (`island.webp`, a window of it is shown round each ride); tiling surface textures |
 
 World coordinates are metres: x east, y up, z south, with the origin at UTM 31N 494006, 4409196, the middle of the island. Tiles are
 named by their place in one grid that covers all of Mallorca, so a new road means adding its tiles, its line and its climbs (`route-info.js`), then a ride that uses it.
@@ -60,6 +61,8 @@ tarmac from Poly Haven asphalt_pit_lane and asphalt_floor (CC0). The club jersey
 The Repsol name on the garage at Coll de sa Batalla is there because the garage is a real landmark; the canopy and sign are our own simple shapes.
 Heights on climbs come from the elevation data and can differ from the road signs by a few tens of metres (Coll dels Reis most of all).
 The height of the lighthouse tower, the shape of the rock gap, shop names, planting on roundabouts and which moorings are taken are our own choice.
+On the plain the windmill towers and water tanks stand where the map has them, but which mills still have a wheel, which fields are under crops, the outlines of many fields
+and the trees in the orchards are made up. The church towers of Muro and Sa Pobla stand where the photos show them; their heights are guesses. Where an old street is narrower than our road, the houses step back a little.
 
 The Formentor road is shown as it is in summer by day, closed to cars past the beach (15 May to 18 October 2026, 10 to 22 h). Signs stand where such signs
 would, not at surveyed positions; the direction boards are at the real junctions.
@@ -72,6 +75,8 @@ The credits to OpenStreetMap, Copernicus and the Instituto Geográfico Nacional 
 are measured on. The road mesh stops at a roundabout and `town.js` draws it.
 
 The scripts that made `land/`, `data/` and `tex/` are kept in the project files under `majorca-world/source/`.
+
+A ride with `loop` ends where it starts and goes round again. `again` on its line marks the stretch it uses twice, which is drawn once.
 
 ## Climbs, signs and times
 

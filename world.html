@@ -11,7 +11,7 @@
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="icon-192.png">
 <meta name="theme-color" content="#10141A">
-<link rel="stylesheet" href="world.css?v=5">
+<link rel="stylesheet" href="world.css?v=6">
 <script>if('serviceWorker' in navigator){navigator.serviceWorker.register('service-worker.js');}</script>
 </head>
 <body>
@@ -23,7 +23,7 @@
     <p class="su-lead" id="lead">Pick a ride on real roads, and your trainer follows every slope.</p>
     <section class="su-card" aria-label="Your ride">
       <div class="seg su-places" id="places" role="radiogroup" aria-label="Place"></div>
-      <div class="su-map"><img src="world3d/data/map.webp" alt="" width="1080" height="667"><svg id="map" viewBox="0 0 1080 667" aria-hidden="true"></svg></div>
+      <div class="su-map"><svg id="map" viewBox="0 0 1080 575" aria-hidden="true"></svg></div>
       <div class="su-rides" id="rides" role="radiogroup" aria-label="Ride"></div>
       <p class="su-about" id="about"></p>
       <div class="seg" role="radiogroup" aria-label="Direction">
@@ -63,6 +63,6 @@
 </div>
 <div class="banner" id="banner" hidden></div>
 <div class="watts" id="watts" hidden><label for="w"><span>Your power</span><b><i id="wv">220</i> W</b></label><input id="w" type="range" min="0" max="600" step="5" value="220"></div>
-<script type="module" src="world-page.js?v=5"></script>
+<script type="module" src="world-page.js?v=6"></script>
 </body>
 </html>

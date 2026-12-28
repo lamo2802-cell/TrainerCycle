@@ -57,7 +57,7 @@ export const LINES = {
     ],
   },
 };
-const ends = ['Broughton', 'Broughton'], place = 'broughton', loop = true;
+const ends = ['Broughton', 'Broughton'], place = 'broughton', loop = ['As the club rides it', 'The other way round'];
 export const RIDES = [
   { id: 'low-villages', name: 'The low villages', place, loop, ends, parts: [['villages', 1]], text: 'Brigg, then along under the Wolds through Worlaby, Bonby and Horkstow to the Humber, and home up Ermine Street.' },
   { id: 'cliff-villages', name: 'The Cliff', place, loop, ends, parts: [['cliff', 1]], text: 'South to Waddingham, up onto the Lincoln Edge and back through the villages below it to Kirton in Lindsey.' },

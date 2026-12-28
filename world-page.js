@@ -2,7 +2,7 @@
 // The 3D world is in world3d/, the numbers over it in world-hud.js, Bluetooth in world-trainer.js.
 // window.TC_PREVIEW = true runs it without an account: the power slider only, and nothing is saved.
 import { Route, RIDES, PLACES } from './world3d/route.js';
-import { Hud, section, drawProfile, km, clock, ago } from './world-hud.js?v=3';
+import { Hud, section, drawProfile, km, clock, ago } from './world-hud.js?v=4';
 import { Climbs, Attempt } from './world-climbs.js?v=2';
 import { createDevices } from './world-trainer.js?v=1';
 import { notify, ask, showSheet } from './sheet.js?v=3';
@@ -30,7 +30,7 @@ function drawSetup(){
 function setFrom(v, keep){
   from = Math.max(0, Math.min(L - 1000, v)); const x = from / L * 100; $('pin').style.left = $('gone').style.width = x+'%'; if (+$('from').value !== from) $('from').value = from; if (!keep) $('place').value = [...$('place').options].some(o => o.value !== '' && +o.value === from) ? String(from) : '';
   const a = along(from), b = along(L), next = route.climbAt(a, dir) || route.climbsFor(dir).find(c => (c.a - a) * dir >= 0); const up = Math.round(route.gain(a, b) / 10) * 10;
-  $('sum').innerHTML = '<b>'+km(L - from)+' km</b> '+(route.ride.loop ? 'back to ' : 'to ')+route.ends[dir > 0 ? 1 : 0]+', <b>'+up+' m</b> of climbing. <span>'+(next ? (route.climbAt(a, dir) ? 'You start on ' : 'First climb: ')+next.name+'.' : route.ride.loop ? 'No more climbs from here.' : 'No big climbs left on this side.')+'</span>'; $('from').setAttribute('aria-valuetext', km(from)+' kilometres in');
+  $('sum').innerHTML = '<b>'+km(L - from)+' km</b> '+(route.ride.loop ? (from ? 'back to ' : 'round to ') : 'to ')+route.ends[dir > 0 ? 1 : 0]+', <b>'+up+' m</b> of climbing. <span>'+(next ? (route.climbAt(a, dir) ? 'You start on ' : 'First climb: ')+next.name+'.' : route.ride.loop ? 'No more climbs from here.' : 'No big climbs left on this side.')+'</span>'; $('from').setAttribute('aria-valuetext', km(from)+' kilometres in');
   showTimes(); const p = route.at(a, {}), [mx, my] = onMap(p.x, p.z); $('at').setAttribute('cx', mx); $('at').setAttribute('cy', my);
 }
 // your times on the climbs still ahead
@@ -40,17 +40,23 @@ function showTimes(){
 }
 // every climb of the world, once, for finding them in saved rides
 const everyClimb = () => [...new Map(routes.flatMap(r => r.climbs.map(c => { const at = s => { const p = r.at(s, {}); return r.lonlat(p.x, p.z); }; return [c.id, { id:c.id, name:c.name, a:at(c.a), b:at(c.b), length:Math.abs(c.b - c.a) }]; }))).values()];
-// the map: a picture of the country round the ride, in metres on the world's own grid
-const onMap = (x, z) => { const m = route.place.map; return [(x - m.x) / m.size * m.w, (z - m.z) / m.size * m.w]; };
+// the map: a picture of the country round the ride, in metres on the world's own grid, drawn as a window 1080 wide that fits the ride
+const VIEW_W = 1080, VIEW_H = 575; let view = null;
+const onMap = (x, z) => [(x - view.x) / view.m, (z - view.z) / view.m];
+function mapView(){ // m: metres to one unit of the drawing
+  const map = route.place.map, xs = route.p.map(p => p[0]), zs = route.p.map(p => p[2]), x0 = Math.min(...xs), x1 = Math.max(...xs), z0 = Math.min(...zs), z1 = Math.max(...zs), deep = map.size * map.h / map.w;
+  const m = Math.min(Math.max((x1 - x0) * 1.42 / VIEW_W, (z1 - z0) * 1.32 / VIEW_H, map.size / VIEW_W * .4), map.size / VIEW_W, deep / VIEW_H), fit = (a, b, lo, size, n) => Math.max(lo, Math.min(lo + size - m * n, (a + b - m * n) / 2));
+  return { m, x:fit(x0, x1, map.x, map.size, VIEW_W), z:fit(z0, z1, map.z, deep, VIEW_H) };
+}
 function drawMap(){
-  const m = route.place.map, pic = $('map').previousElementSibling, src = BASE+m.file; if (pic.getAttribute('src') !== src){ pic.src = src; pic.width = m.w; pic.height = m.h; } $('map').setAttribute('viewBox', '0 0 '+m.w+' '+m.h);
+  const m = route.place.map; view = mapView(); const src = BASE+m.file, [ix, iy] = onMap(m.x, m.z), iw = m.size / view.m, ih = iw * m.h / m.w, close = (x, z) => route.p.some((p, i) => i % 50 === 0 && Math.hypot(p[0] - x, p[2] - z) < 1500);
   const line = (r, cls) => '<path class="'+cls+'" d="M'+r.p.filter((_, i) => i % 14 === 0 || i === r.n - 1).map(p => onMap(p[0], p[2]).map(v => v.toFixed(1)).join(' ')).join('L')+'"/>', ends = [0, route.length].map(s => { const p = route.at(s, {}), [x, y] = onMap(p.x, p.z); return '<circle cx="'+x.toFixed(1)+'" cy="'+y.toFixed(1)+'" r="9"/>'; }).join('');
-  $('map').innerHTML = routes.filter(r => r !== route && r.place === route.place && r.parts.length < 2).map(r => line(r, 'other')).join('')+line(route, 'edge')+line(route, 'mine')+ends+m.names.map(([n, x, z, k]) => { const [a, b] = onMap(x, z), [dx, dy, t] = { end:[22, 36, 'start'], start:[-18, -22, 'end'], cape:[62, -32, 'end'], below:[0, 46, 'middle'], mid:[0, 0, 'middle'] }[k]; return '<text x="'+(a + dx).toFixed(0)+'" y="'+(b + dy).toFixed(0)+'" text-anchor="'+t+'">'+n+'</text>'; }).join('')+'<circle id="at" r="14"/>';
+  $('map').innerHTML = '<image href="'+src+'" x="'+ix.toFixed(1)+'" y="'+iy.toFixed(1)+'" width="'+iw.toFixed(1)+'" height="'+ih.toFixed(1)+'" preserveAspectRatio="none"/>'+routes.filter(r => r !== route && r.place === route.place && r.parts.length < 2).map(r => line(r, 'other')).join('')+line(route, 'edge')+line(route, 'mine')+ends+m.names.filter(([, x, z, , near]) => { const [a, b] = onMap(x, z); return a > 40 && a < VIEW_W - 40 && b > 30 && b < VIEW_H - 20 && (!near || close(x, z)); }).map(([n, x, z, k]) => { const [a, b] = onMap(x, z), side = { end:[22, 36, 'start'], start:[-18, -22, 'end'], cape:[62, -32, 'end'], below:[0, 46, 'middle'], mid:[0, 0, 'middle'] }[k], wide = n.length * 15, over = k === 'end' ? a + 22 + wide > VIEW_W : k === 'start' && a - 18 < wide, [dx, dy, t] = over ? [Math.max(wide / 2 + 12 - a, Math.min(VIEW_W - 12 - wide / 2 - a, 0)), -30, 'middle'] : side; return '<text x="'+(a + dx).toFixed(0)+'" y="'+(b + dy).toFixed(0)+'" text-anchor="'+t+'">'+n+'</text>'; }).join('')+'<circle id="at" r="14"/>';
 }
 function setRide(id){
   const was = route?.place; route = routes.find(r => r.id === id) || routes[0]; L = route.length; pref.set('ride', route.id); pref.set('ride_'+route.place.kit, route.id); if (route.place !== was) listRides(route.place); for (const b of $('places').children) b.setAttribute('aria-checked', String(b.place === route.place)); for (const b of $('rides').children){ const on = b.dataset.ride === route.id; b.setAttribute('aria-checked', String(on)); b.tabIndex = on ? 0 : -1; }
   $('about').textContent = route.ride.text; $('oKit').value = pref.get(kitKey(), '') || route.place.kit; $('oGroup').parentElement.hidden = !route.place.modules?.group; $('lead').textContent = route.place.lead;
-  for (const b of document.querySelectorAll('[data-dir]')) b.textContent = route.ride.loop ? (+b.dataset.dir > 0 ? 'As the club rides it' : 'The other way round') : 'To '+route.ends[+b.dataset.dir > 0 ? 1 : 0]; drawMap(); setDir(dir);
+  for (const b of document.querySelectorAll('[data-dir]')) b.textContent = route.ride.loop ? route.ride.loop[+b.dataset.dir > 0 ? 0 : 1] : 'To '+route.ends[+b.dataset.dir > 0 ? 1 : 0]; drawMap(); setDir(dir);
 }
 // one button for each place, then the rides of the place that is picked
 function listPlaces(){

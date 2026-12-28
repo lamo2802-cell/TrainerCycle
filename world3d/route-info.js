@@ -2,14 +2,14 @@
 // A place is a stretch of country on its own metre grid. To add one, spread its places, lines and rides in from its own file.
 //   land: its folder; utm, zone: where its grid starts; left: drive on the left; walls, goats, sea: false to leave them out; river: brown water
 //   modules: { plants, signs, places, ground }: functions that import another version of plants.js, signs.js or places.js,
-//   or a file whose GROUND_FRAGMENT colours the ground; kit: the usual jersey; map: the picture on the start page
+//   or a file whose GROUND_FRAGMENT colours the ground; kit: the usual jersey; map: the picture on the start page, and names on it (a 1 at the end: only for rides that pass there)
 import * as BROUGHTON from './route-info-broughton.js';
 
 export const PLACES = {
   ...BROUGHTON.PLACES,
   mallorca: {
-    name: 'Mallorca', lead: 'The real roads of Mallorca’s north coast. Pick a ride, and your trainer follows every slope.', land: 'land/', utm: [494006, 4409196], zone: 31, kit: 'green',
-    map: { file: 'data/map.webp', x: -21000, z: -18600, size: 48600, w: 1080, h: 667, names: [['Port de Pollença', 13130, -8360, 'end'], ['Sa Calobra', -13000, -1500, 'start'], ['Cap de Formentor', 24100, -14300, 'cape'], ['Lluc', -3400, 2200, 'below']] },
+    name: 'Mallorca', lead: 'Real roads of the north of Mallorca. Pick a ride, and your trainer follows every slope.', land: 'land/', utm: [494006, 4409196], zone: 31, kit: 'green',
+    map: { file: 'data/island.webp', x: -32000, z: -26000, size: 66000, w: 2000, h: 1818, names: [['Port de Pollença', 13130, -8360, 'end'], ['Sa Calobra', -13000, -1500, 'start'], ['Cap de Formentor', 24100, -14300, 'cape'], ['Lluc', -3400, 2200, 'below'], ['Alcúdia', 16200, -2300, 'end', 1], ['Can Picafort', 19031, 7660, 'end', 1], ['Muro', 10900, 10600, 'start', 1], ['Sa Pobla', 7960, 6950, 'start', 1]] },
   },
 };
 export const placeOf = ride => PLACES[ride.place || 'mallorca'];
@@ -108,11 +108,57 @@ export const LINES = {
     centre: [[0, 8600]],
     tunnels: [{ a: 13465.4, b: 13661.5 }],
   },
+  bay: { // round the bay to Can Picafort and home over the plain: Ma-2220, Ma-12, Son Morei, Muro, Sa Pobla, Ma-2200
+    file: 'road-bay.bin', placesFile: 'places-bay.json', streetFile: 'street-bay.json', again: [[57030, 57620]],
+    rounds: [[686, 30.6, 'seaplane'], [1220, 21.7, 'olives'], [1644, 23.5, 'olives'], [2280, 26, 'olives'], [3326, 20, 'palms'], [8236, 16.4, 'lawn'], [9596, 24, 'horse'], [10318, 14, 'lawn'], [11308, 9.3, 'lawn'], [13180, 10.9, 'palms'], [13394, 11.3, 'palms'], [14446, 18.8, 'palms'], [15014, 12.7, 'palms'], [15868, 9.8, 'lawn'], [19244, 9.7, 'lawn'], [19600, 10.6, 'palms'], [21628, 19.1, 'palms'], [21754, 20.5, 'olives'], [32276, 17.9, 'olives'], [35726, 14, 'olives'], [36412, 8.4, 'lawn'], [38246, 18.7, 'olives'], [40164, 15.3, 'olives'], [40570, 15.4, 'olives'], [50776, 24.5, 'lawn'], [51866, 20.6, 'olives'], [56408, 14, 'palms'], [56960, 30.6, 'seaplane']],
+    climbs: [
+      { id: 'muro', name: 'Muro', a: 27000, b: 31392 },
+      { id: 'muro-back', name: 'Muro', a: 33500, b: 31392, quiet: 1 },
+      { id: 'llompart', name: 'Coll de Can Llompart', a: 41500, b: 45813 },
+    ],
+    places: [
+      { s: 0, name: 'Port de Pollença', note: 'The seafront' },
+      { s: 4700, name: 'Can Cullerassa', note: 'The road runs along the edge of the sea' },
+      { s: 6427, name: 'S’Albufereta', note: 'The little marsh behind the beach' },
+      { s: 8579, name: 'Alcúdia', note: 'The old town walls and the Porta de Mallorca' },
+      { s: 9299, name: 'Oratori de Santa Anna', note: 'A chapel from the 13th century' },
+      { s: 10900, name: 'Port d’Alcúdia' },
+      { s: 14790, name: 'S’Albufera', note: 'The Pont dels Anglesos over the Gran Canal' },
+      { s: 17500, name: 'Es Comú', note: 'Pines and dunes between the road and the beach' },
+      { s: 19950, name: 'Can Picafort', note: 'The square in the middle of town' },
+      { s: 26300, name: 'Son Morei', note: 'The quiet road to Muro' },
+      { s: 31700, name: 'Muro', note: 'Sant Joan Baptista and its bell tower' },
+      { s: 34000, name: 'The windmills', note: 'They pumped water for the potato fields' },
+      { s: 37150, name: 'Sa Pobla', note: 'Past the church of Sant Antoni' },
+      { s: 40370, name: 'Crestatx' },
+      { s: 45813, name: 'Coll de Can Llompart', note: 'The low pass over to Pollença' },
+      { s: 51866, name: 'Pollença', note: 'Onto the road home' },
+    ],
+    towns: [{ s: 1560, name: 'Port de Pollença', side: -1 }, { s: 8080, name: 'Alcúdia', side: 1 }, { s: 9420, name: 'Alcúdia', side: -1 }, { s: 9760, name: 'Port d’Alcúdia', side: 1 }, { s: 18700, name: 'Can Picafort', side: 1 }, { s: 21950, name: 'Can Picafort', side: -1 }, { s: 31200, name: 'Muro', side: 1 }, { s: 32480, name: 'Muro', side: -1 }, { s: 35560, name: 'Sa Pobla', side: 1 }, { s: 38420, name: 'Sa Pobla', side: -1 }, { s: 50560, name: 'Pollença', side: 1 }, { s: 52930, name: 'Pollença', side: -1 }],
+    signs: [
+      { s: 500, dir: 1, rows: [['left', 'Alcúdia', 'Ma-2220', 8579], ['up', 'Pollença', 'Ma-2200']] },
+      { s: 880, dir: -1, rows: [['right', 'Port de Pollença', '', 0], ['left', 'Pollença', 'Ma-2200']] },
+      { s: 7950, dir: 1, rows: [['up', 'Alcúdia'], ['up', 'Port d’Alcúdia', '', 10900], ['right', 'Palma', 'Ma-13']] },
+      { s: 9480, dir: 1, rows: [['up', 'Can Picafort', 'Ma-12', 19950], ['left', 'Port d’Alcúdia']] },
+      { s: 9720, dir: -1, rows: [['up', 'Alcúdia', '', 8579], ['up', 'Port de Pollença', 'Ma-2220', 0]] },
+      { s: 15200, dir: 1, rows: [['up', 'Can Picafort', 'Ma-12', 19950], ['up', 'Artà', 'Ma-12']] },
+      { s: 21560, dir: 1, rows: [['up', 'Muro', '', 31700], ['left', 'Santa Margalida']] },
+      { s: 22050, dir: -1, rows: [['up', 'Can Picafort', '', 19950], ['left', 'Alcúdia', 'Ma-12', 8579]] },
+      { s: 32150, dir: 1, rows: [['left', 'Sa Pobla', '', 37150]] },
+      { s: 35600, dir: 1, rows: [['up', 'Sa Pobla'], ['left', 'Pollença', '', 51866]] },
+      { s: 40050, dir: 1, rows: [['up', 'Pollença', 'Ma-2200', 51866], ['left', 'Palma', 'Ma-13']] },
+      { s: 40700, dir: -1, rows: [['up', 'Sa Pobla', '', 37150], ['right', 'Palma', 'Ma-13']] },
+      { s: 51700, dir: 1, rows: [['right', 'Port de Pollença', 'Ma-2200', 57620], ['left', 'Lluc', 'Ma-10']] },
+      { s: 52050, dir: -1, rows: [['left', 'Palma', 'Ma-2200'], ['up', 'Lluc', 'Ma-10']] },
+    ],
+    centre: [[0, 19700], [21540, 26260], [32290, 36330], [38000, 57620]],
+  },
   port: { file: 'road-port.bin' }, // the streets of Port de Pollença between the two
 };
 export const RIDES = [
   { id: 'pollenca-sa-calobra', name: 'Sa Calobra', ends: ['Port de Pollença', 'Sa Calobra'], parts: [['calobra', 1]], text: 'Over Coll de Femenia and past Lluc to the most famous climb on the island.' },
   { id: 'cap-de-formentor', name: 'Cap de Formentor', ends: ['Port de Pollença', 'Cap de Formentor'], parts: [['formentor', 1]], text: 'Up to the Colomer viewpoint, down to the beach and out to the lighthouse.' },
   { id: 'formentor-sa-calobra', name: 'Coast to coast', ends: ['Cap de Formentor', 'Sa Calobra'], parts: [['formentor', -1], ['port', 1], ['calobra', 1]], text: 'Lighthouse to harbour: both roads in one long ride.' },
+  { id: 'bay-of-alcudia', name: 'The bay and the plain', ends: ['Port de Pollença', 'Port de Pollença'], loop: ['By Alcúdia first', 'By Sa Pobla first'], parts: [['bay', 1]], text: 'The flat ride: along the bay to Can Picafort, then home past the windmills and potato fields of Muro and Sa Pobla.' },
   ...BROUGHTON.RIDES,
 ];
