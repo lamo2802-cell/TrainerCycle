@@ -6,7 +6,7 @@ import { showSheet } from './sheet.js?v=3';
 export const WHATS_NEW_KEY = 'whats_new_seen';
 export const WHATS_NEW_ID = '2026-12-28';
 // Accounts made after this already started on the new app.
-const RELEASED_AT = '2026-12-28T18:00:00Z';
+const RELEASED_AT = '2026-12-28T16:00:00Z';
 
 const ICON = {
   live:     '<path d="M12 7v5l3 2"/><circle cx="12" cy="12" r="8"/><path d="M9 2h6"/>',
@@ -17,8 +17,8 @@ const ICON = {
 // The headline: a picture for each place, which opens TrainerCycle World on that ride.
 const PLACES = [
   { name:'Mallorca', ride:'cap-de-formentor', img:'whatsnew-mallorca.webp', alt:'A rider on the cliff road to the Formentor lighthouse, with the sea behind',
-    text:'Sa Calobra, Formentor, Puig Major and more' },
-  { name:'Broughton', ride:'low-villages', img:'whatsnew-broughton.webp', alt:'A group of club riders on the main street in Broughton',
+    text:'Sa Calobra, Formentor and the coast to Andratx' },
+  { name:'Broughton', ride:'low-villages', img:'whatsnew-broughton.webp', alt:'A group of club riders passing the Red Lion Inn in Broughton',
     text:'Four club rides, with other riders for company' },
 ];
 
