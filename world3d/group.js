@@ -2,12 +2,14 @@
 // tucked in behind. They match your speed, string out on hills and in fast bends, move into single file when somebody
 // comes the other way, change places now and then, and wait when you stop.
 import { KITS, DRINK } from './rider.js';
+import { Matrix4 } from './lib/three.module.min.js';
 
 const FRAMES = [[.02, .02, .022], [.50, .03, .03], [.03, .10, .30], [.70, .71, .70], [.02, .22, .24], [.42, .30, .04]], HELMETS = [[.8, .81, .8], [.03, .03, .035], [.02, .30, .36], [.60, .05, .04]], SOCKS = [[.8, .81, .81], [.02, .02, .02], [.0, .33, .44]], SHORTS = [.012, .013, .015];
 // places in the group: metres ahead of you, metres from the middle of the road towards the kerb. Nobody sits right behind
 // you, where the camera is.
 const SLOTS = [[3.4, 1.95], [3.7, .75], [.35, .70], [7.1, 1.85], [7.5, .8], [-9.2, .8], [-12.4, 1.7]];
 const ROWS = [[0, 1], [3, 4], [6, 5]], FILE = [[4, 1], [1, 2], [2, 5]]; // places side by side, and one behind the other in the outer row
+const FILED = 2.5, ROT = new Matrix4(); // metres from wheel to wheel while turning round
 const level = ph => { const q = (ph - Math.PI / 2) / Math.PI, f = Math.round(q) - q; return f * Math.PI; }; // how far to the cranks lying level, as feet rest when nobody pedals
 const mix = (a, b, t) => a + (b - a) * t, clamp = (x, a, b) => Math.max(a, Math.min(b, x));
 
@@ -21,26 +23,31 @@ export class Group {
     }
     g.update(0, { s: ride.s, dir: ride.dir, v: 0 }); return g;
   }
+  // how far the first is ahead of you and the last behind you while turning round
+  get lead() { return FILED * this.all.filter(m => m.off > 0).length; }
+  get tail() { const n = this.all.filter(m => m.off <= 0).length; return n ? 9.4 + FILED * (n - 1) + 1 : 0; }
   update(dt, me) {
     const r = this.r, R = r.w.route, a = this.a ||= {}, b = this.b ||= {}; this.t += dt; const g = R.at(me.s, a).grade * me.dir, L = R.length;
     // someone is coming, or it's fast: single file
-    const near = r.others?.all.some(m => m.on && (m.s - me.s) * me.dir > -12 && (m.s - me.s) * me.dir < 85), fast = me.v > 12.5, wide = near || fast ? 0 : 1; this.wide = mix(this.wide ?? 1, wide, Math.min(1, dt * .8));
+    const near = r.others?.all.some(m => m.on && (m.s - me.s) * me.dir > -12 && (m.s - me.s) * me.dir < 85), fast = me.v > 12.5, wide = near || fast || r.back ? 0 : 1; this.wide = mix(this.wide ?? 1, wide, Math.min(1, dt * .8));
     const gap = 1 + clamp(g - .015, 0, .08) * 9 + clamp(me.v - 10, 0, 8) * .10;
     this.change(dt, me.v > 4 && Math.abs(g) < .045 && this.wide > .8 && !near && !r.turn);
-    if (this.dir !== me.dir || Math.abs((this.s ?? me.s) - me.s) > 60) { for (const m of this.all) m.off = SLOTS[m.slot][0]; } this.dir = me.dir; this.s = me.s;
+    const B = r.back; if (!B && (this.dir !== me.dir || Math.abs((this.s ?? me.s) - me.s) > 60)) { for (const m of this.all) m.off = SLOTS[m.slot][0]; } this.dir = me.dir; this.s = me.s;
+    // time to turn round: line up one behind the other, and everybody rides the same half circle
+    if (B) { if (this.act) { for (const m of this.all) m.goal = null; this.act = null; } const by = this.all.slice().sort((p, q) => p.off - q.off); let up = 0, down = -9.4; for (const m of by) if (m.off > 0) m.file = up += FILED; for (const m of by.reverse()) if (m.off <= 0) { m.file = down; down -= FILED; } }
     for (const m of this.all) {
       const [want, side] = SLOTS[m.slot], file = m.slot % 2 === 1 || m.slot === 2 || m.slot === 5; // the outer column
       const inline = file ? want + (want > 0 ? 1.7 : -1.6) + (m.slot === 2 ? 8.5 : 0) : want, to = mix(inline, want, this.wide) * gap + Math.sin(this.t * .13 + m.k * 2.1) * .30 + Math.sin(this.t * .37 + m.k) * .12;
-      const go = this.act && m.goal, e = (go?.off ?? to) - m.off, rate = clamp(e * .35, -1.1, 1.1) * Math.min(1, me.v / 3); m.off += rate * dt;
+      const go = this.act && m.goal, e = (B ? m.file : go?.off ?? to) - m.off, rate = clamp(e * (B ? 1.1 : .35), -1.1, 1.1) * Math.min(1, me.v / 3); m.off += rate * dt;
       const pass = !go && Math.abs(e) > 1.6 && this.wide > .5 ? .25 : 0, lat = mix(1.55 + (m.k % 3) * .12, side, this.wide) - pass + Math.sin(this.t * .5 + m.k * 1.9) * .06; m.lat += clamp(((go?.lat ?? lat) - m.lat) * (go ? 1.3 : .7), -.55, .55) * dt;
-      let s = me.s + m.off * me.dir; const gone = s < 2 || s > L - 2; m.root.visible = !gone; m.root.userData.vis = undefined; if (gone) continue; m.s = s; m.v = me.v + rate; m.dist += Math.max(0, m.v) * dt;
-      const q = R.lane(s, me.dir, a), gr = q.grade * me.dir, x = q.fx, z = q.fz; const f = R.lane(s + 6 * me.dir, me.dir, b), k = (x * f.fz - z * f.fx) / 6, lean = clamp(-Math.atan(m.v * m.v * k / 9.81), -.45, .45) * .85;
+      const p = B?.place(B.u + m.off, m.lat, m.spot ||= {}), dir = p ? p.dir : me.dir, turn = p ? p.turn * R.hand : 0; let s = p ? p.s : me.s + m.off * me.dir; const gone = s < 2 || s > L - 2; m.root.visible = !gone; m.root.userData.vis = undefined; if (gone) continue; m.s = s; m.v = me.v + rate; m.dist += Math.max(0, m.v) * dt;
+      const q = R.lane(s, dir, a), gr = q.grade * dir, x = q.fx, z = q.fz; const f = R.lane(s + 6 * dir, dir, b), k = (x * f.fz - z * f.fx) / 6, lean = clamp(turn ? Math.atan(m.v * m.v / B.r / 9.81) * R.hand : -Math.atan(m.v * m.v * k / 9.81), -.45, .45) * .85;
       const easy = gr < -.025 && m.v > 7 || m.v < 1.2 || r.cadS < 25 && gr < .01, cad = easy ? 0 : clamp(m.v * 11, 52, m.cad + (r.cadS ? (r.cadS - 80) * .25 : 0)); m.spin = mix(m.spin ?? cad, cad, Math.min(1, dt * 2)); m.ph += m.spin / 60 * 6.283 * dt; if (easy && m.spin < 12) m.ph += level(m.ph) * Math.min(1, dt * 3);
       const up = gr > .045 && m.v > 1.5 && Math.sin(this.t * .19 + m.k * 2.7) > .55 ? 1 : 0; m.stand += (up - m.stand) * Math.min(1, dt * 1.6); m.roll += (lean + Math.sin(m.ph) * .012 - m.roll) * Math.min(1, dt * 4);
       // a word with whoever is alongside, a drink when it's easy
       const talk = Math.sin(this.t * .11 + m.k * 1.3) > .35 && m.v > 1 && Math.abs(lean) < .12 ? (file ? .55 : -.55) * (.6 + .4 * Math.sin(this.t * .9 + m.k)) * -R.hand : 0; m.look += (talk - m.look) * Math.min(1, dt * 1.5);
       if (m.sip >= 0) m.sip = m.sip > DRINK ? -1 : m.sip + dt; else if ((m.dry -= dt) < 0) { m.dry = 170 + m.k * 31; if (gr < .03 && m.v > 2 && m.v < 10.5 && Math.abs(lean) < .1) m.sip = 0; }
-      r.w.seat(m, s, me.dir, m.lat, m.roll); m.root.userData.cast = Math.abs(m.off) < 14; const es = m.stand * m.stand * (3 - 2 * m.stand); m.pose(m.ph, m.dist, es, m.roll, [m.look, 0, .003 * Math.sin(this.t * 2.6 + m.k * 1.9)], -1, m.sip);
+      r.w.seat(m, s, dir, p ? p.lat : m.lat, m.roll); if (turn) { m.root.matrix.multiply(ROT.makeRotationY(turn)); m.root.matrixWorldNeedsUpdate = true; } m.root.userData.cast = Math.abs(m.off) < 14; const es = m.stand * m.stand * (3 - 2 * m.stand); m.pose(m.ph, m.dist, es, m.roll, [m.look, 0, .003 * Math.sin(this.t * 2.6 + m.k * 1.9)], -1, m.sip);
     }
   }
   // Changing places: now and then two riders side by side swap over, or one in the outer row swings out, drifts back past
