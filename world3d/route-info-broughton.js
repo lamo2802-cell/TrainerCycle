@@ -13,6 +13,7 @@ const HOME = 'The Co-op by the Dog and Rat';
 export const LINES = {
   villages: {
     file: 'road-villages.bin', streetFile: 'street-villages.json', placesFile: 'places-villages.json', again: [[0, 37], [40608, 40658]],
+    rounds: [[6620, 12.9, 'lawn', 3867.8, -1834.4], [7342, 13.3, 'lawn', 4522.3, -1603.7]], // roundabouts: where, radius of the lane, what is in the middle, and the middle itself
     climbs: [
       { id: 'ermine-n', name: 'Ermine Street to Broughton', sign: 'Ermine Street', a: 35972, b: 40073 },
       { id: 'horkstow-back', name: 'Horkstow bank', a: 24122, b: 19672 },
@@ -27,6 +28,7 @@ export const LINES = {
   },
   cliff: {
     file: 'road-cliff.bin', streetFile: 'street-cliff.json', placesFile: 'places-cliff.json', again: [[0, 37], [42023, 45604]],
+    rounds: [[10276, 9.9, 'lawn', 1342.1, 6232.8]],
     climbs: [
       { id: 'hollowgate', name: 'Up to the Cliff', a: 15312, b: 22112 }, { id: 'cleatham', name: 'Cleatham to Manton', sign: 'Cleatham', a: 33013, b: 36913 },
       { id: 'spa-hill', name: 'Spa Hill', a: 33013, b: 31712 }, { id: 'hollowgate-back', name: 'Hollowgate Hill', a: 24662, b: 22112 },
@@ -39,6 +41,7 @@ export const LINES = {
   },
   kelseys: {
     file: 'road-kelseys.bin', streetFile: 'street-kelseys.json', placesFile: 'places-kelseys.json', again: [[0, 37], [39675, 44166]],
+    rounds: [[12554, 9.9, 'lawn', 1342.1, 6232.8]],
     climbs: [{ id: 'nkelsey', name: 'North Kelsey to Howsham', sign: 'Howsham', a: 28911, b: 30009 }, { id: 'howsham-back', name: 'Howsham', a: 31209, b: 30009 }],
     places: [
       { s: 0, name: 'Broughton', note: HOME }, { s: 3446, name: 'Castlethorpe' }, { s: 4822, name: 'Scawby Brook' }, { s: 9296, name: 'Hibaldstow' }, { s: 11960, name: 'Redbourne' }, { s: 16156, name: 'Waddingham' }, { s: 20055, name: 'Brandy Wharf', note: 'Over the Ancholme by the cider pub' },
@@ -47,6 +50,7 @@ export const LINES = {
   },
   trent: {
     file: 'road-trent.bin', streetFile: 'street-trent.json', placesFile: 'places-trent.json', again: [[0, 37], [55751, 55801]],
+    rounds: [[27022, 18.9, 'lawn', -9699.0, -7290.3]],
     climbs: [
       { id: 'halton-hill', name: 'West Halton Hill', a: 41570, b: 42520 }, { id: 'stather', name: 'Flixborough to Burton Stather', sign: 'Burton Stather', a: 30072, b: 33772 }, { id: 'appleby-up', name: 'Ermine Street to Broughton', sign: 'Ermine Street', a: 51120, b: 55220 },
       { id: 'coleby-back', name: 'Coleby to Alkborough', sign: 'Alkborough', a: 41570, b: 35822 }, { id: 'greetwell-back', name: 'Greetwell', a: 9372, b: 6522 },

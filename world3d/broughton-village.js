@@ -2,6 +2,7 @@
 // Rat, and St Mary's up the High Street with its hedge, clock pillar and white cottage. Plans and places come from the open
 // map; the buildings are shaped after what stands there; bays, parked cars and the smaller things are made up to fit.
 import * as THREE from './lib/three.module.min.js';
+import { at as junctionAt, shift, fine, join } from './junctions-britain.js';
 
 const SIGN = '#00566f', FONT = '"Overpass", "Arial Narrow", Arial, sans-serif';
 // the shop front as a frame of its own: u along the front from its north corner, v out into the car park
@@ -12,20 +13,15 @@ const inside = (p, x, z) => { let c = false; for (let i = 0, j = p.length - 1; i
 
 // the mini roundabout: where the three roads meet, how far out this file makes the kerbs, and Ermine Street's line
 const NODE = [-139.68, -2987.53], REACH = 15, ERMINE = [NODE, [-147.5, -2982.4], [-153.9, -2980.7], [-177.5, -2975.8]];
-export const corner = (x, z, r = REACH) => Math.hypot(x - NODE[0], z - NODE[1]) < r;
+const mini = (x, z, r = REACH) => Math.hypot(x - NODE[0], z - NODE[1]) < r;
+// a spot on the middle of a road where a junction has its own tarmac
+export const corner = (x, z, r = REACH) => mini(x, z, r) || !!junctionAt(x, z, r - REACH);
 // the Dog and Rat, u along its front from the Appleby Lane end, v to the back
 const PUB = { X: -135.88, Z: -3002.97, x: Math.cos(.8805), z: Math.sin(.8805), m: -1 }, PLAN = [[-5.7, 17.5], [-5.7, 6.3], [-4.15, 1.83], [0, 0], [22.6, 0], [22.6, 17.5]], from = (F, u, v) => { v *= F.m || 1; return [F.X + F.x * u - F.z * v, F.Z + F.z * u + F.x * v]; }; // m: -1 where v runs to the left of u
 const CHURCH = { X: 156.1, Z: -2964.75, x: Math.cos(-.034), z: Math.sin(-.034) }, COTTAGE = { X: 193.2, Z: -2982.5, x: Math.cos(-.317), z: Math.sin(-.317) };
 const FULL = [PLAN.map(p => from(PUB, ...p))];
 
-// lines on the ground, as lists of [x, z]: how far apart, moved to the right (w > 0), cut into metres, and one led over into
-// another: P comes in, Q goes out, and the kerb goes from r metres before they meet to r after on a curve
 const dist = (p, q) => Math.hypot(p[0] - q[0], p[1] - q[1]);
-export const shift = (pts, w) => pts.map((p, i) => { const a = pts[Math.max(0, i - 1)], b = pts[Math.min(pts.length - 1, i + 1)], l = dist(a, b) || 1, v = typeof w === 'number' ? w : w(i); return [p[0] - (b[1] - a[1]) / l * v, p[1] + (b[0] - a[0]) / l * v]; });
-export const fine = pts => { const o = []; for (let i = 0; i < pts.length - 1; i++) { const n = Math.max(1, Math.round(dist(pts[i], pts[i + 1]))); for (let k = 0; k < n; k++) o.push([pts[i][0] + (pts[i + 1][0] - pts[i][0]) * k / n, pts[i][1] + (pts[i + 1][1] - pts[i][1]) * k / n]); } o.push(pts[pts.length - 1]); return o; };
-export const join = (P, Q, r) => {
-  let bi = 0, bj = 0, bd = 1e9; P.forEach((p, i) => Q.forEach((q, j) => { const d = dist(p, q); if (d < bd) { bd = d; bi = i; bj = j; } })); const X = [(P[bi][0] + Q[bj][0]) / 2, (P[bi][1] + Q[bj][1]) / 2]; let i = bi, j = bj; while (i > 0 && dist(P[i], X) < r) i--; while (j < Q.length - 1 && dist(Q[j], X) < r) j++;
-  const o = P.slice(0, i); for (let k = 0; k <= 10; k++) { const t = k / 10, u = 1 - t; o.push([u * u * P[i][0] + 2 * u * t * X[0] + t * t * Q[j][0], u * u * P[i][1] + 2 * u * t * X[1] + t * t * Q[j][1]]); } return [...o, ...Q.slice(j + 1)]; };
 
 // before the houses are built: leave out what is made here
 export function clearVillage(data) {
@@ -38,7 +34,7 @@ export function clearVillage(data) {
   return made;
 }
 // nothing grows here
-export const built = (x, z) => corner(x, z, 8) || FULL.some(p => inside(p, x, z)) || inside(PARK, x, z) || Math.abs(x - 153) < 16.5 && Math.abs(z + 2964.6) < 7.5;
+export const built = (x, z) => mini(x, z, 8) || FULL.some(p => inside(p, x, z)) || inside(PARK, x, z) || Math.abs(x - 153) < 16.5 && Math.abs(z + 2964.6) < 7.5;
 
 function sheet() {
   const c = document.createElement('canvas'); c.width = 1024; c.height = 1024; const x = c.getContext('2d'); x.textAlign = 'center'; x.textBaseline = 'middle';
@@ -111,7 +107,7 @@ export function makeVillage(world, kit, made) {
 
   // ---- the mini roundabout: kerbs and footways round the three corners, a painted dome with arrows, and the give way lines
   const K0 = route.p.length; let near = -1; if (!world.had.has('mini')) for (let i = 0; i < K0; i++) if (dist([route.p[i][0], route.p[i][2]], NODE) < 3.6) { near = i; break; }
-  if (near >= 0) { let a = near, b = near; const xz = i => [route.p[i][0], route.p[i][2]]; while (a > 0 && corner(...xz(a))) a--; while (b < K0 - 1 && corner(...xz(b))) b++;
+  if (near >= 0) { let a = near, b = near; const xz = i => [route.p[i][0], route.p[i][2]]; while (a > 0 && mini(...xz(a))) a--; while (b < K0 - 1 && mini(...xz(b))) b++;
     if (b - a > 8) { world.had.add('mini'); const line3 = route.p.slice(a, b + 1).map(p => [p[0], p[2], p[1]]); if (line3[0][0] > line3[line3.length - 1][0]) line3.reverse(); junction(line3); } } // from Appleby Lane into the High Street
   function junction(L) {
     const C = [...route.place.minis[0]], HW = 3.2, EW = 2.9;

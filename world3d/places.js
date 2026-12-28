@@ -2,6 +2,7 @@
 import * as THREE from './lib/three.module.min.js';
 import { mat, COMMON, SHADOW, GROUND, LIGHT } from './glsl.js';
 import { Mesher } from './stream.js';
+import { car } from './cars.js';
 import { makeGap } from './tunnel.js';
 import { readStreet, makeStreet } from './street.js';
 import { makeSigns } from './signs.js';
@@ -140,17 +141,6 @@ function dress(M, ring, base, H, seed, sd, land, country, shop, names) {
     if (seed >= .66 && country) continue; for (let f = 1; f < fl; f++) for (let c = 0; c < bays; c++) { if (rnd(a[0] + c * 3, a[1] + f * 7) > (country ? .14 : .42)) continue; const m = (c + .5) * bw, y = base + f * fh + .22, d = .85, k = Math.min(1.05, bw / 2 - .1), h = .98, v = [v0, v0 + d * o]; box(M, F, u0 + m - k, u0 + m + k, Math.min(...v), Math.max(...v), y - .14, y, [1, .2, 99, 1]);
       const e = [6, 0, h, 0]; M.quad(P(m - k, d - .03, y), P(m + k, d - .03, y), P(m + k, d - .03, y + h), P(m - k, d - .03, y + h), [0, 0], [2 * k, 0], [2 * k, h], [0, h], e); for (const s of [-k, k]) M.quad(P(m + s, 0, y), P(m + s, d - .03, y), P(m + s, d - .03, y + h), P(m + s, 0, y + h), [0, 0], [d, 0], [d, h], [0, h], e); }
   }
-}
-// a small parked car: rounded sections joined from tail to nose; the shader adds windows, doors and wheel arches
-const CAR = [[-2.04, .62, .66, .60, .69], [-2.02, .78, .80, .68, .82], [-1.93, .92, .84, .70, .97], [-1.72, .95, .85, .64, 1.20], [-1.45, .95, .85, .60, 1.38], [-.85, .94, .85, .59, 1.45], [0, .93, .85, .59, 1.46], [.32, .92, .85, .60, 1.40], [.80, .91, .85, .66, 1.12], [1.02, .90, .84, .68, .97], [1.50, .84, .83, .62, .88], [1.88, .72, .79, .56, .76], [2.03, .56, .68, .50, .60]];
-export function car(M, x, z, fx, fz, y, slope, sd) {
-  const van = sd > .86, P = (u, v, h) => [x + fx * u - fz * v, y + h + slope * u, z + fz * u + fx * v], grow = h => van && h > .95 ? .95 + (h - .95) * 1.55 : h, rows = [], uvs = [];
-  for (const [u, belt, w, rw, top] of CAR) { const half = [[w * .93, .24], [w, .42], [w, .66 * Math.min(1, belt / .8)], [w * .97, belt], [rw + .03, belt + (top - belt) * .9], [rw * .82, top], [rw * .4, top + .025]], all = [...half.map(([v, h]) => [-v, h]), ...half.reverse()]; rows.push(all.map(([v, h]) => P(u, v, grow(h)))); uvs.push(all.map(([, h]) => [u, h])); }
-  const e = [8, sd * 7.7 % 1, Math.atan2(fz, fx), 0]; M.skin(rows, uvs, e); for (const q of [rows[0], rows[rows.length - 1]]) for (let i = 0; i < 6; i++) M.quad(q[i], q[i + 1], q[12 - i], q[13 - i], [1.5, .5], [1.5, .5], [1.5, .5], [1.5, .5], e);
-  for (const s of [-1, 1]) { for (const u of [-1.26, 1.28]) for (let k = 0; k < 12; k++) { const a = k * Math.PI / 6, b = a + Math.PI / 6, q = (t, r, v) => P(u + Math.cos(t) * r, s * v, .31 + Math.sin(t) * r); M.tri(P(u, s * .85, .31), q(a, .20, .865), q(b, .20, .865), [0, 0], [0, 0], [0, 0], [4, k & 1 ? .95 : .35, 1, 1]); M.quad(q(a, .20, .865), q(b, .20, .865), q(b, .315, .85), q(a, .315, .85), [0, 0], [0, 0], [0, 0], [0, 0], [4, .35, 1, 1]); M.quad(q(a, .315, .85), q(b, .315, .85), q(b, .315, .66), q(a, .315, .66), [0, 0], [0, 0], [0, 0], [0, 0], [4, .35, 1, 1]); }
-    M.quad(P(2.07, s * .36, .50), P(2.01, s * .71, .52), P(1.95, s * .75, .65), P(2.02, s * .38, .63), [0, 1], [1, 1], [1, 1], [0, 1], [4, .05, 1, 1]); M.quad(P(-2.06, s * .52, .64), P(-2.03, s * .78, .64), P(-1.96, s * .80, .86), P(-2.01, s * .56, .86), [0, 1], [1, 1], [1, 1], [0, 1], [4, .25, 1, 1]);
-    const m = [[.62, .90, .93], [.80, .90, .93], [.80, .90, 1.04], [.62, .90, 1.04]].map(([u, v, h]) => P(u, s * v, h)), m2 = [[.62, 1.0, .94], [.72, 1.0, .94], [.72, 1.0, 1.04], [.62, 1.0, 1.04]].map(([u, v, h]) => P(u, s * v, h)); M.quad(...m2, [0, 0], [0, 0], [0, 0], [0, 0], [4, .35, 1, 1]); M.quad(m[0], m2[0], m2[3], m[3], [0, 0], [0, 0], [0, 0], [0, 0], [4, .35, 1, 1]); M.quad(m[3], m2[3], m2[2], m[2], [0, 0], [0, 0], [0, 0], [0, 0], [4, .35, 1, 1]); }
-  M.quad(P(2.045, -.26, .40), P(2.045, .26, .40), P(2.045, .26, .50), P(2.045, -.26, .50), [0, 1], [1, 1], [1, 1], [0, 1], [4, .05, 1, 1]); M.quad(P(-2.055, -.26, .62), P(-2.055, .26, .62), P(-2.05, .26, .72), P(-2.05, -.26, .72), [0, 1], [1, 1], [1, 1], [0, 1], [4, .05, 1, 1]);
 }
 export function box(M, B, u0, u1, v0, v1, y0, y1, e) {
   const at = (u, v, y) => [B.x * u - B.z * v, y, B.z * u + B.x * v], c = [[u0, v0], [u1, v0], [u1, v1], [u0, v1]];

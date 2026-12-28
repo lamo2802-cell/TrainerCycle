@@ -3,6 +3,7 @@
 import { createWorld, QUALITY, KITS } from './world.js';
 import { WAVE, DRINK } from './rider.js';
 import { Goats } from './goats.js';
+import { Sound } from './sound.js';
 import { Turns } from './turns.js';
 import * as THREE from './lib/three.module.min.js';
 
@@ -21,14 +22,6 @@ export function pickQuality() { // a starting point; the frame rate then fine-tu
     const g = document.createElement('canvas').getContext('webgl2'); if (!g) return null; const e = g.getExtension('WEBGL_debug_renderer_info'), n = String(e ? g.getParameter(e.UNMASKED_RENDERER_WEBGL) : g.getParameter(g.RENDERER)); g.getExtension('WEBGL_lose_context')?.loseContext();
     if (/swiftshader|llvmpipe|software/i.test(n)) return 'low'; if (/RTX|Radeon (RX|Pro)|GTX 1[0-9]|Apple M\d/i.test(n)) return 'high'; if (/Adreno.*(6[0-4]\d|5\d\d|[34]\d\d)|Mali-(T|G[1-6]\d\b)|PowerVR/i.test(n)) return 'low'; if (/Adreno|Mali|Apple GPU|Xclipse/i.test(n)) return 'medium'; if (/Iris|Arc|Radeon|GeForce/i.test(n)) return 'medium'; return /Android|iPhone|iPad/i.test(navigator.userAgent) ? 'low' : 'medium';
   } catch (_) { return 'low'; }
-}
-
-class Sound { // wind, sea, cicadas and freewheel, all synthesised
-  constructor() { const A = this.a = new (window.AudioContext || window.webkitAudioContext)(), b = A.createBuffer(1, A.sampleRate * 3, A.sampleRate), d = b.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; this.out = A.createGain(); this.out.gain.value = .5; this.out.connect(A.destination);
-    const ch = (type, f, q) => { const s = A.createBufferSource(); s.buffer = b; s.loop = true; const l = A.createBiquadFilter(); l.type = type; l.frequency.value = f; l.Q.value = q; const g = A.createGain(); g.gain.value = 0; s.connect(l); l.connect(g); g.connect(this.out); s.start(0, Math.random() * 2); return { l, g }; };
-    this.wind = ch('bandpass', 420, .5); this.sea = ch('lowpass', 520, .3); this.cic = ch('bandpass', 5200, 7); const o = A.createOscillator(), og = A.createGain(); o.type = 'square'; o.frequency.value = 38; og.gain.value = .5; const am = A.createGain(); am.gain.value = .5; this.cic.g.disconnect(); this.cic.g.connect(am); o.connect(og); og.connect(am.gain); am.connect(this.out); o.start(); this.fw = ch('highpass', 3500, .8); this.next = 0; }
-  update(v, trees, sea, coast, t) { const n = this.a.currentTime, s = (p, x) => p.setTargetAtTime(x, n, .4); s(this.wind.g.gain, Math.min(.42, .02 + v * v * .0016)); s(this.wind.l.frequency, 260 + v * 45); s(this.sea.g.gain, sea * (.12 + .07 * Math.sin(t * .8))); s(this.cic.g.gain, trees * .07); if (coast && v > 1) { const rate = Math.min(60, v * 9); while (this.next < n + .1) { this.next = Math.max(this.next, n); this.fw.g.gain.setValueAtTime(.10, this.next); this.fw.g.gain.exponentialRampToValueAtTime(.0008, this.next + .012); this.next += 1 / rate; } } }
-  close() { this.a.close(); }
 }
 
 // Cyclists riding the other way, alone or in small groups, at whatever speed the slope gives them. They appear far up
@@ -64,7 +57,7 @@ export class RideWorld {
   static async create({ canvas, quality, sex = 'male', kit = 'green', others = true, ftp = 200, mass = 84, ride, group = null, start = 60, dir = 1, onProgress }) {
     const r = new RideWorld(); r.canvas = canvas; r.quality = quality && QUALITY[quality] ? quality : pickQuality() || 'low'; r.mass = mass; r.ftp = ftp || 200; r.sip = -1; r.thirst = 100 + Math.random() * 80; r.easy = 0; r.load = 0; r.w = await createWorld({ canvas, quality: r.quality, ride, start, onProgress }); r.end = r.w.route.place.margin || 60; r.rider = await r.w.addRider(sex, kit); r.others = others ? new Others(r, sex) : null; r.goats = r.w.route.place.goats === false ? null : await Goats.load(r.w).catch(() => null);
     r.L = r.w.route.length; start = Math.min(r.L - r.end, Math.max(r.end, start)); r.dir = dir < 0 ? -1 : 1; r.s = start; r.v = 0; r.dist = 0; r.watts = 0; r.cad = 0; r.phase = 1.2; r.stand = 0; r.standWant = 0; r.standT = 0; r.view = 'chase'; r.t = 0; r.tick = 1 / 60; r.owed = 0; r.every = 1; r.gaps = []; r.beat = 0; r.seen = 0; r.late = 0; r.good = 0; r.tried = false; r.lat = 1.25; r.moving = false; r.climbed = 0; r.fade = 1; r.cam = { p: new THREE.Vector3(), l: new THREE.Vector3(), init: false }; r.fps = 60; r.at = {}; r.ahead = {}; r.roll = 0; r.look = 0; r.nod = 0; r.scale = 1; r.slow = 0; r.lost = false;
-    canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); r.lost = true; r.onLost?.(); }); r.resize(); r._rz = () => r.resize(); window.addEventListener('resize', r._rz); await r.others?.warm(); Turns.load(new URL('.', import.meta.url).href, r.w.route.ride.place || 'mallorca').then(t => { r.meets = t.along(r.w.route); r.turns = t; }).catch(() => {});
+    canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); r.lost = true; r.onLost?.(); }); r.resize(); r._rz = () => r.resize(); window.addEventListener('resize', r._rz); await r.others?.warm(); Turns.load(new URL('.', import.meta.url).href, r.w.route.ride.place || 'mallorca').then(t => { r.meets = t.along(r.w.route); r.turns = t; r.w.cars.keep([...t.lines.values()], t.list.map(j => [j.x, j.z, 14])); }).catch(() => {});
     if (group) r.group = await (await r.w.route.place.modules?.group?.())?.Group.load(r, group); return r; // riders who go along with you, where a place has them
   }
   resize() { const b = this.canvas.parentElement.getBoundingClientRect(); if (b.width > 1 && b.height > 1) { this.w.scale = this.scale; this.w.lift = this.lift || 0; this.w.resize(b.width, b.height); } }
@@ -114,7 +107,7 @@ export class RideWorld {
     if (!this.turn && (this.s < this.end * .75 && this.dir < 0 || this.s > this.L - this.end * .75 && this.dir > 0)) { this.turn = 1; this.wrap = !!this.w.route.ride.loop; } // a loop goes round again
     if (this.turn) { this.turn -= dt * 1.1; if (this.turn < .5 && !this.turned) { if (this.wrap) { this.s = this.dir > 0 ? this.end * .83 : this.L - this.end * .83; this.laps = (this.laps || 0) + 1; this.wrap = false; } else { this.dir *= -1; this.s = Math.min(this.L - this.end * .83, Math.max(this.end * .83, this.s)); } this.turned = true; this.cam.init = false; } if (this.turn <= 0) { this.turn = 0; this.turned = false; } } this.fade = this.turn ? Math.min(1, Math.abs(this.turn - .5) * 2.6) : this.hold ? Math.max(0, this.fade - dt * 2) : Math.min(1, this.fade + dt); // hold: the new road is still on its way, so wait in the dark
     // pedals: follow the cadence, coast when it drops away
-    const c = this.moving ? this.cad : 0; this.cadS = (this.cadS ?? c) + (c - (this.cadS ?? c)) * Math.min(1, dt * 3); this.phase += this.cadS / 60 * 2 * Math.PI * dt; this.standT -= dt; if (this.standT <= 0) { const up = this.standWant; this.standWant = !up && g > .055 && this.cadS > 35 && this.cadS < 84 && Math.random() < (g > .085 ? .65 : .35) ? 1 : 0; this.standT = this.standWant ? 9 + Math.random() * 9 : 16 + Math.random() * 26; } this.drinks(dt, g); if (this.cadS < 30 || this.sip >= 0) this.standWant = 0; this.stand += (this.standWant - this.stand) * Math.min(1, dt * 1.8);
+    const c = this.moving ? this.cad : 0; this.cadS = (this.cadS ?? c) + (c - (this.cadS ?? c)) * Math.min(1, dt * (c < 5 ? 7 : 3)); this.phase += this.cadS / 60 * 2 * Math.PI * dt; if (this.cadS < 12 && this.v > .7) { const q = (this.phase - Math.PI / 2) / Math.PI; this.phase += (Math.round(q) - q) * Math.PI * Math.min(1, dt * 3); } /* feet level while coasting */ this.standT -= dt; if (this.standT <= 0) { const up = this.standWant; this.standWant = !up && g > .055 && this.cadS > 35 && this.cadS < 84 && Math.random() < (g > .085 ? .65 : .35) ? 1 : 0; this.standT = this.standWant ? 9 + Math.random() * 9 : 16 + Math.random() * 26; } this.drinks(dt, g); if (this.cadS < 30 || this.sip >= 0) this.standWant = 0; this.stand += (this.standWant - this.stand) * Math.min(1, dt * 1.8);
     const a = this.w.route.lane(this.s, this.dir, this.at), x = a.fx, z = a.fz, b = this.w.route.lane(this.s + 6 * this.dir, this.dir, this.ahead), k = (x * b.fz - z * b.fx) * this.dir / 6 * this.dir; const want = Math.max(-.5, Math.min(.5, -Math.atan(this.v * this.v * k / G))) * .85 + Math.sin(this.phase) * .012; this.roll += (want - this.roll) * Math.min(1, dt * 4);
   }
   place() {
@@ -140,14 +133,22 @@ export class RideWorld {
     const k = 1 - Math.exp(-dt * stiff); C.off.lerp(p.sub(P), k); C.lo.lerp(l.sub(P), k); c.position.copy(P).add(C.off); C.l.copy(P).add(C.lo); const r = this.view === 'helmet' ? 0 : .55; const gy = this.w.terrain.height(c.position.x, c.position.z) + r; if (c.position.y < gy && !tun?.inside(c.position, 3)) c.position.y = gy; if (Math.abs(c.fov - fov) > .05) { c.fov += (fov - c.fov) * Math.min(1, k * 1.5); c.updateProjectionMatrix(); } c.up.set(0, 1, 0); if (this.view === 'helmet') c.up.addScaledVector(X, this.roll * -.45).normalize(); c.lookAt(C.l); this.w.focus.copy(P); this.w.focus.y += .8;
   }
   setView(v) { if (this.view !== v) { this.view = v; this.cam.init = false; } }
-  setSound(on) { if (on && !this.snd) { try { this.snd = new Sound(); } catch (_) {} } else if (!on && this.snd) { this.snd.close(); this.snd = null; } }
+  setSound(on) { if (on && !this.snd) { try { this.snd = new Sound({ british: !!this.w.route.place.left }); } catch (_) {} } else if (!on && this.snd) { this.snd.close(); this.snd = null; } }
+  // what is there to hear: the bike, the trees, the sea when it is close, and riders near enough
+  hear(dt) {
+    const p = this.at, w = this.w, o = w.plants?.look(p.x + 14, p.z + 9), R = w.route, side = (d, m) => Math.max(-.9, Math.min(.9, (this.lat - m) * -R.hand / Math.max(1.5, Math.abs(d))));
+    if ((this.shore = (this.shore || 0) - dt) < 0) { this.shore = 1; let near = 0; if (R.place.sea !== false && !R.place.river) for (const r of [40, 90, 170, 280, 420]) { for (let a = 0; a < 6.28 && !near; a += .628) if (w.terrain.height(p.x + r * Math.cos(a), p.z + r * Math.sin(a)) < .15) near = Math.max(.12, 1 - r / 460); if (near) break; } this.sea = near * Math.max(0, 1 - p.y / 120); }
+    let mate = null, shelter = 0, pass = null; for (const m of this.group?.all || []) { if (!m.root.visible) continue; const d = Math.hypot(m.off, (this.lat - m.lat)), k = 1 / (1 + (d / 3.2) ** 2); if (m.off > 0) shelter = Math.max(shelter, k * 1.4); if (m.spin < 14 && (!mate || k > mate.coast)) mate = { v: m.v, coast: k, pan: side(m.off, m.lat) }; }
+    for (const m of this.others?.all || []) { if (!m.on) continue; const d = Math.abs(m.s - this.s), k = 1 / (1 + (d / 5) ** 2) * Math.min(1, (m.v + this.v) / 14); if (k > .03 && (!pass || k > pass.gain)) pass = { gain: k, pan: -.6 * R.hand }; }
+    this.snd.update({ v: this.v, cad: this.cadS, watts: this.watts, trees: o ? Math.min(1, o.t + .12) : 0, sea: this.sea, moving: this.moving, shelter: Math.min(1, shelter), near: mate, pass }, dt);
+  }
   // draws one frame. The ride moves by whole screen refreshes, which is how long each picture is really on show;
   // the small difference from the clock is fed back in slowly
   frame(now) {
     if (this.lost) return; const raw = this.last ? (now - this.last) / 1000 : this.tick; this.last = now; let step = raw;
     if (raw < .25) { step = Math.max(1, Math.round(raw / this.tick)) * this.tick; this.owed += raw - step; const pay = this.owed * .03; this.owed -= pay; step += pay; } else this.owed = 0;
     const dt = this.dt = Math.min(.1, step); this.t += dt; let left = Math.min(step, 5); while (left > 1e-4) { const q = Math.min(.1, left); this.advance(q); left -= q; } this.others?.advance(dt); { const me = { s: this.s, dir: this.dir, v: this.v, x: this.lat * this.dir }; this.goats?.update(dt, me); this.group?.update(dt, me); } this.place(); this.camera(dt); this.w.fade = this.fade; this.w.draw(this.t);
-    if (this.snd) { const p = this.at, o = this.w.plants?.look(p.x + 14, p.z + 9); this.snd.update(this.v, o ? Math.min(1, o.t + .12) : 0, Math.max(0, 1 - p.y / 90), this.cadS < 20, this.t); }
+    if (this.snd) this.hear(dt);
     if (raw < 1) this.fps += (1 / raw - this.fps) * .04;
   }
   // An even rhythm looks smoother than a higher but uneven one, so draw on every 1st, 2nd or 3rd screen refresh and

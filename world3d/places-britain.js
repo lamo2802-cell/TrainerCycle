@@ -3,10 +3,12 @@
 import * as THREE from './lib/three.module.min.js';
 import { mat, COMMON, SHADOW, GROUND, LIGHT } from './glsl.js';
 import { Mesher, drain } from './stream.js';
-import { car, box, post, rnd, boardMat } from './places.js';
+import { box, post, rnd, boardMat } from './places.js';
+import { car } from './cars.js';
 import { shape } from './road-britain.js';
 import { makeLandmarks } from './landmarks-britain.js';
-import { clearVillage, makeVillage, corner, built, shift, fine, join } from './broughton-village.js';
+import { clearVillage, makeVillage, corner, built } from './broughton-village.js';
+import { makeJunctions } from './junctions-britain.js';
 
 const TILE = 576, VS = `in vec4 info; out vec3 vP; out vec3 vQ; out vec3 vN; out vec2 vU; flat out vec4 vI; void main(){ vP=position; vQ=near_(vP); vN=normal; vU=uv; vI=info; gl_Position=projectionMatrix*toEye(vP); }`;
 
@@ -149,15 +151,15 @@ export function* steps(world, data, stone, street, makeSigns) {
   data.r = data.r.map((l, i) => [l[0], l[1], i, l[2], l[3]]); for (const b of data.b) { const R = b[3], t = tile(R[0], R[1]); t.b.push(b); }
   yield; const cut = function* (list, key) { let n = 0; for (const l of list) { if (++n % 100 === 0) yield; const c = l[l.length - 1]; let run = [c[0], c[1]], t = tile(c[0], c[1]); for (let i = 2; i < c.length; i += 2) { const n = Math.ceil(Math.hypot(c[i] - c[i - 2], c[i + 1] - c[i - 1]) / 120), x0 = c[i - 2], z0 = c[i - 1]; for (let k = 1; k <= n; k++) { const x = x0 + (c[i] - x0) * k / n, z = z0 + (c[i + 1] - z0) * k / n, u = tile(x, z); run.push(x, z); if (u !== t) { t[key].push([...l.slice(0, -1), run]); run = [x, z]; t = u; } } } if (run.length > 2) t[key].push([...l.slice(0, -1), run]); } };
   yield* cut(data.r, 'r'); yield* cut(data.h.filter(h => h[0]).map(h => [h[0], h[1], h[3]]), 'f');
-  const sk = (x, z) => Math.floor(x / 4) * 65536 + Math.floor(z / 4), sg = new Map(), rg = new Set(), ways = new Set(); // ways: only the streets, not drives and footpaths
+  const sk = (x, z) => Math.floor(x / 4) * 65536 + Math.floor(z / 4), sg = new Map(), rg = new Set(), ways = new Set(), drives = new Set(); // ways: only the streets; drives: only what is smaller
   const walk = function* (c, gap) { let left = 0; for (let i = 0; i < c.length - 2; i += 2) { const dx = c[i + 2] - c[i], dz = c[i + 3] - c[i + 1], l = Math.hypot(dx, dz); if (l < .01) continue; const n = Math.max(1, Math.round(l / gap)); for (let k = 0; k < n; k++) yield [c[i] + dx * k / n, c[i + 1] + dz * k / n, dx / l, dz / l, left + l * k / n]; left += l; if (i + 4 >= c.length) yield [c[i + 2], c[i + 3], dx / l, dz / l, left]; } };
-  let n = 0; for (const [cl, , id, , c] of data.r) if (cl < 9 && (++n % 60 || (yield, 1))) for (const p of walk(c, 3)) { const k = sk(p[0], p[1]); if (cl < 6) ways.add(k); sg.set(k, sg.has(k) && sg.get(k) !== id ? -1 : id); }
-  for (const [i, l] of (stood.r || []).entries()) { if (i % 40 === 0) yield; if (l[0] < 9) for (const p of walk(l[3] ?? l[2], 3)) if (!mine(p[0], p[1])) { const k = sk(p[0], p[1]); if (l[0] < 6) ways.add(k); sg.set(k, sg.has(k) && sg.get(k) !== -2 - i ? -1 : -2 - i); } } yield;
+  let n = 0; for (const [cl, , id, , c] of data.r) if (cl < 9 && (++n % 60 || (yield, 1))) for (const p of walk(c, 3)) { const k = sk(p[0], p[1]); (cl < 6 ? ways : drives).add(k); sg.set(k, sg.has(k) && sg.get(k) !== id ? -1 : id); }
+  for (const [i, l] of (stood.r || []).entries()) { if (i % 40 === 0) yield; if (l[0] < 9) for (const p of walk(l[3] ?? l[2], 3)) if (!mine(p[0], p[1])) { const k = sk(p[0], p[1]); (l[0] < 6 ? ways : drives).add(k); sg.set(k, sg.has(k) && sg.get(k) !== -2 - i ? -1 : -2 - i); } } yield;
   for (const p of route.p) rg.add(sk(p[0], p[2]));
   const near = data.near = (x, z) => { for (let v = -1; v <= 1; v++) for (let u = -1; u <= 1; u++) if (sg.has(sk(x + u * 4, z + v * 4))) return true; return false; };
   const onStreet = (x, z) => { for (let v = -1; v <= 1; v++) for (let u = -1; u <= 1; u++) if (ways.has(sk(x + u * 4, z + v * 4))) return true; return false; };
   // nothing grows under a building or on a lane
-  const bare = new Set(), bk = (x, z) => Math.floor(x / 2) * 262144 + Math.floor(z / 2); for (const [cl, hw, , , c] of data.r) if (cl < 9 && (++n % 25 || (yield, 1))) for (const p of walk(c, 1.6)) for (let v = -hw; v <= hw; v += 1.3) bare.add(bk(p[0] - p[3] * v, p[1] + p[2] * v));
+  const bare = new Set(), roads = new Set(), bk = (x, z) => Math.floor(x / 2) * 262144 + Math.floor(z / 2); for (const [cl, hw, , , c] of data.r) if (cl < 9 && (++n % 25 || (yield, 1))) for (const p of walk(c, 1.6)) for (let v = -hw; v <= hw; v += 1.3) { const k = bk(p[0] - p[3] * v, p[1] + p[2] * v); bare.add(k); if (cl < 6) roads.add(k); }
   for (const b of data.b) for (let i = 0; i < b[3].length; i += 5) { if (++n % 120 === 0) yield; const R = rect(b[3].slice(i, i + 5)); for (let u = -R.l / 2 - .8; u <= R.l / 2 + .8; u += 1.6) for (let v = -R.w / 2 - .8; v <= R.w / 2 + .8; v += 1.6) { const p = at(R, u, v, 0); bare.add(bk(p[0], p[2])); } } world.bare = before ? (x, z) => before(x, z) || bare.has(bk(x, z)) : (x, z) => bare.has(bk(x, z)) || built(x, z);
 
   const beside = R => { const x = Math.floor(R[0] / 4), z = Math.floor(R[1] / 4); for (let v = -5; v <= 5; v++) for (let u = -5; u <= 5; u++) if (rg.has((x + u) * 65536 + z + v)) return true; return false; };
@@ -188,27 +190,14 @@ export function* steps(world, data, stone, street, makeSigns) {
   // what stands in front of each garden, in plots of 14 m: nothing, a wall, a fence or a hedge; a gap for the drive
   const homes = new Set(); for (const b of data.b.concat(stood.b || [])) if (b[0] === 0 || b[0] === 9) homes.add(Math.floor(b[3][0] / 16) * 65536 + Math.floor(b[3][1] / 16));
   const home = (x, z) => { for (let v = -1; v <= 1; v++) for (let u = -1; u <= 1; u++) if (homes.has((Math.floor(x / 16) + u) * 65536 + Math.floor(z / 16) + v)) return true; return false; };
-  const self = (i, sd) => { const p = pt(i, sd * (route.hw[i] + 1.6), 0); return !route.self(p[0], p[2], i); }, mid = i => corner(route.p[i][0], route.p[i][2]), paved = (i, sd) => i >= 0 && i < route.n - 1 && !mid(i) && !mid(i + 1) && K(i) && K(i + 1) && open(i, sd, 5.4) && open(i + 1, sd, 5.4) && self(i, sd) && self(i + 1, sd), wide = (i, sd) => (rnd(Math.floor(i / 300), 3) < .5 ? 1 : -1) === sd ? 1.75 : 1.35;
+  const self = (i, sd) => { const p = pt(i, sd * (route.hw[i] + 1.6), 0); return !route.self(p[0], p[2], i); }, mid = i => corner(route.p[i][0], route.p[i][2], 13.4), over = (i, sd) => { const p = pt(i, sd * (route.hw[i] + .9), 0); return !roads.has(bk(p[0], p[2])); }, paved = (i, sd) => i >= 0 && i < route.n - 1 && !mid(i) && !mid(i + 1) && K(i) && K(i + 1) && over(i, sd) && over(i + 1, sd) && self(i, sd) && self(i + 1, sd), wide = (i, sd) => (rnd(Math.floor(i / 300), 3) < .5 ? 1 : -1) === sd ? 1.75 : 1.35;
   const PLOT = 7, plots = [new Map(), new Map()]; data.g = data.g ? [...data.g] : [];
   for (let k = 0; k * PLOT < route.n - PLOT; k++) for (const sd of [-1, 1]) {
     if (sd < 0 && k % 60 === 0) yield; const i = k * PLOT, m = pt(i + 3, sd * (route.hw[i + 3] + 13), 0); if (!K(i + 3) || route.again((i + 3) * route.step) || !home(m[0], m[2])) continue; const r = rnd(m[0], m[2]), w = route.hw[i + 3] + wide(i, sd), o = { r, kind: r < .42 ? 1 : r < .72 ? 2 : r < .79 ? 3 : 0, drive: rnd(m[2], 4) < .72 }; plots[sd < 0 ? 0 : 1].set(k, o);
     if (o.kind === 2) { const c = []; for (let j = o.drive ? 2 : 0; j <= PLOT; j++) if (paved(i + j, sd)) { const q = pt(i + j, sd * (route.hw[i + j] + wide(i, sd) + .55), 0); if (!near(q[0], q[2])) c.push(q[0], q[2]); } if (c.length > 2) data.h.push([0, .8 + r * 1.1, 0, c]); }
     for (let n = 0; n < 5; n++) { const j = 2 + Math.floor(rnd(m[0], n) * 5), q = pt(i + j, sd * (w + 1.3 + rnd(m[2], n + 9) * 6), 0); if (rnd(n, m[0]) < .62 && !world.bare(q[0], q[2]) && !near(q[0], q[2])) data.g.push([q[0], q[2], .45 + rnd(m[2] + n, 3) * .75]); }
   }
-  // round the corners of the side streets: the kerb leaves the road on a curve and the footway goes with it, to where that of the street begins
-  for (const part of route.parts) for (const [s, side, cl] of street[part.id]?.side || []) {
-    const S = route.own(part, s); if (S === null || cl < 3 || cl > 5 || route.again(S)) continue; yield; const c = Math.round(S / route.step), sd = Math.sign(side * part.d); if (c < 14 || c > route.n - 16 || !K(c) || mid(c)) continue; const C = pt(c, 0, 0), fw = route.f[c]; let best = null;
-    for (const [, w, id, , l] of data.r) { if (Math.abs(l[0] - C[0]) > 400 || Math.abs(l[1] - C[2]) > 400) continue; for (let k = 0; k < l.length; k += 2) if (Math.hypot(l[k] - C[0], l[k + 1] - C[2]) < 4) for (const d of [2, -2]) { if (l[k + d] === undefined) continue; const q = []; for (let m = k; l[m] !== undefined && m >= 0; m += d) q.push([l[m], l[m + 1]]); const out = fine(q).slice(0, 19), e = out[Math.min(8, out.length - 1)], x = -(e[0] - C[0]) * fw[1] + (e[1] - C[2]) * fw[0]; if (x * sd > 4.5 && out.length > 12) best = { w, id, out }; } }
-    if (!best) continue; const { w, id, out } = best, flat_ = out.flat(); if (ridden(out.slice(4)).some(v => v)) continue; let end = out.findIndex(p => clear(p[0], p[1], id)); if (end < 8) end = Math.min(12, out.length - 1);
-    for (const sg of [1, -1]) {
-      let n = 2; while (n < 13 && !paved(sg > 0 ? c + n : c - n - 1, sd)) n++; if (n > 12) continue; const P = []; for (let i = n; i >= 0; i--) { const q = pt(c + sg * i, sd * (route.hw[c + sg * i] + .02), 0); P.push([q[0], q[2]]); }
-      const e = out[8], t = [e[0] - out[4][0], e[1] - out[4][1]], r = (-t[1] * fw[0] + t[0] * fw[1]) * sg > 0 ? 1 : -1, line = join(fine(P), shift(out.slice(0, end + 2), w * r), 5), L = line.length, right = sd * sg > 0 ? -1 : 1, W0 = wide(c + sg * n, sd), edge = shift(line, i => right * (W0 + (1.45 - W0) * Math.min(1, i / L * 1.3))), inner = shift(line, right * .13), hub = out[Math.min(6, end)];
-      for (const m of [.3, .9, 1.4]) for (const p of shift(line, right * m)) bare.add(bk(p[0], p[1]));
-      stream.add(redo({ x: hub[0], z: hub[1], r: 480, ground: 1, into: solid, *make() {
-        if (ridden(out.slice(4)).some(v => v)) return null; const M = new Mesher(4), kerb = [5, .9, 1, 1], tar = [5, .6, 1, 1];
-        const Y = (p, h) => { let d = 1e9, y = 0; for (let i = c - n - 1; i <= c + n + 1; i++) { const q = route.p[i], e = Math.hypot(q[0] - p[0], q[2] - p[1]); if (e < d) { d = e; y = q[1]; } } const f = Math.max(0, Math.min(1, (d - route.hw[c] - .6) / 5)); return [p[0], y * (1 - f) + (land.height(p[0], p[1]) + .03) * f + h, p[1]]; }; let v = 0;
-        for (let i = 0; i < L - 1; i++) { const a = line[i], b = line[i + 1], l = Math.hypot(b[0] - a[0], b[1] - a[1]); if (l < .02) continue; const h0 = i ? .125 : .02, h1 = .125; M.quad(Y(a, -.15), Y(b, -.15), Y(b, h1), Y(a, h0), [v, 0], [v + l, 0], [v + l, .2], [v, .2], kerb); M.quad(Y(a, h0), Y(b, h1), Y(inner[i + 1], h1), Y(inner[i], h0), [v, 0], [v + l, 0], [v + l, .2], [v, .2], kerb); M.quad(Y(inner[i], h0), Y(inner[i + 1], h1), Y(edge[i + 1], h1 + .03), Y(edge[i], h0 + .03), inner[i], inner[i + 1], edge[i + 1], edge[i], tar); M.quad(Y(edge[i], h0 + .03), Y(edge[i + 1], h1 + .03), Y(edge[i + 1], -.5), Y(edge[i], -.5), [v, 0], [v + l, 0], [v + l, .2], [v, .2], kerb); M.tri(Y(hub, .01), Y(a, .02), Y(b, .02), hub, a, b, tar); v += l; }
-        { const m = pt(c, sd * route.hw[c] * .98, 0), a = [m[0], m[2]]; M.tri(Y(hub, .01), Y(a, .02), Y(line[0], .02), hub, a, line[0], tar); } yield; return new THREE.Mesh(M.geo(), hm); } }, [[0, 0, 0, 0, flat_]])); } }
+  makeJunctions(world, { solid, hm, post, bx }, (x, z) => drives.has(sk(x, z))); yield;
   for (let a = 0; a < route.n - 1; a += 46) { if (a % 1840 === 0) yield; if (!route.kerb.subarray(a, a + 46).some((v, j) => v && !route.again((a + j) * route.step))) continue; const c = route.p[Math.min(route.n - 1, a + 23)]; stream.add({ x: c[0], z: c[2], r: 560, ground: 1, into: solid, *make() {
     const M = new Mesher(4), slab = [5, rnd(c[0], 1) < .4 ? .3 : .6, 1, 1], kerb = [5, .9, 1, 1], Y = (g, y) => [g[0], y, g[2]];
     for (const sd of [-1, 1]) for (let i = a; i < Math.min(route.n - 1, a + 46); i++) { if (route.again((i + .5) * route.step)) continue;
