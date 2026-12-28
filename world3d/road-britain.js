@@ -3,24 +3,29 @@
 import * as THREE from './lib/three.module.min.js';
 import { mat, COMMON, SHADOW, GROUND, LIGHT } from './glsl.js';
 import { CHUNK } from './road.js';
+import { drain } from './stream.js';
 
 // pictures of its own, fetched with the rest while the world loads
 export const load = (tex, T) => Promise.all(['_c', '_n'].map(k => tex('land-broughton/tarmac' + k + '.webp', { resize: 1 }).then(t => { T['tarmac' + k] = t; })));
 
-// width of the tarmac and the kind of centre line at each point of the route
-export function shape(route, street) {
-  if (route.hw) return; const hw = route.hw = new Float32Array(route.n).fill(2.6), ln = route.ln = new Uint8Array(route.n), kb = route.kerb = new Uint8Array(route.n); route.mouth = [new Float32Array(route.n), new Float32Array(route.n)]; // where a side road opens on the left and right
-  for (const { id } of route.parts) { const o = street[id] || {}; const put = (list, f) => { for (const [a, b, ...v] of list || []) { const p = route.on(id, a) / route.step, q = route.on(id, b) / route.step; for (let i = Math.max(0, Math.round(Math.min(p, q))); i <= Math.min(route.n - 1, Math.round(Math.max(p, q))); i++) f(i, v); } }; put(o.road, (i, [w, l]) => { hw[i] = w / 2; ln[i] = l; }); put(o.kerb, i => { kb[i] = 1; });
-    for (const [s, side, cl] of o.side || []) { const c = route.on(id, s) / route.step, d = route.parts.find(p => p.id === id).d, w = (cl < 5 ? 3.6 : cl < 6 ? 3.0 : 1.7) / route.step + .5, M = route.mouth[side * d < 0 ? 0 : 1]; for (let i = Math.max(0, Math.ceil(c - w)); i <= Math.min(route.n - 1, c + w); i++) M[i] = 1; } }
-  // is this spot on another part of the ride's own road, further than 40 m away along it?
-  const near = new Map(); for (let i = 0; i < route.n; i++) { const p = route.p[i], k = Math.floor(p[0] / 8) * 65536 + Math.floor(p[2] / 8); if (!near.has(k)) near.set(k, []); near.get(k).push(i); }
-  route.self = (x, z, i, more = 1.2) => { const X = Math.floor(x / 8), Z = Math.floor(z / 8); for (let v = -1; v <= 1; v++) for (let u = -1; u <= 1; u++) for (const j of near.get((X + u) * 65536 + Z + v) || []) if (Math.abs(j - i) > 20 && Math.hypot(route.p[j][0] - x, route.p[j][2] - z) < hw[j] + more) return true; return false; };
-  for (let i = 0; i < route.n; i++) for (const k of [0, 1]) { const x = (k ? 1 : -1) * (hw[i] + .8), p = route.p[i], f = route.f[i]; if (route.self(p[0] - f[1] * x, p[2] + f[0] * x, i, 0)) route.mouth[k][i] = 1; }
-  const s = new Float32Array(hw); for (let k = 0; k < 2; k++) { let sum = 0; const n = 8, src = k ? hw.slice() : s; for (let i = -n; i < route.n; i++) { sum += src[Math.min(route.n - 1, i + n)]; if (i - n - 1 >= -n) sum -= src[Math.max(0, i - n - 1)]; if (i >= 0) { let c = 0, t = 0; for (let j = Math.max(0, i - n); j <= Math.min(route.n - 1, i + n); j++) { t += src[j]; c++; } hw[i] = t / c; } } }
-}
+export const stretch = (route, part, a, b) => route.span({ ...part, cut: true }, a, b); // from and to in metres of the ride, or null
 
-export function makeRoad(route, tex, stream, scene, land, street) {
-  shape(route, street); const group = new THREE.Group(), U5 = [-1, -.5, 0, .5, 1];
+// width of the tarmac and the kind of centre line at each point of the route
+export function* steps(route, street, paved) {
+  if (route.hw) return; const hw = route.hw = new Float32Array(route.n).fill(2.6), ln = route.ln = new Uint8Array(route.n), kb = route.kerb = new Uint8Array(route.n); route.mouth = [new Float32Array(route.n), new Float32Array(route.n)]; // where a side road opens on the left and right
+  // only as much of each road as is ridden: a ride that turned off another one has parts of them
+  for (const part of route.parts) { const o = street[part.id] || {}; const put = (list, f) => { for (const [a, b, ...v] of list || []) { const r = stretch(route, part, a, b); if (r) for (let i = Math.max(0, Math.round(r[0] / route.step)); i <= Math.min(route.n - 1, Math.round(r[1] / route.step)); i++) f(i, v); } }; put(o.road, (i, [w, l]) => { hw[i] = w / 2; ln[i] = l; }); put(o.kerb, i => { kb[i] = 1; });
+    for (const [s, side, cl] of o.side || []) { const at = route.own(part, s); if (at === null) continue; const c = at / route.step, d = part.d, w = (cl < 5 ? 3.6 : cl < 6 ? 3.0 : 1.7) / route.step + .5, M = route.mouth[side * d < 0 ? 0 : 1]; for (let i = Math.max(0, Math.ceil(c - w)); i <= Math.min(route.n - 1, c + w); i++) M[i] = 1; } }
+  // is this spot on another part of the ride's own road, further than 40 m away along it?
+  const near = new Map(); for (let i = 0; i < route.n; i++) { const p = route.p[i], k = Math.floor(p[0] / 8) * 65536 + Math.floor(p[2] / 8); if (!near.has(k)) near.set(k, []); near.get(k).push(i); } yield;
+  route.self = (x, z, i, more = 1.2) => { const X = Math.floor(x / 8), Z = Math.floor(z / 8); for (let v = -1; v <= 1; v++) for (let u = -1; u <= 1; u++) for (const j of near.get((X + u) * 65536 + Z + v) || []) if (Math.abs(j - i) > 20 && Math.hypot(route.p[j][0] - x, route.p[j][2] - z) < hw[j] + more) return true; return false; };
+  for (let i = 0; i < route.n; i++) for (const k of [0, 1]) { if (!k && i % 800 === 0) yield; const x = (k ? 1 : -1) * (hw[i] + .8), p = route.p[i], f = route.f[i]; if (route.self(p[0] - f[1] * x, p[2] + f[0] * x, i, 0) || route.paved && paved.near([p[0] - f[1] * x, null, p[2] + f[0] * x], 3, n => n < route.paved) < 2.8) route.mouth[k][i] = 1; } // and no verge where it leaves a road that was there before
+  yield; const s = new Float32Array(hw); for (let k = 0; k < 2; k++) { let sum = 0; const n = 8, src = k ? hw.slice() : s; for (let i = -n; i < route.n; i++) { sum += src[Math.min(route.n - 1, i + n)]; if (i - n - 1 >= -n) sum -= src[Math.max(0, i - n - 1)]; if (i >= 0) { let c = 0, t = 0; for (let j = Math.max(0, i - n); j <= Math.min(route.n - 1, i + n); j++) { t += src[j]; c++; } hw[i] = t / c; } } }
+}
+export const shape = (...a) => drain(steps(...a));
+
+export function makeRoad(route, tex, stream, scene, land, street, paved) {
+  shape(route, street, paved); const group = new THREE.Group(), U5 = [-1, -.5, 0, .5, 1];
   const m = mat({
     uniforms: { uAspC: { value: tex.tarmac_c }, uAspN: { value: tex.tarmac_n }, uGndC: { value: tex.grass_c }, uGndN: { value: tex.grass_n } }, side: THREE.DoubleSide,
     vertexShader: COMMON + GROUND + `in vec4 info; in vec4 more; out vec3 vP; out vec3 vQ; out vec3 vN; out vec2 vU; out vec2 vF; out vec4 vM; flat out float vC; flat out float vS0; void main(){ vP=position; vC=info.w; vM=more; float d=distance(vP.xz,uCam.xz); if(d>1100.) vP.y=max(vP.y,groundH(vP.xz)+d*.0007); vQ=near_(vP); vN=normal; vU=uv; vF=info.xy; vS0=info.z; gl_Position=projectionMatrix*toEye(vP); }`,
@@ -77,7 +82,7 @@ void main(){ float u=vU.x,sl=vU.y,s=sl+vS0,au=abs(u),hw=vM.x,kb=vM.y;
   };
   // pieces run up to exactly where the road was built already
   for (let a = 0, e; a < route.n - 1; a = e) {
-    const old = route.again((a + .5) * route.step); e = a + 1; while (e < route.n - 1 && e < a + CHUNK && route.again((e + .5) * route.step) === old) e++;
+    const old = route.laid((a + .5) * route.step); e = a + 1; while (e < route.n - 1 && e < a + CHUNK && route.laid((e + .5) * route.step) === old) e++;
     if (old) continue; const A = a, E = e, c = route.p[(A + E) >> 1]; stream.add({ x: c[0], z: c[2], r: 3200, into: group, make: () => make(A, E) });
   }
   scene.add(group); return group;

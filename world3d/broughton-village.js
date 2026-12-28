@@ -35,7 +35,7 @@ function sheet() {
 
 export function makeVillage(world, kit, shop) {
   const { land, stream, route } = world, { Mesher, box, bx, post, car, walls, roof, rnd } = kit, H = (x, z) => land.height(x, z), white = [4, .05, 1, 1], steel = [4, .35, 1, 1], dark = [4, .35, 1, 1], tar = [5, .6, 1, 1], slab = [5, .3, 1, 1], kerb = [5, .9, 1, 1];
-  const { tex, cells } = sheet(), signs = kit.boardMat(tex), floor = (x, z, y = .055) => [x, H(x, z) + y, z];
+  const { tex, cells } = shop ? sheet() : {}, signs = shop && kit.boardMat(tex), floor = (x, z, y = .055) => [x, H(x, z) + y, z];
   const plate = (B, c, X, Z, nx, nz, w, h, y) => { const p = (u, v) => [X + nz * u, v, Z - nx * u]; B.quad(p(-w / 2, y), p(w / 2, y), p(w / 2, y + h), p(-w / 2, y + h), [c.u0, c.v1], [c.u1, c.v1], [c.u1, c.v0], [c.u0, c.v0], [0, 0, 0, 0]); };
   const line = (M, a, b, w = .1, y = .075) => { const l = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.max(1, Math.ceil(l / 1.5)), sx = -(b[1] - a[1]) / l * w / 2, sz = (b[0] - a[0]) / l * w / 2; for (let i = 0; i < n; i++) { const p = [a[0] + (b[0] - a[0]) * i / n, a[1] + (b[1] - a[1]) * i / n], q = [a[0] + (b[0] - a[0]) * (i + 1) / n, a[1] + (b[1] - a[1]) * (i + 1) / n]; M.quad(floor(p[0] - sx, p[1] - sz, y), floor(p[0] + sx, p[1] + sz, y), floor(q[0] + sx, q[1] + sz, y), floor(q[0] - sx, q[1] - sz, y), [0, 0], [1, 0], [1, 1], [0, 1], white); } };
   // tarmac laid over any outline, cut into metre squares so that it follows the ground
@@ -81,9 +81,9 @@ export function makeVillage(world, kit, shop) {
   } });
 
   // ---- the mini roundabout: a painted dome, arrows round it, broken lines where each road gives way
-  { let best = 1e9, k = 0, out = 1; const n = Math.min(300, route.n); for (const a of [0, route.n - n]) for (let i = a; i < a + n; i++) { const p = route.p[i], d = Math.hypot(p[0] + 140, p[2] + 2988); if (d < best) { best = d; k = i; out = a ? -1 : 1; } }
+  if (!world.had.has('mini')) { let best = 1e9, k = 0, out = 1; const n = Math.min(300, route.n); for (const a of [0, route.n - n]) for (let i = a; i < a + n; i++) { const p = route.p[i], d = Math.hypot(p[0] + 140, p[2] + 2988); if (d < best) { best = d; k = i; out = a ? -1 : 1; } }
     const p = route.p[k], f = route.f[k], C = [p[0] - f[1] * 2.9 * out, p[2] + f[0] * 2.9 * out]; // on the outside of the bend into the High Street
-    if (best < 12) stream.add({ x: C[0], z: C[1], r: 420, ground: 1, into: kit.solid, *make() {
+    if (best < 12) world.had.add('mini'), stream.add({ x: C[0], z: C[1], r: 420, ground: 1, into: kit.solid, *make() {
       const M = new Mesher(4), y0 = Math.max(H(...C), route.p[k][1]) + .09, side = (a, b) => [p[0] - f[1] * a * out + f[0] * b, p[2] + f[0] * a * out + f[1] * b], ring = (r, a, y) => [C[0] + Math.cos(a) * r, y0 + y, C[1] + Math.sin(a) * r]; for (let i = 0; i < 28; i++) { const a = i / 28 * 6.2832, b = (i + 1) / 28 * 6.2832; M.quad(ring(1.3, a, .0), ring(1.3, b, .0), ring(.7, b, .07), ring(.7, a, .07), [0, 0], [1, 0], [1, 1], [0, 1], white); M.tri(ring(.7, a, .07), ring(.7, b, .07), [C[0], y0 + .1, C[1]], [0, 0], [1, 0], [.5, 1], white); }
       yield* lay(M, [side(2.2, -13), side(2.2, 13), side(7, 7), side(10, 2.5), side(10, -2.5), side(7, -7)], tar, .062);
       yield; return new THREE.Mesh(M.geo(), kit.hm); } }); }

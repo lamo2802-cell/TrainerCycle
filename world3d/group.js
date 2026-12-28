@@ -32,7 +32,7 @@ export class Group {
       const inline = file ? want + (want > 0 ? 1.7 : -1.6) + (m.slot === 2 ? 8.5 : 0) : want, to = mix(inline, want, this.wide) * gap + Math.sin(this.t * .13 + m.k * 2.1) * .30 + Math.sin(this.t * .37 + m.k) * .12;
       const e = to - m.off, rate = clamp(e * .35, -1.1, 1.1) * Math.min(1, me.v / 3); m.off += rate * dt;
       const pass = Math.abs(e) > 1.6 && this.wide > .5 ? .25 : 0, lat = mix(1.55 + (m.k % 3) * .12, side, this.wide) - pass + Math.sin(this.t * .5 + m.k * 1.9) * .06; m.lat += (lat - m.lat) * Math.min(1, dt * .7);
-      let s = me.s + m.off * me.dir; const gone = s < 8 || s > L - 8; m.root.visible = !gone; m.root.userData.vis = undefined; if (gone) continue; m.s = s; m.v = me.v + rate; m.dist += Math.max(0, m.v) * dt;
+      let s = me.s + m.off * me.dir; const gone = s < 2 || s > L - 2; m.root.visible = !gone; m.root.userData.vis = undefined; if (gone) continue; m.s = s; m.v = me.v + rate; m.dist += Math.max(0, m.v) * dt;
       const q = R.lane(s, me.dir, a), gr = q.grade * me.dir, x = q.fx, z = q.fz; const f = R.lane(s + 6 * me.dir, me.dir, b), k = (x * f.fz - z * f.fx) / 6, lean = clamp(-Math.atan(m.v * m.v * k / 9.81), -.45, .45) * .85;
       const easy = gr < -.025 && m.v > 7 || m.v < 1.2 || r.cadS < 25 && gr < .01, cad = easy ? 0 : clamp(m.v * 11, 52, m.cad + (r.cadS ? (r.cadS - 80) * .25 : 0)); m.spin = mix(m.spin ?? cad, cad, Math.min(1, dt * 2)); m.ph += m.spin / 60 * 6.283 * dt;
       const up = gr > .045 && m.v > 1.5 && Math.sin(this.t * .19 + m.k * 2.7) > .55 ? 1 : 0; m.stand += (up - m.stand) * Math.min(1, dt * 1.6); m.roll += (lean + Math.sin(m.ph) * .012 - m.roll) * Math.min(1, dt * 4);
