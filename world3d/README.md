@@ -54,7 +54,7 @@ For Broughton: heights from the Environment Agency's LIDAR, (c) Environment Agen
 [Terrain Tiles](https://registry.opendata.aws/terrain-tiles/) where there is a survey and Copernicus GLO-30 (credit below) where there is none (`dem.py`); ground colour from Copernicus Sentinel-2 (2026); roads, buildings, field edges and names from OpenStreetMap through Overture Maps;
 tarmac from Poly Haven asphalt_pit_lane and asphalt_floor (CC0). The club jersey is drawn from the club's own kit. For Mallorca:
 
-- **Heights:** laser-measured bare ground, MDT05 (c) Instituto Geográfico Nacional (scne.es), CC BY 4.0, smoothed under the roads, with a little invented roughness on rock.
+- **Heights:** laser-measured bare ground, MDT05 (c) Instituto Geográfico Nacional (scne.es), CC BY 4.0, with a little invented roughness on rock. Under the roads the heights are steadied: on a hillside the 5 m grid blurs the bank into the road, which gave bumps every 30 to 50 m, so points where the ground slopes across the road count for less and the rest is one smooth line (waves shorter than about 130 m go).
 - **Terraces:** the aerial photo shows where a slope is striped along its contours; there the heights are stepped (4 m a step, our choice), and what is both paved and steep is drawn as a dry-stone wall (`terrain.js`).
 - **Colour of the ground near the roads, and where woods, fields, lawns and paving are:** PNOA aerial photos (c) Instituto Geográfico Nacional (scne.es), CC BY 4.0, evened out to match the wider map.
 - **Hills in the far distance:** Copernicus GLO-30 DEM. Produced using Copernicus WorldDEM-30 (c) DLR e.V. 2010-2014 and (c) Airbus Defence and
@@ -63,6 +63,8 @@ tarmac from Poly Haven asphalt_pit_lane and asphalt_floor (CC0). The club jersey
 - **Roads, houses, field walls, car parks, bus stops, speed limits and place names:** (c) OpenStreetMap contributors, ODbL, through Overture Maps (2026-12-16.0). The credit has to stay visible wherever the world is offered.
 - **Rider body:** MakeHuman data (CC0), through the `anny` package. Skin pictures are MakeHuman's too (CC0), from the npm package
   `ara3d-data`, cut down to the parts that show. The bike, clothing, helmet and hair are our own.
+- **People in the towns:** four MakeHuman bodies (CC0), dressed and posed by us, baked into `data/folk.bin` (from afar) and `data/folk-fine.bin` (close by). `life.js` says where they walk and sit and how many there are; `traffic.js` drives the cars. How busy a road is, and who stands where, is made up.
+- **House fronts:** the plan of each house is real (map data); its colour, windows, doors and shops are made up in the manner of Mallorcan towns.
 - **Leaves, twigs and grass:** photographed from Poly Haven plant scans (CC0): pine_sapling_small, island_tree_02,
   searsia_lucida, wild_rooibos_bush, grass_medium_02. `leaf` is the smaller set, `leaf-hi` is for High and Ultra; `_n` holds leaf directions.
 - **Pine bark:** from ez-tree (MIT, (c) Daniel Greenheck); the picture is originally from texturecan.com.
