@@ -25,6 +25,7 @@ export class Route {
     // everything along the roads, in metres along this ride
     const put = (key, make) => this.parts.flatMap(q => (LINES[q.id][key] || []).map(o => { let out = false; const v = make(o, s => { const m = this.own(q, s); if (m === null) out = true; return m; }, q.d); return out ? null : v; })).filter(Boolean); // what lies off the stretch we ride is left out
     this.climbs = put('climbs', (c, at) => ({ ...c, a: at(c.a), b: at(c.b) }));
+    this.climbs.forEach((c, i) => { if (this.climbs.some((o, k) => k < i && o.name === c.name && Math.abs(o.b - c.b) < 60)) c.quiet = 1; }); // one name board at a top two climbs share
     this.places = put('places', (o, at) => ({ ...o, s: at(o.s) })).sort((a, b) => a.s - b.s).filter((o, i, all) => !i || o.name !== all[i - 1].name || o.s - all[i - 1].s > 300);
     this.towns = put('towns', (o, at, d) => ({ ...o, s: at(o.s), side: o.side * d }));
     this.stones = this.parts.flatMap(q => (LINES[q.id].stones || []).flatMap(o => { const out = []; for (let k = o.first; k <= o.last; k++) out.push({ s: this.own(q, o.from + k * 1000), road: o.road, cap: o.cap, n: k }); return out; })).filter(o => o.s > 0 && o.s < len);
@@ -33,8 +34,8 @@ export class Route {
     this.rocks = put('rocks', (s, at) => ({ s: at(s) })).map(o => o.s);
     this.signs = put('signs', (o, at, d) => ({ ...o, at: o.s, s: at(o.s), dir: o.dir * d }));
     this.closed = this.parts.filter(q => LINES[q.id].closed).map(q => { const c = LINES[q.id].closed; return { gates: c.gates.map(s => this.own(q, s)), d: q.d }; })[0] || null; // d: the way cars would drive in
-    const spans = key => this.parts.flatMap(q => (LINES[q.id][key] || []).map(([a, b]) => this.span(q, a, b))).filter(Boolean), paint = spans('centre'), plain = this.parts.filter(q => LINES[q.id].plain); this.flat = s => plain.some(q => s >= q.i0 * this.step && s <= q.i1 * this.step); /* farmland, however high */ this.painted = s => paint.some(q => s >= q[0] && s <= q[1]);
-    const back = spans('again'); this.again = s => back.some(q => s >= q[0] && s <= q[1]); // already drawn: this stretch was ridden before
+    const spans = key => this.parts.flatMap(q => (LINES[q.id][key] || []).map(([a, b]) => this.span(q, a, b))).filter(Boolean), paint = spans('centre'), lanes = spans('lanes'), unlined = spans('unlined'), plain = this.parts.flatMap(q => { const p = LINES[q.id].plain; return !p ? [] : p === true ? [[q.i0 * this.step, q.i1 * this.step]] : p.map(([a, b]) => this.span(q, a, b)); }).filter(Boolean); this.flat = s => plain.some(q => s >= q[0] && s <= q[1]); /* farmland, however high */ this.unlined = s => unlined.some(q => s >= q[0] && s <= q[1]); this.narrow = s => lanes.some(q => s >= q[0] && s <= q[1]); this.painted = s => paint.some(q => s >= q[0] && s <= q[1]);
+    const back = spans('again').concat((ride.again || []).map(([id, a, b]) => this.span([...this.parts].reverse().find(q => q.id === id), a, b))); this.again = s => back.some(q => s >= q[0] && s <= q[1]); // already drawn: this stretch was ridden before
     if (back.length) for (const k of ['towns', 'stones', 'tunnels', 'signs']) this[k] = this[k].filter(o => !this.again(o.s ?? o.a));
     for (const o of this.rounds) o.again = this.again(o.s); // ridden round again, but already drawn
     // Frenet-like frame per point: forward and right in plan
@@ -78,7 +79,10 @@ export class Route {
   // start at `off` where its file starts part of the way along
   // and points are two of its own metres apart
   on(id, s) { for (const q of this.parts) if (q.id === id) { const m = this.own(q, s); if (m !== null) return m; } return null; }
-  own(q, s) { const k = (s - (LINES[q.id].off || 0)) / 2; return q.cut && (k < q.k0 - .5 || k > q.k1 + .5) ? null : (q.d > 0 ? q.i0 + k - q.k0 : q.i1 - k + q.k0) * this.step; } // the same for one part of the ride
+  own(q, s) { // the same for one part of the ride; a point just past the end of a stretch counts as its end
+    let k = (s - (LINES[q.id].off || 0)) / 2; if (q.cut) { if (k < q.k0 - 20 || k > q.k1 + 20) return null; k = Math.max(q.k0, Math.min(q.k1, k)); }
+    return (q.d > 0 ? q.i0 + k - q.k0 : q.i1 - k + q.k0) * this.step;
+  }
   span(q, a, b) { const off = LINES[q.id].off || 0; if (q.cut) { a = Math.max(a, q.k0 * 2 + off); b = Math.min(b, q.k1 * 2 + off); if (a >= b) return null; } return [this.own(q, a), this.own(q, b)].sort((x, y) => x - y); } // as much of a stretch as is ridden
   climbsFor(dir) { return this.climbs.filter(c => Math.sign(c.b - c.a) === dir).sort((p, q) => (p.a - q.a) * dir); }
   climbAt(s, dir) { return this.climbsFor(dir).find(c => (s - c.a) * dir >= 0 && (c.b - s) * dir > 0) || null; } // the climb the rider is on, or null

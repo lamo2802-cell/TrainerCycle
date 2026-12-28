@@ -226,7 +226,7 @@ export function makePlaces(world, data, stone, streetData, signs = makeSigns) {
   const km = (s, name, n, cap) => near(s, 230, function* () { const G = new THREE.Group(); for (const d of [1, -1]) G.add(board(panel(s, 3.35, 3.85, -.1, .72, d), picture(96, 160, (x, w, h) => { x.fillStyle = cap; x.beginPath(); x.moveTo(0, h); x.lineTo(0, 40); x.arc(w / 2, 48, w / 2, Math.PI, 0); x.lineTo(w, h); x.fill(); x.fillStyle = '#f2f0ea'; x.fillRect(0, 62, w, h - 62); x.fillStyle = '#16181a'; x.textAlign = 'center'; x.font = '700 27px Arial'; x.fillText(name, w / 2, 48); x.font = '700 52px Arial'; x.fillText(n, w / 2, 122); }))); return G; }, 1);
   for (const k of route.stones) if (!route.tunnelAt(k.s, 6)) km(k.s, k.road, k.n, k.cap);
 
-  const arcs = route.on('calobra', 35069), garage = route.on('calobra', 26450);
+  const arcs = route.on('calobra', 35069), garage = route.on('calobra', 26450) ?? route.on('inca', 90);
   // The gap in the rock on the way down to Sa Calobra
   for (const g of route.gaps) near(g, 1000, () => makeGap((u, x) => at(g + u, x), land, tex), 1);
 
@@ -241,14 +241,14 @@ export function makePlaces(world, data, stone, streetData, signs = makeSigns) {
     box(M, F, u0, u0 + L, v0 - w - .12, v0 + w + .12, top, top + .75, e); return new THREE.Mesh(M.geo(), hm);
   }, 1);
 
-  // The garage at Coll de sa Batalla: canopy, pumps and price totem on its real forecourt beside the Inca road
+  // The garage at Coll de sa Batalla: canopy, pumps and price totem on the forecourt beside the Inca road, against the shop
   if (garage !== null) near(garage, 1300, function* () {
-    const G = new THREE.Group(), M = new Mesher(4), c = [-3446.6, 2239.5], F = { x: .196, z: .981 }, u = c[0] * F.x + c[1] * F.z, v = -c[0] * F.z + c[1] * F.x, y = land.height(c[0], c[1]) + .05; const at2 = (a, b, h) => [F.x * (u + a) - F.z * (v + b), y + h, F.z * (u + a) + F.x * (v + b)];
-    box(M, F, u - 8, u + 8, v - 3.6, v + 3.6, y + 4.5, y + 4.65, [4, .05, 1, 1]); box(M, F, u - 8.1, u + 8.1, v - 3.7, v + 3.7, y + 4.65, y + 5.35, [4, .15, 1, 1]); box(M, F, u - 8.12, u + 8.12, v - 3.72, v + 3.72, y + 4.52, y + 4.66, [4, .25, 1, 1]);
+    const G = new THREE.Group(), M = new Mesher(4), c = [-3441.6, 2237.4], F = { x: .196, z: .981 }, u = c[0] * F.x + c[1] * F.z, v = -c[0] * F.z + c[1] * F.x, y = land.height(c[0], c[1]) + .05; const at2 = (a, b, h) => [F.x * (u + a) - F.z * (v + b), y + h, F.z * (u + a) + F.x * (v + b)];
+    box(M, F, u - 7.5, u + 7.5, v - 2.6, v + 2.6, y + 4.5, y + 4.65, [4, .05, 1, 1]); box(M, F, u - 7.6, u + 7.6, v - 2.7, v + 2.7, y + 4.65, y + 5.35, [4, .15, 1, 1]); box(M, F, u - 7.62, u + 7.62, v - 2.72, v + 2.72, y + 4.52, y + 4.66, [4, .25, 1, 1]);
     for (const a of [-5, 5]) { box(M, F, u + a - .18, u + a + .18, v - .18, v + .18, y - 1, y + 4.6, [4, .05, 1, 1]); box(M, F, u + a - 1.6, u + a + 1.6, v - .6, v + .6, y - 1, y + .16, [4, .95, 1, 1]); for (const b of [-.85, .85]) { box(M, F, u + a + b - .3, u + a + b + .3, v - .28, v + .28, y + .16, y + 1.75, [4, .05, 1, 1]); box(M, F, u + a + b - .31, u + a + b + .31, v - .29, v + .29, y + 1.35, y + 1.76, [4, .15, 1, 1]); } } yield;
-    const p = [-3456.4, 2207], g = land.height(...p); box(M, { x: 1, z: 0 }, p[0] - .75, p[0] + .75, p[1] - .14, p[1] + .14, g - .6, g + 5.4, [4, .05, 1, 1]); box(M, { x: 1, z: 0 }, p[0] - .77, p[0] + .77, p[1] - .16, p[1] + .16, g + 4.1, g + 5.42, [4, .15, 1, 1]); G.add(new THREE.Mesh(M.geo(), hm)); yield;
+    const p = [-3446.6, 2224], g = land.height(...p); box(M, { x: 1, z: 0 }, p[0] - .75, p[0] + .75, p[1] - .14, p[1] + .14, g - .6, g + 5.4, [4, .05, 1, 1]); box(M, { x: 1, z: 0 }, p[0] - .77, p[0] + .77, p[1] - .16, p[1] + .16, g + 4.1, g + 5.42, [4, .15, 1, 1]); G.add(new THREE.Mesh(M.geo(), hm)); yield;
     const name = (bg, w, h) => picture(w, h, x => { x.fillStyle = bg; x.fillRect(0, 0, w, h); x.fillStyle = '#fff'; x.textAlign = 'center'; x.textBaseline = 'middle'; fit(x, 'REPSOL', h * .8, w * .9, 800); x.fillText('REPSOL', w / 2, h * .54); });
-    for (const s of [-1, 1]) { const m = new Mesher(4); face(m, at2(-4.4 * s, 3.74 * s, 4.68), at2(4.4 * s, 3.74 * s, 4.68), at2(4.4 * s, 3.74 * s, 5.32), at2(-4.4 * s, 3.74 * s, 5.32)); for (let i = 0; i < 4; i++) m.T[i * 2] = m.T[i * 2]; G.add(board(m, name('#e4591a', 512, 64))); const e = new Mesher(4); face(e, at2(8.14 * s, 3 * s, 4.68), at2(8.14 * s, -3 * s, 4.68), at2(8.14 * s, -3 * s, 5.32), at2(8.14 * s, 3 * s, 5.32)); G.add(board(e, name('#e4591a', 512, 64)));
+    for (const s of [-1, 1]) { const m = new Mesher(4); face(m, at2(-4.4 * s, 2.74 * s, 4.68), at2(4.4 * s, 2.74 * s, 4.68), at2(4.4 * s, 2.74 * s, 5.32), at2(-4.4 * s, 2.74 * s, 5.32)); for (let i = 0; i < 4; i++) m.T[i * 2] = m.T[i * 2]; G.add(board(m, name('#e4591a', 512, 64))); const e = new Mesher(4); face(e, at2(7.64 * s, 2.2 * s, 4.68), at2(7.64 * s, -2.2 * s, 4.68), at2(7.64 * s, -2.2 * s, 5.32), at2(7.64 * s, 2.2 * s, 5.32)); G.add(board(e, name('#e4591a', 512, 64)));
       const t = new Mesher(4), z = p[1] + .17 * s; face(t, [p[0] - .72 * s, g + 4.4, z], [p[0] + .72 * s, g + 4.4, z], [p[0] + .72 * s, g + 5.1, z], [p[0] - .72 * s, g + 5.1, z]); G.add(board(t, name('#e4591a', 256, 124))); const q = new Mesher(4); face(q, [p[0] - .7 * s, g + 1.6, z], [p[0] + .7 * s, g + 1.6, z], [p[0] + .7 * s, g + 4, z], [p[0] - .7 * s, g + 4, z]); G.add(board(q, picture(128, 220, (x, w, h) => { x.fillStyle = '#f5f4f0'; x.fillRect(0, 0, w, h); ['95', '98', 'Diesel', 'Café'].forEach((k, i) => { x.fillStyle = '#1b2a4a'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.font = '700 30px Arial'; x.fillText(k, w / 2, 30 + i * 54); }); }))); }
     return G;
   }, 1);

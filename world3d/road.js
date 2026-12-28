@@ -26,17 +26,18 @@ void main(){ float u=vU.x,sl=vU.y,s=sl+vS0,au=abs(u); // sl restarts in every pi
   if(h1>.66){ float in_=smoothstep(-.01,.01,pe); col=mix(col,col*.62,in_); col=mix(col,vec3(.018),smoothstep(.035,.012,abs(pe))*.8); }
   float seam=smoothstep(.035,.01,abs(u+.06*(fbm2(vec2(s*.6,2.))-.5)))*smoothstep(.45,.6,fbm2(vec2(s*.07,8.))); col*=1.-.45*seam;
   float rough=mix(an.z,.80,.3), ao=an.w; vec2 nn=(an.xy*2.-1.)*(1.-smoothstep(15.,70.,d));
-  // worn white edge lines
-  float wn=ac.a*.5+big*.6; float line=smoothstep(.065,.045,abs(au-2.62)); float worn=smoothstep(.30,.46,wn+.10); line*=mix(.35,1.,worn)*step(au,2.9); if(vC>.5) line=max(line,smoothstep(.062,.048,au)*step(fract(sl/9.2),.40)*mix(.45,1.,worn)); col=mix(col,vec3(.62,.61,.57)*(.75+.35*mac),line*.88);
+  // worn white edge lines; some roads have none (.18), nor has a country lane (.3), which is narrower too
+  float lane=step(.24,vC)*step(vC,.45), none=step(.1,vC)*step(vC,.45);
+  float wn=ac.a*.5+big*.6; float line=smoothstep(.065,.045,abs(au-2.62)); float worn=smoothstep(.30,.46,wn+.10); line*=mix(.35,1.,worn)*step(au,2.9)*(1.-none); if(vC>.5) line=max(line,smoothstep(.062,.048,au)*step(fract(sl/9.2),.40)*mix(.45,1.,worn)); col=mix(col,vec3(.62,.61,.57)*(.75+.35*mac),line*.88);
   // crumbling edge, gravel and dust at the sides
-  float edge=2.84+(vnoise(vec2(s*1.7,sign(u)*4.))-.5)*.20+(vnoise(vec2(s*7.,sign(u)*9.))-.5)*.07; vec4 gc=texture(uGndC,p/1.9),gn=texture(uGndN,p/1.9); float k=smoothstep(edge-.03,edge+.03,au+(gc.a-.5)*.10);
-  float dust=smoothstep(2.0,2.9,au)*smoothstep(.45,.75,big+gc.a*.25)*.55; col=mix(col,vec3(.24,.205,.155),dust*.6);
+  float edge=2.84-.42*lane+(vnoise(vec2(s*1.7,sign(u)*4.))-.5)*.20+(vnoise(vec2(s*7.,sign(u)*9.))-.5)*.07; vec4 gc=texture(uGndC,p/1.9),gn=texture(uGndN,p/1.9); float k=smoothstep(edge-.03,edge+.03,au+(gc.a-.5)*.10);
+  float dust=smoothstep(2.0,2.9,au+.42*lane)*smoothstep(.45,.75,big+gc.a*.25)*.55; col=mix(col,vec3(.24,.205,.155),dust*.6);
   col=mix(col,gc.rgb*gc.rgb*1.55,k); rough=mix(rough,.95,k); ao=mix(ao,gn.w,k); nn=mix(nn,gn.xy*2.-1.,k);
   vec3 N=normalize(n+rt*nn.x*.8+t*nn.y*.8); vec3 L=groundL(p,1.); float sh=castShadow(vP,n);
   outColor=vec4(haze(shade(col,N,v,rough,0.,L.x*sh,ao*mix(1.,L.y,.8))*daylight(vP),vP),1.); }`,
   });
   const w = X.length, make = function* (a) {
-    const e = Math.min(route.n - 1, a + CHUNK), P = [], T = [], F = [], I = []; for (let i = a; i <= e; i++) { const p = route.p[i], f = route.f[i], s = i * route.step, c = route.tunnelAt(s) ? -1 : route.painted(s) ? 1 : 0; for (let k = 0; k < w; k++) { P.push(p[0] - f[1] * X[k], p[1] + Y[k], p[2] + f[0] * X[k]); T.push(X[k], (i - a) * 2); F.push(f[0], f[1], a * 2, c); } }
+    const e = Math.min(route.n - 1, a + CHUNK), P = [], T = [], F = [], I = []; for (let i = a; i <= e; i++) { const p = route.p[i], f = route.f[i], s = i * route.step, c = route.tunnelAt(s) ? -1 : route.painted(s) ? 1 : route.narrow(s) ? .3 : route.unlined(s) ? .18 : 0; for (let k = 0; k < w; k++) { P.push(p[0] - f[1] * X[k], p[1] + Y[k], p[2] + f[0] * X[k]); T.push(X[k], (i - a) * 2); F.push(f[0], f[1], a * 2, c); } }
     for (let j = 0; j < e - a; j++) { if (route.round((a + j + .5) * route.step, -1) || route.again((a + j + .5) * route.step)) continue; for (let i = 0; i < w - 1; i++) { const q = j * w + i; I.push(q, q + 1, q + w, q + 1, q + w + 1, q + w); } }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(T, 2)); g.setAttribute('info', new THREE.Float32BufferAttribute(F, 4)); g.setIndex(I); g.computeVertexNormals();
     // both ends take their slope from the road itself, so neighbouring pieces meet without a crease

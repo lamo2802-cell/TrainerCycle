@@ -9,14 +9,14 @@ export const PLACES = {
   ...BROUGHTON.PLACES,
   mallorca: {
     name: 'Mallorca', lead: 'Real roads of Mallorca. Pick a ride, and your trainer follows every slope.', land: 'land/', utm: [494006, 4409196], zone: 31, kit: 'green',
-    map: { file: 'data/mallorca.webp', x: -40000, z: -28000, size: 84000, w: 2400, h: 1829, names: [['Port de Pollença', 13130, -8360, 'end'], ['Sa Calobra', -13000, -1500, 'start'], ['Cap de Formentor', 24100, -14300, 'cape'], ['Lluc', -3400, 2200, 'below', 1], ['Alcúdia', 16200, -2300, 'end', 1], ['Can Picafort', 19031, 7660, 'end', 1], ['Muro', 10900, 10600, 'start', 1], ['Sa Pobla', 7960, 6950, 'start', 1], ['Petra', 15650, 24230, 'end', 1], ['Sineu', 6930, 21080, 'start', 1], ['Santa Margalida', 14650, 14500, 'end', 1]] },
+    map: { file: 'data/mallorca.webp', x: -40000, z: -28000, size: 84000, w: 2400, h: 1829, names: [['Port de Pollença', 13130, -8360, 'end'], ['Sa Calobra', -13000, -1500, 'start'], ['Cap de Formentor', 24100, -14300, 'cape'], ['Lluc', -3400, 2200, 'below', 1], ['Alcúdia', 16200, -2300, 'end', 1], ['Can Picafort', 19031, 7660, 'end', 1], ['Muro', 10900, 10600, 'start', 1], ['Sa Pobla', 7960, 6950, 'start', 1], ['Petra', 15650, 24230, 'end', 1], ['Sineu', 6930, 21080, 'start', 1], ['Santa Margalida', 14650, 14500, 'end', 1], ['Inca', -1580, 12700, 'below', 1], ['Caimari', -2900, 6900, 'start', 1], ['Campanet', 3100, 6900, 'below', 1]] },
   },
 };
 export const placeOf = ride => PLACES[ride.place || 'mallorca'];
 
 // A line is one real road, measured in metres from its start. A ride is one or more lines joined end to end.
 // A part of a ride can also be a stretch of a line: [line, direction, from, to].
-// A line can name its own `placesFile` and `streetFile`; `again: [[a, b]]` marks where it runs back over its earlier road.
+// A line can name its own `placesFile` and `streetFile`, or a ride can name one pair for all its lines (`files`), so that nothing is drawn twice; `again: [[a, b]]` marks where it runs back over its earlier road.
 export const LINES = {
   ...BROUGHTON.LINES,
   calobra: { // Ma-2200, Ma-10 and Ma-2141, from Port de Pollença
@@ -72,6 +72,7 @@ export const LINES = {
       { s: 46060, dir: -1, rows: [['up', 'Lluc', '', 25240], ['right', 'Cala Tuent']] },
     ],
     centre: [[0, 35150]], // where the road has a painted centre line
+    unlined: [[35200, 47860]], // and where it has no paint at all
   },
   formentor: { // Ma-2210, from the same corner of the seafront to the lighthouse
     file: 'road-formentor.bin',
@@ -106,7 +107,7 @@ export const LINES = {
     ],
     // In summer the road is closed to cars by day from 10 to 22 h. Bikes and buses go through; cars wait at the beach.
     closed: { gates: [2030, 8700] },
-    centre: [[0, 8600]],
+    centre: [[0, 8600], [13700, 19150]],
     tunnels: [{ a: 13465.4, b: 13661.5 }],
   },
   bay: { // round the bay to Can Picafort and home over the plain: Ma-2220, Ma-12, Son Morei, Muro, Sa Pobla, Ma-2200
@@ -152,7 +153,7 @@ export const LINES = {
       { s: 51700, dir: 1, rows: [['right', 'Port de Pollença', 'Ma-2200', 57620], ['left', 'Lluc', 'Ma-10']] },
       { s: 52050, dir: -1, rows: [['left', 'Palma', 'Ma-2200'], ['up', 'Lluc', 'Ma-10']] },
     ],
-    centre: [[0, 19700], [21540, 26260], [32290, 36330], [38000, 57620]],
+    centre: [[0, 19700], [21540, 30200], [32290, 36330], [38000, 57620]],
   },
   pla: { // over the plain from Can Picafort to Santa Margalida, Petra, Sineu and Llubí, and into Muro. plain: farmland, so no goats and few parapets
     file: 'road-pla.bin', placesFile: 'places-pla.json', streetFile: 'street-pla.json', plain: true,
@@ -191,6 +192,62 @@ export const LINES = {
     ],
     centre: [[0, 18600], [19900, 29560], [30660, 36960], [38700, 44100]],
   },
+  inca: { // Ma-2130, from the garage at Coll de sa Batalla down through Caimari and Selva to Inca
+    file: 'road-inca.bin', placesFile: 'places-inca.json', streetFile: 'street-inca.json', plain: [[8000, 14340]],
+    climbs: [
+      { id: 'batalla-caimari', name: 'Coll de sa Batalla', a: 8400, b: 0 },
+      { id: 'selva', name: 'Selva', a: 12200, b: 9800 },
+      { id: 'selva-back', name: 'Selva', a: 9180, b: 9800, quiet: 1 },
+    ],
+    places: [
+      { s: 20, name: 'Coll de sa Batalla', note: 'The Repsol garage and café, where every rider stops' },
+      { s: 1858, name: 'Mirador de la Pedra en Sec', note: 'Dry stone walls and terraces, built by hand' },
+      { s: 2260, name: 'Salt de la Bella Dona', note: 'The cliff with the sad old legend' },
+      { s: 6527, name: 'The hairpin wall', note: 'Climbers hang on the rock beside the bend' },
+      { s: 7511, name: 'Mirador de ses Rotes', note: 'Olive terraces above Caimari' },
+      { s: 8300, name: 'Caimari', note: 'The olive village at the foot of the climb' },
+      { s: 10450, name: 'Selva', note: 'Sant Llorenç stands on the hill above the houses' },
+      { s: 14318, name: 'Inca', note: 'The leather town, under the tower of Santa Maria la Major' },
+    ],
+    towns: [{ s: 7930, name: 'Caimari', side: 1 }, { s: 8680, name: 'Caimari', side: -1 }, { s: 10130, name: 'Selva', side: 1 }, { s: 10680, name: 'Selva', side: -1 }, { s: 13480, name: 'Inca', side: 1 }],
+    rocks: [2050, 6350],
+    signs: [
+      { s: 130, dir: -1, rows: [['up', 'Sóller', 'Ma-10'], ['up', 'Sa Calobra'], ['right', 'Lluc', 'Ma-10']] },
+      { s: 260, dir: 1, rows: [['up', 'Caimari', 'Ma-2130', 8300], ['up', 'Inca', 'Ma-2130', 14318]] },
+      { s: 8400, dir: 1, rows: [['up', 'Selva', '', 10450], ['up', 'Inca', 'Ma-2130', 14318], ['left', 'Moscari']] },
+      { s: 8640, dir: -1, rows: [['up', 'Lluc', 'Ma-2130'], ['right', 'Moscari']] },
+      { s: 10760, dir: 1, rows: [['up', 'Inca', 'Ma-2130', 14318]] },
+      { s: 13620, dir: -1, rows: [['up', 'Selva', 'Ma-2130', 10450], ['up', 'Caimari', '', 8300], ['up', 'Lluc', 'Ma-2130']] },
+    ],
+    centre: [[0, 8050], [8600, 10180], [10620, 13650]],
+  },
+  campanet: { // from Caimari over the hill to Moscari and Campanet, then the old lane to Pollença
+    file: 'road-campanet.bin', plain: true,
+    climbs: [
+      { id: 'moscari', name: 'Moscari', a: 1200, b: 2400 },
+      { id: 'moscari-back', name: 'Moscari', a: 5000, b: 2400, quiet: 1 },
+      { id: 'campanet', name: 'Campanet', a: 8300, b: 6350 },
+    ],
+    places: [
+      { s: 1268, name: 'Pont d’en Blai' },
+      { s: 3632, name: 'Moscari', note: 'A quiet village round the church of Santa Anna' },
+      { s: 6250, name: 'Campanet', note: 'The square is up in the village' },
+      { s: 8170, name: 'Sant Miquel', note: 'One of the oldest chapels on the island' },
+      { s: 8356, name: 'Coves de Campanet', note: 'The caves are in the hill beside the road' },
+      { s: 9352, name: 'Fonts Ufanes', note: 'After heavy rain, springs burst out of the woods here' },
+      { s: 13000, name: 'Camí Vell de Pollença', note: 'The old lane, with hardly a car on it' },
+    ],
+    towns: [{ s: 130, name: 'Caimari', side: -1 }, { s: 3330, name: 'Moscari', side: 1 }, { s: 3960, name: 'Moscari', side: -1 }, { s: 5930, name: 'Campanet', side: 1 }, { s: 6580, name: 'Campanet', side: -1 }],
+    signs: [
+      { s: 90, dir: -1, rows: [['right', 'Lluc', 'Ma-2130'], ['left', 'Inca', 'Ma-2130']] },
+      { s: 4060, dir: 1, rows: [['up', 'Campanet', '', 6250]] },
+      { s: 5860, dir: -1, rows: [['up', 'Moscari', '', 3632], ['up', 'Caimari', '', 100]] },
+      { s: 6660, dir: 1, rows: [['up', 'Coves de Campanet', '', 8356]] },
+      { s: 16290, dir: 1, rows: [['left', 'Pollença', 'Ma-2200'], ['right', 'Sa Pobla', 'Ma-2200']] },
+    ],
+    centre: [[2400, 5950]],
+    lanes: [[20, 2300], [6620, 16370]], // no lines at all, and narrower
+  },
   port: { file: 'road-port.bin' }, // the streets of Port de Pollença between the two
 };
 export const RIDES = [
@@ -199,5 +256,8 @@ export const RIDES = [
   { id: 'formentor-sa-calobra', name: 'Coast to coast', ends: ['Cap de Formentor', 'Sa Calobra'], parts: [['formentor', -1], ['port', 1], ['calobra', 1]], text: 'Lighthouse to harbour: both roads in one long ride.' },
   { id: 'bay-of-alcudia', name: 'The bay and the plain', ends: ['Port de Pollença', 'Port de Pollença'], loop: ['By Alcúdia first', 'By Sa Pobla first'], parts: [['bay', 1]], text: 'The flat ride: along the bay to Can Picafort, then home past the windmills and potato fields of Muro and Sa Pobla.' },
   { id: 'petra-sineu', name: 'Petra and Sineu', ends: ['Port de Pollença', 'Port de Pollença'], loop: ['By Alcúdia first', 'By Sa Pobla first'], parts: [['bay', 1, 0, 21754], ['pla', 1], ['bay', 1, 31728, 57620]], text: 'The long flat ride: out to the coffee stop in Petra, through the old market town of Sineu, and home by Llubí and Muro.' },
+  { id: 'inca-batalla', name: 'Coll de sa Batalla', ends: ['Inca', 'Coll de sa Batalla'], parts: [['inca', -1]], text: 'The classic climb from Inca: through Selva and Caimari, then 8 km of steady hairpins to the Repsol garage.' },
+  // the road home from Pollença is the road out, so it is only drawn once
+  { id: 'lluc-caimari', name: 'Lluc and Caimari', ends: ['Port de Pollença', 'Port de Pollença'], loop: ['By Lluc first', 'By Campanet first'], parts: [['calobra', 1, 262, 26452], ['inca', 1, 0, 8526], ['campanet', 1], ['bay', 1, 45742, 57620]], again: [['bay', 51980, 57620]], files: '-caimari.json', text: 'Over Coll de Femenia to the garage, down the hairpins to Caimari, and home on the old lane past Campanet.' },
   ...BROUGHTON.RIDES,
 ];

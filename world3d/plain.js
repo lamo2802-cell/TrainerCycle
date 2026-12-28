@@ -63,4 +63,4 @@ export function makePlain(world, kit, data, town) {
       const Y = g + h + .4, r = q + .5, c4 = [[-r, -r], [r, -r], [r, r], [-r, r]]; c4.forEach((a, i) => { const b = c4[(i + 1) % 4]; M.tri(P(u + a[0], v + a[1], Y), P(u + b[0], v + b[1], Y), P(u, v, Y + t * .32), [0, t], [t, t], [t / 2, 0], tile); }); }
     return new THREE.Mesh(M.geo(), hm); } }); }
 }
-const TOWERS = [[10891, 10629, 8.2, 36], [7961, 6954, 7.4, 27], [6904.3, 21077.2, 9.5, 34], [15508.5, 24132, 8, 24], [14658.8, 14357.5, 7.6, 21], [6400.6, 14654, 6.4, 22]]; // Muro, Sa Pobla, Sineu, Petra, Santa Margalida, Llubí: where, how wide, about how high
+const TOWERS = [[10891, 10629, 8.2, 36], [7961, 6954, 7.4, 27], [6904.3, 21077.2, 9.5, 34], [15508.5, 24132, 8, 24], [14658.8, 14357.5, 7.6, 21], [6400.6, 14654, 6.4, 22], [-1579, 12361, 7, 34], [-2447, 8599, 6, 24], [3067, 6442, 5, 22]]; // Muro, Sa Pobla, Sineu, Petra, Santa Margalida, Llubí, Inca, Selva, Campanet: where, how wide, about how high
