@@ -15,25 +15,26 @@ export class Route {
   static async load(base, id) { const ride = RIDES.find(r => r.id === id) || RIDES[0]; return new Route(ride, await Promise.all(ride.parts.map(p => line(base, p[0], placeOf(ride))))); }
   constructor(ride, parts) {
     this.place = placeOf(ride); this.hand = this.place.left ? -1 : 1; this.id = ride.id; this.ride = ride; this.ends = ride.ends; const p = this.p = [], join = []; this.parts = [];
-    ride.parts.forEach(([id, d], k) => { const q = d < 0 ? [...parts[k]].reverse() : parts[k]; if (k) { join.push(p.length - 1); p.push(...q.slice(1)); } else p.push(...q); this.parts.push({ id, d, i0: p.length - q.length, i1: p.length - 1 }); });
+    // a part is [road, direction] or, for a stretch of a road, [road, direction, from, to] in the road's own metres
+    ride.parts.forEach(([id, d, from, to], k) => { const off = LINES[id].off || 0, k0 = from === undefined ? 0 : Math.round((from - off) / 2), k1 = to === undefined ? parts[k].length - 1 : Math.round((to - off) / 2), cut = k0 > 0 || k1 < parts[k].length - 1, w = parts[k].slice(k0, k1 + 1), q = d < 0 ? w.reverse() : w; if (k) { join.push(p.length - 1); p.push(...q.slice(1)); } else p.push(...q); this.parts.push({ id, d, i0: p.length - q.length, i1: p.length - 1, k0, k1, cut }); });
     // where two roads meet at a corner, ride round it
     const K = 9; for (const j of join) { const a = p[j - K], b = p[j], c = p[j + K], y0 = a[1], y1 = c[1]; for (let i = 1 - K; i < K; i++) { const t = (i + K) / (2 * K), u = 1 - t, m = v => u * u * a[v] + 2 * u * t * b[v] + t * t * c[v]; p[j + i] = [m(0), y0 * u + y1 * t, m(2)]; } }
     const n = this.n = p.length; let len = 0; for (let i = 1; i < n; i++) len += Math.hypot(p[i][0] - p[i - 1][0], p[i][2] - p[i - 1][2]);
     this.step = len / (n - 1); this.length = len;
-    this.rounds = this.parts.flatMap(q => (LINES[q.id].rounds || []).map(([s, r, look]) => ({ s: this.on(q.id, s), r, look })));
+    this.rounds = this.parts.flatMap(q => (LINES[q.id].rounds || []).map(([s, r, look]) => ({ s: this.own(q, s), r, look }))).filter(o => o.s !== null);
     // everything along the roads, in metres along this ride
-    const put = (key, make) => this.parts.flatMap(q => (LINES[q.id][key] || []).map(o => make(o, s => this.on(q.id, s), q.d))).filter(Boolean);
+    const put = (key, make) => this.parts.flatMap(q => (LINES[q.id][key] || []).map(o => { let out = false; const v = make(o, s => { const m = this.own(q, s); if (m === null) out = true; return m; }, q.d); return out ? null : v; })).filter(Boolean); // what lies off the stretch we ride is left out
     this.climbs = put('climbs', (c, at) => ({ ...c, a: at(c.a), b: at(c.b) }));
     this.places = put('places', (o, at) => ({ ...o, s: at(o.s) })).sort((a, b) => a.s - b.s).filter((o, i, all) => !i || o.name !== all[i - 1].name || o.s - all[i - 1].s > 300);
     this.towns = put('towns', (o, at, d) => ({ ...o, s: at(o.s), side: o.side * d }));
-    this.stones = this.parts.flatMap(q => (LINES[q.id].stones || []).flatMap(o => { const out = []; for (let k = o.first; k <= o.last; k++) out.push({ s: this.on(q.id, o.from + k * 1000), road: o.road, cap: o.cap, n: k }); return out; })).filter(o => o.s > 0 && o.s < len);
+    this.stones = this.parts.flatMap(q => (LINES[q.id].stones || []).flatMap(o => { const out = []; for (let k = o.first; k <= o.last; k++) out.push({ s: this.own(q, o.from + k * 1000), road: o.road, cap: o.cap, n: k }); return out; })).filter(o => o.s > 0 && o.s < len);
     this.tunnels = put('tunnels', (o, at) => { const a = at(o.a), b = at(o.b); return { a: Math.min(a, b), b: Math.max(a, b) }; });
     this.gaps = put('gaps', (s, at) => ({ s: at(s) })).map(o => o.s);
     this.rocks = put('rocks', (s, at) => ({ s: at(s) })).map(o => o.s);
     this.signs = put('signs', (o, at, d) => ({ ...o, at: o.s, s: at(o.s), dir: o.dir * d }));
-    this.closed = this.parts.filter(q => LINES[q.id].closed).map(q => { const c = LINES[q.id].closed; return { gates: c.gates.map(s => this.on(q.id, s)), d: q.d }; })[0] || null; // d: the way cars would drive in
-    const paint = put('centre', ([a, b], at) => [Math.min(at(a), at(b)), Math.max(at(a), at(b))]); this.painted = s => paint.some(q => s >= q[0] && s <= q[1]);
-    const back = this.parts.flatMap(q => (LINES[q.id].again || []).map(([a, b]) => [this.on(q.id, a), this.on(q.id, b)].sort((x, y) => x - y))); this.again = s => back.some(q => s >= q[0] && s <= q[1]); // already drawn: this stretch was ridden before
+    this.closed = this.parts.filter(q => LINES[q.id].closed).map(q => { const c = LINES[q.id].closed; return { gates: c.gates.map(s => this.own(q, s)), d: q.d }; })[0] || null; // d: the way cars would drive in
+    const spans = key => this.parts.flatMap(q => (LINES[q.id][key] || []).map(([a, b]) => this.span(q, a, b))).filter(Boolean), paint = spans('centre'), plain = this.parts.filter(q => LINES[q.id].plain); this.flat = s => plain.some(q => s >= q.i0 * this.step && s <= q.i1 * this.step); /* farmland, however high */ this.painted = s => paint.some(q => s >= q[0] && s <= q[1]);
+    const back = spans('again'); this.again = s => back.some(q => s >= q[0] && s <= q[1]); // already drawn: this stretch was ridden before
     if (back.length) for (const k of ['towns', 'stones', 'tunnels', 'signs']) this[k] = this[k].filter(o => !this.again(o.s ?? o.a));
     for (const o of this.rounds) o.again = this.again(o.s); // ridden round again, but already drawn
     // Frenet-like frame per point: forward and right in plan
@@ -76,7 +77,9 @@ export class Route {
   // where a point of one of the roads is on this ride, or null if the ride does not use that road. A road's own metres
   // start at `off` where its file starts part of the way along
   // and points are two of its own metres apart
-  on(id, s) { s -= LINES[id].off || 0; const q = this.parts.find(p => p.id === id); return q ? (q.d > 0 ? q.i0 + s / 2 : q.i1 - s / 2) * this.step : null; }
+  on(id, s) { for (const q of this.parts) if (q.id === id) { const m = this.own(q, s); if (m !== null) return m; } return null; }
+  own(q, s) { const k = (s - (LINES[q.id].off || 0)) / 2; return q.cut && (k < q.k0 - .5 || k > q.k1 + .5) ? null : (q.d > 0 ? q.i0 + k - q.k0 : q.i1 - k + q.k0) * this.step; } // the same for one part of the ride
+  span(q, a, b) { const off = LINES[q.id].off || 0; if (q.cut) { a = Math.max(a, q.k0 * 2 + off); b = Math.min(b, q.k1 * 2 + off); if (a >= b) return null; } return [this.own(q, a), this.own(q, b)].sort((x, y) => x - y); } // as much of a stretch as is ridden
   climbsFor(dir) { return this.climbs.filter(c => Math.sign(c.b - c.a) === dir).sort((p, q) => (p.a - q.a) * dir); }
   climbAt(s, dir) { return this.climbsFor(dir).find(c => (s - c.a) * dir >= 0 && (c.b - s) * dir > 0) || null; } // the climb the rider is on, or null
   nextClimb(s, dir) { return this.climbsFor(dir).find(c => (c.a - s) * dir > 0) || null; }

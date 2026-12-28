@@ -11,9 +11,9 @@ export function readStreet(route, data) {
   route.p.forEach((p, i) => { if (i % 2) return; const k = key(p[0], p[2]); if (!cell.has(k)) cell.set(k, []); cell.get(k).push(i); });
   // nearest point of the road, if there is one within r (up to 32 m)
   const near = out.near = (x, z, r = 32) => { let best = -1, d = r * r; const n = Math.ceil(r / 16), a = Math.floor(x / 16), b = Math.floor(z / 16); for (let v = -n; v <= n; v++) for (let u = -n; u <= n; u++) for (const i of cell.get((a + u) + '_' + (b + v)) || []) { const p = route.p[i], e = (p[0] - x) ** 2 + (p[2] - z) ** 2; if (e < d) { d = e; best = i; } } if (best < 0) return null; const f = route.f[best], p = route.p[best]; return { s: best * route.step, d: Math.sqrt(d), side: (x - p[0]) * -f[1] + (z - p[2]) * f[0] > 0 ? 1 : -1 }; };
-  for (const { id } of route.parts) {
+  for (const q of route.parts) for (const [a, b, v] of data[q.id]?.speed || []) { const r = route.span(q, a, b); if (r) speeds.push([...r, v]); }
+  for (const id of new Set(route.parts.map(q => q.id))) {
     const o = data[id]; if (!o) continue; const on = s => route.on(id, s);
-    for (const [a, b, v] of o.speed || []) speeds.push([Math.min(on(a), on(b)), Math.max(on(a), on(b)), v]);
     for (const [s, area, c] of o.park || []) { const p = []; for (let i = 0; i < c.length; i += 2) p.push([c[i], c[i + 1]]); out.lots.push({ id, line: s, s: on(s), area, p }); }
     for (const [x, z] of o.bus || []) { const q = near(x, z); if (q) out.stops.push({ s: q.s, d: q.side, x, z }); }
     for (const k of ['info', 'bench', 'bins', 'bikes']) for (const [x, z] of o[k] || []) out[k].push([x, z]);

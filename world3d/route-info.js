@@ -6,12 +6,13 @@
 export const PLACES = {
   mallorca: {
     name: 'Mallorca', land: 'land/', utm: [494006, 4409196], zone: 31, kit: 'green',
-    map: { file: 'data/island.webp', x: -32000, z: -26000, size: 66000, w: 2000, h: 1818, names: [['Port de Pollença', 13130, -8360, 'end'], ['Sa Calobra', -13000, -1500, 'start'], ['Cap de Formentor', 24100, -14300, 'cape'], ['Lluc', -3400, 2200, 'below'], ['Alcúdia', 16200, -2300, 'end', 1], ['Can Picafort', 19031, 7660, 'end', 1], ['Muro', 10900, 10600, 'start', 1], ['Sa Pobla', 7960, 6950, 'start', 1]] },
+    map: { file: 'data/mallorca.webp', x: -40000, z: -28000, size: 84000, w: 2400, h: 1829, names: [['Port de Pollença', 13130, -8360, 'end'], ['Sa Calobra', -13000, -1500, 'start'], ['Cap de Formentor', 24100, -14300, 'cape'], ['Lluc', -3400, 2200, 'below', 1], ['Alcúdia', 16200, -2300, 'end', 1], ['Can Picafort', 19031, 7660, 'end', 1], ['Muro', 10900, 10600, 'start', 1], ['Sa Pobla', 7960, 6950, 'start', 1], ['Petra', 15650, 24230, 'end', 1], ['Sineu', 6930, 21080, 'start', 1], ['Santa Margalida', 14650, 14500, 'end', 1]] },
   },
 };
 export const placeOf = ride => PLACES[ride.place || 'mallorca'];
 
 // A line is one real road, measured in metres from its start. A ride is one or more lines joined end to end.
+// A part of a ride can also be a stretch of a line: [line, direction, from, to].
 // A line can name its own `placesFile` and `streetFile`; `again: [[a, b]]` marks where it runs back over its earlier road.
 export const LINES = {
   calobra: { // Ma-2200, Ma-10 and Ma-2141, from Port de Pollença
@@ -138,7 +139,7 @@ export const LINES = {
       { s: 9480, dir: 1, rows: [['up', 'Can Picafort', 'Ma-12', 19950], ['left', 'Port d’Alcúdia']] },
       { s: 9720, dir: -1, rows: [['up', 'Alcúdia', '', 8579], ['up', 'Port de Pollença', 'Ma-2220', 0]] },
       { s: 15200, dir: 1, rows: [['up', 'Can Picafort', 'Ma-12', 19950], ['up', 'Artà', 'Ma-12']] },
-      { s: 21560, dir: 1, rows: [['up', 'Muro', '', 31700], ['left', 'Santa Margalida']] },
+      { s: 21560, dir: 1, rows: [['up', 'Muro', '', 31700], ['left', 'Santa Margalida', '', 30454]] },
       { s: 22050, dir: -1, rows: [['up', 'Can Picafort', '', 19950], ['left', 'Alcúdia', 'Ma-12', 8579]] },
       { s: 32150, dir: 1, rows: [['left', 'Sa Pobla', '', 37150]] },
       { s: 35600, dir: 1, rows: [['up', 'Sa Pobla'], ['left', 'Pollença', '', 51866]] },
@@ -149,6 +150,43 @@ export const LINES = {
     ],
     centre: [[0, 19700], [21540, 26260], [32290, 36330], [38000, 57620]],
   },
+  pla: { // over the plain from Can Picafort to Santa Margalida, Petra, Sineu and Llubí, and into Muro. plain: farmland, so no goats and few parapets
+    file: 'road-pla.bin', placesFile: 'places-pla.json', streetFile: 'street-pla.json', plain: true,
+    rounds: [[8180, 24.1, 'lawn'], [15150, 24.9, 'olives'], [36298, 25.5, 'olives'], [44234, 7.6, 'lawn']],
+    climbs: [
+      { id: 'margalida', name: 'Santa Margalida', a: 300, b: 4990 },
+      { id: 'sineu', name: 'Sineu', a: 26900, b: 30036 },
+      { id: 'sineu-back', name: 'Sineu', a: 36250, b: 31688 },
+      { id: 'muro-south', name: 'Muro', a: 42200, b: 44598, quiet: 1 },
+    ],
+    places: [
+      { s: 700, name: 'Son Sant Martí', note: 'Pine woods behind the bay' },
+      { s: 8700, name: 'Santa Margalida', note: 'The church on its terrace above the road' },
+      { s: 11849, name: 'Torrent de Banderola' },
+      { s: 17273, name: 'Ses Ferritges', note: 'Vineyards on the way into Petra' },
+      { s: 18950, name: 'Petra', note: 'The square where cyclists stop for coffee' },
+      { s: 24300, name: 'Pont de sa Fumassa' },
+      { s: 30070, name: 'Sineu', note: 'Santa Maria and its tower, in the middle of the island' },
+      { s: 37250, name: 'Llubí', note: 'Plaça de la Carretera, under the trees' },
+    ],
+    towns: [{ s: 7960, name: 'Santa Margalida', side: 1 }, { s: 9640, name: 'Santa Margalida', side: -1 }, { s: 18480, name: 'Petra', side: 1 }, { s: 19860, name: 'Petra', side: -1 }, { s: 29330, name: 'Sineu', side: 1 }, { s: 30960, name: 'Sineu', side: -1 }, { s: 36760, name: 'Llubí', side: 1 }, { s: 38060, name: 'Llubí', side: -1 }, { s: 43700, name: 'Muro', side: 1 }],
+    signs: [
+      { s: 300, dir: 1, rows: [['up', 'Santa Margalida', '', 8700], ['up', 'Petra', '', 18950]] },
+      { s: 260, dir: -1, rows: [['right', 'Can Picafort']] },
+      { s: 8020, dir: 1, rows: [['left', 'Petra', '', 18950], ['up', 'Inca']] },
+      { s: 8360, dir: -1, rows: [['right', 'Can Picafort', '', 0], ['left', 'Inca']] },
+      { s: 14980, dir: 1, rows: [['up', 'Petra', '', 18950], ['right', 'Sineu']] },
+      { s: 15320, dir: -1, rows: [['up', 'Santa Margalida', '', 8700], ['left', 'Sineu']] },
+      { s: 19800, dir: 1, rows: [['up', 'Sineu', '', 30070]] },
+      { s: 29280, dir: -1, rows: [['up', 'Petra', '', 18950]] },
+      { s: 30880, dir: 1, rows: [['up', 'Llubí', '', 37250]] },
+      { s: 36130, dir: 1, rows: [['up', 'Llubí', '', 37250], ['left', 'Inca'], ['right', 'Santa Margalida']] },
+      { s: 36470, dir: -1, rows: [['up', 'Sineu', '', 30070], ['right', 'Inca'], ['left', 'Santa Margalida']] },
+      { s: 40990, dir: 1, rows: [['right', 'Muro', '', 44670], ['left', 'Inca']] },
+      { s: 41290, dir: -1, rows: [['left', 'Llubí', '', 37250], ['up', 'Inca']] },
+    ],
+    centre: [[0, 18600], [19900, 29560], [30660, 36960], [38700, 44100]],
+  },
   port: { file: 'road-port.bin' }, // the streets of Port de Pollença between the two
 };
 export const RIDES = [
@@ -156,4 +194,5 @@ export const RIDES = [
   { id: 'cap-de-formentor', name: 'Cap de Formentor', ends: ['Port de Pollença', 'Cap de Formentor'], parts: [['formentor', 1]], text: 'Up to the Colomer viewpoint, down to the beach and out to the lighthouse.' },
   { id: 'formentor-sa-calobra', name: 'Coast to coast', ends: ['Cap de Formentor', 'Sa Calobra'], parts: [['formentor', -1], ['port', 1], ['calobra', 1]], text: 'Lighthouse to harbour: both roads in one long ride.' },
   { id: 'bay-of-alcudia', name: 'The bay and the plain', ends: ['Port de Pollença', 'Port de Pollença'], loop: ['By Alcúdia first', 'By Sa Pobla first'], parts: [['bay', 1]], text: 'The flat ride: along the bay to Can Picafort, then home past the windmills and potato fields of Muro and Sa Pobla.' },
+  { id: 'petra-sineu', name: 'Petra and Sineu', ends: ['Port de Pollença', 'Port de Pollença'], loop: ['By Alcúdia first', 'By Sa Pobla first'], parts: [['bay', 1, 0, 21754], ['pla', 1], ['bay', 1, 31728, 57620]], text: 'The long flat ride: out to the coffee stop in Petra, through the old market town of Sineu, and home by Llubí and Muro.' },
 ];
