@@ -1371,7 +1371,7 @@ const supabase = createSupabaseClient();
     if (opts.justSaved){
       const kjDone = ride.avg_power!=null ? Math.round(ride.avg_power*ride.duration_sec/1000) : null;
       const big = (v,l)=> v==null ? '' : '<div class="fs"><b data-count="'+v+'">'+v+'</b><span>'+l+'</span></div>';
-      html += '<div class="finish fade-in"><div class="finish-kicker">'+(ride.completed ? (hasRoute(ride) ? 'Ride complete' : 'Workout complete') : 'Ride saved')+'</div>'
+      html += '<div class="finish fade-in"><div class="finish-kicker">'+(ride.completed ? (hasRoute(ride) && !ride.workout_id ? 'Ride complete' : 'Workout complete') : 'Ride saved')+'</div>'
         + '<div class="finish-title">'+(ride.completed ? (pbs.length ? 'New personal best. Great ride.' : 'Nice work. That one\'s in the bank.') : 'Every minute counts. It\'s saved.')+'</div>'
         + '<div class="finish-stats"><div class="fs"><b>'+fmtDur(ride.duration_sec)+'</b><span>Time</span></div>'+big(ride.tss,'TSS')+big(ride.np,'NP (W)')+big(kjDone,'kJ')+'</div>'
         + pbHtml + '</div>';
@@ -1438,11 +1438,11 @@ const supabase = createSupabaseClient();
       if (!last || last.stepIdx !== x.stepIdx) laps.push({ stepIdx:x.stepIdx, pts:[x] }); else last.pts.push(x);
     });
     const steps = w && w.steps ? flattenSteps(w.steps) : [];
-    const onRoute = hasRoute(ride); // World rides are split at the climbs
+    const onRoute = hasRoute(ride) && !ride.workout_id; // World rides are split at the climbs, or at the steps of a workout ridden there
     const rows = laps.filter(l=>l.pts.length >= 10).map((l,i)=>{
       const avg = k => { const v = l.pts.map(x=>x[k]).filter(v=>v!=null && v>0); return v.length ? Math.round(v.reduce((a,c)=>a+c,0)/v.length) : null; };
       const pw = avg('power'), tg = avg('target'), hr = avg('hr'), cad = avg('cadence');
-      const name = l.pts[0].lap || (onRoute ? 'Between climbs' : null) || (steps[l.stepIdx] && steps[l.stepIdx].note) || (l.stepIdx!=null && l.stepIdx>=0 ? 'Step '+(l.stepIdx+1) : 'Free ride');
+      const name = (!ride.workout_id && l.pts[0].lap) || (onRoute ? 'Between climbs' : null) || (steps[l.stepIdx] && steps[l.stepIdx].note) || (l.stepIdx!=null && l.stepIdx>=0 ? 'Step '+(l.stepIdx+1) : hasRoute(ride) ? 'Before or after the workout' : 'Free ride');
       const hitPct = (pw && tg) ? Math.round(pw/tg*100) : null;
       const wPct = wbc && pw > wbc.cp ? Math.round(Math.min(...l.pts.map(x => x._wb)) / wbc.wPrime * 100) : null;
       return '<tr><td><i style="background:'+(tg && ftp ? zoneColor(tg/ftp*100) : 'var(--text-dim)')+'"></i>'+escapeHtml(name)+'</td><td>'+fmtDur(l.pts.length)+'</td><td>'+(tg ?? '—')+'</td><td>'+(pw ?? '—')+'</td>'
@@ -1454,7 +1454,7 @@ const supabase = createSupabaseClient();
     }
     el.innerHTML = html;
     countUp(el);
-    if (onRoute) mountRouteMap(el, ride.route_polyline);
+    if (hasRoute(ride)) mountRouteMap(el, ride.route_polyline);
     drawCurve(bests);
     if (opts.justSaved) offerNewFtp(ride);
     if (opts.justSaved){
