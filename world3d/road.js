@@ -37,11 +37,11 @@ void main(){ float u=vU.x,sl=vU.y,s=sl+vS0,au=abs(u); // sl restarts in every pi
   });
   const w = X.length, make = function* (a) {
     const e = Math.min(route.n - 1, a + CHUNK), P = [], T = [], F = [], I = []; for (let i = a; i <= e; i++) { const p = route.p[i], f = route.f[i], s = i * route.step, c = route.tunnelAt(s) ? -1 : route.painted(s) ? 1 : 0; for (let k = 0; k < w; k++) { P.push(p[0] - f[1] * X[k], p[1] + Y[k], p[2] + f[0] * X[k]); T.push(X[k], (i - a) * 2); F.push(f[0], f[1], a * 2, c); } }
-    for (let j = 0; j < e - a; j++) for (let i = 0; i < w - 1; i++) { const q = j * w + i; I.push(q, q + 1, q + w, q + 1, q + w + 1, q + w); }
+    for (let j = 0; j < e - a; j++) { if (route.round((a + j + .5) * route.step, -1) || route.again((a + j + .5) * route.step)) continue; for (let i = 0; i < w - 1; i++) { const q = j * w + i; I.push(q, q + 1, q + w, q + 1, q + w + 1, q + w); } }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(T, 2)); g.setAttribute('info', new THREE.Float32BufferAttribute(F, 4)); g.setIndex(I); g.computeVertexNormals();
     // both ends take their slope from the road itself, so neighbouring pieces meet without a crease
     const N = g.attributes.normal; for (const [row, i] of [[0, a], [e - a, e]]) { const f = route.f[i], G = route.g[i]; for (let k = 0; k < w; k++) { const dx = (Y[Math.min(w - 1, k + 1)] - Y[Math.max(0, k - 1)]) / (X[Math.min(w - 1, k + 1)] - X[Math.max(0, k - 1)]); const n = new THREE.Vector3(-f[0] * G + f[1] * dx, 1, -f[1] * G - f[0] * dx).normalize(); N.setXYZ(row * w + k, n.x, n.y, n.z); } }
-    yield; const o = new THREE.Mesh(g, m); o.renderOrder = 1; return o;
+    yield; if (!I.length) return null; const o = new THREE.Mesh(g, m); o.renderOrder = 1; return o;
   };
   for (let a = 0; a < route.n - 1; a += CHUNK) { const c = route.p[Math.min(route.n - 1, a + CHUNK / 2)]; stream.add({ x: c[0], z: c[2], r: 3200, into: group, make: () => make(a) }); }
   scene.add(group); return group;
@@ -60,10 +60,11 @@ void main(){ vec3 n=normalize(vN); vec3 v=normalize(uCam-vP); if(dot(n,v)<0.) n=
 }
 
 // Low stone parapets on the outside of the road, dry-stone retaining walls below it
-export function makeWalls(route, land, material, stream, scene) {
+export function makeWalls(route, land, material, stream, scene, none) {
   const group = new THREE.Group(); group.userData.cast = true; group.userData.stone = material; scene.add(group); const o = {};
+  if (none) return group;
   const at = (s, x) => { const q = route.at(s, {}); return [q.x - q.fz * x, q.y, q.z + q.fx * x]; }, up = (p, y) => [p[0], p[1] + y, p[2]];
-  const K = route.on('calobra', KNOT) ?? -999, kd = K > 0 ? route.parts.find(p => p.id === 'calobra').d : 1, knot = s => (s - K) * kd > -23 && (s - K) * kd < 25 || route.tunnelAt(s, 4) || route.gaps.some(g => Math.abs(s - g) < 14), h = p => land.height(p[0], p[2]);
+  const K = route.on('calobra', KNOT) ?? -999, kd = K > 0 ? route.parts.find(p => p.id === 'calobra').d : 1, knot = s => (s - K) * kd > -23 && (s - K) * kd < 25 || route.tunnelAt(s, 4) || route.round(s, 6) || route.again(s) || route.gaps.some(g => Math.abs(s - g) < 14), h = p => land.height(p[0], p[2]);
   const other = p => { const c = land.sample(p[0], p[2], o); return c && c.near && c.d < 3.6; }; // a side road or a house is in the way
   const make = function* (s0, s1) {
     const M = new Mesher();

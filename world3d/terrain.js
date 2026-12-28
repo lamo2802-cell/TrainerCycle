@@ -9,7 +9,7 @@ float reliefH(vec2 p){ return textureLod(uRockC,p/9.,1.).a*.62+textureLod(uRockC
 `;
 
 export class Terrain {
-  constructor(land, tex, q) {
+  constructor(land, tex, q, ground) {
     this.land = land; this.q = q;
     const G = 32; this.G = G;
     const pos = [], idx = [];
@@ -18,7 +18,7 @@ export class Terrain {
     const g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx);
     this.max = 900; this.inst = new Float32Array(this.max * 4); this.attr = new THREE.InstancedBufferAttribute(this.inst, 4); this.attr.setUsage(THREE.DynamicDrawUsage); g.setAttribute('node', this.attr);
     this.leaf = q.terrainLeaf; this.levels = Math.round(Math.log2(16384 / this.leaf)) + 1; this.k = q.terrainK;
-    this.uniforms = { uRockC: { value: tex.rock_c }, uRockN: { value: tex.rock_n }, uGndC: { value: tex.ground_c }, uGndN: { value: tex.ground_n }, uGrsC: { value: tex.grass_c }, uGrsN: { value: tex.grass_n }, uLitC: { value: tex.litter_c }, uLitN: { value: tex.litter_n }, uK: { value: new THREE.Vector2(this.leaf, this.k) } };
+    this.uniforms = { uRockC: { value: tex.rock_c }, uRockN: { value: tex.rock_n }, uSoilC: { value: tex.soil_c }, uSoilN: { value: tex.soil_n }, uK: { value: new THREE.Vector2(this.leaf, this.k) } };
     this.material = mat({
       uniforms: this.uniforms, defines: { HQ: q.level >= 2 ? 1 : 0 },
       vertexShader: COMMON + GROUND + RELIEF + /* glsl */`
@@ -31,11 +31,11 @@ void main(){
   if(s<100.){ float w=nearW(p); vec3 L=groundL(p,w); vec3 sp=texture(uNearS,nearUV(p)).rgb; float rd=L.z*40.; vec3 n=groundN(p,w); float st=smoothstep(.95,.7,n.y);
     float a=max(sp.r*.85,st)*smoothstep(4.9,8.5,rd)*(1.-smoothstep(70.,130.,d)); if(a>.01&&h>0.){ float e=reliefH(p+h*.35)-.42; vRel=e*a; h+=e*a*1.7; } }
   vP=vec3(p.x,h,p.y); gl_Position=projectionMatrix*toEye(vP); }`,
-      fragmentShader: COMMON + SHADOW + GROUND + LIGHT + /* glsl */`
-in vec3 vP; in float vRel; uniform sampler2D uRockC,uRockN,uGndC,uGndN,uGrsC,uGrsN,uLitC,uLitN;
+      fragmentShader: COMMON + SHADOW + GROUND + LIGHT + (ground || /* glsl */`
+in vec3 vP; in float vRel; uniform sampler2D uRockC,uRockN,uNearC; uniform lowp sampler2DArray uSoilC,uSoilN; // layers: earth, grass, needles
 struct M{ vec3 c; float h; vec3 n; float r; float ao; };
 vec3 lin(vec3 c){ return c*c*(c*.2+.8); }
-M flat_(sampler2D c,sampler2D n,vec2 uv){ vec4 a=texture(c,uv),b=texture(n,uv); vec2 t=b.xy*2.-1.; return M(lin(a.rgb),a.a,vec3(t.x,0.,t.y),b.z,b.w); }
+M flat_(float k,vec2 uv){ vec4 a=texture(uSoilC,vec3(uv,k)),b=texture(uSoilN,vec3(uv,k)); vec2 t=b.xy*2.-1.; return M(lin(a.rgb),a.a,vec3(t.x,0.,t.y),b.z,b.w); }
 // Rock is projected from the side on steep faces so it does not smear
 M rock(vec3 p,vec3 n,float s){ vec3 w=pow(abs(n),vec3(5.)); w/=w.x+w.y+w.z; M o=M(vec3(0),0.,vec3(0),0.,0.);
   if(w.x>.08){ vec4 a=texture(uRockC,p.zy/s),b=texture(uRockN,p.zy/s); vec2 t=b.xy*2.-1.; o.c+=a.rgb*w.x; o.h+=a.a*w.x; o.n+=vec3(0,t.y,t.x)*w.x; o.r+=b.z*w.x; o.ao+=b.w*w.x; }
@@ -44,7 +44,7 @@ M rock(vec3 p,vec3 n,float s){ vec3 w=pow(abs(n),vec3(5.)); w/=w.x+w.y+w.z; M o=
   o.c=lin(o.c); return o; }
 void main(){
   vec2 p=vP.xz; float d=distance(vP,uCam); if(distance(p,uCam.xz)>uReach.z) discard; { vec3 t=tunnel(vP); t.x+=1.; if(t.x<uTunA.w+2.&&inTunnel(vec3(min(t.x,uTunA.w-.01),t.yz),3.8,5.1)) discard; } vec3 v=normalize(uCam-vP); float w=nearW(p);
-  vec3 n=groundN(p,w); vec3 L=groundL(p,w); vec3 sp=mix(texture(uFarS,farUV(p)).rgb,texture(uNearS,nearUV(p)).rgb,w); vec3 sat=lin(texture(uAlb,farUV(p)).rgb); { float g=dot(sat,vec3(.3,.6,.1)); sat=mix(vec3(g),sat,mix(.9,.45,smoothstep(.02,.12,sat.r-sat.g))); sat*=1.-.35*smoothstep(.16,.4,g); }
+  vec3 n=groundN(p,w); vec3 L=groundL(p,w); vec3 sp=mix(texture(uFarS,farUV(p)).rgb,texture(uNearS,nearUV(p)).rgb,w); vec3 sat=lin(mix(texture(uAlb,farUV(p)).rgb,texture(uNearC,nearUV(p)).rgb,w)); vec3 use=groundU(p,w); float flatg=max(use.x,max(use.y,use.z)); vec3 raw=sat; { float g=dot(sat,vec3(.3,.6,.1)); sat=mix(vec3(g),sat,mix(.9,.45,smoothstep(.02,.12,sat.r-sat.g))); sat*=1.-.35*smoothstep(.16,.4,g); }
   float rd=L.z*40.;
   float nd=1.-smoothstep(350.,1500.,d), md=1.-smoothstep(1800.,6000.,d);
   // coarse relief for the middle distance, from the same rock texture stretched over tens of metres
@@ -52,7 +52,7 @@ void main(){
   float steep=smoothstep(.90,.66,n.y);
   float jit=(fbm2(p*.23)-.5)*.55+(mh-.45)*.5;
   float rk=clamp(max(sp.r*1.05,steep*1.25)+jit*(1.-steep)*1.1,0.,1.); rk=smoothstep(.30,.62,rk); float tr=smoothstep(.25,.7,sp.g+jit*.5)*(1.-steep); float so=smoothstep(.25,.75,sp.b+jit);
-  if(rd<9.) rk*=mix(smoothstep(4.6,8.,rd),1.,steep);
+  rk*=1.-flatg; if(rd<9.) rk*=mix(smoothstep(4.6,8.,rd),1.,steep);
   vec3 col=vec3(.2); vec3 dn=vec3(0); float rough=.95, ao=1.;
   if(nd>0.){
     M r=rock(vP,n,7.4); 
@@ -64,7 +64,7 @@ void main(){
 #define STK(q) (vnoise(vec2((q)*.9,vP.y*.07))*.5+vnoise(vec2((q)*2.7+5.,vP.y*.16))*.3+vnoise(vec2((q)*7.+2.,vP.y*.5))*.2)
       float st=STK(p.y)*ws.x+STK(p.x)*ws.y; float big=fbm2(p*.04+vP.y*.05);
       float dk=mix(fbm2(p*.55),st,smoothstep(.93,.72,n.y)); r.c*=mix(.42,1.12,smoothstep(.30,.62,dk*.62+big*.42)); r.c=mix(r.c,r.c*vec3(1.22,.93,.66),smoothstep(.56,.74,big)*.55); }
-    M g=flat_(uGndC,uGndN,p/2.9); M s=flat_(uGrsC,uGrsN,p/2.7+vec2(.3)); M l=flat_(uLitC,uLitN,p/2.5);
+    M g=flat_(0.,p/2.9); M s=flat_(1.,p/2.7+vec2(.3)); M l=flat_(2.,p/2.5); vec3 gs=s.c;
     s.c=mix(s.c,dot(s.c,vec3(.3,.6,.1))*vec3(1.22,1.,.66),.5); l.c=mix(l.c,dot(l.c,vec3(.3,.6,.1))*vec3(1.15,1.,.82),.45); // dry summer grass; needles faded by the sun
     float gm=smoothstep(.42,.62,fbm2(p*.11+3.)+(s.h-g.h)*.25-so*.35+.05); 
     M b=g; b.c=mix(g.c,s.c,gm); b.n=mix(g.n,s.n,gm); b.h=mix(g.h,s.h,gm); b.ao=mix(g.ao,s.ao,gm); b.c=mix(b.c,b.c*vec3(1.12,.86,.66),so*.6);
@@ -72,11 +72,14 @@ void main(){
     float k=smoothstep(-.12,.12,rk*1.3-.65+(r.h-b.h)*.55+vRel*.9);
     vec3 cc=mix(b.c,r.c,k); float mean=mix(mix(.085,.06,tr),.27,k);
     float sl=dot(sat,vec3(.3,.6,.1)); vec3 tint=sat/max(sl,.01); tint=mix(tint,vec3(1.),.35); { float gy=tint.g-max(tint.r*.86,tint.b); tint=mix(tint,vec3(1.12,1.,.72),smoothstep(-.05,.25,gy)*.75); } /* summer grass is straw, not lawn */ cc*=mix(vec3(1),tint,mix(.75,.55,k)*(1.-tr)); float tgt=sl*mix(.95,1.3,k); cc*=mix(1.,clamp(tgt/mean,.4,1.05),.8*(1.-tr)); cc*=.72+.62*fbm2(p*.045+9.);
+    // towns: paved yards, lawns that are watered, beach sand
+    if(flatg>.01){ float fine=.55+.9*g.h,big=.8+.4*fbm2(p*.3); vec3 pav=mix(vec3(dot(raw,vec3(.3,.6,.1))),raw,.6)*.80; pav=mix(pav,vec3(.20,.185,.165),.45)*mix(1.,fine,.22)*big; vec3 lawn=gs*vec3(.80,1.05,.42)*(.8+.4*fbm2(p*.5)); vec3 snd=vec3(.50,.41,.28)*(.86+.2*fbm2(p*2.1)+.10*g.h);
+      cc=mix(cc,lawn,use.y*(1.-k)); cc=mix(cc,pav,use.x); cc=mix(cc,snd,use.z); b.n=mix(b.n*mix(1.,.35,use.x),vec3(vnoise(p*3.)-.5,0.,vnoise(p*3.+9.)-.5)*.35,use.z); }
     col=cc; dn=mix(b.n,r.n*1.05,k); rough=mix(b.r,r.r,k); ao=mix(b.ao,r.ao,k);
   }
   // From afar the satellite colour carries the scene, with rock and scrub broken up by the stretched relief
-  float br=mix(1.,(.50+mh*.55+.25*fbm2(p*.09))*(.62+mh2*.5)*1.22,md); vec3 fc=sat*1.15*br; 
-  float sc=smoothstep(.45,.62,fbm2(p*.035)+.28*vnoise(p*.31)-.14); fc*=mix(1.,.62,sc*(1.-tr)*md*(1.-rk*.5)); fc=mix(fc,fc*vec3(.62,.70,.55),tr*.55);
+  float br=mix(1.,(.50+mh*.55+.25*fbm2(p*.09))*(.62+mh2*.5)*1.22,md); br=mix(br,mix(1.,br,.35),w); vec3 fc=sat*1.15*br;
+  float sc=smoothstep(.45,.62,fbm2(p*.035)+.28*vnoise(p*.31)-.14); fc*=mix(1.,.62,sc*(1.-tr)*md*(1.-rk*.5)*(1.-.75*w)*(1.-flatg)); fc=mix(fc,fc*vec3(.62,.70,.55),tr*.55);
   col=mix(fc,col,nd); 
   vec3 mm=vec3(m1.x*2.-1.,0,m1.y*2.-1.)*.9+vec3(m2.y*2.-1.,0,m2.x*2.-1.)*.8; 
   vec3 N=normalize(n+dn*nd*1.0+mm*mix(.25,.75,1.-nd)*md*(.35+.65*rk)*smoothstep(5.,12.,rd));
@@ -89,7 +92,7 @@ void main(){
   o+=col*uSunCol*vec3(.030,.026,.020)*L.y*(1.+2.2*(1.-nd)); // light bounced off everything sunlit nearby, so shade is never black
   // light bounced up from the opposite slope
   o+=col*sat*uSunCol*.035*(1.-L.y)*2.2;
-  outColor=vec4(haze(o,vP),1.); }`,
+  outColor=vec4(haze(o,vP),1.); }`),
     });
     this.mesh = new THREE.Mesh(g, this.material); this.mesh.frustumCulled = false; g.instanceCount = 0;
     this.box = new THREE.Box3(); this.fr = new THREE.Frustum(); this.pm = new THREE.Matrix4();

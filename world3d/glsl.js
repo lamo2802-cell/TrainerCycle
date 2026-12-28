@@ -10,7 +10,7 @@ export const U = {
   uTime: { value: 0 },
   uCam: { value: new THREE.Vector3() },
   uNearH: { value: null }, uFarH: { value: null }, uNearN: { value: null }, uFarN: { value: null },
-  uNearL: { value: null }, uFarL: { value: null }, uNearS: { value: null }, uFarS: { value: null }, uAlb: { value: null },
+  uNearL: { value: null }, uFarL: { value: null }, uNearS: { value: null }, uNearC: { value: null }, uFarS: { value: null }, uAlb: { value: null },
   uGrid: { value: new THREE.Vector4() }, uReach: { value: new THREE.Vector3(1, 2, 3) }, // land windows: 1/width of each, cells across; how far each one is complete
   uEyeA: { value: new THREE.Vector3() }, uEyeB: { value: new THREE.Vector3() },
   uTunA: { value: new THREE.Vector4(0, 0, 0, 0) }, uTunB: { value: new THREE.Vector4(1, 0, 0, 0) }, // a tunnel: x, y, z of one mouth and its length; direction, rise and bend
@@ -70,6 +70,8 @@ vec2 nearUV(vec2 p){ return p*uGrid.x; } vec2 farUV(vec2 p){ return p*uGrid.y; }
 float nearW(vec2 p){ return 1.-smoothstep(uReach.x,uReach.y,distance(p,uCam.xz)); }
 float groundH(vec2 p){ float w=nearW(p); float h=0.; if(w>0.) h+=w*hbil(uNearH,nearUV(p),uGrid.z); if(w<1.) h+=(1.-w)*hbil(uFarH,farUV(p),uGrid.w); return h; }
 vec3 groundN(vec2 p,float w){ vec2 n=mix(texture(uFarN,farUV(p)).xy,texture(uNearN,nearUV(p)).xy,w)*2.-1.; n*=1.01; return normalize(vec3(n.x,sqrt(max(1.-dot(n,n),.02)),n.y)); }
+// how far the ground is paved, a lawn, or sand
+vec3 groundU(vec2 p,float w){ float s=mix(.502,texture(uNearS,nearUV(p)).a,w)*2.-1.; return vec3(texture(uNearL,nearUV(p)).a*w,smoothstep(.06,1.,s),smoothstep(.06,1.,-s)); }
 vec3 groundL(vec2 p,float w){ return mix(vec3(texture(uFarL,farUV(p)).rg,1.),texture(uNearL,nearUV(p)).rgb,w); }`;
 
 export const LIGHT = /* glsl */`

@@ -1,13 +1,13 @@
 # TrainerCycle World: Mallorca in 3D
 
-A real-time WebGL2 world of the roads from Port de Pollença to Sa Calobra (47.9 km: Ma-2200, Ma-10 and Ma-2141) and to Cap de Formentor
+A real-time WebGL2 world of the roads from Port de Pollença to Sa Calobra (47.6 km: Ma-2200, Ma-10 and Ma-2141) and to Cap de Formentor
 (19.4 km: Ma-2210), used by `world.html`. There is no build step: the browser loads these modules directly. The page itself is `world-page.js`, the numbers over the
 picture are `world-hud.js` and the trainer and heart rate strap are `world-trainer.js`.
 
 | File | What it does |
 | --- | --- |
 | `ride.js` | `RideWorld`: speed from power and slope, other cyclists, cameras, sound, even frame pacing |
-| `route.js` `route-info.js` | the line of a ride (position, slope, latitude and longitude); the roads (`LINES`) with their climbs, places and towns, and the rides made by joining them (`RIDES`) |
+| `route.js` `route-info.js` | the line of a ride (position, slope, latitude and longitude); the roads (`LINES`) with their climbs, places and towns, the rides made by joining them (`RIDES`) and the parts of the world they are in (`PLACES`) |
 | `world.js` | puts the scene together, quality presets (`low`, `medium`, `high`, `ultra`), `jump(s)` to any point |
 | `land.js` `decode.js` `tiles-worker.js` | loads and unpacks land tiles round the rider while riding, off the page's own thread where possible |
 | `stream.js` | builds and drops the things beside the road a little at a time |
@@ -15,6 +15,7 @@ picture are `world-hud.js` and the trainer and heart rate strap are `world-train
 | `signs.js` | road signs: limits, bends, steep hills, directions, bus stops; placed from the shape of the road and the lists in `route-info.js` |
 | `street.js` | car parks, bus stops, viewpoints, the summer barriers on the Formentor road, the lighthouse; positions in `land/street.json` |
 | `goats.js` | the goats: where the herds are, how they behave when a rider comes, their shape (`data/goat.bin`) and coats |
+| `town.js` | roundabouts, pavements, crossings, lamps, palms, pools, beaches, piers and boats; positions in `land/places.json` |
 | `tunnel.js` | the tunnel under En Fumat and the rock gap above Sa Calobra |
 | `glsl.js` | shared lighting, shadows, ground and haze |
 | `shadows.js` `post.js` | sun shadow maps; contact shadows, bloom, tone curve, edge smoothing |
@@ -26,9 +27,11 @@ named by their place in one grid that covers all of Mallorca, so a new road mean
 
 ## Sources and licences
 
-- **Heights:** Copernicus GLO-30 DEM. Produced using Copernicus WorldDEM-30 (c) DLR e.V. 2010-2014 and (c) Airbus Defence and
-  Space GmbH 2014-2018, provided under COPERNICUS by the European Union and ESA; all rights reserved. Detail finer than 30 m is invented.
-- **Ground colour:** contains modified Copernicus Sentinel data 2026 (Sentinel-2 L2A).
+- **Heights:** laser-measured bare ground, MDT05 (c) Instituto Geográfico Nacional (scne.es), CC BY 4.0, smoothed under the roads, with a little invented roughness on rock.
+- **Colour of the ground near the roads, and where woods, fields, lawns and paving are:** PNOA aerial photos (c) Instituto Geográfico Nacional (scne.es), CC BY 4.0, evened out to match the wider map.
+- **Hills in the far distance:** Copernicus GLO-30 DEM. Produced using Copernicus WorldDEM-30 (c) DLR e.V. 2010-2014 and (c) Airbus Defence and
+  Space GmbH 2014-2018, provided under COPERNICUS by the European Union and ESA; all rights reserved.
+- **Ground colour further away:** contains modified Copernicus Sentinel data 2026 (Sentinel-2 L2A).
 - **Roads, houses, field walls, car parks, bus stops, speed limits and place names:** (c) OpenStreetMap contributors, ODbL, through Overture Maps (2026-12-16.0). The credit has to stay visible wherever the world is offered.
 - **Rider body:** MakeHuman data (CC0), through the `anny` package. Skin pictures are MakeHuman's too (CC0), from the npm package
   `ara3d-data`, cut down to the parts that show. The bike, clothing, helmet and hair are our own.
@@ -42,10 +45,17 @@ named by their place in one grid that covers all of Mallorca, so a new road mean
 
 The Repsol name on the garage at Coll de sa Batalla is there because the garage is a real landmark; the canopy and sign are our own simple shapes.
 Heights on climbs come from the elevation data and can differ from the road signs by a few tens of metres (Coll dels Reis most of all).
-The lighthouse terrace, the height of the tower and the shape of the rock gap are modelled by eye, because the elevation data is too coarse to show them.
+The height of the lighthouse tower, the shape of the rock gap, shop names, planting on roundabouts and which moorings are taken are our own choice.
 
 The Formentor road is shown as it is in summer by day, closed to cars past the beach (15 May to 18 October 2026, 10 to 22 h). Signs stand where such signs
 would, not at surveyed positions; the direction boards are at the real junctions.
+
+The credits to OpenStreetMap, Copernicus and the Instituto Geográfico Nacional have to stay visible on the page.
+
+## Roundabouts
+
+`rounds` on a line lists them. `Route.lane()` follows the lane round each one; `Route.at()` is the straight line through the middle, which is what distances
+are measured on. The road mesh stops at a roundabout and `town.js` draws it.
 
 The scripts that made `land/`, `data/` and `tex/` are kept in the project files under `majorca-world/source/`.
 

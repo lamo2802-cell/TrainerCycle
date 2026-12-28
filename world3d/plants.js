@@ -71,7 +71,7 @@ vec3 leafN(vec3 n,vec3 p,vec2 u){ vec3 px=dFdx(p),py=dFdy(p); vec2 a=dFdx(u),b=d
 const VIEWS = 16, FADE = .70; // flat cards hold this many sides of a plant; solid models fade out over the last part of their range
 
 // flat bare soil is farmland: hardly any scrub on it
-const field = c => 1 - .9 * Math.min(1, Math.max(0, c.so - .25) * 2) * Math.min(1, Math.max(0, (.16 - c.s) * 12));
+const field = c => 1 - .94 * Math.min(1, Math.max(0, c.so - .2) * 2);
 
 export class Plants {
   constructor(world) {
@@ -99,14 +99,15 @@ export class Plants {
   }
   bare(x, z) { return this.w.bare(x, z); } // no plants on car parks
   look(x, z) { // ground cover at a point
-    const w = this.w, o = this._o || (this._o = {}); if (!w.land.sample(x, z, o)) { o.d = 0; o.r = o.t = o.so = 0; o.y = -20; o.s = 9; o.patch = 0; return o; }
+    const w = this.w, o = this._o || (this._o = {}); if (!w.land.sample(x, z, o)) { o.d = 0; o.r = o.t = o.so = o.paved = o.lawn = o.sand = 0; o.y = -20; o.s = 9; o.patch = 0; return o; }
     const near = o.near; if (near && o.d < 14) o.d = Math.min(o.d, this.roadDist(x, z)); for (const g of this.gaps ||= w.route.gaps.map(s => w.route.at(s, {}))) if (Math.hypot(g.x - x, g.z - z) < 15) o.d = 0;
     const e = near ? 1.5 : 8, y = w.terrain.height(x, z), sx = (w.terrain.height(x + e, z) - y) / e, sz = (w.terrain.height(x, z + e) - y) / e; o.t = Math.min(1, o.t * 1.15); o.y = y; o.s = Math.hypot(sx, sz); o.patch = .35 + 1.1 * h2(Math.floor(x / 7), Math.floor(z / 7), 5); return o;
   }
   cell(L, i, j, li) {
     const key = i * 65536 + j; let c = L.cells.get(key); if (c) return c; const n = Math.round(L.cell / L.gap), g = L.cell / n, out = [];
     for (let b = 0; b < n; b++) for (let a = 0; a < n; a++) { const X = i * n + a, Z = j * n + b, r1 = h2(X, Z, li * 7 + 1), r2 = h2(X, Z, li * 7 + 2), r3 = h2(X, Z, li * 7 + 3), r4 = h2(X, Z, li * 7 + 4), r5 = h2(X, Z, li * 7 + 5); const x = (X + .1 + r1 * .8) * g + (L.off || 0), z = (Z + .1 + r2 * .8) * g + (L.off || 0); if (this.bare(x, z)) continue;
-      const c = this.look(x, z); if (c.y < .9 || c.s > (L.rock ? 2.2 : 1.7) || c.s > 1.0 && r1 > .5) continue; if (r3 >= L.want(c, r5)) continue; const size = L.size(r4); if (L.reach && c.d < 3.2 + L.reach * size) continue; if (L.rock && size > .45 && c.d < 6.5) continue; out.push(x, c.y - (L.rock ? size * .25 : c.s * .18 * size), z, size, r5 * 6.283, r2, L.rock ? c.s : r1, r4); }
+      const c = this.look(x, z); if (c.y < .9 || c.s > (L.rock ? 2.2 : 1.7) || c.s > 1.0 && r1 > .5) continue; const yard = 1 - Math.min(1, c.paved * 1.4 + c.sand * 2); if (r3 >= L.want(c, r5) * (L.reach > 3 ? 1 - Math.min(1, c.sand * 2) : yard * (1 - (L.name === 'grass' ? 0 : Math.min(1, c.lawn * 1.6))))) continue; const size = L.size(r4); if (L.reach && c.d < 3.2 + L.reach * size) continue; if (L.rock && size > .45 && c.d < 6.5) continue; out.push(x, c.y - (L.rock ? size * .25 : c.s * .18 * size), z, size, r5 * 6.283, r2, L.rock ? c.s : r1, r4); }
+    if (L.name === 'oak') for (const q of this.w.planted || []) if (Math.floor(q[0] / L.cell) === i && Math.floor(q[1] / L.cell) === j) out.push(q[0], q[3] ?? this.w.terrain.height(q[0], q[1]), q[1], q[2], q[0] % 6.28, .5, .5, .5);
     c = new Float32Array(out); L.cells.set(key, c); return c;
   }
   inst(g, n) { const a = new THREE.InstancedBufferAttribute(new Float32Array(n * 4), 4), b = new THREE.InstancedBufferAttribute(new Float32Array(n * 4), 4); a.setUsage(THREE.DynamicDrawUsage); b.setUsage(THREE.DynamicDrawUsage); g.setAttribute('iPos', a); g.setAttribute('iVar', b); g.instanceCount = 0; }

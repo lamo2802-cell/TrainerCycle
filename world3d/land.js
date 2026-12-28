@@ -51,14 +51,14 @@ class Window { // a square of tiles around the rider, kept in wrap-around textur
 }
 
 export class Land {
-  static async open(base, renderer, aniso) {
-    const l = new Land(); l.r = renderer; l.queue = []; l.arrive = []; const m = l.info = await fetch(base + 'land/land.json').then(r => { if (!r.ok) throw new Error('land ' + r.status); return r.json(); });
-    l.tiles = new Tiles([new URL(base + 'land/', location.href).href, m.step, m.off, m.near.res, m.far.res]); l.have = new Set(m.near.tiles);
-    const bin = async f => gunzip(new Uint8Array(await fetch(base + 'land/' + f).then(r => { if (!r.ok) throw new Error(f + ' ' + r.status); return r.arrayBuffer(); })));
+  static async open(folder, renderer, aniso, lite) { // lite: the photo at half size
+    const l = new Land(); l.r = renderer; l.queue = []; l.arrive = []; const m = l.info = await fetch(folder + 'land.json').then(r => { if (!r.ok) throw new Error('land ' + r.status); return r.json(); });
+    l.tiles = new Tiles([new URL(folder, location.href).href, m.step, m.off, m.near.res, m.far.res, lite ? CELLS / 2 : CELLS]); l.have = new Set(m.near.tiles);
+    const bin = async f => gunzip(new Uint8Array(await fetch(folder + f).then(r => { if (!r.ok) throw new Error(f + ' ' + r.status); return r.arrayBuffer(); })));
     const [bd, bk] = await Promise.all([bin('bounds.bin'), bin('back.bin')]); l.back = bk; l.pyramid(new Int16Array(bd.buffer, bd.byteOffset, bd.byteLength >> 1), m.bounds);
     const mk = (n, float, o = {}) => { const t = new THREE.DataTexture(float ? new Float32Array(n * n) : new Uint8Array(n * n * 4), n, n, float ? THREE.RedFormat : THREE.RGBAFormat, float ? THREE.FloatType : THREE.UnsignedByteType); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.minFilter = float ? THREE.NearestFilter : THREE.LinearMipmapLinearFilter; t.magFilter = float ? THREE.NearestFilter : THREE.LinearFilter; t.generateMipmaps = !float; t.anisotropy = float ? 1 : aniso; t.needsUpdate = true; renderer.initTexture(t); t.image.data = null; t.n = n; return t; };
     const set = (u, t) => { U[u].value = t; return t; };
-    l.near = new Window(l, 'near', m.near.res, 8, 1, [{ k: 'H', t: set('uNearH', mk(2048, 1)) }, { k: 'N', t: set('uNearN', mk(2048)) }, { k: 'L', t: set('uNearL', mk(2048)) }, { k: 'S', t: set('uNearS', mk(1024)), half: 1 }]);
+    l.near = new Window(l, 'near', m.near.res, 8, 1, [{ k: 'H', t: set('uNearH', mk(2048, 1)) }, { k: 'N', t: set('uNearN', mk(2048)) }, { k: 'L', t: set('uNearL', mk(2048)) }, { k: 'S', t: set('uNearS', mk(1024)), half: 1 }, { k: 'C', t: set('uNearC', mk(lite ? 1024 : 2048)), half: lite }]);
     l.far = new Window(l, 'far', m.far.res, 8, 2, [{ k: 'H', t: set('uFarH', mk(1024, 1)) }, { k: 'N', t: set('uFarN', mk(1024)) }, { k: 'L', t: set('uFarL', mk(1024)) }, { k: 'S', t: set('uFarS', mk(1024)) }, { k: 'A', t: set('uAlb', mk(1024)) }]);
     U.uGrid.value.set(1 / l.near.span, 1 / l.far.span, 2048, 1024); return l;
   }
@@ -107,7 +107,7 @@ export class Land {
   sample(x, z, o) {
     let w = this.near, t = w.tile(x, z), n = 128; if (!t) { w = this.far; t = w.tile(x, z); n = 256; } if (!t) return null;
     const u = x / w.file - Math.floor(x / w.file), v = z / w.file - Math.floor(z / w.file), s = (Math.min(n - 1, v * n | 0) * n + Math.min(n - 1, u * n | 0)) * 4, a = Math.min(254.99, Math.max(0, u * 256 - .5)), b = Math.min(254.99, Math.max(0, v * 256 - .5)), i = a | 0, j = b | 0, p = a - i, q = b - j, k = (j * 256 + i) * 4, L = t.L, bl = c => (L[k + c] * (1 - p) + L[k + 4 + c] * p) * (1 - q) + (L[k + 1024 + c] * (1 - p) + L[k + 1028 + c] * p) * q;
-    o.near = w === this.near; o.sun = L[k]; o.sky = L[k + 1]; o.d = o.near ? bl(2) / 255 * 40 : 40; o.r = t.S[s] / 255; o.t = t.S[s + 1] / 255; o.so = t.S[s + 2] / 255; return o;
+    o.near = w === this.near; o.sun = L[k]; o.sky = L[k + 1]; o.d = o.near ? bl(2) / 255 * 40 : 40; o.r = t.S[s] / 255; o.t = t.S[s + 1] / 255; o.so = t.S[s + 2] / 255; o.paved = L[k + 3] / 255; const g = t.S[s + 3] - 128; o.lawn = Math.max(0, g / 127); o.sand = Math.max(0, -g / 128); return o;
   }
   close() { this.tiles.close(); }
 }

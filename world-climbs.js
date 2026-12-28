@@ -31,9 +31,9 @@ export class Climbs {
   constructor(key){ this.key = key; this.rides = {}; try { this.rides = JSON.parse(localStorage.getItem(key) || '{}') || {}; } catch(_){} }
   keep(){ try { localStorage.setItem(this.key, JSON.stringify(this.rides)); } catch(_){} }
   add(ride, list){ (this.rides[ride] ||= []).push(...list); this.keep(); }
-  // reads the rides this device has not seen yet, newest first
-  async read(supabase, user, climbs, changed){
-    const { data, error } = await supabase.from('completed_rides').select('id,started_at,workout_name').eq('user_id', user).ilike('workout_name', 'Mallorca:%').order('started_at', { ascending:false }).limit(300); if (error || !data) return;
+  // reads the rides this device has not seen yet, newest first. Their names start with the place they were ridden in
+  async read(supabase, user, climbs, places, changed){
+    const { data, error } = await supabase.from('completed_rides').select('id,started_at,workout_name').eq('user_id', user).or(places.map(n => 'workout_name.ilike."'+n+':%"').join(',')).order('started_at', { ascending:false }).limit(300); if (error || !data) return;
     const has = new Set(data.map(r => r.id)); let gone = false; for (const k of Object.keys(this.rides)) if (!has.has(k)){ delete this.rides[k]; gone = true; } if (gone){ this.keep(); changed(); } // deleted from history
     for (const r of data){ if (this.rides[r.id]) continue; const { data:d, error:e } = await supabase.from('completed_rides').select('samples').eq('id', r.id).eq('user_id', user).maybeSingle(); if (e) return; const list = d ? findClimbs(d.samples || [], Date.parse(r.started_at), climbs) : []; this.rides[r.id] = list; this.keep(); if (list.length) changed(); }
   }
