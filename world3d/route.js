@@ -34,7 +34,8 @@ export class Route {
     this.closed = this.parts.filter(q => LINES[q.id].closed).map(q => { const c = LINES[q.id].closed; return { gates: c.gates.map(s => this.on(q.id, s)), d: q.d }; })[0] || null; // d: the way cars would drive in
     const paint = put('centre', ([a, b], at) => [Math.min(at(a), at(b)), Math.max(at(a), at(b))]); this.painted = s => paint.some(q => s >= q[0] && s <= q[1]);
     const back = this.parts.flatMap(q => (LINES[q.id].again || []).map(([a, b]) => [this.on(q.id, a), this.on(q.id, b)].sort((x, y) => x - y))); this.again = s => back.some(q => s >= q[0] && s <= q[1]); // already drawn: this stretch was ridden before
-    if (back.length) for (const k of ['towns', 'stones', 'tunnels', 'signs', 'rounds']) this[k] = this[k].filter(o => !this.again(o.s ?? o.a));
+    if (back.length) for (const k of ['towns', 'stones', 'tunnels', 'signs']) this[k] = this[k].filter(o => !this.again(o.s ?? o.a));
+    for (const o of this.rounds) o.again = this.again(o.s); // ridden round again, but already drawn
     // Frenet-like frame per point: forward and right in plan
     this.f = this.p.map((_, i) => { const a = this.p[Math.max(0, i - 1)], b = this.p[Math.min(n - 1, i + 1)], x = b[0] - a[0], z = b[2] - a[2], l = Math.hypot(x, z) || 1; return [x / l, z / l]; });
     this.g = this.p.map((_, i) => { const a = this.p[Math.max(0, i - 3)], b = this.p[Math.min(n - 1, i + 3)]; return (b[1] - a[1]) / ((Math.min(n - 1, i + 3) - Math.max(0, i - 3)) * this.step); });

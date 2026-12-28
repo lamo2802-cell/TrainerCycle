@@ -6,6 +6,7 @@ import { makeGap } from './tunnel.js';
 import { readStreet, makeStreet } from './street.js';
 import { makeSigns } from './signs.js';
 import { makeTown } from './town.js';
+import { makePlain } from './plain.js';
 
 const TILE = 576, rnd = (a, b = 0) => { let h = Math.imul(Math.round(a * 10), 374761393) + Math.imul(Math.round(b * 10), 668265263) | 0; h = Math.imul(h ^ h >>> 13, 1274126177); return ((h ^ h >>> 16) >>> 0) / 4294967296; };
 const VS = `in vec4 info; out vec3 vP; out vec3 vQ; out vec3 vN; out vec2 vU; flat out vec4 vI; void main(){ vP=position; vQ=near_(vP); vN=normal; vU=uv; vI=info; gl_Position=projectionMatrix*toEye(vP); }`;
@@ -45,11 +46,11 @@ void main(){ vec3 n=normalize(vN),v=normalize(uCam-vP); if(dot(n,v)<0.) n=-n; fl
     float q=u.x/.21,ro=u.y/.36; float f=fract(q),b=sin(f*PI),near=1.-smoothstep(12.,60.,d); float tn=hash12(vec2(floor(q),floor(ro))+sd*50.); vec3 a=mix(vec3(.46,.235,.125),vec3(.60,.37,.21),tn); a=mix(a,vec3(.40,.31,.20),smoothstep(.45,.75,fbm2(vP.xz*.45))*.6); c=a*mix(.86,mix(.38,1.12,b)*(1.-.35*smoothstep(.85,1.,fract(ro))),near);
     c*=.85+.3*fbm2(u*.35+sd*9.); vec3 s=normalize(cross(n,up)+1e-5); N=normalize(n+s*cos(f*PI)*.75*near); r=.85;
   } else if(k<3.5){ c=mix(vec3(.42,.37,.31),vec3(.40,.23,.15),step(.6,sd))*(.75+.5*fbm2(vP.xz*.5)); }
-  else if(k>12.5){ float a=fbm2(vP.xz*1.7),b=vnoise(vP.xz*9.)*.6+vnoise(vP.xz*31.)*.4; c=mix(vec3(.30,.235,.155),vec3(.10,.115,.04),smoothstep(.42,.62,a))*(.7+.6*b); N=normalize(n+vec3(b-.5,0.,vnoise(vP.zx*9.+3.)-.5)*.6); r=.95; }
+  else if(k>12.5){ float a=fbm2(vP.xz*1.7)+step(.6,sd)*.5,b=vnoise(vP.xz*9.)*.6+vnoise(vP.xz*31.)*.4; c=mix(vec3(.30,.235,.155),sd>.6?vec3(.060,.082,.026):vec3(.10,.115,.04),smoothstep(.42,.62,a))*(.7+.6*b); N=normalize(n+vec3(b-.5,0.,vnoise(vP.zx*9.+3.)-.5)*.6); r=.95; }
   else if(k>11.5){ vec2 q=vP.xz*1.3+uTime*vec2(.25,.17); float a=vnoise(q)-vnoise(q+.35),b=vnoise(q.yx*1.7+uTime*.3)-vnoise(q.yx*1.7+.35+uTime*.3); N=normalize(n+vec3(a,0.,b)*.22); vec2 g=abs(fract(vP.xz/.3+vec2(a,b)*.25)-.5); c=mix(vec3(.10,.42,.52),vec3(.06,.30,.42),smoothstep(.42,.5,max(g.x,g.y))); r=.06; }
   else if(k>10.5){ c=vI.yzw; r=.6; }
   else if(k>9.5){ vec2 q=abs(fract(u/vec2(1.05,1.72))-.5),f=abs(fract(u/.172)-.5); float near=1.-smoothstep(12.,45.,d); c=mix(vec3(.012,.018,.040),vec3(.10,.12,.16),step(.47,max(f.x,f.y))*.35*near); c=mix(c,vec3(.45),step(.482,max(q.x,q.y))*(1.-smoothstep(60.,160.,d))); r=.12; }
-  else if(k>8.5){ c=vec3(.012,.014,.016); r=.07; }
+  else if(k>8.5){ c=vec3(.012,.014,.016)+vI.yzw; r=.07; }
   else if(k>7.5){ c=sd<.34?vec3(.74,.75,.75):sd<.5?vec3(.40,.42,.44):sd<.64?vec3(.10,.11,.12):sd<.76?vec3(.42,.02,.02):sd<.88?vec3(.03,.10,.26):vec3(.45,.39,.28); r=.24;
     float nf=abs(dot(n,vec3(cos(H),0.,sin(H)))),side=1.-step(.27,nf); float gl=smoothstep(.955,.975,u.y)*(1.-smoothstep(1.345,1.365,u.y))*step(n.y,.95); gl*=1.-side*(step(abs(u.x+.42),.045)+step(1.52,-u.x)); gl*=1.-step(.27,nf)*step(nf,.38); 
     c*=1.-.85*side*step(u.y,.93)*(step(abs(u.x+.42),.008)+step(abs(u.x-.68),.008)+step(abs(u.x+1.36),.008)*step(.6,u.y)); vec2 wh=vec2(min(abs(u.x+1.26),abs(u.x-1.28)),u.y-.31); float dk=max(side*step(length(wh),.385),step(u.y,.30)); c=mix(c,vec3(.012),dk); r=mix(r,.9,dk); if(gl>.5){ c=vec3(.010,.012,.014); r=.06; } }
@@ -90,11 +91,12 @@ function boxOf(p) {
 
 // which side of a house in town has a shop: one that looks onto a street
 const shopAt = (a, b, out, kind, street) => { const W = Math.hypot(b[0] - a[0], b[1] - a[1]); if (!street || W < 4.6 || kind === 2 || kind === 7 || rnd(a[0], b[1]) > (kind === 4 ? .95 : kind === 5 ? .6 : .34)) return false; const nx = (b[1] - a[1]) / W * out, nz = -(b[0] - a[0]) / W * out, x = (a[0] + b[0]) / 2, z = (a[1] + b[1]) / 2; return street(x + nx * 4.5, z + nz * 4.5) || street(x + nx * 7.5, z + nz * 7.5); };
-function house(M, land, [tag, kind, flat], country, street, names) {
+// part 0: walls and roof, seen from afar; 1: balconies, awnings, steps and shop names, only built close by
+function house(M, land, [tag, kind, flat], country, street, names, part) {
   const p = []; for (let i = 0; i < flat.length; i += 2) p.push([flat[i], flat[i + 1]]); const B = boxOf(p); if (!B || B.area < 9) return;
-  const g = p.map(q => land.height(q[0], q[1])), lo = Math.min(...g), hi = Math.max(...g), y0 = lo - .7, sd = rnd(p[0][0], p[0][1]), white = p[0][0] > 24050 && p[0][1] < -14250, seed = white ? -.35 : kind === 7 ? .7 + sd * .3 : country ? .3 + sd * .62 : sd * .70;
-  let H = tag || (white ? (B.area > 200 ? 4.6 : 3.4) : 0) || (kind === 5 ? 12 : kind === 3 ? 6 : B.area < 36 ? 2.7 : B.area < 80 ? 3.2 : sd < (country ? .55 : .3) ? 3.5 : sd < .8 ? 6.2 : country ? 6.2 : 8.8); H = Math.max(2.3, Math.min(24, H)); const base = lo + Math.min(2.6, (hi - lo) * .75), y1 = base + H;
-  if (kind === 1) { // an open roof on posts
+  const big = kind === 2 && B.area >= 700, g = p.map(q => land.height(q[0], q[1])), lo = Math.min(...g), hi = Math.max(...g), y0 = lo - .7, sd = rnd(p[0][0], p[0][1]), white = p[0][0] > 24050 && p[0][1] < -14250, seed = big ? .9 : white ? -.35 : kind === 7 ? .7 + sd * .3 : country ? .3 + sd * .62 : sd * .70;
+  let H = big ? 8 : tag || (white ? (B.area > 200 ? 4.6 : 3.4) : 0) || (kind === 5 ? 12 : kind === 3 ? 6 : B.area < 36 ? 2.7 : B.area < 80 ? 3.2 : sd < (country ? .55 : .3) ? 3.5 : sd < .8 ? 6.2 : country ? 6.2 : 8.8); H = Math.max(2.3, Math.min(24, H)); const base = lo + Math.min(2.6, (hi - lo) * .75), y1 = base + H;
+  if (kind === 1) { if (part) return; // an open roof on posts
     const f = (u, v, y) => [B.x * u - B.z * v, y, B.z * u + B.x * v], t = Math.min(y1, base + 3.6), e = [4, .85, 1, 1]; slab(M, B, t, .22, e); if (B.area > 250) box(M, B, B.u0 + .3, B.u1 - .3, B.v0 + .3, B.v1 - .3, t + .22, t + .27, [10, sd, 1, 1]); // solar panels over a car park
     const n = Math.max(1, Math.round((B.u1 - B.u0) / 7.8)); for (let k = 0; k <= n; k++) for (const v of [B.v0 + .3, B.v1 - .3]) post(M, f(B.u0 + .3 + (B.u1 - B.u0 - .6) * k / n, v, 0), y0, t, .1, e); return;
   }
@@ -102,8 +104,8 @@ function house(M, land, [tag, kind, flat], country, street, names) {
   const at = (u, v, y) => [B.x * u - B.z * v, y, B.z * u + B.x * v]; let ring = p;
   if (tiled) ring = [at(B.u0, B.v0, 0), at(B.u1, B.v0, 0), at(B.u1, B.v1, 0), at(B.u0, B.v1, 0)].map(q => [q[0], q[2]]);
   const wallTop = tiled ? y1 : y1 + .55, n = ring.length; let turn = 0; for (let i = 0; i < n; i++) { const a = ring[i], b = ring[(i + 1) % n]; turn += a[0] * b[1] - b[0] * a[1]; } const out = Math.sign(turn) || 1, shop = ring.map((a, i) => !country && H > 2.6 && shopAt(a, ring[(i + 1) % n], out, kind, street));
-  for (let i = 0; i < n; i++) { const a = ring[i], b = ring[(i + 1) % n], L = Math.hypot(b[0] - a[0], b[1] - a[1]); if (L < .05) continue; M.quad([a[0], y0, a[1]], [b[0], y0, b[1]], [b[0], wallTop, b[1]], [a[0], wallTop, a[1]], [0, y0 - base], [L, y0 - base], [L, wallTop - base], [0, wallTop - base], [kind === 1 ? 1 : shop[i] ? .25 : 0, seed, H, L]); }
-  if (!kind || kind > 7) dress(M, ring, base, H, seed, sd, land, country, shop, names);
+  if (part) { if (!kind || kind > 7) dress(M, ring, base, H, seed, sd, land, country, shop, names); return; }
+  for (let i = 0; i < n; i++) { const a = ring[i], b = ring[(i + 1) % n], L = Math.hypot(b[0] - a[0], b[1] - a[1]); if (L < .05) continue; M.quad([a[0], y0, a[1]], [b[0], y0, b[1]], [b[0], wallTop, b[1]], [a[0], wallTop, a[1]], [0, y0 - base], [L, y0 - base], [L, wallTop - base], [0, wallTop - base], [kind === 1 || big ? 1 : shop[i] ? .25 : 0, seed, H, L]); }
   if (tiled) {
     const w = (B.v1 - B.v0) / 2, m = (B.v0 + B.v1) / 2, t = .36, rise = w * t, o = .32, e = [2, sd, 0, 0], u0 = B.u0 - o, u1 = B.u1 + o, sl = Math.hypot(1, t), Lu = u1 - u0, dn = o * t;
     M.quad(at(u0, B.v0 - o, y1 - dn + .06), at(u1, B.v0 - o, y1 - dn + .06), at(u1, m, y1 + rise + .06), at(u0, m, y1 + rise + .06), [0, (w + o) * sl], [Lu, (w + o) * sl], [Lu, 0], [0, 0], e); M.quad(at(u1, B.v1 + o, y1 - dn + .06), at(u0, B.v1 + o, y1 - dn + .06), at(u0, m, y1 + rise + .06), at(u1, m, y1 + rise + .06), [0, (w + o) * sl], [Lu, (w + o) * sl], [Lu, 0], [0, 0], e);
@@ -114,7 +116,7 @@ function house(M, land, [tag, kind, flat], country, street, names) {
     const c = ring.map(q => new THREE.Vector2(q[0], q[1])); for (const f of THREE.ShapeUtils.triangulateShape(c, [])) M.tri(...f.map(i => [ring[i][0], y1, ring[i][1]]), ...f.map(i => ring[i]), [3, sd, 0, 0]);
     if (B.area > 120) box(M, B, B.u0 + (B.u1 - B.u0) * .3, B.u0 + (B.u1 - B.u0) * .3 + 2.6, B.v0 + (B.v1 - B.v0) * .4, B.v0 + (B.v1 - B.v0) * .4 + 2.4, y1, y1 + 2.1, [1, seed, 1, 1]);
   }
-  if (kind === 2) { // a bell wall on the gable of a chapel
+  if (kind === 2 && B.area < 700) { // a bell wall on the gable of a chapel
     const u = B.u0, m = (B.v0 + B.v1) / 2, y = y1 + (B.v1 - B.v0) * .18; box(M, B, u - .1, u + .5, m - 1.1, m - .45, y, y + 2.2, [1, seed, 9, 1]); box(M, B, u - .1, u + .5, m + .45, m + 1.1, y, y + 2.2, [1, seed, 9, 1]); box(M, B, u - .1, u + .5, m - 1.1, m + 1.1, y + 2.2, y + 2.8, [1, seed, 9, 1]);
   }
 }
@@ -127,7 +129,7 @@ function dress(M, ring, base, H, seed, sd, land, country, shop, names) {
     if (shop[i]) { // the name over the shop
       const y = base + 2.42, w = Math.min(3.4, W * .7), h = .5, m = W / 2, k = Math.floor(rnd(b[0], a[1]) * 16), u = k % 4 / 4, v = (k >> 2) / 4, l = o; const q = [P(m - w / 2, .06, y), P(m + w / 2, .06, y), P(m + w / 2, .06, y + h), P(m - w / 2, .06, y + h)], T = l < 0 ? [[u + .25, v + .25], [u, v + .25], [u, v], [u + .25, v]] : [[u, v + .25], [u + .25, v + .25], [u + .25, v], [u, v]]; names.quad(q[1], q[0], q[3], q[2], T[1], T[0], T[3], T[2], [0, 0, 0, 0]);
     }
-    if (!country && (shop[i] ? rnd(a[0], b[1]) < .2 : rnd(a[0], b[1]) > .9)) { const y = base + (shop[i] ? 2.4 : 2.72), k = shop[i] ? W / 2 - .3 : 1.5, door = shop[i] ? W / 2 : Math.max(1.6, Math.min(W - 1.6, W / 2)), e = [7, sd, 0, 0]; M.quad(P(door - k, .02, y), P(door + k, .02, y), P(door + k, 1.25, y - .55), P(door - k, 1.25, y - .55), [0, 0], [2 * k, 0], [2 * k, 1.4], [0, 1.4], e); M.quad(P(door - k, 1.25, y - .55), P(door + k, 1.25, y - .55), P(door + k, 1.25, y - .77), P(door - k, 1.25, y - .77), [0, 0], [2 * k, 0], [2 * k, .2], [0, .2], e); }
+    if (!country && (shop[i] ? rnd(a[0], b[1]) < .2 : rnd(a[0], b[1]) > .9)) { const y = base + (shop[i] ? 2.4 : 2.72), k = shop[i] ? Math.min(4.2, W / 2 - .3) : 1.5, door = shop[i] ? W / 2 : Math.max(1.6, Math.min(W - 1.6, W / 2)), e = [7, sd, 0, 0]; M.quad(P(door - k, .02, y), P(door + k, .02, y), P(door + k, 1.25, y - .55), P(door - k, 1.25, y - .55), [0, 0], [2 * k, 0], [2 * k, 1.4], [0, 1.4], e); M.quad(P(door - k, 1.25, y - .55), P(door + k, 1.25, y - .55), P(door + k, 1.25, y - .77), P(door - k, 1.25, y - .77), [0, 0], [2 * k, 0], [2 * k, .2], [0, .2], e); }
     if (seed >= .66 && country) continue; for (let f = 1; f < fl; f++) for (let c = 0; c < bays; c++) { if (rnd(a[0] + c * 3, a[1] + f * 7) > (country ? .14 : .42)) continue; const m = (c + .5) * bw, y = base + f * fh + .22, d = .85, k = Math.min(1.05, bw / 2 - .1), h = .98, v = [v0, v0 + d * o]; box(M, F, u0 + m - k, u0 + m + k, Math.min(...v), Math.max(...v), y - .14, y, [1, .2, 99, 1]);
       const e = [6, 0, h, 0]; M.quad(P(m - k, d - .03, y), P(m + k, d - .03, y), P(m + k, d - .03, y + h), P(m - k, d - .03, y + h), [0, 0], [2 * k, 0], [2 * k, h], [0, h], e); for (const s of [-k, k]) M.quad(P(m + s, 0, y), P(m + s, d - .03, y), P(m + s, d - .03, y + h), P(m + s, 0, y + h), [0, 0], [d, 0], [d, h], [0, h], e); }
   }
@@ -169,7 +171,10 @@ export function makePlaces(world, data, stone, streetData, signs = makeSigns) {
   let nm = null; const shopNames = () => { if (nm) return nm; const c = document.createElement('canvas'); c.width = 2048; c.height = 384; const x = c.getContext('2d'); x.textAlign = 'center'; x.textBaseline = 'middle'; const L = [['CAFÈ', '#20382c', '#f1e6c9'], ['FORN', '#6d2f1a', '#f6e8cf'], ['RESTAURANT', '#f3efe4', '#1f3a5a'], ['FARMÀCIA', '#f4f6f4', '#0a7a3c'], ['SUPERMERCAT', '#b3231d', '#ffffff'], ['GELATERIA', '#f6d9dc', '#8c2743'], ['BICICLETES', '#15181c', '#e9c33b'], ['PIZZERIA', '#1e4d2b', '#ffffff'], ['SOUVENIRS', '#1d6f8f', '#ffffff'], ['LLIBRERIA', '#3c2a1c', '#e8d9b0'], ['BAR', '#7a1420', '#f4e7c8'], ['HOTEL', '#f1ead8', '#4a3a22'], ['FRUITERIA', '#3f7a2a', '#fdf6d8'], ['PERRUQUERIA', '#e9e6e0', '#2a2a2e'], ['PEIXATERIA', '#0f4c81', '#ffffff'], ['TAPES I VINS', '#4b1d2a', '#ecd9ae']]; L.forEach(([t, bg, fg], i) => { const X = i % 4 * 512, Y = (i >> 2) * 96; x.fillStyle = bg; x.fillRect(X, Y, 512, 96); x.strokeStyle = fg; x.globalAlpha = .5; x.lineWidth = 3; x.strokeRect(X + 8, Y + 8, 496, 80); x.globalAlpha = 1; x.fillStyle = fg; let px = 62; do { x.font = `600 ${px}px ${i % 3 ? 'Oswald, "Arial Narrow", Arial, sans-serif' : 'Georgia, serif'}`; px -= 2; } while (x.measureText(t).width > 450); x.fillText(t, X + 256, Y + 51); }); const T = new THREE.CanvasTexture(c); T.flipY = false; T.anisotropy = 4; T.generateMipmaps = true; nm = boardMat(); nm.uniforms.uT.value = T; return nm; };
   for (const t of tiles.values()) {
     const country = t.b.length < 26;
-    if (t.b.length) stream.add({ x: t.x, z: t.z, r: 1650, ground: 1, into: solid, *make() { const M = new Mesher(4), N = new Mesher(4); let n = 0; for (const b of t.b) { house(M, land, b, country, country ? null : street0, N); if (++n % 3 === 0) yield; } yield; if (M.empty) return null; const o = new THREE.Mesh(M.geo(), hm); if (N.empty) return o; const G = new THREE.Group(); G.add(o, new THREE.Mesh(N.geo(), shopNames())); return G; } });
+    if (t.b.length) { const S = country ? null : street0;
+      stream.add({ x: t.x, z: t.z, r: 1650, ground: 1, into: solid, *make() { const M = new Mesher(4); let n = 0; for (const b of t.b) { house(M, land, b, country, S, null, 0); if (++n % 4 === 0) yield; } yield; return M.empty ? null : new THREE.Mesh(M.geo(), hm); } });
+      const near = new Map(); for (const b of t.b) { const k = Math.floor(b[2][0] / 144) + '_' + Math.floor(b[2][1] / 144); if (!near.has(k)) near.set(k, []); near.get(k).push(b); }
+      for (const [k, l] of near) { const [i, j] = k.split('_').map(Number); stream.add({ x: (i + .5) * 144, z: (j + .5) * 144, r: world.q.level > 1 ? 400 : 270, ground: 1, into: solid, *make() { const M = new Mesher(4), N = new Mesher(4); let n = 0; for (const b of l) { house(M, land, b, country, S, N, 1); if (++n % 3 === 0) yield; } if (M.empty && N.empty) return null; const G = new THREE.Group(); if (!M.empty) G.add(new THREE.Mesh(M.geo(), hm)); yield; if (!N.empty) G.add(new THREE.Mesh(N.geo(), shopNames())); return G; } }); } }
     if (t.r.length) stream.add({ x: t.x, z: t.z, r: 900, ground: 1, into: flat, *make() {
       const P = [], T = [], E = [], I = []; for (const [cl, hw, , c] of t.r) { let prev = -1, m = 0; const e = [cl === 7 ? 1 : 0, 0, hw, 0], pts = [...walk(c, 3)]; for (let q = 0; q < pts.length; q++) { const [x, z, , , s] = pts[q], a = pts[Math.max(0, q - 1)], b = pts[Math.min(pts.length - 1, q + 1)], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, fx = (b[0] - a[0]) / l, fz = (b[1] - a[1]) / l, k = P.length / 3; for (let v = -2; v <= 2; v++) { const X = x - fz * hw * v / 2, Z = z + fx * hw * v / 2; P.push(X, land.height(X, Z) + .06, Z); T.push(hw * v / 2, s); E.push(...e); } if (prev >= 0) for (let v = 0; v < 4; v++) I.push(prev + v, prev + v + 1, k + v, prev + v + 1, k + v + 1, k + v); prev = k; if (++m % 60 === 0) yield; } }
       const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(T, 2)); g.setAttribute('info', new THREE.Float32BufferAttribute(E, 4)); g.setIndex(I); g.computeVertexNormals(); const o = new THREE.Mesh(g, sm); o.renderOrder = .5; return o; } });
@@ -246,6 +251,6 @@ export function makePlaces(world, data, stone, streetData, signs = makeSigns) {
   }, 1);
 
   const street = readStreet(route, streetData), kit = { solid, flat, hm, sm, at, box, post, car, boxOf, rnd, board, picture, near: data.near, side: other, town, street, houseMat: vs => houseMat(tex, vs), boardMat: t => { const m = boardMat(); m.uniforms.uT.value = t; return m; } };
-  makeTown(world, kit, data, tiles, walk); const { live } = makeStreet(world, kit, street); signs(world, kit, street);
+  const townKit = makeTown(world, kit, data, tiles, walk); makePlain(world, kit, data, townKit); const { live } = makeStreet(world, kit, street); signs(world, kit, street);
   return { solid, flat, live };
 }

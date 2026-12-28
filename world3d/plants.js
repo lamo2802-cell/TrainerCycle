@@ -71,7 +71,18 @@ vec3 leafN(vec3 n,vec3 p,vec2 u){ vec3 px=dFdx(p),py=dFdy(p); vec2 a=dFdx(u),b=d
 const VIEWS = 16, FADE = .70; // flat cards hold this many sides of a plant; solid models fade out over the last part of their range
 
 // flat bare soil is farmland: hardly any scrub on it
-const field = c => 1 - .94 * Math.min(1, Math.max(0, c.so - .2) * 2);
+const field = c => 1 - .94 * Math.min(1, Math.max(0, c.so - .12) * 2.6);
+
+// orchards, vineyards, reed beds and fields under crops, as outlines from the map: 0, 1, 2, 3
+class Fields {
+  constructor(list) { this.grid = new Map(); this.list = list.map(([kind, c]) => { let a = 1e9, b = -1e9, e = 1e9, f = -1e9, long = 0, dir = 0; for (let i = 0, j = c.length - 2; i < c.length; j = i, i += 2) { a = Math.min(a, c[i]); b = Math.max(b, c[i]); e = Math.min(e, c[i + 1]); f = Math.max(f, c[i + 1]); const l = Math.hypot(c[i] - c[j], c[i + 1] - c[j + 1]); if (l > long) { long = l; dir = Math.atan2(c[i + 1] - c[j + 1], c[i] - c[j]); } } const o = { kind, c, x0: a, x1: b, z0: e, z1: f, cos: Math.cos(dir), sin: Math.sin(dir), r: h2(Math.round(a), Math.round(e), 77) }; for (let v = Math.floor(e / 64); v * 64 < f; v++) for (let u = Math.floor(a / 64); u * 64 < b; u++) { const k = u * 65536 + v; if (!this.grid.has(k)) this.grid.set(k, []); this.grid.get(k).push(o); } return o; }); }
+  in(o, x, z) { if (x < o.x0 || x > o.x1 || z < o.z0 || z > o.z1) return false; const p = o.c; let c = false; for (let i = 0, j = p.length - 2; i < p.length; j = i, i += 2) if ((p[i + 1] > z) !== (p[j + 1] > z) && x < (p[j] - p[i]) * (z - p[i + 1]) / (p[j + 1] - p[i + 1]) + p[i]) c = !c; return c; }
+  near(x0, z0, x1, z1) { const s = new Set(); for (let v = Math.floor(z0 / 64); v * 64 < z1; v++) for (let u = Math.floor(x0 / 64); u * 64 < x1; u++) for (const o of this.grid.get(u * 65536 + v) || []) if (o.x0 < x1 && o.x1 > x0 && o.z0 < z1 && o.z1 > z0) s.add(o); return [...s]; }
+}
+function orchard(seed, orange) { // an old olive with a split trunk, or a round orange tree
+  const R = rng(seed), B = new Build(), H = orange ? 3 : 4.2, crown = V(0, H * .62, 0), n = orange ? 1 : 3; for (let s = 0; s < n; s++) { const a = s / n * 6.28 + R(), e = V(Math.cos(a) * H * .24, H * .62, Math.sin(a) * H * .24), m = e.clone().multiplyScalar(.45).add(V(Math.sin(a) * .12, 0, 0)); B.limb([V(Math.cos(a) * .14, -.4, Math.sin(a) * .14), m, orange ? V(0, H * .6, 0) : e], orange ? .1 : .19, .05, 6); }
+  const k = orange ? 12 : 15; for (let i = 0; i < k; i++) { const y = 1 - 1.5 * (i + .5) / k, s = Math.sqrt(Math.max(.05, 1 - y * y)), a = i * 2.4 + R() * .5, q = orange ? .8 : .7 + R() * .35; puff(B, R, V(Math.cos(a) * s * H * .42 * q, H * .62 + y * H * .34 * q, Math.sin(a) * s * H * .42 * q), orange ? .75 : .8 + R() * .25, orange ? 20 : 15, .66, orange ? [2, 2, 3] : [6, 3, 6], crown, H * .45, .8); } return { geo: B.geo(), h: H * 1.12, r: H * .62 };
+}
 
 export class Plants {
   constructor(world) {
@@ -84,11 +95,17 @@ export class Plants {
       { name: 'oak', reach: 3.6, models: [oak(5), oak(17)], gap: 5.4, r0: tree * .9, r1: far * .85, cell: 64, tint: [1, 1, 1], trans: .4, size: r => .5 + r * .62, off: 2.7, want: (c, r) => c.d > 7 ? (c.t * .9 + .02) * (r > .40 ? 1 : 0) : 0, cast: 1 },
       { name: 'lentisk', reach: 1.7, models: [shrub(4, 4, 1.5, .95), shrub(9, 5, 1.3, .8)], gap: 3.1 / Math.sqrt(D), r0: bush, r1: [130, 220, 340, 460][q.level], cell: 32, tint: [1, 1, 1], trans: .45, size: r => .45 + r * r * 1.15, want: c => c.d > 5.0 ? (.26 + .22 * (1 - c.r) + .25 * c.t) * (c.s > 1.5 ? .3 : 1) * field(c) : 0, cast: 1 },
       { name: 'rosemary', reach: 1.6, models: [shrub(14, 6, 1.0, .75)], gap: 2.5 / Math.sqrt(D), r0: bush * .8, r1: [70, 120, 190, 260][q.level], cell: 24, off: 1.1, tint: [1, 1, 1], trans: .5, size: r => .4 + r * .75, want: c => c.d > 4.8 ? (.32 + .06 * (1 - c.r)) * field(c) : 0, cast: 1 },
-      { name: 'carritx', reach: 1.4, models: [tuft(2, [7, 8], 6, 1.5, 1.3), tuft(6, [8, 7], 6, 1.4, 1.35)], gap: 1.75 / Math.sqrt(D), r0: [26, 42, 70, 90][q.level], r1: 0, cell: 16, off: .6, tint: [1, 1, 1], trans: 1, size: r => .5 + r * .75, want: c => c.d > 4.6 ? (.44 + .14 * (1 - c.r)) * (1 - c.t * .7) * c.patch : 0, cast: 1 },
+      { name: 'carritx', reach: 1.4, models: [tuft(2, [7, 8], 6, 1.5, 1.3), tuft(6, [8, 7], 6, 1.4, 1.35)], gap: 1.75 / Math.sqrt(D), r0: [26, 42, 70, 90][q.level], r1: 0, cell: 16, off: .6, tint: [1, 1, 1], trans: 1, size: r => .5 + r * .75, want: c => c.d > 4.6 ? (.44 + .14 * (1 - c.r)) * (1 - c.t * .7) * c.patch * (.3 + .7 * field(c)) : 0, cast: 1 },
       { name: 'grass', models: [tuft(31, [9, 8], 3, .55, .46)], gap: .52 / Math.sqrt(D), r0: [0, 20, 30, 40][q.level], r1: 0, cell: 8, off: .2, tint: [1, 1, 1], trans: 1, size: r => .5 + r * .8, want: c => c.d > 3.35 ? (c.d < 5.5 ? .72 : .55 * (1 - c.r * .7)) * (1 - c.t * .6) : 0 },
-      { name: 'rock', rock: 1, reach: 2.4, models: [boulder(3, 3), boulder(11, 3), boulder(29, 3)], gap: 2.3 / Math.sqrt(D), r0: [45, 75, 120, 160][q.level], r1: 0, cell: 32, off: .9, size: r => .10 + Math.pow(r, 5) * 1.15, want: c => c.d > 4.7 ? .16 + .42 * c.r : 0, cast: 1 },
+      { name: 'rock', rock: 1, reach: 2.4, models: [boulder(3, 3), boulder(11, 3), boulder(29, 3)], gap: 2.3 / Math.sqrt(D), r0: [45, 75, 120, 160][q.level], r1: 0, cell: 32, off: .9, size: r => .10 + Math.pow(r, 5) * 1.15, want: c => c.d > 4.7 ? (.16 + .42 * c.r) * field(c) : 0, cast: 1 },
       { name: 'pebbles', rock: 1, models: [boulder(5, 1), boulder(17, 1)], gap: .8 / Math.sqrt(D), r0: [0, 15, 24, 30][q.level], r1: 0, cell: 8, off: .4, size: r => .025 + r * r * r * .10, want: c => c.d > 3.1 ? c.d < 5 ? .5 : .1 + .35 * c.r : 0 },
     ];
+    // what the farmers planted, and the reeds of the marshes: in rows, wherever this ride passes any
+    const grown = world.grown || [], has = k => grown.some(g => g[0] === k), l = q.level; this.fields = grown.length ? new Fields(grown) : null;
+    if (has(0)) this.layers.push({ name: 'orchard', kind: 0, row: 6.4, step: 5.8, jit: .7, reach: 2.6, models: [orchard(5, 0), orchard(9, 0), orchard(12, 1)], pick: f => f.r < .6 ? 0 : .7, gap: 6, r0: tree * .9, r1: far * .8, cell: 64, tint: [1.1, 1.12, 1.05], trans: .5, size: r => .75 + r * .4, cast: 1 });
+    if (has(1)) this.layers.push({ name: 'vine', kind: 1, row: 2.6, step: 1.25, jit: .1, reach: 1.4, models: [shrub(41, 5, 1.2, 1.05)], gap: 1.8, r0: bush, r1: [110, 180, 280, 380][l], cell: 32, tint: [1.05, 1.1, .8], trans: .8, size: r => .85 + r * .3, cast: 1 });
+    if (has(2)) this.layers.push({ name: 'reed', kind: 2, row: 1.25 / Math.sqrt(D), step: 1.25 / Math.sqrt(D), jit: 1.2, reach: 1.6, wet: 1, models: [tuft(52, [7, 8], 7, 1.25, 2.5), tuft(57, [8, 7], 7, 1.2, 2.2)], gap: 1.25 / Math.sqrt(D), r0: [28, 40, 55, 70][l], r1: [160, 260, 420, 600][l], cell: 32, tint: [1.15, 1.02, .8], trans: 1, size: r => .7 + r * .45, thin: 1, cast: 1 });
+    if (has(3) && l) this.layers.push({ name: 'crop', kind: 3, row: .95, step: .38, jit: .12, reach: .6, models: [tuft(63, [4, 5], 3, .46, .36)], gap: .58, r0: [0, 24, 36, 46][l], r1: 0, cell: 12, tint: [.85, .95, .62], trans: 1, size: r => .7 + r * .5 });
     this.group = new THREE.Group(); world.scene.add(this.group); this.group.userData.cast = true; this.group.userData.castMax = 9;
     for (const L of this.layers) { L.cells = new Map(); L.meshes = L.models.map((m, i) => this.solid(L, m, i)); if (L.r1) { this.photograph(L); L.card = this.cards(L); } }
     this.last = null;
@@ -103,9 +120,17 @@ export class Plants {
     const near = o.near; if (near && o.d < 14) o.d = Math.min(o.d, this.roadDist(x, z)); for (const g of this.gaps ||= w.route.gaps.map(s => w.route.at(s, {}))) if (Math.hypot(g.x - x, g.z - z) < 15) o.d = 0;
     const e = near ? 1.5 : 8, y = w.terrain.height(x, z), sx = (w.terrain.height(x + e, z) - y) / e, sz = (w.terrain.height(x, z + e) - y) / e; o.t = Math.min(1, o.t * 1.15); o.y = y; o.s = Math.hypot(sx, sz); o.patch = .35 + 1.1 * h2(Math.floor(x / 7), Math.floor(z / 7), 5); return o;
   }
+  // plants set out in rows across the fields of one kind
+  rows(L, i, j, li) {
+    const out = [], x0 = i * L.cell, z0 = j * L.cell, x1 = x0 + L.cell, z1 = z0 + L.cell; for (const f of this.fields.near(x0, z0, x1, z1)) { if (f.kind !== L.kind) continue;
+      const U = [], W = []; for (const [x, z] of [[x0, z0], [x1, z0], [x0, z1], [x1, z1]]) { U.push(x * f.cos + z * f.sin); W.push(-x * f.sin + z * f.cos); } const u1 = Math.max(...U) / L.step, w1 = Math.max(...W) / L.row;
+      for (let b = Math.ceil(Math.min(...W) / L.row); b <= w1; b++) for (let a = Math.ceil(Math.min(...U) / L.step); a <= u1; a++) { const r1 = h2(a, b, li * 7 + 1), r2 = h2(a, b, li * 7 + 2), r4 = h2(a, b, li * 7 + 4), u = a * L.step + (r1 - .5) * L.jit, w = b * L.row + (r2 - .5) * L.jit, x = u * f.cos - w * f.sin, z = u * f.sin + w * f.cos;
+        if (x < x0 || x >= x1 || z < z0 || z >= z1 || r1 > .96 || !this.fields.in(f, x, z) || this.bare(x, z)) continue; const c = this.look(x, z), size = L.size(r4); if (c.y < (L.wet ? .02 : .9) || c.s > .5 || c.d < 3.6 + L.reach * size) continue; if (L.thin && h2(Math.floor(x / 9), Math.floor(z / 9), 3) * .9 + r2 * .4 > (c.d < 30 ? .95 : .8)) continue; out.push(x, c.y - .02, z, size, r1 * 6.283, L.kind === 3 ? f.r * .6 + r2 * .3 : r2, r1, L.pick ? L.pick(f) + r4 * .28 : r4); } }
+    return out;
+  }
   cell(L, i, j, li) {
-    const key = i * 65536 + j; let c = L.cells.get(key); if (c) return c; const n = Math.round(L.cell / L.gap), g = L.cell / n, out = [];
-    for (let b = 0; b < n; b++) for (let a = 0; a < n; a++) { const X = i * n + a, Z = j * n + b, r1 = h2(X, Z, li * 7 + 1), r2 = h2(X, Z, li * 7 + 2), r3 = h2(X, Z, li * 7 + 3), r4 = h2(X, Z, li * 7 + 4), r5 = h2(X, Z, li * 7 + 5); const x = (X + .1 + r1 * .8) * g + (L.off || 0), z = (Z + .1 + r2 * .8) * g + (L.off || 0); if (this.bare(x, z)) continue;
+    const key = i * 65536 + j; let c = L.cells.get(key); if (c) return c; if (L.kind !== undefined) { c = new Float32Array(this.rows(L, i, j, li)); L.cells.set(key, c); return c; } const tilled = this.fields && L.reach && !L.rock ? this.fields.near(i * L.cell, j * L.cell, (i + 1) * L.cell, (j + 1) * L.cell).filter(f => f.kind !== 2 && (f.kind !== 3 || L.reach < 3)) : null; const n = Math.round(L.cell / L.gap), g = L.cell / n, out = [];
+    for (let b = 0; b < n; b++) for (let a = 0; a < n; a++) { const X = i * n + a, Z = j * n + b, r1 = h2(X, Z, li * 7 + 1), r2 = h2(X, Z, li * 7 + 2), r3 = h2(X, Z, li * 7 + 3), r4 = h2(X, Z, li * 7 + 4), r5 = h2(X, Z, li * 7 + 5); const x = (X + .1 + r1 * .8) * g + (L.off || 0), z = (Z + .1 + r2 * .8) * g + (L.off || 0); if (this.bare(x, z) || tilled && tilled.some(f => this.fields.in(f, x, z))) continue;
       const c = this.look(x, z); if (c.y < .9 || c.s > (L.rock ? 2.2 : 1.7) || c.s > 1.0 && r1 > .5) continue; const yard = 1 - Math.min(1, c.paved * 1.4 + c.sand * 2); if (r3 >= L.want(c, r5) * (L.reach > 3 ? 1 - Math.min(1, c.sand * 2) : yard * (1 - (L.name === 'grass' ? 0 : Math.min(1, c.lawn * 1.6))))) continue; const size = L.size(r4); if (L.reach && c.d < 3.2 + L.reach * size) continue; if (L.rock && size > .45 && c.d < 6.5) continue; out.push(x, c.y - (L.rock ? size * .25 : c.s * .18 * size), z, size, r5 * 6.283, r2, L.rock ? c.s : r1, r4); }
     if (L.name === 'oak') for (const q of this.w.planted || []) if (Math.floor(q[0] / L.cell) === i && Math.floor(q[1] / L.cell) === j) out.push(q[0], q[3] ?? this.w.terrain.height(q[0], q[1]), q[1], q[2], q[0] % 6.28, .5, .5, .5);
     c = new Float32Array(out); L.cells.set(key, c); return c;
