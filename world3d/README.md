@@ -62,7 +62,7 @@ The Repsol name on the garage at Coll de sa Batalla is there because the garage 
 Heights on climbs come from the elevation data and can differ from the road signs by a few tens of metres (Coll dels Reis most of all).
 The height of the lighthouse tower, the shape of the rock gap, shop names, planting on roundabouts and which moorings are taken are our own choice.
 On the plain the windmill towers and water tanks stand where the map has them, but which mills still have a wheel, which fields are under crops, the outlines of many fields
-and the trees in the orchards are made up. The church towers of Muro, Sa Pobla, Santa Margalida, Petra, Sineu and Llubí stand where the photos show them; their heights are guesses.
+and the trees in the orchards are made up. The church towers of Muro, Sa Pobla, Santa Margalida, Petra, Sineu, Llubí, Inca, Selva and Campanet stand where the photos show them; their heights are guesses.
 Stone walls that hold back a bank beside a street are put there by the app where the ground rises steeply. Where an old street is narrower than our road, the houses step back a little.
 
 The Formentor road is shown as it is in summer by day, closed to cars past the beach (15 May to 18 October 2026, 10 to 22 h). Signs stand where such signs

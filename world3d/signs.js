@@ -66,7 +66,7 @@ export function makeSigns(world, kit, street) {
   const blocked = (s, d, room, col) => s < 25 || s > end - 25 || route.round(s, 3) || route.again(s) || route.tunnelAt(s, 25) || route.gaps.some(g => Math.abs(g - s) < 20) || !col && ends.some(a => Math.abs(a - s) < 14) || route.stones.some(k => Math.abs(k.s - s) < 4) || route.towns.some(t => t.side === d && Math.abs(t.s - s) < room) || taken[d].some(t => Math.abs(t - s) < room);
   // room for a sign: step back from where it is wanted until there is a free place clear of side roads
   const add = (s, d, cell, o = {}) => {
-    if (!cell) return false; const room = o.room ?? 16; for (let k = 0; k < (o.tries ?? 5); k++) { const S = s - d * k * (o.step ?? 9); if (blocked(S, d, room, o.col)) continue; const q = route.at(S, {}), x = (o.off ?? 4.25) + (o.w || .7) / 2; if (kit.near(q.x - q.fz * x * d, q.z + q.fx * x * d)) continue; taken[d].push(S); list.push({ s: S, d, cell, w: .7, y: 1.75, off: 4.25, ...o }); return true; }
+    if (!cell) return false; const room = o.room ?? 16; for (let k = 0; k < (o.tries ?? 5); k++) { const S = s - d * k * (o.step ?? 9); if (blocked(S, d, room, o.col)) continue; const q = route.at(S, {}), x = (o.off ?? 4.25) + (o.w || .7) / 2; const X = q.x - q.fz * x * d, Z = q.z + q.fx * x * d; if (kit.near(X, Z) || land.height(X, Z) > q.y + 1.5) continue; /* not in a house, nor inside the rock */ taken[d].push(S); list.push({ s: S, d, cell, w: .7, y: 1.75, off: 4.25, ...o }); return true; }
     return false;
   };
 
