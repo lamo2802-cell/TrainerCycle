@@ -1,12 +1,13 @@
 // Parked cars: eight shapes drawn from their side line and plan, with real wheel arches, and a drawing of each from the
 // side, the front, the back and above for windows, doors, lamps and trim. No make or model. Anything in the world can
-// park one with car(); it is drawn while it is near, and never where somebody rides.
+// park one with car(); it is drawn while it is near, and never where somebody rides. Those that drive (traffic.js) are
+// in `movers` and are drawn along with them.
 import * as THREE from './lib/three.module.min.js';
 import { mat, COMMON, SHADOW, LIGHT } from './glsl.js';
 
 // L, W, H: length, width, height; wf, wr: the axles; r: wheel; p: the line over the car from tail to nose as [along, height];
 // belt: under the windows, back and front; side: where the side windows start and end, d: the edges of the doors
-const TYPES = [
+export const TYPES = [
   { n: 'small', L: 3.66, W: 1.64, H: 1.48, wf: 1.18, wr: -1.18, r: .29, p: [[-1.83, .72], [-1.80, .98], [-1.62, 1.28], [-1.32, 1.42], [-.5, 1.48], [.15, 1.44], [.98, 1.00], [1.55, .86], [1.79, .70], [1.83, .60]], belt: [.98, .90], side: [-1.42, .93], d: [-.72, .22, .98], five: 1 },
   { n: 'hatch', L: 4.05, W: 1.74, H: 1.46, wf: 1.27, wr: -1.23, r: .31, p: [[-2.02, .70], [-1.99, .95], [-1.82, 1.22], [-1.46, 1.40], [-.55, 1.46], [.10, 1.42], [1.00, .99], [1.68, .85], [1.95, .70], [2.02, .58]], belt: [1.00, .90], side: [-1.55, .98], d: [-.98, -.06, .96], five: 1 },
   { n: 'family', L: 4.30, W: 1.80, H: 1.46, wf: 1.32, wr: -1.30, r: .325, p: [[-2.15, .72], [-2.12, .96], [-1.94, 1.18], [-1.58, 1.38], [-.6, 1.46], [.06, 1.43], [.98, 1.00], [1.76, .87], [2.06, .72], [2.15, .58]], belt: [1.00, .90], side: [-1.72, .98], d: [-1.10, -.10, .95], five: 1 },
@@ -101,7 +102,7 @@ function drawing(small, uk) {
 }
 
 const VS = `in float kind; in vec4 iPos; in vec4 iTurn; in vec4 iCol; out vec3 vP; out vec3 vN; out vec3 vL; out vec3 vM; out vec2 vU; flat out float vK; flat out vec4 vC; flat out float vR;
-void main(){ vec3 p=position; p.y+=iTurn.z*p.x; vec2 f=iTurn.xy; vP=iPos.xyz+vec3(f.x*p.x-f.y*p.z,p.y,f.y*p.x+f.x*p.z); vec3 n=normal; vN=vec3(f.x*n.x-f.y*n.z,n.y,f.y*n.x+f.x*n.z); vL=position; vM=normal; vU=uv; vK=kind; vC=iCol; vR=iPos.w; gl_Position=projectionMatrix*toEye(vP); }`;
+void main(){ vec3 p=position; p.y+=iTurn.z*p.x; vec2 f=iTurn.xy; vP=iPos.xyz+vec3(f.x*p.x-f.y*p.z,p.y,f.y*p.x+f.x*p.z); vec3 n=normal; vN=vec3(f.x*n.x-f.y*n.z,n.y,f.y*n.x+f.x*n.z); vL=position; vM=normal; vU=uv; vK=kind; if(kind>.5&&kind<1.5){ float a=iTurn.w,k=cos(a),s=sin(a); vec2 q=uv-.5; vU=vec2(k*q.x-s*q.y,s*q.x+k*q.y)+.5; } vC=iCol; vR=iPos.w; gl_Position=projectionMatrix*toEye(vP); }`;
 const FS = COMMON + SHADOW + LIGHT + /* glsl */`in vec3 vP; in vec3 vN; in vec3 vL; in vec3 vM; in vec2 vU; flat in float vK; flat in vec4 vC; flat in float vR; uniform sampler2D uCol,uWhat; uniform vec4 uCar; // half the length, x and y of its block
 void main(){ vec3 n=normalize(vN),v=normalize(uCam-vP),c; if(dot(n,v)<0.&&vK>1.5&&vK<3.5) n=-n; float d=distance(vP,uCam),r=.5,ao=mix(.45,1.,smoothstep(.12,.8,vL.y)); vec4 k=vec4(0.); vec2 q=vec2(-1.);
   if(vK<.5){ vec3 m=normalize(vM); vec2 u; if(abs(m.x)>.60) u=vec2(634.+(m.x>0.?0.:130.)+min(abs(vL.z)*${S}.,125.),246.-vL.y*${S}.); else if(m.y>.70) u=vec2(10.+(vL.x+uCar.x)*${S}.,365.-abs(vL.z)*${S}.); else u=vec2(10.+(vL.x+uCar.x)*${S}.,246.-vL.y*${S}.); q=(u+uCar.yz)/${PX}.; }
@@ -118,7 +119,7 @@ void main(){ vec3 n=normalize(vN),v=normalize(uCam-vP),c; if(dot(n,v)<0.&&vK>1.5
 const DS = 'void main(){ outColor=vec4(1.); }';
 
 // what people drive: mostly greys, black and white, some blue and red, now and then something brighter
-const PAINT = [[.035, .036, .040], [.012, .012, .014], [.62, .62, .60], [.30, .31, .32], [.10, .105, .115], [.055, .06, .068], [.020, .045, .13], [.035, .10, .27], [.30, .018, .016], [.012, .013, .015], [.55, .56, .55], [.20, .21, .22], [.045, .012, .016], [.62, .62, .60], [.03, .07, .05], [.42, .20, .02], [.34, .33, .28], [.10, .22, .30]];
+export const PAINT = [[.035, .036, .040], [.012, .012, .014], [.62, .62, .60], [.30, .31, .32], [.10, .105, .115], [.055, .06, .068], [.020, .045, .13], [.035, .10, .27], [.30, .018, .016], [.012, .013, .015], [.55, .56, .55], [.20, .21, .22], [.045, .012, .016], [.62, .62, .60], [.03, .07, .05], [.42, .20, .02], [.34, .33, .28], [.10, .22, .30]];
 let parked = [], keys = new Set();
 // parks one. sd: a number from 0 to 1 that picks the car and its colour. The first argument is only there for those who build
 export function car(_, x, z, fx, fz, y, slope, sd) { const k = Math.round(x * 5) + '_' + Math.round(z * 5); if (keys.has(k)) return; keys.add(k); const a = Math.abs(Math.sin(x * 12.9898 + z * 78.233) * 43758.5453) % 1, b = (a * 97.13 + sd * 3.7) % 1, l = Math.hypot(fx, fz) || 1; parked.push({ x, z, y, fx: fx / l, fz: fz / l, slope, t: b < .14 ? 0 : b < .33 ? 1 : b < .51 ? 2 : b < .60 ? 3 : b < .68 ? 4 : b < .82 ? 5 : b < .94 ? 6 : 7, c: PAINT[Math.floor((a * 31.7 + sd) % 1 * PAINT.length)], r: a }); }
@@ -126,7 +127,7 @@ export function car(_, x, z, fx, fz, y, slope, sd) { const k = Math.round(x * 5)
 // Everybody who can ride here keeps clear of them: roads is a list of lines of points [x, y, z], rounds and corners are [x, z, radius]
 export class Cars {
   constructor(world) {
-    parked = []; keys = new Set(); this.w = world; this.group = new THREE.Group(); this.group.userData.cast = true; world.scene.add(this.group); const low = world.q.level === 0; this.far = low ? 170 : 420; this.near = low ? 24 : 48; this.cells = new Map(); this.spots = []; this.n = 0;
+    parked = []; keys = new Set(); this.w = world; this.group = new THREE.Group(); this.group.userData.cast = true; world.scene.add(this.group); const low = world.q.level === 0; this.far = low ? 170 : 420; this.near = low ? 0 : 48; this.cells = new Map(); this.spots = []; this.n = 0;
     const [a, b] = drawing(low || world.q.level < 2 && (window.devicePixelRatio || 1) < 1.5 && innerWidth < 900, !!world.route.place.left), dm = mat({ side: THREE.DoubleSide, vertexShader: VS, fragmentShader: DS });
     this.sets = TYPES.map((t, i) => [true, false].map(fine => { const g0 = build(t, fine && !low), g = new THREE.InstancedBufferGeometry(); for (const k in g0.attributes) g.setAttribute(k, g0.attributes[k]); g.setIndex(g0.index); const MAX = fine ? 24 : 80; for (const k of ['iPos', 'iTurn', 'iCol']) { const q = new THREE.InstancedBufferAttribute(new Float32Array(MAX * 4), 4); q.setUsage(THREE.DynamicDrawUsage); g.setAttribute(k, q); } g.instanceCount = 0; const m = this.mats?.[i] || ((this.mats ||= [])[i] = mat({ side: THREE.DoubleSide, uniforms: { uCol: { value: a }, uWhat: { value: b }, uCar: { value: new THREE.Vector4(t.L / 2, (i % 2) * BW, (i >> 1) * BH, 0) } }, vertexShader: VS, fragmentShader: FS })), o = new THREE.Mesh(g, m); o.frustumCulled = false; o.visible = false; o.userData.depth = dm; this.group.add(o); return { o, g, MAX }; }));
     for (const r of world.routes) this.keep([r.p], (r.rounds || []).filter(o => o.c).map(o => [o.c.x, o.c.z, o.r + 6]));
@@ -134,11 +135,18 @@ export class Cars {
   keep(roads, spots = []) { for (const L of roads) for (const p of L) { const k = Math.floor(p[0] / 8) * 65536 + Math.floor(p[2] / 8); if (!this.cells.has(k)) this.cells.set(k, []); this.cells.get(k).push(p); } this.spots.push(...spots); for (const c of parked) c.ok = undefined; this.n = 0; }
   // room: how far the nearest line somebody rides is from the outline of the car; the group and those who come the other way use 2.4 m of it
   free(c) { const t = TYPES[c.t], X = Math.floor(c.x / 8), Z = Math.floor(c.z / 8); for (let v = -1; v <= 1; v++) for (let u = -1; u <= 1; u++) for (const p of this.cells.get((X + u) * 65536 + Z + v) || []) { const dx = p[0] - c.x, dz = p[2] - c.z, a = Math.max(0, Math.abs(dx * c.fx + dz * c.fz) - t.L / 2), b = Math.max(0, Math.abs(dz * c.fx - dx * c.fz) - t.W / 2 - .1); if (a * a + b * b < 2.95 * 2.95) return false; } for (const [x, z, r] of this.spots) if (Math.hypot(c.x - x, c.z - z) < r + 2) return false; return true; }
-  update(p) {
+  shown() { return this.sets.map((q, t) => q.some(s => s.o.visible) ? t : -1).filter(t => t >= 0); } // the shapes that are being drawn anyway
+  update(p) { this.park(p); this.drive(p); }
+  drive(p) { // behind the parked ones in the same lists
+    const M = this.movers || []; if (!M.length && !this.moved) return; this.moved = M.length; const at = this.base.map(a => [...a]);
+    for (const c of M) { const d = Math.hypot(c.x - p.x, c.z - p.z); if (d > this.far * 1.25) continue; const k = d < this.near && at[c.t][0] < this.sets[c.t][0].MAX ? 0 : 1, s = this.sets[c.t][k], i = at[c.t][k]; if (i >= s.MAX) continue; at[c.t][k]++; const A = s.g.attributes; A.iPos.setXYZW(i, c.x, c.y, c.z, c.r); A.iTurn.setXYZW(i, c.fx, c.fz, c.slope, c.roll % 6.28319); A.iCol.setXYZW(i, ...c.c, 0); s.moved = 1; }
+    this.sets.forEach((q, t) => q.forEach((s, k) => { if (!s.moved) return; s.moved = at[t][k] > this.base[t][k]; s.g.instanceCount = at[t][k]; s.o.visible = at[t][k] > 0; for (const a of ['iPos', 'iTurn', 'iCol']) s.g.attributes[a].needsUpdate = true; }));
+  }
+  park(p) {
     if (this.n-- > 0 && this.had === parked.length) return; this.n = 20; this.had = parked.length; const at = this.sets.map(() => [0, 0]), show = [];
     for (const c of parked) { const d = Math.hypot(c.x - p.x, c.z - p.z); if (d < this.far && (c.ok ??= this.free(c))) show.push([d, c]); } show.sort((a, b) => a[0] - b[0]);
     for (const [d, c] of show) { let k = d < this.near ? 0 : 1; if (!k && at[c.t][0] >= this.sets[c.t][0].MAX) k = 1; const s = this.sets[c.t][k], i = at[c.t][k]; if (i >= s.MAX) continue; at[c.t][k]++; s.g.attributes.iPos.setXYZW(i, c.x, c.y, c.z, c.r); s.g.attributes.iTurn.setXYZW(i, c.fx, c.fz, c.slope, 0); s.g.attributes.iCol.setXYZW(i, ...(c.t === 7 && c.r < .7 ? [.62, .62, .60] : c.c), 0); }
-    this.sets.forEach((q, t) => q.forEach((s, k) => { s.g.instanceCount = at[t][k]; s.o.visible = at[t][k] > 0; for (const a of ['iPos', 'iTurn', 'iCol']) s.g.attributes[a].needsUpdate = true; }));
+    this.base = at; this.sets.forEach((q, t) => q.forEach((s, k) => { s.g.instanceCount = at[t][k]; s.o.visible = at[t][k] > 0; for (const a of ['iPos', 'iTurn', 'iCol']) s.g.attributes[a].needsUpdate = true; }));
   }
 }
 export const all = () => parked;
