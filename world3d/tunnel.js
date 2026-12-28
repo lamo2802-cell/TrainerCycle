@@ -29,7 +29,7 @@ const vault = t => t < .22 ? [-SIDE, SPRING * t / .22] : t > .78 ? [SIDE, SPRING
 export class Tunnel {
   constructor(route, { a, b }, land, tex, stream, group) {
     const A = route.at(a, {}), B = route.at(b, {}), l = this.len = Math.hypot(B.x - A.x, B.z - A.z), x = this.x = (B.x - A.x) / l, z = this.z = (B.z - A.z) / l; const M = route.at((a + b) / 2, {}); this.a = { x: A.x, y: A.y, z: A.z }; this.rise = B.y - A.y;
-    this.sag = -(M.x - A.x) * z + (M.z - A.z) * x; U.uTunA.value.set(A.x, A.y, A.z, l); U.uTunB.value.set(x, z, this.rise, this.sag);
+    this.sag = -(M.x - A.x) * z + (M.z - A.z) * x; this.use = () => { U.uTunA.value.set(A.x, A.y, A.z, l); U.uTunB.value.set(x, z, this.rise, this.sag); }; this.use(); this.mx = M.x; this.mz = M.z;
     const at = (s, u, y) => { const q = route.at(s, {}); return [q.x - q.fz * u, q.y + y, q.z + q.fx * u]; }, N = Math.round((b - a) / 1.6), R = 26;
     stream.add({ x: M.x, z: M.z, r: 1100, into: group, *make() {
       const G = new THREE.Group(), rows = []; for (let i = 0; i <= N; i++) { const s = a + (b - a) * i / N, r = [at(s, -2.9, -.14)]; for (let k = 0; k <= R; k++) { const [u, y] = vault(k / R), e = 1 + rough(i * .45, k * .5) * .16 * (i && i < N ? 1 : 0); r.push(at(s, u * e, y * e - .12)); } r.push(at(s, 2.9, -.14)); rows.push(r); if (i % 20 === 0) yield; }

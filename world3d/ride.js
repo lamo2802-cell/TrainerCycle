@@ -3,6 +3,7 @@
 import { createWorld, QUALITY, KITS } from './world.js';
 import { WAVE, DRINK } from './rider.js';
 import { Goats } from './goats.js';
+import { Turns } from './turns.js';
 import * as THREE from './lib/three.module.min.js';
 
 export const CAMERAS = [['chase', 'Behind'], ['close', 'Close up'], ['side', 'Side on'], ['front', 'In front'], ['helmet', 'Rider\'s eye'], ['drone', 'Drone']];
@@ -46,24 +47,49 @@ class Others {
     try { const m = await this.r.w.addRider(sex, { plain: 1, jersey: j, accent: dark ? [.82, .82, .80] : [.03, .03, .04], bibs: [.012, .013, .016], sock: pick([[.78, .78, .77], [.02, .02, .02], j]), shoe: pick([[.8, .8, .79], [.03, .03, .03]]), helmet: pick([[.8, .8, .8], [.03, .03, .035], j]), frame: pick(FRAMES) }); m.root.visible = false; m.detail(2); this.all.push(m); } catch (_) { this.max = this.all.length; }
     this.busy = false;
   }
-  send() { const free = this.all.filter(m => !m.on), R = this.r, n = Math.min(free.length, Math.random() < .6 ? 1 : Math.random() < .6 ? 2 : 3); let s = R.s + R.dir * (this.far + Math.random() * 60); if (s < 60 || s > R.L - 60 || !n) return; const w = 150 + Math.random() * 110, who = Math.random() < .45 ? Math.floor(Math.random() * n) : -1; for (let i = 0; i < n; i++) { const m = free[i]; m.on = true; m.s = s + R.dir * (i * (2.4 + Math.random())); m.d = -R.dir; m.watts = w; m.lat = 1.35 + (i % 2) * .75 - Math.random() * .2; m.v = 6; for (let k = 0; k < 40; k++) m.v = stepSpeed(m.v, w, R.w.route.at(m.s, R.ahead).grade * m.d, 82, 1, 15); m.ph = Math.random() * 6; m.roll = 0; m.dist = 0; m.cad = 76 + Math.random() * 18; m.look = 0; m.sip = -1; m.hi = i === who ? -1 : -2; m.dry = i !== who && Math.random() < .3; } }
+  send() { const free = this.all.filter(m => !m.on), R = this.r, n = Math.min(free.length, Math.random() < .6 ? 1 : Math.random() < .6 ? 2 : 3); let s = R.s + R.dir * (this.far + Math.random() * 60); if (s < R.end || s > R.L - R.end || !n) return; const w = 150 + Math.random() * 110, who = Math.random() < .45 ? Math.floor(Math.random() * n) : -1; for (let i = 0; i < n; i++) { const m = free[i]; m.on = true; m.way = null; m.s = s + R.dir * (i * (2.4 + Math.random())); m.d = -R.dir; m.watts = w; m.lat = 1.35 + (i % 2) * .75 - Math.random() * .2; m.v = 6; for (let k = 0; k < 40; k++) m.v = stepSpeed(m.v, w, R.w.route.at(m.s, R.ahead).grade * m.d, 82, 1, 15); m.ph = Math.random() * 6; m.roll = 0; m.dist = 0; m.cad = 76 + Math.random() * 18; m.look = 0; m.sip = -1; m.hi = i === who ? -1 : -2; m.dry = i !== who && Math.random() < .3; } }
   advance(dt) {
     const R = this.r; if (R.t < 4) return;
     if (R.v > .5 && (this.wait -= dt) <= 0) { this.wait = 18 + Math.random() * 50; this.send(); }
-    for (const m of this.all) { if (!m.on) continue; const a = R.w.route.lane(m.s, m.d, R.ahead), kk = a.k, g = a.grade * m.d, x = a.fx, z = a.fz; m.v = stepSpeed(m.v, m.watts, g, 82, dt, 13); const b = R.w.route.lane(m.s + 6 * m.d, m.d, R.ahead), k = (x * b.fz - z * b.fx) / 6; m.v = Math.min(m.v, Math.sqrt(4 / Math.max(Math.abs(k), .012))); m.s += m.v * dt * m.d / kk; m.dist += m.v * dt; m.ph += (g < -.03 ? 0 : m.cad) / 60 * 6.283 * dt; m.roll += (Math.max(-.45, Math.min(.45, -Math.atan(m.v * m.v * k / G))) * .85 - m.roll) * Math.min(1, dt * 4);
-      const gone = (R.s - m.s) * R.dir; if (gone > 45 || gone < -900 || m.s < 40 || m.s > R.L - 40 || m.d === R.dir) m.on = false; }
+    for (const m of this.all) { if (!m.on) continue; const way = m.way || R.w.route, a = way.lane(m.s, m.d, R.ahead), kk = a.k, g = a.grade * m.d, x = a.fx, z = a.fz; m.v = stepSpeed(m.v, m.watts, g, 82, dt, 13); const b = way.lane(m.s + 6 * m.d, m.d, R.ahead), k = (x * b.fz - z * b.fx) / 6; m.v = Math.min(m.v, Math.sqrt(4 / Math.max(Math.abs(k), .012))); m.s += m.v * dt * m.d / kk; m.dist += m.v * dt; m.ph += (g < -.03 ? 0 : m.cad) / 60 * 6.283 * dt; m.roll += (Math.max(-.45, Math.min(.45, -Math.atan(m.v * m.v * k / G))) * .85 - m.roll) * Math.min(1, dt * 4);
+      if (m.way) { if (this.dist(m) > 600 || m.s < 5 || m.s > way.length - 5) m.on = false; continue; } const gone = (R.s - m.s) * R.dir; if (gone > 45 || gone < -900 || m.s < R.end * .67 || m.s > R.L - R.end * .67 || m.d === R.dir) m.on = false; }
   }
-  place() { const R = this.r; for (const m of this.all) { m.root.visible = !!m.on; m.root.userData.vis = undefined; if (!m.on) continue; const d = Math.abs(m.s - R.s); if (m.hi >= 0) m.hi += R.dt || 0; else if (m.hi === -1 && d < 14 + (m.v + R.v) * 1.7 && (R.s - m.s) * R.dir < 0) { m.hi = 0; if (R.nod !== undefined && Math.random() < .55) R.hello(.35 + Math.random() * .4); } m.root.userData.cast = d < 26; m.detail(d < (R.w.q.level ? 55 : 22) ? 1 : 2); R.w.seat(m, m.s, m.d, m.lat, m.roll); const want = d < 30 && d > 4 ? .35 : 0; m.look += (want - m.look) * .05; if (m.sip >= 0) m.sip = m.sip > DRINK ? -1 : m.sip + (R.dt || 0); else if (m.dry && d < 75 && d > 30 && (R.s - m.s) * R.dir < 0) { m.dry = false; if (R.w.route.at(m.s, R.ahead).grade * m.d < .03 && m.v < 10.5 && Math.abs(m.roll) < .12) m.sip = 0; } m.pose(m.ph, m.dist, 0, m.roll, [m.look, 0, .003 * Math.sin(R.t * 2.6 + m.ph * .01)], m.hi, m.sip); } }
+  dist(m) { const R = this.r, p = (m.way || R.w.route).at(m.s, this.o ||= {}), q = R.w.route.at(R.s, this.q ||= {}); return Math.hypot(p.x - q.x, p.z - q.z); }
+  // the rider has taken another road: whoever is before the junction is on it too, the rest stay on the old one (way)
+  follow(was, to, dir) { for (const m of this.all) if (m.on && !m.way) { const s = to(m.s); if (s === null) m.way = was; else { m.s = s; m.d *= dir; } } }
+  place() { const R = this.r; for (const m of this.all) { m.root.visible = !!m.on; m.root.userData.vis = undefined; if (!m.on) continue; const d = m.way ? this.dist(m) : Math.abs(m.s - R.s); if (m.hi >= 0) m.hi += R.dt || 0; else if (m.hi === -1 && !m.way && d < 14 + (m.v + R.v) * 1.7 && (R.s - m.s) * R.dir < 0) { m.hi = 0; if (R.nod !== undefined && Math.random() < .55) R.hello(.35 + Math.random() * .4); } m.root.userData.cast = d < 26; m.detail(d < (R.w.q.level ? 55 : 22) ? 1 : 2); R.w.seat(m, m.s, m.d, m.lat, m.roll, m.way || undefined); const want = d < 30 && d > 4 ? .35 : 0; m.look += (want - m.look) * .05; if (m.sip >= 0) m.sip = m.sip > DRINK ? -1 : m.sip + (R.dt || 0); else if (m.dry && !m.way && d < 75 && d > 30 && (R.s - m.s) * R.dir < 0) { m.dry = false; if (R.w.route.at(m.s, R.ahead).grade * m.d < .03 && m.v < 10.5 && Math.abs(m.roll) < .12) m.sip = 0; } m.pose(m.ph, m.dist, 0, m.roll, [m.look, 0, .003 * Math.sin(R.t * 2.6 + m.ph * .01)], m.hi, m.sip); } }
 }
 
 export class RideWorld {
   static async create({ canvas, quality, sex = 'male', kit = 'green', others = true, ftp = 200, mass = 84, ride, group = null, start = 60, dir = 1, onProgress }) {
-    const r = new RideWorld(); r.canvas = canvas; r.quality = quality && QUALITY[quality] ? quality : pickQuality() || 'low'; r.mass = mass; r.ftp = ftp || 200; r.sip = -1; r.thirst = 100 + Math.random() * 80; r.easy = 0; r.load = 0; r.w = await createWorld({ canvas, quality: r.quality, ride, start: Math.max(60, start), onProgress }); r.rider = await r.w.addRider(sex, kit); r.others = others ? new Others(r, sex) : null; r.goats = r.w.route.place.goats === false ? null : await Goats.load(r.w).catch(() => null);
-    r.L = r.w.route.length; start = Math.min(r.L - 60, Math.max(60, start)); r.dir = dir < 0 ? -1 : 1; r.s = start; r.v = 0; r.dist = 0; r.watts = 0; r.cad = 0; r.phase = 1.2; r.stand = 0; r.standWant = 0; r.standT = 0; r.view = 'chase'; r.t = 0; r.tick = 1 / 60; r.owed = 0; r.every = 1; r.gaps = []; r.beat = 0; r.seen = 0; r.late = 0; r.good = 0; r.tried = false; r.lat = 1.25; r.moving = false; r.climbed = 0; r.fade = 1; r.cam = { p: new THREE.Vector3(), l: new THREE.Vector3(), init: false }; r.fps = 60; r.at = {}; r.ahead = {}; r.roll = 0; r.look = 0; r.nod = 0; r.scale = 1; r.slow = 0; r.lost = false;
-    canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); r.lost = true; r.onLost?.(); }); r.resize(); r._rz = () => r.resize(); window.addEventListener('resize', r._rz); await r.others?.warm();
+    const r = new RideWorld(); r.canvas = canvas; r.quality = quality && QUALITY[quality] ? quality : pickQuality() || 'low'; r.mass = mass; r.ftp = ftp || 200; r.sip = -1; r.thirst = 100 + Math.random() * 80; r.easy = 0; r.load = 0; r.w = await createWorld({ canvas, quality: r.quality, ride, start, onProgress }); r.end = r.w.route.place.margin || 60; r.rider = await r.w.addRider(sex, kit); r.others = others ? new Others(r, sex) : null; r.goats = r.w.route.place.goats === false ? null : await Goats.load(r.w).catch(() => null);
+    r.L = r.w.route.length; start = Math.min(r.L - r.end, Math.max(r.end, start)); r.dir = dir < 0 ? -1 : 1; r.s = start; r.v = 0; r.dist = 0; r.watts = 0; r.cad = 0; r.phase = 1.2; r.stand = 0; r.standWant = 0; r.standT = 0; r.view = 'chase'; r.t = 0; r.tick = 1 / 60; r.owed = 0; r.every = 1; r.gaps = []; r.beat = 0; r.seen = 0; r.late = 0; r.good = 0; r.tried = false; r.lat = 1.25; r.moving = false; r.climbed = 0; r.fade = 1; r.cam = { p: new THREE.Vector3(), l: new THREE.Vector3(), init: false }; r.fps = 60; r.at = {}; r.ahead = {}; r.roll = 0; r.look = 0; r.nod = 0; r.scale = 1; r.slow = 0; r.lost = false;
+    canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); r.lost = true; r.onLost?.(); }); r.resize(); r._rz = () => r.resize(); window.addEventListener('resize', r._rz); await r.others?.warm(); Turns.load(new URL('.', import.meta.url).href, r.w.route.ride.place || 'mallorca').then(t => { r.meets = t.along(r.w.route); r.turns = t; }).catch(() => {});
     if (group) r.group = await (await r.w.route.place.modules?.group?.())?.Group.load(r, group); return r; // riders who go along with you, where a place has them
   }
   resize() { const b = this.canvas.parentElement.getBoundingClientRect(); if (b.width > 1 && b.height > 1) { this.w.scale = this.scale; this.w.lift = this.lift || 0; this.w.resize(b.width, b.height); } }
+  // ---- junctions with other roads we have built
+  // What is coming: null, or { name, away: metres, ways: [{ name, end, far, angle, stay }], pick: the way chosen, or null }
+  get junction() {
+    if (!this.turns || this.turn) return null; const near = Math.max(280, this.v * 24); if (this.cross && !this.cross.gone) { const c = this.cross, a = c.away = (c.s - this.s) * this.dir; if (c.dir === this.dir && a > -4 && a < near + 150) return a > 26 ? c : null; } this.cross = null;
+    if (this.done && Math.abs(this.done.s - this.s) > 340) this.done = null; const f = this.meets.find(f => f !== this.done && (f.s - this.s) * this.dir > 40 && (f.s - this.s) * this.dir < near); if (!f) return null;
+    const ways = this.turns.ways(this.w.route, f, this.dir); if (ways.filter(w => !w.stay).length < 1) { this.done = f; return null; } return this.cross = { ...f, f, dir: this.dir, away: (f.s - this.s) * this.dir, ways, pick: null };
+  }
+  // take one of its ways; the one the ride goes by itself, or null, takes the choice back
+  choose(way) {
+    const c = this.junction; if (!c) return; c.pick = way && !way.stay ? way : null; if (!c.pick || way.plan) return; const p = way.plan = this.turns.plan(this.w.route, c.f, this.dir, way); p.ride.lead = p.lead; this.w.hurry = true;
+    // one road at a time: the world keeps them all, so one that was asked for and not taken does no harm
+    p.ready = this.busy = (this.busy || Promise.resolve()).then(() => this.w.extend(p.ride, this.turns.points(p.ride))).then(r => { p.route = r; }).catch(e => { console.warn('road', e); p.failed = true; way.failed = true; if (c.pick === way) c.pick = null; });
+  }
+  // go over to the new road once it is there. Up to the junction both are the same, so nobody sees it happen
+  fork() {
+    const c = this.cross, p = c?.pick?.plan; if (!p || c.gone || this.turn) return; const a = (c.s - this.s) * this.dir; if (a > 75) return;
+    const last = Math.abs(c.s - (this.dir > 0 ? this.L : 0)) < this.end ? this.end * .9 : 32; // a ride that ends at the junction turns round a little earlier
+    if (!p.route) { this.hold = a < last; return; } if (a > last + 3 && !this.near(p)) return;
+    const was = this.w.route, next = p.route, d = this.dir, to = s => { const i = s / was.step, e = p.lead - (p.cut - i) * d; return (p.cut - i) * d < 12 || e < 0 ? null : e * next.step; }, s = to(this.s); if (s === null) return; c.gone = true; this.cross = null;
+    this.w.route = next; this.w.hurry = false; this.dir = 1; this.s = s; this.L = next.length; this.laps = 0; this.others?.follow(was, to, d); this.goats?.follow(to, d < 0, p.lead * next.step); if (this.group) { this.group.s = s; this.group.dir = 1; } this.meets = this.turns.along(next); this.done = this.meets.reduce((b, f) => !b || Math.abs(f.s - p.lead * next.step) < Math.abs(b.s - p.lead * next.step) ? f : b, null); this.from = p.lead * next.step; this.onRoad?.(c.pick, next);
+  }
+  near(p) { const q = p.route.at(p.lead * p.route.step, {}); return this.w.built(q.x, q.z, 260); }
   // what the rider is doing now. moving=false holds them still (paused)
   set({ watts, cadence, moving }) { if (watts != null) this.watts = watts; if (cadence != null) this.cad = cadence; if (moving != null) this.moving = moving; }
   get grade() { return this.w.route.at(this.s, this.at).grade * this.dir; }
@@ -71,7 +97,7 @@ export class RideWorld {
   // the climb the rider is on: how far in, how far to go, metres left to climb
   get climb() { const c = this.w.route.climbAt(this.s, this.dir); if (!c) return null; const R = this.w.route, top = R.at(c.b, this.ahead).y; return { ...c, length: Math.abs(c.b - c.a), done: Math.abs(this.s - c.a), left: Math.abs(c.b - this.s), up: Math.max(0, top - this.altitude) }; }
   get coming() { const c = this.w.route.nextClimb(this.s, this.dir); return c && { ...c, length: Math.abs(c.b - c.a), away: Math.abs(c.a - this.s) }; }
-  get toGo() { return this.dir > 0 ? this.L - 50 - this.s : this.s - 50; }
+  get toGo() { return this.dir > 0 ? this.L - this.end * .83 - this.s : this.s - this.end * .83; }
   // wave back, unless out of the saddle, going fast or in a bend
   hello(wait) { if (this.sip >= 0 || this.nod > 0 || this.stand > .2 || this.v > 11 || Math.abs(this.roll) > .2 || !this.moving) return; this.nod = 1e-3 - wait; this.waves = true; }
   // Now and then a drink: every few minutes on an easy stretch, and soon after a hard effort, but never during one.
@@ -84,9 +110,9 @@ export class RideWorld {
   bendLimit() { let k = 0; for (let d = 4; d < 45; d += 8) { const a = this.w.route.lane(this.s + d * this.dir, this.dir, this.ahead), x = a.fx, z = a.fz; const b = this.w.route.lane(this.s + (d + 8) * this.dir, this.dir, this.ahead); k = Math.max(k, Math.abs(x * b.fz - z * b.fx) / 8); } return Math.min(18, Math.sqrt(4.4 / Math.max(k, .008))); }
   advance(dt) {
     const g = this.grade; if (this.moving) { this.v = stepSpeed(this.v, this.watts, g, this.mass, dt, this.bendLimit()); } else this.v = Math.max(0, this.v - 2.5 * dt);
-    const d = this.v * dt; this.dist += d; if (g > 0) this.climbed += d * g; this.s += d * this.dir / this.w.route.lane(this.s, this.dir, this.ahead).k;
-    if (!this.turn && (this.s < 45 && this.dir < 0 || this.s > this.L - 45 && this.dir > 0)) { this.turn = 1; this.wrap = !!this.w.route.ride.loop; } // a loop goes round again
-    if (this.turn) { this.turn -= dt * 1.1; if (this.turn < .5 && !this.turned) { if (this.wrap) { this.s = this.dir > 0 ? 50 : this.L - 50; this.laps = (this.laps || 0) + 1; this.wrap = false; } else { this.dir *= -1; this.s = Math.min(this.L - 50, Math.max(50, this.s)); } this.turned = true; this.cam.init = false; } if (this.turn <= 0) { this.turn = 0; this.turned = false; } } this.fade = this.turn ? Math.min(1, Math.abs(this.turn - .5) * 2.6) : Math.min(1, this.fade + dt);
+    this.hold = false; this.fork(); const d = this.v * dt; this.dist += d; if (g > 0) this.climbed += d * g; if (!this.hold) this.s += d * this.dir / this.w.route.lane(this.s, this.dir, this.ahead).k;
+    if (!this.turn && (this.s < this.end * .75 && this.dir < 0 || this.s > this.L - this.end * .75 && this.dir > 0)) { this.turn = 1; this.wrap = !!this.w.route.ride.loop; } // a loop goes round again
+    if (this.turn) { this.turn -= dt * 1.1; if (this.turn < .5 && !this.turned) { if (this.wrap) { this.s = this.dir > 0 ? this.end * .83 : this.L - this.end * .83; this.laps = (this.laps || 0) + 1; this.wrap = false; } else { this.dir *= -1; this.s = Math.min(this.L - this.end * .83, Math.max(this.end * .83, this.s)); } this.turned = true; this.cam.init = false; } if (this.turn <= 0) { this.turn = 0; this.turned = false; } } this.fade = this.turn ? Math.min(1, Math.abs(this.turn - .5) * 2.6) : this.hold ? Math.max(0, this.fade - dt * 2) : Math.min(1, this.fade + dt); // hold: the new road is still on its way, so wait in the dark
     // pedals: follow the cadence, coast when it drops away
     const c = this.moving ? this.cad : 0; this.cadS = (this.cadS ?? c) + (c - (this.cadS ?? c)) * Math.min(1, dt * 3); this.phase += this.cadS / 60 * 2 * Math.PI * dt; this.standT -= dt; if (this.standT <= 0) { const up = this.standWant; this.standWant = !up && g > .055 && this.cadS > 35 && this.cadS < 84 && Math.random() < (g > .085 ? .65 : .35) ? 1 : 0; this.standT = this.standWant ? 9 + Math.random() * 9 : 16 + Math.random() * 26; } this.drinks(dt, g); if (this.cadS < 30 || this.sip >= 0) this.standWant = 0; this.stand += (this.standWant - this.stand) * Math.min(1, dt * 1.8);
     const a = this.w.route.lane(this.s, this.dir, this.at), x = a.fx, z = a.fz, b = this.w.route.lane(this.s + 6 * this.dir, this.dir, this.ahead), k = (x * b.fz - z * b.fx) * this.dir / 6 * this.dir; const want = Math.max(-.5, Math.min(.5, -Math.atan(this.v * this.v * k / G))) * .85 + Math.sin(this.phase) * .012; this.roll += (want - this.roll) * Math.min(1, dt * 4);
@@ -99,14 +125,15 @@ export class RideWorld {
   camera(dt) {
     const m = this.rider.root.matrix.elements, P = new THREE.Vector3(m[12], m[13], m[14]), X = new THREE.Vector3(m[0], 0, m[2]).normalize(); const a = this.w.route.lane(this.s + this.dir * 9, this.dir, this.ahead); const F = new THREE.Vector3(-m[8], 0, -m[10]).normalize(), Fa = new THREE.Vector3(a.fx * this.dir, 0, a.fz * this.dir), pitch = -m[9]; const g = this.grade, c = this.w.camera, p = new THREE.Vector3(), l = new THREE.Vector3(); let fov = 50, stiff = 3.2; const t = this.t;
     const narrow = c.aspect < 1; const mx = F.clone().lerp(Fa, .55).normalize();
+    const back = m => { const R = this.w.route, a = R.lane(this.s, this.dir, {}), b = R.lane(this.s - m * this.dir / a.k, this.dir, {}), v = new THREE.Vector3(b.x - a.x, 0, b.z - a.z), l = v.length(); return l > m * .5 && l < m * 1.3 ? v.multiplyScalar(m / Math.max(l, m * .85)) : mx.clone().multiplyScalar(-m); }; // behind the rider along the road, so that the view stays out of the houses on a tight corner
     const tun = this.w.tunnels.find(q => q.inside(P, 14)), view = tun && (this.view === 'drone' || this.view === 'side' || this.view === 'front') ? 'chase' : this.view; // no room for the wide views in a tunnel
     switch (view) {
-      case 'close': p.copy(P).addScaledVector(mx, -3.1).addScaledVector(X, -.75); p.y += 1.75 - g * 3.1; l.copy(P).addScaledVector(mx, 6); l.y += 1.0 + g * 6; fov = 46; break;
+      case 'close': p.copy(P).add(back(3.1)).addScaledVector(X, -.75); p.y += 1.75 - g * 3.1; l.copy(P).addScaledVector(mx, 6); l.y += 1.0 + g * 6; fov = 46; break;
       case 'side': p.copy(P).addScaledVector(X, -4.0).addScaledVector(F, .9 + Math.sin(t * .13) * 1.2); p.y += 1.15; l.copy(P).addScaledVector(F, .35); l.y += .85; fov = 42; break;
       case 'front': p.copy(P).addScaledVector(F, 5.8).addScaledVector(X, -1.9 + Math.sin(t * .1) * .5); p.y += 1.25 + g * 4.6; l.copy(P); l.y += .95; fov = 40; break;
       case 'helmet': p.copy(P).addScaledVector(F, .48); p.y += 1.62 + Math.sin(this.phase * 2) * .006; l.copy(P).addScaledVector(mx, 16); l.y += 1.0 + g * 16; fov = 62; stiff = 14; break;
       case 'drone': { const q = t * .045; p.copy(P).addScaledVector(F, -16 * Math.cos(q)).addScaledVector(X, -19 * Math.sin(q)); p.y += 11 + 4 * Math.sin(t * .07); l.copy(P).addScaledVector(F, 4); l.y += .6; fov = 46; stiff = 1.6; break; }
-      default: p.copy(P).addScaledVector(mx, -5.4).addScaledVector(X, -.62); p.y += 2.05 - g * 5.4 * .9; l.copy(P).addScaledVector(mx, 9); l.y += 1.15 + g * 9; fov = 50;
+      default: p.copy(P).add(back(5.4)).addScaledVector(X, -.62); p.y += 2.05 - g * 5.4 * .9; l.copy(P).addScaledVector(mx, 9); l.y += 1.15 + g * 9; fov = 50;
     }
     if (narrow) fov = Math.min(78, fov * 1.32); const C = this.cam; if (!C.init) { C.p.copy(p); C.l.copy(l); C.off = p.clone().sub(P); C.lo = l.clone().sub(P); C.init = true; }
     // smooth the offset from the rider, not the position, so the rider never slides away at speed
@@ -143,7 +170,9 @@ export class RideWorld {
   }
   start() { if (this.raf) return; this.last = 0; this.was = 0; const f = n => { this.raf = requestAnimationFrame(f); this.pace(n); }; this.raf = requestAnimationFrame(f); }
   stop() { cancelAnimationFrame(this.raf); this.raf = 0; }
-  get progress() { return this.dir < 0 ? 1 - this.s / this.L : this.s / this.L; }
+  // from where the profile starts: a ride that turned off another one begins at the junction
+  get first() { return this.dir > 0 ? Math.max(0, (this.from || 0) - 300) : this.L; }
+  get progress() { const a = this.first, b = this.dir > 0 ? this.L : 0; return Math.max(0, (this.s - a) / (b - a)); }
   dispose() { this.stop(); this.group?.dispose(); this.setSound(false); window.removeEventListener('resize', this._rz); this.w.dispose(); this.w.renderer.dispose(); this.w.renderer.forceContextLoss(); }
 }
 export { KITS, QUALITY };

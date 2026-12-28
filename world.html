@@ -11,7 +11,7 @@
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="icon-192.png">
 <meta name="theme-color" content="#10141A">
-<link rel="stylesheet" href="world.css?v=7">
+<link rel="stylesheet" href="world.css?v=8">
 <script>if('serviceWorker' in navigator){navigator.serviceWorker.register('service-worker.js');}</script>
 </head>
 <body>
@@ -61,8 +61,9 @@
     <button type="button" data-do="view"></button><button type="button" data-do="hills"></button><button type="button" data-do="sound"></button><button type="button" data-do="turn">Turn round</button><button type="button" data-do="full">Full screen</button><button type="button" data-do="end" class="end">End ride</button><small id="gfx"></small>
   </div>
 </div>
+<div class="fork" id="fork"></div>
 <div class="banner" id="banner" hidden></div>
 <div class="watts" id="watts" hidden><label for="w"><span>Your power</span><b><i id="wv">220</i> W</b></label><input id="w" type="range" min="0" max="600" step="5" value="220"></div>
-<script type="module" src="world-page.js?v=8"></script>
+<script type="module" src="world-page.js?v=9"></script>
 </body>
 </html>

@@ -6,13 +6,15 @@ export class Stream {
   constructor(land) { this.land = land; this.items = []; this.job = null; this.n = 0; }
   // o: { x, z, r: distance at which it is wanted, ground: needs the detailed land first, make(): generator returning an object, into: parent }
   add(o) { o.obj = null; this.items.push(o); return o; }
+  // the same thing again, because the world round it has changed: the old one stays until the new one is ready
+  redo(o) { if (o.obj) o.fresh = false; else o.none = false; }
   drop(o) { if (!o.obj) return; o.into.remove(o.obj); o.obj.traverse(m => { if (m.isMesh) { m.geometry.dispose(); m.userData.own?.forEach(t => t.dispose()); } }); o.obj = null; }
   update(x, z, budget = 1.4) {
     const end = performance.now() + budget;
-    if (budget > 50 || this.n++ % 20 === 0) for (const o of this.items) { o.away = Math.hypot(o.x - x, o.z - z); if (o.obj && o.away > o.r * 1.15 + 120) this.drop(o); }
+    if (budget > 50 || this.n++ % 20 === 0) for (const o of this.items) { o.away = Math.hypot(o.x - x, o.z - z); if (o.obj && o.away > o.r * 1.15 + 120) { delete o.fresh; this.drop(o); } }
     do {
-      if (!this.job) { let best = null; for (const o of this.items) if (!o.obj && !o.none && o.away < o.r && (!best || o.away < best.away) && (!o.ground || this.land.ready(o.x, o.z))) best = o; if (!best) return true; this.job = best; best.run = best.make(); }
-      const s = this.job.run.next(); if (s.done) { const o = this.job; this.job = o.run = null; if (s.value) { o.obj = s.value; o.into.add(s.value); s.value.updateMatrixWorld(true); } else o.none = true; }
+      if (!this.job) { let best = null; for (const o of this.items) if ((!o.obj && !o.none || o.fresh === false) && o.away < o.r && (!best || o.away < best.away) && (!o.ground || this.land.ready(o.x, o.z))) best = o; if (!best) return true; this.job = best; best.run = best.make(); }
+      const s = this.job.run.next(); if (s.done) { const o = this.job; this.job = o.run = null; if (o.fresh === false) { delete o.fresh; this.drop(o); } if (s.value) { o.obj = s.value; o.into.add(s.value); s.value.updateMatrixWorld(true); } else o.none = true; }
     } while (performance.now() < end);
     return false;
   }
