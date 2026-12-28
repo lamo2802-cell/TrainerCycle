@@ -16,6 +16,7 @@ const ICONS = {
   bike:'<circle cx="6" cy="17" r="3.5"/><circle cx="18" cy="17" r="3.5"/><path d="M6 17l4-8h5l3 8M10 9l-1.5-3H6M15 9l-2-3h3"/>',
   plans:'<path d="M8 6h12M8 12h12M8 18h12"/><circle cx="4" cy="6" r=".6"/><circle cx="4" cy="12" r=".6"/><circle cx="4" cy="18" r=".6"/>',
   workouts:'<path d="M3 20V14h3v6M9 20V9h3v11M15 20V4h3v16"/>',
+  world:'<path d="M2.5 19l6-10 3.5 5.5L15 10l6.5 9z"/><circle cx="17" cy="5.5" r="1.8"/>',
   run:'<circle cx="14" cy="4.5" r="2"/><path d="M8 21l3-6 3 2v4M6.5 11.5l3.5-3 4 1 2.5 3"/>',
   strength:'<path d="M4 10v4M20 10v4M7 7v10M17 7v10M7 12h10"/>',
   swim:'<circle cx="16" cy="6" r="2"/><path d="M3 18c1.5 1 3 1 4.5 0s3-1 4.5 0 3 1 4.5 0 3-1 4.5 0M6 14l4-5 3 2 2-2"/>',
@@ -63,6 +64,7 @@ function startItems(){
   const items = [];
   if (has) items.push({ href:t.href, icon:KIND_ICON[t.kind] || 'bike', label:t.name, text: t.kind === 'run' || t.kind === 'swim' ? 'Today\'s session · log it when you\'re done' : 'Today\'s session', today:true });
   items.push({ href:'live.html', icon:'bike', label:'Live Ride', text: has && t.kind === 'ride' ? 'Or ride something else on your trainer' : t ? 'Ride on your smart trainer' : 'Today\'s plan session is lined up for you' });
+  items.push({ href:'world.html', icon:'world', label:'TrainerCycle World', text:'Ride the roads of Mallorca in 3D' });
   items.push({ href:'builder.html', icon:'workouts', label:'Pick a workout', text:'Find a ride that fits the time you have' });
   items.push({ href:'trainerstrength.html', icon:'strength', label:'Strength session', text:'TrainerStrength' });
   return items;

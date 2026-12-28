@@ -1,0 +1,106 @@
+// The road itself, the walls that hold it to the hillside, and the bridge where it loops over itself.
+import * as THREE from './lib/three.module.min.js';
+import { mat, COMMON, SHADOW, GROUND, LIGHT } from './glsl.js';
+import { Mesher } from './stream.js';
+
+export const HALF = 2.9; // metres from the centre to the edge of the tarmac
+
+export const CHUNK = 92, MA10 = 35160; // points in one piece of road (184 m, a whole number of every repeat in the tarmac); where the main road is left
+
+export function makeRoad(route, tex, stream, scene) {
+  const group = new THREE.Group(), X = [-4.35, -3.75, -3.05, -2.9, -1.5, 0, 1.5, 2.9, 3.05, 3.75, 4.35], Y = [-.5, -.05, .02, .045, .075, .09, .075, .045, .02, -.05, -.5];
+  const m = mat({
+    uniforms: { uAspC: { value: tex.asphalt_c }, uAspN: { value: tex.asphalt_n }, uGndC: { value: tex.ground_c }, uGndN: { value: tex.ground_n } }, side: THREE.DoubleSide,
+    vertexShader: COMMON + GROUND + `in vec4 info; out vec3 vP; out vec3 vQ; out vec3 vN; out vec2 vU; out vec2 vF; flat out float vS0; void main(){ vP=position; float d=distance(vP.xz,uCam.xz); if(d>1100.) vP.y=max(vP.y,groundH(vP.xz)+d*.0007); vQ=near_(vP); vN=normal; vU=uv; vF=info.xy; vS0=info.z; gl_Position=projectionMatrix*toEye(vP); }`,
+    fragmentShader: COMMON + SHADOW + GROUND + LIGHT + /* glsl */`in vec3 vP; in vec3 vQ; in vec3 vN; in vec2 vU; in vec2 vF; flat in float vS0; uniform sampler2D uAspC,uAspN,uGndC,uGndN;
+void main(){ float u=vU.x,sl=vU.y,s=sl+vS0,au=abs(u); // sl restarts in every piece, which keeps the fine grain sharp far down the road
+  vec2 p=vP.xz; vec3 v=normalize(uCam-vP); vec3 n=normalize(vN); if(n.y<0.) n=-n; float d=distance(uCam,vP);
+  vec3 t=normalize(vec3(vF.x,0.,vF.y)-n*dot(n,vec3(vF.x,0.,vF.y))); vec3 rt=normalize(cross(t,n));
+  vec2 q=vec2(u,sl)/4.; vec4 ac=texture(uAspC,q),an=texture(uAspN,q); vec4 a2=texture(uAspC,q.yx*.5+.2);
+  vec3 col=ac.rgb*ac.rgb; col*=1.75; 
+  float mac=fbm2(vec2(u*.35,s*.045)); float big=fbm2(vec2(u*.8+9.,s*.21)); col*=.78+.55*mac; 
+  // wheel tracks polished lighter, damp darker centre and edges
+  float tr=exp(-pow((au-1.35)/.52,2.)); col*=mix(.93,1.13,tr); col=mix(col,vec3(dot(col,vec3(.33)))*vec3(1.09,1.02,.93),.6);
+  // repairs: rectangles of newer tarmac with sealed joints
+  float cl=floor(sl/23.),cell=cl+floor(vS0/23.+.5); float h1=hash12(vec2(cell,3.)); vec2 c0=vec2((hash12(vec2(cell,5.))-.5)*3.2,(cl+.5)*23.+(h1-.5)*8.), hw=vec2(.5+hash12(vec2(cell,7.))*1.1,1.+hash12(vec2(cell,9.))*3.5); vec2 e=hw-abs(vec2(u,sl)-c0+(vnoise(p*3.)-.5)*.08); float pe=min(e.x,e.y); 
+  if(h1>.66){ float in_=smoothstep(-.01,.01,pe); col=mix(col,col*.62,in_); col=mix(col,vec3(.018),smoothstep(.035,.012,abs(pe))*.8); }
+  float seam=smoothstep(.035,.01,abs(u+.06*(fbm2(vec2(s*.6,2.))-.5)))*smoothstep(.45,.6,fbm2(vec2(s*.07,8.))); col*=1.-.45*seam;
+  float rough=mix(an.z,.80,.3), ao=an.w; vec2 nn=(an.xy*2.-1.)*(1.-smoothstep(15.,70.,d));
+  // worn white edge lines
+  float wn=ac.a*.5+big*.6; float line=smoothstep(.065,.045,abs(au-2.62)); float worn=smoothstep(.30,.46,wn+.10); line*=mix(.35,1.,worn)*step(au,2.9); if(s<35150.) line=max(line,smoothstep(.062,.048,au)*step(fract(sl/9.2),.40)*mix(.45,1.,worn)); col=mix(col,vec3(.62,.61,.57)*(.75+.35*mac),line*.88);
+  // crumbling edge, gravel and dust at the sides
+  float edge=2.84+(vnoise(vec2(s*1.7,sign(u)*4.))-.5)*.20+(vnoise(vec2(s*7.,sign(u)*9.))-.5)*.07; vec4 gc=texture(uGndC,p/1.9),gn=texture(uGndN,p/1.9); float k=smoothstep(edge-.03,edge+.03,au+(gc.a-.5)*.10);
+  float dust=smoothstep(2.0,2.9,au)*smoothstep(.45,.75,big+gc.a*.25)*.55; col=mix(col,vec3(.24,.205,.155),dust*.6);
+  col=mix(col,gc.rgb*gc.rgb*1.55,k); rough=mix(rough,.95,k); ao=mix(ao,gn.w,k); nn=mix(nn,gn.xy*2.-1.,k);
+  vec3 N=normalize(n+rt*nn.x*.8+t*nn.y*.8); vec3 L=groundL(p,1.); float sh=castShadow(vP,n);
+  outColor=vec4(haze(shade(col,N,v,rough,0.,L.x*sh,ao*mix(1.,L.y,.8)),vP),1.); }`,
+  });
+  const w = X.length, make = function* (a) {
+    const e = Math.min(route.n - 1, a + CHUNK), P = [], T = [], F = [], I = []; for (let i = a; i <= e; i++) { const p = route.p[i], f = route.f[i]; for (let k = 0; k < w; k++) { P.push(p[0] - f[1] * X[k], p[1] + Y[k], p[2] + f[0] * X[k]); T.push(X[k], (i - a) * 2); F.push(f[0], f[1], a * 2, 0); } }
+    for (let j = 0; j < e - a; j++) for (let i = 0; i < w - 1; i++) { const q = j * w + i; I.push(q, q + 1, q + w, q + 1, q + w + 1, q + w); }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(T, 2)); g.setAttribute('info', new THREE.Float32BufferAttribute(F, 4)); g.setIndex(I); g.computeVertexNormals();
+    // both ends take their slope from the road itself, so neighbouring pieces meet without a crease
+    const N = g.attributes.normal; for (const [row, i] of [[0, a], [e - a, e]]) { const f = route.f[i], G = route.g[i]; for (let k = 0; k < w; k++) { const dx = (Y[Math.min(w - 1, k + 1)] - Y[Math.max(0, k - 1)]) / (X[Math.min(w - 1, k + 1)] - X[Math.max(0, k - 1)]); const n = new THREE.Vector3(-f[0] * G + f[1] * dx, 1, -f[1] * G - f[0] * dx).normalize(); N.setXYZ(row * w + k, n.x, n.y, n.z); } }
+    yield; const o = new THREE.Mesh(g, m); o.renderOrder = 1; return o;
+  };
+  for (let a = 0; a < route.n - 1; a += CHUNK) { const c = route.p[Math.min(route.n - 1, a + CHUNK / 2)]; stream.add({ x: c[0], z: c[2], r: 3200, into: group, make: () => make(a) }); }
+  scene.add(group); return group;
+}
+
+export const PROP_FRAG = COMMON + SHADOW + GROUND + LIGHT;
+export function stoneMat(tex, opt = {}) {
+  return mat({
+    uniforms: { uC: { value: tex.wall_c }, uN: { value: tex.wall_n }, uTint: { value: new THREE.Vector3(...(opt.tint || [1, 1, 1])) } }, side: THREE.DoubleSide,
+    vertexShader: `out vec3 vP; out vec3 vQ; out vec3 vN; out vec2 vU; void main(){ vP=position; vQ=near_(vP); vN=normal; vU=uv; gl_Position=projectionMatrix*toEye(vP); }`,
+    fragmentShader: PROP_FRAG + /* glsl */`in vec3 vP; in vec3 vQ; in vec3 vN; in vec2 vU; uniform sampler2D uC,uN; uniform vec3 uTint;
+void main(){ vec3 n=normalize(vN); vec3 v=normalize(uCam-vP); if(dot(n,v)<0.) n=-n; vec2 q=vU/2.; vec4 c=texture(uC,q),m=texture(uN,q); vec3 dp1=dFdx(vQ),dp2=dFdy(vQ); vec2 d1=dFdx(q),d2=dFdy(q); vec3 T=normalize(dp1*d2.y-dp2*d1.y+1e-9); T=normalize(T-n*dot(T,n)+1e-6); vec3 B=cross(n,T); vec2 t=m.xy*2.-1.; float d=distance(vP,uCam); t*=1.-smoothstep(40.,160.,d);
+  vec3 N=normalize(n+T*t.x+B*t.y); vec3 col=c.rgb*c.rgb*uTint*(.7+.6*fbm2(vU*.23)); vec3 L=groundL(vP.xz,1.); float s=castShadow(vP,n);
+  outColor=vec4(haze(shade(col,N,v,.9,0.,L.x*s,m.w*mix(1.,L.y,.7)),vP),1.); }`,
+  });
+}
+
+// Low stone parapets on the outside of the road, dry-stone retaining walls below it
+export function makeWalls(route, land, material, stream, scene) {
+  const group = new THREE.Group(); group.userData.cast = true; scene.add(group); const o = {};
+  const at = (s, x) => { const q = route.at(s, {}); return [q.x - q.fz * x, q.y, q.z + q.fx * x]; }, up = (p, y) => [p[0], p[1] + y, p[2]];
+  const knot = s => s > KNOT - 23 && s < KNOT + 25, h = p => land.height(p[0], p[2]);
+  const other = p => { const c = land.sample(p[0], p[2], o); return c && c.near && c.d < 3.6; }; // a side road or a house is in the way
+  const make = function* (s0, s1) {
+    const M = new Mesher();
+    for (const side of [-1, 1]) {
+      let s = s0; while (s < s1 - .4) {
+        if (knot(s)) { s += 3; continue; } const a = at(s, side * 9), b = at(s, side * 14), drop = Math.max(a[1] - h(a), (b[1] - h(b)) * .75);
+        if (drop > 1.1 && !other(at(s + 1.4, side * 6.6))) {
+          const n = Math.round(s), L = Math.min(s1 - s, 2.6 + ((n * 7919) % 10) * .06), H = .62 + ((n * 104729) % 7) * .015, i = side * 3.62, q = side * 4.10, seg = 2;
+          for (let k = 0; k < seg; k++) { const u0 = s + L * k / seg, u1 = s + L * (k + 1) / seg, v0 = u0 - s0, v1 = u1 - s0, A = at(u0, i), B = at(u1, i), C = at(u0, q), D = at(u1, q);
+            M.quad(up(A, -.3), up(B, -.3), up(B, H), up(A, H), [v0, 0], [v1, 0], [v1, H + .3], [v0, H + .3]); M.quad(up(A, H), up(B, H), up(D, H), up(C, H), [v0, 0], [v1, 0], [v1, .48], [v0, .48]);
+            const yc = Math.min(-.3, h(C) - C[1] - .5), yd = Math.min(-.3, h(D) - D[1] - .5); M.quad(up(C, yc), up(D, yd), up(D, H), up(C, H), [v0, yc], [v1, yd], [v1, H], [v0, H]);
+            if (k === 0) M.quad(up(A, -.3), up(C, yc), up(C, H), up(A, H), [0, 0], [.5, 0], [.5, .9], [0, .9]); if (k === seg - 1) M.quad(up(B, -.3), up(D, yd), up(D, H), up(B, H), [0, 0], [.5, 0], [.5, .9], [0, .9]); }
+          s += L + (drop > 4 ? .75 : 1.7);
+        } else s += 3;
+      }
+      yield; // retaining wall face
+      let run = null; for (let t = s0; t <= s1 + .01; t += 2) { const a = at(t, side * 4.12), b = at(t, side * 6.4), y = h(b); if (a[1] - y > .9 && !knot(t)) { const bot = [a[0] + (b[0] - a[0]) * .28, y - .8, a[2] + (b[2] - a[2]) * .28], top = [a[0], a[1] - .05, a[2]], v = t - s0; if (run) M.quad(run[1], bot, top, run[0], [v - 2, run[1][1]], [v, bot[1]], [v, top[1]], [v - 2, run[0][1]]); run = [top, bot]; } else run = null; }
+      yield;
+    }
+    return M.empty ? null : new THREE.Mesh(M.geo(), material);
+  };
+  for (let a = 0; a < route.n - 1; a += CHUNK / 2) { const c = route.p[Math.min(route.n - 1, a + CHUNK / 4)], s0 = Math.max(12, a * route.step), s1 = Math.min(route.length - 12, (a + CHUNK / 2) * route.step); if (s1 > s0 + 4) stream.add({ x: c[0], z: c[2], r: 1150, ground: 1, into: group, make: () => make(s0, s1) }); }
+  return group;
+}
+
+// The "knot" (Nus de sa Corbata): the road passes under its own arch
+export const KNOT = 38304.3;
+export function* makeBridge(route, land, material) {
+  const M = new Mesher(), quad = M.quad.bind(M), s0 = KNOT - 29, s1 = KNOT + 31, W = 4.4, N = 60, q = {}; const at = (s, x, y) => { route.at(s, q); return [q.x - q.fz * x, q.y + y, q.z + q.fx * x]; };
+  const low = route.at(KNOT + 144).y, arch = s => { const d = Math.abs(s - KNOT) / 6.6; if (d >= 1) return null; return low + 1.6 + Math.sqrt(1 - d * d) * 5.0; };
+  for (const sd of [-1, 1]) for (let i = 0; i < N; i++) {
+    const a = s0 + (s1 - s0) * i / N, b = s0 + (s1 - s0) * (i + 1) / N, u = a - s0, v = b - s0; const A = at(a, sd * W, .95), B = at(b, sd * W, .95);
+    const bot = (s, p) => { const r = arch(s); return r !== null ? r : Math.min(land.height(p[0], p[2]) - 1.2, p[1] - 1.6); };
+    const ya = bot(a, A), yb = bot(b, B); quad([A[0], ya, A[2]], [B[0], yb, B[2]], B, A, [u, ya], [v, yb], [v, B[1]], [u, A[1]]);
+    const Ai = at(a, sd * (W - .42), .95), Bi = at(b, sd * (W - .42), .95); quad(A, B, Bi, Ai, [u, 0], [v, 0], [v, .42], [u, .42]); quad([Ai[0], Ai[1] - 1.1, Ai[2]], [Bi[0], Bi[1] - 1.1, Bi[2]], Bi, Ai, [u, 0], [v, 0], [v, 1.1], [u, 1.1]);
+    if (sd > 0 && arch(a) !== null && arch(b) !== null) { const C = at(a, -W, 0), D = at(b, -W, 0); quad([A[0], ya, A[2]], [B[0], yb, B[2]], [D[0], yb, D[2]], [C[0], ya, C[2]], [0, u], [0, v], [2 * W, v], [2 * W, u]); }
+  }
+  for (const e of [-1, 1]) { const s = KNOT + e * 6.6, A = at(s, W, 0), B = at(s, -W, 0), y0 = low - 2, y1 = low + 1.7; quad([A[0], y0, A[2]], [B[0], y0, B[2]], [B[0], y1, B[2]], [A[0], y1, A[2]], [0, y0], [2 * W, y0], [2 * W, y1], [0, y1]); for (const sd of [-1, 1]) { const X = at(s, sd * W, 0), Y = at(s + e * 1.2, sd * W, 0); quad([X[0], y0, X[2]], [Y[0], y0, Y[2]], [Y[0], y1 + 1, Y[2]], [X[0], y1, X[2]], [0, y0], [1.2, y0], [1.2, y1 + 1], [0, y1]); } }
+  return new THREE.Mesh(M.geo(), material);
+}

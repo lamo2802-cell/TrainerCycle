@@ -1310,14 +1310,14 @@ const supabase = createSupabaseClient();
       if (!buckets.has(t)) buckets.set(t, []);
       buckets.get(t).push(sm);
     });
-    let last = { power:0, hr:null, cadence:null, target:null, stepIdx:null };
+    let last = { power:0, hr:null, cadence:null, target:null, stepIdx:null, lap:null };
     for (let t=0;t<n;t++){
       const b = buckets.get(t);
       if (b){
         const avg = k => { const v = b.map(x=>Number(x[k])).filter(x=>x>0 || (k==='power' && x===0)); return v.length ? v.reduce((a,c)=>a+c,0)/v.length : null; };
         const p = avg('power');
         last = { power: p!=null ? p : last.power, hr: avg('hr') ?? last.hr, cadence: avg('cadence') ?? last.cadence,
-          target: Number(b[b.length-1].target) || null, stepIdx: b[b.length-1].stepIdx ?? last.stepIdx };
+          target: Number(b[b.length-1].target) || null, stepIdx: b[b.length-1].stepIdx ?? last.stepIdx, lap: b[b.length-1].lap || null };
       }
       out[t] = Object.assign({ t }, last);
     }
@@ -1371,7 +1371,7 @@ const supabase = createSupabaseClient();
     if (opts.justSaved){
       const kjDone = ride.avg_power!=null ? Math.round(ride.avg_power*ride.duration_sec/1000) : null;
       const big = (v,l)=> v==null ? '' : '<div class="fs"><b data-count="'+v+'">'+v+'</b><span>'+l+'</span></div>';
-      html += '<div class="finish fade-in"><div class="finish-kicker">'+(ride.completed ? 'Workout complete' : 'Ride saved')+'</div>'
+      html += '<div class="finish fade-in"><div class="finish-kicker">'+(ride.completed ? (hasRoute(ride) ? 'Ride complete' : 'Workout complete') : 'Ride saved')+'</div>'
         + '<div class="finish-title">'+(ride.completed ? (pbs.length ? 'New personal best. Great ride.' : 'Nice work. That one\'s in the bank.') : 'Every minute counts. It\'s saved.')+'</div>'
         + '<div class="finish-stats"><div class="fs"><b>'+fmtDur(ride.duration_sec)+'</b><span>Time</span></div>'+big(ride.tss,'TSS')+big(ride.np,'NP (W)')+big(kjDone,'kJ')+'</div>'
         + pbHtml + '</div>';
@@ -1385,6 +1385,7 @@ const supabase = createSupabaseClient();
     html += '<div class="d-stats">'
       + stat(fmtDur(ride.duration_sec),'Duration')
       + (ride.distance_m ? stat(fmtKm(ride.distance_m),'Distance (km)') + stat(ride.duration_sec ? (ride.distance_m/1000/(ride.duration_sec/3600)).toFixed(1) : null,'Speed (km/h)') : '')
+      + (ride.elevation_m ? stat(Math.round(ride.elevation_m),'Climbed (m)') : '')
       + stat(ride.tss,'TSS')
       + stat(ride.intensity_factor!=null ? Number(ride.intensity_factor).toFixed(2) : null,'IF')
       + stat(ride.np,'NP (W)') + stat(ride.avg_power,'Avg power') + stat(kj,'Work (kJ)')
@@ -1408,6 +1409,8 @@ const supabase = createSupabaseClient();
     const wbc = wbalChannel(sec.map(x => x.power || 0), 1, profileAt(ride, ftp));
     if (wbc) sec.forEach((x, i) => { x._wb = wbc.wb[i]; });
     html += '<div class="panel"><div class="panel-title"><span>Ride</span></div>' + liveRideCharts(sec, ftp, wbc) + '</div>';
+
+    if (hasRoute(ride)) html += routePanelHtml(); // a TrainerCycle World ride: where it went on the real road
 
     // power curve + time in zone
     const bests = bestEfforts(sec);
@@ -1435,21 +1438,23 @@ const supabase = createSupabaseClient();
       if (!last || last.stepIdx !== x.stepIdx) laps.push({ stepIdx:x.stepIdx, pts:[x] }); else last.pts.push(x);
     });
     const steps = w && w.steps ? flattenSteps(w.steps) : [];
+    const onRoute = hasRoute(ride); // World rides are split at the climbs
     const rows = laps.filter(l=>l.pts.length >= 10).map((l,i)=>{
       const avg = k => { const v = l.pts.map(x=>x[k]).filter(v=>v!=null && v>0); return v.length ? Math.round(v.reduce((a,c)=>a+c,0)/v.length) : null; };
       const pw = avg('power'), tg = avg('target'), hr = avg('hr'), cad = avg('cadence');
-      const name = (steps[l.stepIdx] && steps[l.stepIdx].note) || (l.stepIdx!=null && l.stepIdx>=0 ? 'Step '+(l.stepIdx+1) : 'Free ride');
+      const name = l.pts[0].lap || (onRoute ? 'Between climbs' : null) || (steps[l.stepIdx] && steps[l.stepIdx].note) || (l.stepIdx!=null && l.stepIdx>=0 ? 'Step '+(l.stepIdx+1) : 'Free ride');
       const hitPct = (pw && tg) ? Math.round(pw/tg*100) : null;
       const wPct = wbc && pw > wbc.cp ? Math.round(Math.min(...l.pts.map(x => x._wb)) / wbc.wPrime * 100) : null;
       return '<tr><td><i style="background:'+(tg && ftp ? zoneColor(tg/ftp*100) : 'var(--text-dim)')+'"></i>'+escapeHtml(name)+'</td><td>'+fmtDur(l.pts.length)+'</td><td>'+(tg ?? '—')+'</td><td>'+(pw ?? '—')+'</td>'
         + '<td class="'+(hitPct==null ? '' : Math.abs(hitPct-100) <= 5 ? 'hit' : 'miss')+'">'+(hitPct!=null ? hitPct+'%' : '—')+'</td>'+(wbc ? '<td class="opt'+(wPct < 25 ? ' miss' : '')+'">'+(wPct != null ? wPct+'%' : '—')+'</td>' : '')+'<td class="opt">'+(hr ?? '—')+'</td><td class="opt">'+(cad ?? '—')+'</td></tr>';
     });
     if (rows.length > 1){
-      html += '<div class="panel"><div class="panel-title"><span>Intervals</span></div><div class="laps-wrap"><table class="laps"><thead><tr><th>Step</th><th>Time</th><th>Target W</th><th>Avg W</th><th>Of target</th>'+(wbc ? '<th class="opt" title="Lowest W′ balance during each interval above critical power">W′ left</th>' : '')+'<th class="opt">HR</th><th class="opt">Cad</th></tr></thead><tbody>'
+      html += '<div class="panel"><div class="panel-title"><span>'+(onRoute ? 'Climbs' : 'Intervals')+'</span></div><div class="laps-wrap"><table class="laps"><thead><tr><th>'+(onRoute ? 'Part' : 'Step')+'</th><th>Time</th><th>Target W</th><th>Avg W</th><th>Of target</th>'+(wbc ? '<th class="opt" title="Lowest W′ balance during each interval above critical power">W′ left</th>' : '')+'<th class="opt">HR</th><th class="opt">Cad</th></tr></thead><tbody>'
         + rows.join('') + '</tbody></table></div></div>';
     }
     el.innerHTML = html;
     countUp(el);
+    if (onRoute) mountRouteMap(el, ride.route_polyline);
     drawCurve(bests);
     if (opts.justSaved) offerNewFtp(ride);
     if (opts.justSaved){
@@ -1644,9 +1649,12 @@ const supabase = createSupabaseClient();
     const distAt = s => { const d = Number(s && s.dist); return s && s.dist !== '' && s.dist != null && isFinite(d) ? d : null; };
     const hasDist = samples.some(s => distAt(s) > 0);
     const totalDist = hasDist ? Math.max(Number(ride.distance_m)||0, ...laps.map(l => l.samples.length ? distAt(l.samples[l.samples.length-1]) || 0 : 0)) : 0;
+    const isPlace = s => !!s && Number.isFinite(s.lat) && Number.isFinite(s.lng), mapped = samples.some(isPlace);
     const trackpoint = (s, elapsed, distOverride)=>{
       const t = new Date(start.getTime() + elapsed*1000).toISOString();
       let tp = '<Trackpoint><Time>'+t+'</Time>';
+      // TrainerCycle World rides know where on the real road they were, so Strava can draw the map and the hills
+      if (isPlace(s)) tp += '<Position><LatitudeDegrees>'+s.lat+'</LatitudeDegrees><LongitudeDegrees>'+s.lng+'</LongitudeDegrees></Position>'+(s.ele != null ? '<AltitudeMeters>'+s.ele+'</AltitudeMeters>' : '');
       const d = distOverride != null ? distOverride : distAt(s);
       if (hasDist && d != null) tp += '<DistanceMeters>'+d.toFixed(1)+'</DistanceMeters>';
       if (s.hr !== '' && s.hr != null) tp += '<HeartRateBpm><Value>'+Math.round(Number(s.hr))+'</Value></HeartRateBpm>';
@@ -1685,7 +1693,7 @@ const supabase = createSupabaseClient();
       + '<Activities><Activity Sport="Biking">\n'
       + '<Id>'+start.toISOString()+'</Id>\n'
       + lapXml
-      + '<Creator xsi:type="Device_t"><Name>TrainerCycle</Name></Creator>\n'
+      + '<Creator xsi:type="Device_t"><Name>TrainerCycle'+(mapped ? ' with barometer' : '')+'</Name></Creator>\n' // "with barometer": Strava then keeps our heights instead of looking up its own
       + '</Activity></Activities>\n'
       + '</TrainingCenterDatabase>';
   }

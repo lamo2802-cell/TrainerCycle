@@ -111,7 +111,10 @@ Deno.serve(async (req) => {
     form.append("file", new Blob([tcx], { type: "application/xml" }), "ride.tcx");
     form.append("data_type", "tcx");
     form.append("name", name || "TrainerCycle Ride");
-    if (virtual !== false) form.append("trainer", "1");
+    if (virtual !== false) {
+      form.append("trainer", "1");
+      form.append("sport_type", "VirtualRide");
+    }
 
     const uploadResp = await fetch("https://www.strava.com/api/v3/uploads", {
       method: "POST",

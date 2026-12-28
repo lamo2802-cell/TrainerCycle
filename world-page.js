@@ -1,0 +1,179 @@
+// TrainerCycle World: choose where to start and which way to go, connect a trainer, ride, save.
+// The 3D world is in world3d/, the numbers over it in world-hud.js, Bluetooth in world-trainer.js.
+// window.TC_PREVIEW = true runs it without an account: the power slider only, and nothing is saved.
+import { Route, climbsFor, climbAt } from './world3d/route.js';
+import { PLACES, ROUTE } from './world3d/route-info.js';
+import { Hud, section, drawProfile, km } from './world-hud.js?v=1';
+import { createDevices } from './world-trainer.js?v=1';
+import { notify, ask, showSheet } from './sheet.js?v=3';
+
+const $ = id => document.getElementById(id), preview = !!window.TC_PREVIEW, BASE = new URL('./world3d/', import.meta.url).href;
+const pref = { get(k, d){ try { return localStorage.getItem('tc_world_'+k) ?? d; } catch(_){ return d; } }, set(k, v){ try { localStorage.setItem('tc_world_'+k, v); } catch(_){} } };
+let user = null, supabase = null, app = null, rides = [], ftp = 200, weight = null, smoothing = 3;
+let route = null, dir = pref.get('dir') === '-1' ? -1 : 1, from = 0, ride = null, hud = null, devices = null, busy = false;
+
+// ---- the start page ----
+for (const [id, key] of [['oSex', 'sex'], ['oKit', 'kit'], ['oHill', 'hill'], ['oOthers', 'others'], ['oQ', 'quality'], ['oSnd', 'sound']]){
+  const v = pref.get(key, null), el = $(id); if (v !== null && [...el.options].some(o => o.value === v)) el.value = v;
+  el.addEventListener('change', () => { pref.set(key, el.value); if (id === 'oHill') devices?.setStrength(+el.value); });
+}
+const L = ROUTE.length, along = s => dir > 0 ? s : L - s; // distance along the way we're going <-> distance along the road
+function drawSetup(){
+  const n = 200; drawProfile($('prof'), section(route, along(0), along(L), n), { lo:0, pad:8, base:.1 });
+  const top = climbsFor(dir).filter(c => Math.abs(c.b - c.a) > 2500); $('names').innerHTML = ''; let last = -1;
+  for (const c of top){ const x = Math.abs(along(c.b)) / L; if (x - last < .2) continue; last = x; const s = document.createElement('span'); s.textContent = c.name; s.style.left = Math.max(12, Math.min(86, x * 100))+'%'; $('names').append(s); }
+  const pick = $('place'), stops = [{ s:along(0) }].concat(climbsFor(dir).map(c => ({ s:c.a, name:'Foot of '+c.name })), PLACES).map(p => ({ at:Math.round(Math.max(0, Math.min(L - 1000, along(p.s))) / 50) * 50, name:p.name })).filter(p => p.name && p.at < L - 2500).sort((a, b) => a.at - b.at);
+  pick.innerHTML = '<option value="">Anywhere on the profile</option>'; for (const p of stops) pick.add(new Option(p.name+(p.at ? ' · '+km(p.at, 0)+' km in' : ''), p.at)); $('from').max = Math.floor((L - 1000) / 50) * 50;
+}
+function setFrom(v, keep){
+  from = Math.max(0, Math.min(L - 1000, v)); const x = from / L * 100; $('pin').style.left = $('gone').style.width = x+'%'; if (+$('from').value !== from) $('from').value = from; if (!keep) $('place').value = [...$('place').options].some(o => o.value !== '' && +o.value === from) ? String(from) : '';
+  const a = along(from), b = along(L), next = climbAt(a, dir) || climbsFor(dir).find(c => (c.a - a) * dir >= 0); const up = Math.round(route.gain(a, b) / 10) * 10;
+  $('sum').innerHTML = '<b>'+km(L - from)+' km</b> to '+(dir > 0 ? 'Sa Calobra' : 'Port de Pollença')+', <b>'+up+' m</b> of climbing. <span>'+(next ? (climbAt(a, dir) ? 'You start on ' : 'First climb: ')+next.name+'.' : 'No big climbs left on this side.')+'</span>'; $('from').setAttribute('aria-valuetext', km(from)+' kilometres in');
+}
+function setDir(d){ dir = d; pref.set('dir', d); for (const b of document.querySelectorAll('[data-dir]')) b.setAttribute('aria-checked', String(+b.dataset.dir === d)); drawSetup(); setFrom(+pref.get('from'+d, 0) || 0); }
+document.querySelectorAll('[data-dir]').forEach(b => b.addEventListener('click', () => route && setDir(+b.dataset.dir)));
+$('from').addEventListener('input', () => { setFrom(+$('from').value); pref.set('from'+dir, from); });
+$('place').addEventListener('change', () => { if ($('place').value !== ''){ setFrom(+$('place').value, true); pref.set('from'+dir, from); } });
+addEventListener('resize', () => { clearTimeout(drawSetup.t); drawSetup.t = setTimeout(() => { if (ride) hud?.layout(ride.dir); else if (route){ drawSetup(); setFrom(from); } }, 150); });
+
+// ---- trainer and heart rate ----
+let raw = { watts:0, cadence:null, at:0 }, recent = [], bpm = null, strap = false;
+devices = createDevices({
+  onBike(d){ const now = performance.now(); if (d.cadence != null) raw.cadence = d.cadence; if (d.power != null){ raw.watts = d.power; raw.at = now; recent.push([now, d.power]); } if (d.heartRate && !strap) bpm = d.heartRate; },
+  onHr(v){ strap = v != null; bpm = v; },
+  onChange(link){ const el = $(link.kind === 'trainer' ? 'dTrainer' : 'dHr'), on = link.connected; el.className = 'dev '+(on ? 'on' : link.state); el.querySelector('.st').textContent = link.text; el.querySelector('button').textContent = on ? 'Change' : link.name ? 'Connect '+link.name : 'Connect'; ready(); },
+});
+devices.setStrength(+$('oHill').value);
+for (const [id, link] of [['dTrainer', devices.trainer], ['dHr', devices.hr]]){ if (link.name && !preview) $(id).querySelector('button').textContent = 'Connect '+link.name; $(id).querySelector('button').addEventListener('click', () => link.connect(link.connected)); }
+const power = (sec = smoothing) => { const now = performance.now(); while (recent.length && now - recent[0][0] > 10000) recent.shift(); if (now - raw.at > 3500) return 0; const r = recent.filter(x => now - x[0] <= Math.max(.3, sec) * 1000); return r.length ? r.reduce((a, x) => a + x[1], 0) / r.length : raw.watts; };
+function ready(){
+  if (!route || busy || ride) return; const go = $('go'), on = devices.trainer.connected; go.disabled = !on && !preview; go.textContent = preview ? 'Start riding' : on ? 'Ride' : 'Connect your trainer to ride'; $('look').hidden = preview || on;
+}
+
+// ---- riding ----
+let real = false, state = 'idle', began = 0, elapsed = 0, log = [], carry = 0, lastTick = 0, still = 0, startS = 0, lap = 0, lapName = '', timer = 0, lock = null, saving = false;
+const auto = () => state === 'auto';
+async function start(withTrainer){
+  if (busy) return; busy = true; const go = $('go'), msg = $('msg'); go.disabled = true; $('look').hidden = true; msg.textContent = '';
+  try {
+    if (withTrainer && !(await app.canStart())){ busy = false; ready(); return; }
+    go.textContent = 'Loading 0%'; real = withTrainer; startS = Math.max(60, Math.min(L - 60, along(from)));
+    const { RideWorld, CAMERAS } = await import('./world3d/ride.js'); cameras = CAMERAS;
+    ride = await RideWorld.create({ canvas:$('view'), quality:$('oQ').value, sex:$('oSex').value, kit:$('oKit').value, others:$('oOthers').value === '1', mass:(weight || 75) + 9, start:startS, dir, onProgress:p => { go.textContent = 'Loading '+Math.round(p * 100)+'%'; } });
+    window.__ride = ride; ride.onLost = () => { banner('The picture stopped', 'Your ride is still being recorded. End the ride to save it.'); lostPicture = true; };
+    if ($('oSnd').value === '1') ride.setSound(true); const v = pref.get('camera', 'chase'); if (cameras.some(c => c[0] === v)) ride.setView(v);
+    hud = new Hud($('hud'), { route:ride.w.route, ftp, weight }); hud.layout(ride.dir); $('hud').className = 'hud on '+pref.get('hud', ''); $('ctl').hidden = false; $('watts').hidden = real;
+    began = 0; elapsed = 0; log = []; recent = []; lap = 0; lapName = ''; still = 0; state = 'ready'; if (!real) resume(); else banner('Start pedalling', 'The clock starts when you do');
+    ride.start(); $('setup').classList.add('gone'); setTimeout(() => { $('setup').hidden = true; }, 750); lastTick = performance.now(); timer = setInterval(tick, 200); wake(true);
+  } catch(e){ console.error(e); ride?.dispose?.(); ride = null; msg.textContent = /WebGL|context/i.test(e.message) ? 'This browser can\'t show 3D graphics. Try Chrome on a newer phone, tablet or computer.' : 'The world couldn\'t load. Check your connection and try again.'; }
+  busy = false; if (!ride) ready();
+}
+let cameras = [], lostPicture = false;
+function banner(text, small){ const b = $('banner'); b.hidden = !text; if (text){ b.textContent = text; if (small){ const s = document.createElement('small'); s.textContent = small; b.append(s); } } }
+function resume(){ if (!began) began = Date.now(); state = 'riding'; still = 0; banner(''); $('bPause').setAttribute('aria-label', 'Pause'); $('bPause').innerHTML = '<svg viewBox="0 0 24 24"><path d="M8 5v14M16 5v14"/></svg>'; }
+function pause(how){ state = how; banner(how === 'auto' ? 'Paused' : 'Ride paused', how === 'auto' ? 'Pedal to carry on' : 'Press play to carry on'); $('bPause').setAttribute('aria-label', 'Resume'); $('bPause').innerHTML = '<svg viewBox="0 0 24 24"><path d="M8 5l11 7-11 7z"/></svg>'; }
+function tick(){
+  if (!ride) return; const now = performance.now(), gap = Math.min(5000, now - lastTick); lastTick = now;
+  const fresh = now - raw.at < 3500, w = real ? power() : +$('w').value, c = real ? (fresh ? raw.cadence : null) : w < 5 ? 0 : Math.min(98, 66 + w * .085), pedalling = real ? fresh && (raw.watts > 15 || (raw.cadence || 0) > 15) : w >= 5;
+  if (pedalling && (state === 'ready' || auto())) resume();
+  // rolling downhill without pedalling is riding; standing still is not
+  if (state === 'riding' && real){ still = !pedalling && ride.v < .7 ? still + gap : 0; if (still > 3000) pause('auto'); }
+  const on = state === 'riding'; ride.set({ watts:real ? power(1.5) : w, cadence:c ?? (w > 15 ? 80 : 0), moving:on });
+  if (on){
+    if (document.hidden || lostPicture){ for (let t = gap / 1000; t > 0; t -= .1) ride.advance(Math.min(.1, t)); ride.last = 0; } // no picture is being drawn, so move the ride along here
+    carry += gap; while (carry >= 1000){ carry -= 1000; second(fresh ? Math.max(0, raw.watts) : real ? 0 : w, c); }
+  }
+  if (real) devices.setGrade(state === 'saved' ? 0 : ride.grade * 100);
+  if (real && on && !devices.trainer.connected) banner('Trainer lost', 'Reconnecting by itself'); else if (on && $('banner').textContent.startsWith('Trainer lost')) banner('');
+  hud.update(ride, { watts:w, cadence:c, hr:bpm, elapsed }, now);
+}
+function second(w, c){
+  const p = ride.w.route.at(ride.s, {}), [lat, lng] = Route.lonlat(p.x, p.z), k = climbAt(ride.s, ride.dir), name = k ? k.name : ''; if (name !== lapName){ if (log.length) lap++; lapName = name; }
+  log.push({ elapsed, stepIdx:lap, stepElapsed:0, power:real ? Math.round(w) : '', cadence:c != null ? Math.round(c) : '', hr:bpm || '', target:'', dist:Math.round(ride.dist * 10) / 10, lat:+lat.toFixed(6), lng:+lng.toFixed(6), ele:Math.round(Math.max(0, p.y) * 10) / 10, ...(name ? { lap:name } : {}) }); elapsed++;
+}
+async function wake(on){ try { if (on && navigator.wakeLock) lock = await navigator.wakeLock.request('screen'); else if (!on){ lock?.release(); lock = null; } } catch(_){} }
+document.addEventListener('visibilitychange', () => { if (!document.hidden && ride) wake(true); else autosave(); });
+
+// ---- the buttons over the ride ----
+$('go').addEventListener('click', () => start(!preview)); $('look').addEventListener('click', () => start(false));
+$('w').addEventListener('input', () => { $('wv').textContent = $('w').value; });
+$('bPause').addEventListener('click', () => { if (state === 'riding' || auto() || state === 'ready') pause('manual'); else if (state === 'manual') resume(); });
+$('bCam').addEventListener('click', () => { const i = cameras.findIndex(c => c[0] === ride.view), n = cameras[(i + 1) % cameras.length]; ride.setView(n[0]); pref.set('camera', n[0]); hud.toast(n[1]); });
+const VIEWS = ['', 'simple', 'none'], VNAME = { '':'Numbers: all', simple:'Numbers: just the basics', none:'Numbers: hidden' }, HNAME = { 1:'as steep as the road', .75:'three quarters', .5:'half as steep' };
+function menuText(){ const m = $('menu'), q = d => m.querySelector('[data-do='+d+']'); q('view').textContent = VNAME[pref.get('hud', '')] || VNAME['']; q('hills').textContent = 'Hills: '+HNAME[+$('oHill').value]; q('hills').hidden = !real; q('sound').textContent = 'Sound: '+(ride.snd ? 'on' : 'off'); q('full').textContent = document.fullscreenElement ? 'Leave full screen' : 'Full screen'; q('full').hidden = !document.documentElement.requestFullscreen; q('end').textContent = real ? 'End ride' : 'Leave'; }
+function openMenu(on){ $('menu').hidden = !on; $('bMore').setAttribute('aria-expanded', String(on)); if (on) menuText(); }
+$('bMore').addEventListener('click', e => { e.stopPropagation(); openMenu($('menu').hidden); });
+document.addEventListener('click', e => { if (!$('menu').hidden && !$('menu').contains(e.target)) openMenu(false); });
+document.addEventListener('keydown', e => { if (!ride || /INPUT|SELECT/.test(e.target.tagName)) return; if (e.key === 'Escape') openMenu(false); else if (e.key === ' ' && e.target.tagName !== 'BUTTON'){ e.preventDefault(); $('bPause').click(); } else if (e.key === 'c') $('bCam').click(); });
+$('menu').addEventListener('click', async e => {
+  const d = e.target.dataset.do; if (!d) return;
+  if (d === 'view'){ const v = VIEWS[(VIEWS.indexOf(pref.get('hud', '')) + 1) % 3]; pref.set('hud', v); $('hud').className = 'hud on '+v; menuText(); }
+  else if (d === 'hills'){ const o = [1, .75, .5], v = o[(o.indexOf(+$('oHill').value) + 1) % 3]; $('oHill').value = String(v).replace(/^0/, ''); pref.set('hill', $('oHill').value); devices.setStrength(v); menuText(); }
+  else if (d === 'sound'){ ride.setSound(!ride.snd); pref.set('sound', ride.snd ? '1' : '0'); menuText(); }
+  else if (d === 'turn'){ openMenu(false); if (!ride.turn) ride.turn = 1; }
+  else if (d === 'full'){ openMenu(false); if (document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen().catch(() => {}); }
+  else if (d === 'end'){ openMenu(false); end(); }
+});
+async function end(){
+  if (saving) return; if (!real || log.length < 20){ leave(); return; }
+  const was = state; pause('manual'); banner('');
+  const c = await showSheet({ title:'End your ride?', text:km(ride.dist)+' km and '+Math.round(ride.climbed)+' m climbed.', buttons:[{ label:'Save ride', value:'save', kind:'primary' }, { label:'Keep riding', value:'back' }, { label:'Discard', value:'drop', kind:'danger' }], dismissValue:'back' });
+  if (c === 'save') return save(); if (c === 'drop' && await ask('This can\'t be undone.', { title:'Discard this ride?', ok:'Discard', danger:true })){ clearAuto(); return leave(); }
+  if (was === 'riding') resume(); else pause(was === 'ready' ? 'auto' : was);
+}
+async function leave(){ state = 'saved'; clearInterval(timer); if (real) await Promise.race([devices.flat(), new Promise(r => setTimeout(r, 800))]); if (preview) location.reload(); else location.href = 'world.html'; }
+
+// ---- saving ----
+const autoKey = () => 'tc_unsaved_world_'+user.id;
+const clearAuto = () => { try { localStorage.removeItem(autoKey()); } catch(_){} };
+function autosave(){ if (!real || !began || !log.length || state === 'saved') return; try { localStorage.setItem(autoKey(), JSON.stringify({ began, climbed:ride.climbed, rows:log.map(r => [r.elapsed, r.stepIdx, r.power, r.cadence, r.hr, r.dist, r.lat, r.lng, r.ele, r.lap || '']) })); } catch(_){} }
+setInterval(autosave, 15000); addEventListener('pagehide', () => { autosave(); devices.close(); });
+addEventListener('beforeunload', e => { if (real && log.length > 60 && state !== 'saved') e.preventDefault(); });
+const near = s => { const p = { lat:s.lat, lng:s.lng }; let best = null, d = 1e9; for (const q of PLACES){ const a = route.at(q.s, {}), [la, lo] = Route.lonlat(a.x, a.z), x = Math.hypot((la - p.lat) * 111000, (lo - p.lng) * 85300); if (x < d){ d = x; best = q.name; } } return best; };
+// Google's encoded polyline, for the map in history: only the points needed to stay within 4 m of the line
+export function polyline(pts){
+  const xy = pts.map(p => [p[1] * 85300, p[0] * 111000]), keep = new Uint8Array(pts.length); keep[0] = keep[pts.length - 1] = 1; const todo = [[0, pts.length - 1]];
+  while (todo.length){ const [a, b] = todo.pop(), dx = xy[b][0] - xy[a][0], dy = xy[b][1] - xy[a][1], l = Math.hypot(dx, dy); let far = 4, at = 0; for (let i = a + 1; i < b; i++){ const ux = xy[i][0] - xy[a][0], uy = xy[i][1] - xy[a][1], t = l ? Math.max(0, Math.min(1, (ux * dx + uy * dy) / (l * l))) : 0, d = Math.hypot(ux - t * dx, uy - t * dy); if (d > far){ far = d; at = i; } } if (at){ keep[at] = 1; todo.push([a, at], [at, b]); } }
+  let out = '', la = 0, lo = 0; const put = v => { v = v < 0 ? ~(v << 1) : v << 1; while (v >= 32){ out += String.fromCharCode((32 | v & 31) + 63); v >>= 5; } out += String.fromCharCode(v + 63); };
+  pts.forEach((p, i) => { if (!keep[i]) return; const a = Math.round(p[0] * 1e5), b = Math.round(p[1] * 1e5); put(a - la); put(b - lo); la = a; lo = b; }); return out;
+}
+function record(rows, start, up){
+  const nums = k => rows.map(r => r[k]).filter(v => v !== '' && v != null).map(Number), avg = a => a.length ? a.reduce((x, y) => x + y, 0) / a.length : null, watts = nums('power'), hrs = nums('hr'), cad = nums('cadence').filter(x => x > 0), n = rows.length;
+  const np = watts.length ? Math.round((watts.reduce((a, p) => a + p ** 4, 0) / watts.length) ** .25) : null, a = near(rows[0]), b = near(rows[n - 1]), round = v => v == null ? null : Math.round(v);
+  return { id:'ride_'+Date.now().toString(36)+'_'+Math.random().toString(36).slice(2, 8), workout_name:'Mallorca: '+(a === b ? a : a+' to '+b), category:null, workout_id:null, plan_id:null, plan_day_index:null, started_at:new Date(start).toISOString(), duration_sec:n,
+    avg_power:round(avg(watts)), np, intensity_factor:np && ftp ? Math.round(np / ftp * 100) / 100 : null, tss:np && ftp ? Math.round(n * (np / ftp) ** 2 / 36) : null, avg_hr:round(avg(hrs)), max_hr:hrs.length ? Math.max(...hrs) : null, avg_cadence:round(avg(cad)),
+    distance_m:Math.round(rows[n - 1].dist) || null, elevation_m:up || null, completed:true, samples:rows, power_bests:app.powerBests(rows), route_polyline:polyline(rows.map(r => [r.lat, r.lng])), user_id:user.id };
+}
+async function store(rec){
+  const how = await app.save(rec); if (how === 'failed'){ await notify('Check your connection. The ride is kept on this device, and next time you open TrainerCycle World you can save it again.', 'Your ride couldn\'t be saved yet'); return false; }
+  clearAuto(); if (how === 'kept'){ await notify('There\'s no connection right now. The ride is safe on this device and goes into your history by itself when you\'re back online.', 'Saved on this device'); return false; } return true;
+}
+async function save(){
+  saving = true; autosave(); state = 'saved'; clearInterval(timer); ride.set({ watts:0, cadence:0, moving:false }); devices.flat(); banner('Saving your ride…'); const up = Math.round(ride.climbed), rec = record(log, began, up), ok = await store(rec); banner(''); wake(false);
+  if (!ok){ location.href = 'index.html'; return; }
+  await app.finish(rec, up); location.href = 'rides.html?summary='+encodeURIComponent(rec.id);
+}
+async function recover(){
+  let s = null; try { s = JSON.parse(localStorage.getItem(autoKey()) || 'null'); } catch(_){} if (!s || !s.rows || s.rows.length < 20){ clearAuto(); return; }
+  const rows = s.rows.map(r => ({ elapsed:r[0], stepIdx:r[1], stepElapsed:0, power:r[2], cadence:r[3], hr:r[4], target:'', dist:r[5], lat:r[6], lng:r[7], ele:r[8], ...(r[9] ? { lap:r[9] } : {}) }));
+  const c = await showSheet({ title:'Save your last ride?', text:'We found an unsaved ride in Mallorca: '+km(rows[rows.length - 1].dist)+' km, '+Math.round(rows.length / 60)+' minutes. It looks like the app closed during the ride.', buttons:[{ label:'Save it', value:'save', kind:'primary' }, { label:'Discard', value:'drop', kind:'danger' }, { label:'Not now', value:'later' }], dismissValue:'later' });
+  if (c === 'save'){ const rec = record(rows, s.began, Math.round(s.climbed || 0)); if (await store(rec)) location.href = 'rides.html?summary='+encodeURIComponent(rec.id); } else if (c === 'drop') clearAuto();
+}
+
+// ---- account ----
+async function signIn(){
+  const [auth, pending, fin, est, lv] = await Promise.all([import('./auth.js?v=22'), import('./pending-saves.js?v=1'), import('./finish.js?v=2'), import('./ftp-estimate.js?v=1'), import('./levels.js?v=1')]);
+  supabase = auth.createSupabaseClient(); user = await auth.requireAuth(supabase); await auth.requireSubscription(supabase, user, { free:true });
+  const setting = async (key, cache) => { try { const { data } = await supabase.from('settings').select('value').eq('key', key).eq('user_id', user.id).maybeSingle(); if (data && data.value && typeof data.value.v === 'number') return data.value.v; } catch(_){} try { return cache ? parseFloat(localStorage.getItem(cache+user.id)) || null : null; } catch(_){ return null; } };
+  const [f, w, s] = await Promise.all([setting('ftp', 'tc_ftp_'), setting('weight_kg', 'tc_weight_'), setting('power_smoothing_sec')]); ftp = f || 100; weight = w; if (s != null) smoothing = s;
+  app = { powerBests:est.powerBests, canStart:() => auth.canStartSession(supabase, user), save:rec => pending.saveSessionSafely(supabase, user.id, rec, []),
+    async finish(rec, up){ try { const { data } = await supabase.from('completed_rides').select('id,started_at,duration_sec,completed,workout_name,np,intensity_factor,sport,source,tss,distance_m,power_bests,plan_id').eq('user_id', user.id); rides = data || []; } catch(_){}
+      await fin.showFinish(rec, rides, { kicker:'Ride complete', title:rec.workout_name.replace('Mallorca: ', ''), line:km(rec.distance_m)+' km ridden and '+up+' m climbed in Mallorca.', button:'See your summary', confetti:true, feel:lv.FEEL_OPTIONS, onFeel:v => supabase.from('completed_rides').update({ feel:v }).eq('id', rec.id).then(({ error }) => { if (error) throw error; }), keep:true }); } };
+  pending.sendWhenOnline(supabase, user.id, saved => { if (!ride) notify(pending.savedText(saved), 'Back online'); });
+}
+(async () => {
+  try {
+    const loading = Route.load(BASE); if (!preview) await signIn(); route = await loading; setDir(dir); ready(); if (preview){ document.querySelectorAll('.dev').forEach(e => e.closest('section').hidden = true); $('back').hidden = true; return; }
+    devices.auto(); recover();
+  } catch(e){ console.error(e); $('msg').textContent = 'The route couldn\'t load. Check your connection and reload the page.'; $('go').textContent = 'Not ready'; }
+})();

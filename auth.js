@@ -1,5 +1,5 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
-import { mountAppNav } from './app-nav.js?v=5';
+import { mountAppNav } from './app-nav.js?v=6';
 
 // Sign-ins last an hour before they're renewed, which needs the internet. Offline, an expired one is read
 // as still good so the app opens with what's saved on the device; the stored copy isn't changed, so it's
