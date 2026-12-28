@@ -33,6 +33,25 @@ export const LINES = {
     towns: [{ s: 1500, name: 'Port de Pollença', side: -1 }, { s: 4950, name: 'Pollença', side: 1 }, { s: 7450, name: 'Pollença', side: -1 }, { s: 31050, name: 'Escorca', side: 1 }, { s: 47200, name: 'Sa Calobra', side: 1 }],
     stones: [{ road: 'Ma-10', from: 5960, first: 3, last: 29, cap: '#e0a526' }, { road: 'Ma-2141', from: 35163, first: 1, last: 12, cap: '#e8d24a' }],
     gaps: [45075], // cliffs on both sides of the road
+    rocks: [21900, 37200, 44900], // rockfall warnings
+    // direction boards: where, for riders going which way, and a row for each road: arrow, name, road number and, for
+    // places on this line, where they are (the board shows the kilometres)
+    signs: [
+      { s: 780, dir: 1, rows: [['up', 'Pollença', 'Ma-2200', 6200], ['left', 'Alcúdia', 'Ma-2220']] },
+      { s: 1160, dir: -1, rows: [['up', 'Port de Pollença'], ['left', 'Cap de Formentor', 'Ma-2210']] },
+      { s: 5880, dir: 1, rows: [['up', 'Lluc', 'Ma-10', 25240], ['up', 'Sóller', 'Ma-10'], ['left', 'Palma', 'Ma-13']] },
+      { s: 6230, dir: -1, rows: [['up', 'Port de Pollença', 'Ma-2200', 0], ['right', 'Palma', 'Ma-13']] },
+      { s: 7750, dir: 1, rows: [['up', 'Lluc', 'Ma-10', 25240], ['up', 'Sa Calobra', '', 47800]] },
+      { s: 20600, dir: -1, rows: [['up', 'Pollença', 'Ma-10', 6500]] },
+      { s: 24880, dir: 1, rows: [['right', 'Santuari de Lluc'], ['up', 'Inca', 'Ma-2130'], ['up', 'Sóller', 'Ma-10']] },
+      { s: 25130, dir: -1, rows: [['left', 'Santuari de Lluc'], ['up', 'Pollença', 'Ma-10', 6500]] },
+      { s: 26300, dir: 1, rows: [['up', 'Sóller', 'Ma-10'], ['up', 'Sa Calobra', '', 47800], ['left', 'Inca', 'Ma-2130']] },
+      { s: 26640, dir: -1, rows: [['up', 'Lluc', 'Ma-10', 25240], ['up', 'Pollença', 'Ma-10', 6500], ['right', 'Inca', 'Ma-2130']] },
+      { s: 34980, dir: 1, rows: [['right', 'Sa Calobra', 'Ma-2141', 47800], ['left', 'Sóller', 'Ma-10']] },
+      { s: 35290, dir: -1, rows: [['left', 'Lluc', 'Ma-10', 25240], ['left', 'Pollença', 'Ma-10', 6500], ['right', 'Sóller', 'Ma-10']] },
+      { s: 45800, dir: 1, rows: [['up', 'Sa Calobra', '', 47800], ['left', 'Cala Tuent']] },
+      { s: 46060, dir: -1, rows: [['up', 'Lluc', '', 25240], ['right', 'Cala Tuent']] },
+    ],
     centre: [[0, 35150]], // where the road has a painted centre line
   },
   formentor: { // Ma-2210, from the same corner of the seafront to the lighthouse
@@ -56,6 +75,17 @@ export const LINES = {
     ],
     towns: [{ s: 1950, name: 'Port de Pollença', side: -1 }],
     stones: [{ road: 'Ma-2210', from: 0, first: 2, last: 19, cap: '#e8d24a' }],
+    rocks: [12800, 17400],
+    signs: [
+      { s: 2260, dir: 1, rows: [['up', 'Platja de Formentor', 'Ma-2210', 8620], ['up', 'Far de Formentor', '', 19250]] },
+      { s: 8490, dir: 1, rows: [['right', 'Platja de Formentor'], ['up', 'Far de Formentor', '', 19250]] },
+      { s: 8900, dir: -1, rows: [['left', 'Platja de Formentor'], ['up', 'Port de Pollença', '', 0]] },
+      { s: 12440, dir: 1, rows: [['right', 'Cala Murta'], ['left', 'Cala Figuera']] },
+      { s: 12690, dir: -1, rows: [['left', 'Cala Murta'], ['right', 'Cala Figuera']] },
+      { s: 18900, dir: -1, rows: [['up', 'Port de Pollença', 'Ma-2210', 0]] },
+    ],
+    // In summer the road is closed to cars by day from 10 to 22 h. Bikes and buses go through; cars wait at the beach.
+    closed: { gates: [2030, 8700] },
     centre: [[0, 8600]],
     tunnels: [{ a: 13465.4, b: 13661.5 }],
   },

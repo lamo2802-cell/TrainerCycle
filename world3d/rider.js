@@ -10,15 +10,42 @@ export const KITS = {
 };
 const BODY = /* glsl */`
 uniform highp sampler2D uVat; uniform vec4 uAnim; uniform int uV; // phase in frames, standing mix, frames per clip, texture width
-in float vid; in float hw; in vec3 rest; uniform vec4 uLook; uniform vec3 uNeck0,uNeck1; // yaw, pitch, breath
+in float vid; in float hw; in vec3 rest; in vec2 arm; uniform vec4 uLook; uniform vec4 uArm[8]; // waving: turns of upper and lower arm, the same relative to the riding pose, shoulder and elbow at rest and now
+vec3 turn(vec4 q,vec3 v){ return v+2.*cross(q.xyz,cross(q.xyz,v)+q.w*v); } uniform vec3 uNeck0,uNeck1; // yaw, pitch, breath
 vec3 octD(vec2 e){ vec3 n=vec3(e,1.-abs(e.x)-abs(e.y)); if(n.z<0.) n.xy=(1.-abs(n.yx))*vec2(n.x>=0.?1.:-1.,n.y>=0.?1.:-1.); return normalize(n); }
 vec4 fr(int f){ int i=f*uV+int(vid+.5); int w=int(uAnim.w); return texelFetch(uVat,ivec2(i%w,i/w),0); }
 void clip_(int c,out vec3 p,out vec3 n){ int N=int(uAnim.z); float t=mod(uAnim.x,uAnim.z); int a=int(t),b=(a+1)%N; vec4 A=fr(c*N+a),B=fr(c*N+b); float k=fract(t); p=mix(A.xyz,B.xyz,k); vec2 ea=vec2(floor(A.w/256.),mod(A.w,256.))/127.-1.,eb=vec2(floor(B.w/256.),mod(B.w,256.))/127.-1.; n=normalize(mix(octD(ea),octD(eb),k)); }
 void bodyP(out vec3 p,out vec3 n){ clip_(0,p,n); if(uAnim.y>.001){ vec3 q,m; clip_(1,q,m); p=mix(p,q,uAnim.y); n=normalize(mix(n,m,uAnim.y)); }
+  if(arm.x*uArm[5].w>0.){ vec3 a=uArm[5].xyz+turn(uArm[0],rest-uArm[4].xyz),b=uArm[7].xyz+turn(uArm[1],rest-uArm[6].xyz); float k=arm.x*uArm[5].w; p=mix(p,mix(a,b,arm.y),k); n=normalize(mix(n,mix(turn(uArm[2],n),turn(uArm[3],n),arm.y),k)); }
   // breathing lifts the ribs; the head turns about the neck
   float rb=smoothstep(1.02,1.2,rest.y)*smoothstep(1.46,1.3,rest.y)*smoothstep(.24,.16,abs(rest.x)); p+=n*rb*uLook.z;
   if(hw>.002){ vec3 k=mix(uNeck0,uNeck1,uAnim.y); float a=uLook.x*hw,b=uLook.y*hw,ca=cos(a),sa=sin(a),cb=cos(b),sb=sin(b); mat3 R=mat3(ca,0.,-sa,0.,1.,0.,sa,0.,ca)*mat3(1.,0.,0.,0.,cb,sb,0.,-sb,cb); p=k+R*(p-k); n=R*n; } }`;
 
+// The left arm, for waving: shoulder, elbow and hand at rest, which way the palm faces, and how upper and lower arm are
+// turned while riding (seated, standing)
+const ARM = {
+  male: { S: [-.2167, 1.470, -.0084], E: [-.428, 1.258, -.070], W: [-.5036, 1.1513, -.2547], palm: [.848, -.507, .155], u: [[-.1187, -.3155, .1593, .9279], [-.3904, -.4127, .0860, .8185]], f: [[-.0196, -.3467, .0138, .9377], [-.1364, -.3579, .1596, .9098]], s: [[-.226, 1.303, -.231], [-.226, 1.320, -.408]] },
+  female: { S: [-.2000, 1.352, -.0176], E: [-.392, 1.120, -.095], W: [-.4719, 1.0037, -.2664], palm: [.933, -.339, .125], u: [[-.0534, -.2266, .1591, .9594], [-.3723, -.3623, .0916, .8496]], f: [[.1871, -.3781, -.1344, .8967], [.1539, -.4175, -.0991, .8900]], s: [[-.213, 1.206, -.230], [-.215, 1.235, -.410]] },
+};
+const v3 = a => new THREE.Vector3(...a), q4 = a => new THREE.Quaternion(...a).normalize();
+function waver(A, uni) { // sets the uniforms for a wave that is e (0..1) of the way up, swinging by w radians
+  const S = v3(A.S), E = v3(A.E), up = E.clone().sub(S), fore = v3(A.W).sub(E), palm = v3(A.palm), U = uni.value, a = new THREE.Quaternion(), b = new THREE.Quaternion(), c = new THREE.Quaternion(), d = new THREE.Vector3(), to = new THREE.Vector3(), su = A.u.map(q4), sf = A.f.map(q4), ss = A.s.map(v3);
+  U[4].set(S.x, S.y, S.z, 0); U[6].set(E.x, E.y, E.z, 0); const put = (i, q) => U[i].set(q.x, q.y, q.z, q.w);
+  return (e, w, stand) => {
+    U[5].w = Math.min(1, e * 7); if (e <= 0) return; const s = ss[0].clone().lerp(ss[1], stand), pu = su[0].clone().slerp(su[1], stand), pf = sf[0].clone().slerp(sf[1], stand);
+    a.setFromUnitVectors(d.copy(up).applyQuaternion(pu).normalize(), to.set(-.80, -.30, -.52).normalize()).multiply(pu); const qu = pu.clone().slerp(a, e); // elbow out to the side
+    to.set(-.22 + Math.sin(w) * .42, .95, -.22).normalize(); a.setFromUnitVectors(d.copy(fore).applyQuaternion(pf).normalize(), to).multiply(pf); // hand up
+    const p = palm.clone().applyQuaternion(a).projectOnPlane(to).normalize(), f = new THREE.Vector3(-.25, 0, -.97).projectOnPlane(to).normalize(); b.setFromAxisAngle(to, Math.atan2(d.crossVectors(p, f).dot(to), p.dot(f))); const qf = pf.clone().slerp(b.multiply(a), e);
+    put(0, qu); put(1, qf); put(2, c.copy(qu).multiply(a.copy(pu).invert())); put(3, c.copy(qf).multiply(a.copy(pf).invert())); U[5].set(s.x, s.y, s.z, U[5].w); d.copy(up).applyQuaternion(qu).add(s); U[7].set(d.x, d.y, d.z, 0);
+  };
+}
+// how much of a point belongs to the left arm, and to its lower half
+function armShare(A, x, y, z) {
+  const S = A.S, E = A.E, p = [x, y, z], H = A.W.map((w, i) => w + (w - E[i]) * 1.1), st = (a, b, t) => { t = Math.min(1, Math.max(0, (t - a) / (b - a))); return t * t * (3 - 2 * t); }; // H: past the finger tips
+  const seg = (c, d) => { const u = d.map((v, i) => v - c[i]), l = Math.hypot(...u), t = p.reduce((s, v, i) => s + (v - c[i]) * u[i] / l, 0), k = Math.min(l, Math.max(0, t)); return [t, l, Math.hypot(...p.map((v, i) => v - c[i] - u[i] / l * k))]; }, [a, l, da] = seg(S, E), [f, , df] = seg(E, H);
+  return [st(-.03, .10, a) * Math.max(st(.125, .085, da), st(.16, .12, df)), st(-.045, .045, f + (a - l) * .5)];
+}
+export const WAVE = 2.5;
 const loaded = new Map();
 // The body's poses, meshes and skin are loaded once per body; makeRider() then puts as many riders on the road as you like.
 function loadBody(base, sex, small) { const k = base + sex; if (!loaded.has(k)) { const p = readBody(base, sex, small); loaded.set(k, p); p.catch(() => loaded.delete(k)); } return loaded.get(k); }
@@ -33,10 +60,10 @@ async function readBody(base, sex, small) {
   const skin = await fetch(base + `tex/skin-${sex}.webp`).then(r => { if (!r.ok) throw new Error('skin ' + r.status); return r.blob(); }).then(b => createImageBitmap(b, small ? { resizeWidth: 1024, resizeHeight: 1024 } : {})).then(b => { const t = new THREE.Texture(b); t.flipY = false; t.minFilter = THREE.LinearMipmapLinearFilter; t.anisotropy = 4; t.needsUpdate = true; return t; });
   // name across the back and chest, drawn once
   const cv = document.createElement('canvas'); cv.width = 1024; cv.height = 256; const x = cv.getContext('2d'); x.fillStyle = '#000'; x.fillRect(0, 0, 1024, 256); x.fillStyle = '#fff'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.font = '700 132px Oswald, "Arial Narrow", Arial, sans-serif'; x.fillText('TRAINERCYCLE', 512, 132, 960); const logo = new THREE.CanvasTexture(cv); logo.anisotropy = 8;
-  const g = new THREE.BufferGeometry(), ids = new Float32Array(nV).map((_, i) => i), rs = get('rest'); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(nV * 3), 3)); g.setAttribute('vid', new THREE.BufferAttribute(ids, 1)); g.setAttribute('rest', new THREE.BufferAttribute(Float32Array.from(rs, a => a / 8000), 3)); g.setAttribute('uv', new THREE.BufferAttribute(Float32Array.from(get('uv'), (a, i) => i & 1 ? 1 - a / 65535 : a / 65535), 2)); g.setAttribute('glove', new THREE.BufferAttribute(Float32Array.from(get('glove'), a => a / 255), 1)); g.setAttribute('hw', new THREE.BufferAttribute(Float32Array.from(get('hw'), a => a / 255), 1)); g.setAttribute('mid', new THREE.BufferAttribute(Float32Array.from(get('mat')), 1)); g.setAttribute('dark', new THREE.BufferAttribute(Float32Array.from(get('dark'), a => a / 255), 1)); g.setIndex(new THREE.BufferAttribute(get('f').slice(), 1));
+  const g = new THREE.BufferGeometry(), ids = new Float32Array(nV).map((_, i) => i), rs = get('rest'); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(nV * 3), 3)); g.setAttribute('vid', new THREE.BufferAttribute(ids, 1)); g.setAttribute('rest', new THREE.BufferAttribute(Float32Array.from(rs, a => a / 8000), 3)); g.setAttribute('uv', new THREE.BufferAttribute(Float32Array.from(get('uv'), (a, i) => i & 1 ? 1 - a / 65535 : a / 65535), 2)); { const s = new Float32Array(nV * 2); for (let v = 0; v < nV; v++) { const [a, b] = armShare(ARM[sex], rs[v * 3] / 8000, rs[v * 3 + 1] / 8000, rs[v * 3 + 2] / 8000); s[v * 2] = a; s[v * 2 + 1] = b; } g.setAttribute('arm', new THREE.BufferAttribute(s, 2)); } g.setAttribute('glove', new THREE.BufferAttribute(Float32Array.from(get('glove'), a => a / 255), 1)); g.setAttribute('hw', new THREE.BufferAttribute(Float32Array.from(get('hw'), a => a / 255), 1)); g.setAttribute('mid', new THREE.BufferAttribute(Float32Array.from(get('mat')), 1)); g.setAttribute('dark', new THREE.BufferAttribute(Float32Array.from(get('dark'), a => a / 255), 1)); g.setIndex(new THREE.BufferAttribute(get('f').slice(), 1));
   const light = f => { const G = new THREE.BufferGeometry(); for (const a in g.attributes) G.setAttribute(a, g.attributes[a]); G.setIndex(new THREE.BufferAttribute(get(f).slice(), 1)); return G; };
   const parts = {}; for (const n of ['frame', 'fw', 'rw', 'crank', 'pl', 'pr']) { const G = new THREE.BufferGeometry(); G.setAttribute('position', new THREE.BufferAttribute(get(n + '_v').slice(), 3)); G.setAttribute('mid', new THREE.BufferAttribute(Float32Array.from(get(n + '_m')), 1)); G.setIndex(new THREE.BufferAttribute(get(n + '_f').slice(), 1)); G.computeVertexNormals(); const L = new THREE.BufferGeometry(); for (const a in G.attributes) L.setAttribute(a, G.attributes[a]); L.setIndex(new THREE.BufferAttribute(get(n + '_f1').slice(), 1)); parts[n] = [G, L, L]; }
-  return { H, nV, W, vat, skin, logo, body: [g, light('f1'), light('f2')], parts };
+  return { H, sex, nV, W, vat, skin, logo, body: [g, light('f1'), light('f2')], parts };
 }
 
 const FS = COMMON + SHADOW + GROUND + LIGHT + /* glsl */`uniform vec4 uPal[19]; uniform vec3 uAcc,uHelm; uniform sampler2D uLogo; uniform float uH,uBrake; uniform sampler2D uSkin; uniform vec2 uBk[6]; uniform float uTeam;
@@ -98,10 +125,10 @@ const VB = BODY + `in float glove; out vec2 vUv; out float vGl; in float mid; in
 const VR = `in float mid; out vec3 vP; out vec3 vQ; out vec3 vN; out vec3 vR; flat out int vM; out float vDk; out vec3 vL; out vec3 vS; void main(){ vS=normal; vR=position; vL=position; vM=int(mid+.5); vDk=0.; vec4 w=modelMatrix*vec4(position,1.); vP=w.xyz; vN=mat3(modelMatrix)*normal; vQ=mat3(modelMatrix)*position; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }`;
 
 export async function loadRider(base, sex, kit, small) { return makeRider(await loadBody(base, sex, small), kit); }
-export function makeRider({ H, nV, W, vat, skin, logo, body: bodies, parts }, kit) {
+export function makeRider({ H, sex, nV, W, vat, skin, logo, body: bodies, parts }, kit) {
   const k = typeof kit === 'object' ? kit : KITS[kit] || KITS.green, pal = Array.from({ length: 19 }, () => new THREE.Vector4(.5, .5, .5, .8)); const set = (i, c, r) => pal[i].set(...c, r);
   set(0, [.50, .285, .195], .52); set(1, k.jersey, .82); set(2, k.bibs, .72); set(3, k.sock, .9); set(4, k.shoe, .32); set(5, [.03, .03, .03], .6); set(6, k.helmet, .24); set(7, [.03, .035, .05], .04); set(8, [.018, .018, .02], .85); set(9, k.frame, .22); set(10, [.018, .018, .020], .32); set(11, [.022, .022, .023], .85); set(12, [.52, .52, .54], .30); set(13, [.02, .02, .021], .75); set(14, [.020, .020, .021], .55); set(15, [.72, .74, .74], .45); set(16, [.03, .02, .015], .8); set(17, [.6, .6, .58], .15); set(18, [.5, .01, .01], .3);
-  const uni = { uVat: { value: vat }, uAnim: { value: new THREE.Vector4(0, 0, H.frames, W) }, uV: { value: nV }, uPal: { value: pal }, uAcc: { value: new THREE.Vector3(...k.accent) }, uLogo: { value: logo }, uH: { value: H.height }, uBrake: { value: 0 }, uHelm: { value: new THREE.Vector3(...H.helm) }, uSkin: { value: skin }, uLook: { value: new THREE.Vector4() }, uNeck0: { value: new THREE.Vector3(...H.neck[0]) }, uNeck1: { value: new THREE.Vector3(...H.neck[1]) }, uBk: { value: H.paint.map(a => new THREE.Vector2(a[1], a[0])) }, uTeam: { value: k.plain ? 0 : 1 } };
+  const uni = { uVat: { value: vat }, uAnim: { value: new THREE.Vector4(0, 0, H.frames, W) }, uV: { value: nV }, uPal: { value: pal }, uAcc: { value: new THREE.Vector3(...k.accent) }, uLogo: { value: logo }, uH: { value: H.height }, uBrake: { value: 0 }, uHelm: { value: new THREE.Vector3(...H.helm) }, uSkin: { value: skin }, uLook: { value: new THREE.Vector4() }, uNeck0: { value: new THREE.Vector3(...H.neck[0]) }, uNeck1: { value: new THREE.Vector3(...H.neck[1]) }, uBk: { value: H.paint.map(a => new THREE.Vector2(a[1], a[0])) }, uTeam: { value: k.plain ? 0 : 1 }, uArm: { value: Array.from({ length: 8 }, () => new THREE.Vector4()) } }; const lift = waver(ARM[sex], uni.uArm); let waving = 0;
   const mb = mat({ uniforms: uni, defines: { BODY: 1 }, side: THREE.DoubleSide, vertexShader: VB, fragmentShader: FS }), mp = mat({ uniforms: uni, side: THREE.DoubleSide, vertexShader: VR, fragmentShader: FS }), db = mat({ uniforms: uni, side: THREE.DoubleSide, vertexShader: BODY + 'void main(){ vec3 p,n; bodyP(p,n); gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.); }', fragmentShader: 'void main(){ outColor=vec4(1.); }' });
   const root = new THREE.Group(), lean = new THREE.Group(); root.add(lean); const body = new THREE.Mesh(bodies[0], mb); body.frustumCulled = false; body.userData.depth = db; lean.add(body);
   const part = n => { const o = new THREE.Mesh(parts[n][0], mp); o.frustumCulled = false; return o; };
@@ -111,6 +138,7 @@ export function makeRider({ H, nV, W, vat, skin, logo, body: bodies, parts }, ki
     // 0 is the full model, 1 and 2 are for riders further away
     detail(l) { if (this.l === l) return; this.l = l; body.geometry = bodies[l]; for (const [o, n] of [[frame, 'frame'], [fw, 'fw'], [rw, 'rw'], [crank, 'crank'], [pl, 'pl'], [pr, 'pr']]) o.geometry = parts[n][l]; },
     // phase: crank angle in radians, dist: metres rolled, stand: 0..1, roll: lean angle in radians, look: [head yaw, head pitch, breath in metres]
-    pose(phase, dist, stand, roll, look) { if (look) uni.uLook.value.set(look[0], look[1], look[2], 0); const f = phase / (2 * Math.PI) * H.frames; uni.uAnim.value.x = ((f % H.frames) + H.frames) % H.frames; uni.uAnim.value.y = stand; const a = dist / H.wheel; fw.rotation.x = rw.rotation.x = -a; crank.rotation.x = -phase; const R = H.cr; for (const [o, s, sd] of [[pr, 1, 1], [pl, -1, -1]]) { const y = R * Math.cos(phase) * s, z = -R * Math.sin(phase) * s; o.position.set(H.bb[0] + sd * H.pedalx, H.bb[1] + y, H.bb[2] + z); o.rotation.x = -(17 - 9 * Math.sin(phase + (s < 0 ? Math.PI : 0) + .35)) * Math.PI / 180; } lean.rotation.z = roll + Math.sin(phase) * .055 * stand; },
+    // t: seconds into a wave, which takes WAVE seconds; anything else puts the hand back on the bar
+    pose(phase, dist, stand, roll, look, t = -1) { const e = t > 0 && t < WAVE ? Math.min(1, t / .5, (WAVE - t) / .55) : 0; if (e || waving) lift(waving = e * e * (3 - 2 * e), Math.sin(Math.max(0, t - .4) * 9.5) * e, stand); if (look) uni.uLook.value.set(look[0], look[1], look[2], 0); const f = phase / (2 * Math.PI) * H.frames; uni.uAnim.value.x = ((f % H.frames) + H.frames) % H.frames; uni.uAnim.value.y = stand; const a = dist / H.wheel; fw.rotation.x = rw.rotation.x = -a; crank.rotation.x = -phase; const R = H.cr; for (const [o, s, sd] of [[pr, 1, 1], [pl, -1, -1]]) { const y = R * Math.cos(phase) * s, z = -R * Math.sin(phase) * s; o.position.set(H.bb[0] + sd * H.pedalx, H.bb[1] + y, H.bb[2] + z); o.rotation.x = -(17 - 9 * Math.sin(phase + (s < 0 ? Math.PI : 0) + .35)) * Math.PI / 180; } lean.rotation.z = roll + Math.sin(phase) * .055 * stand; },
   };
 }

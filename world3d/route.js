@@ -29,6 +29,9 @@ export class Route {
     this.stones = this.parts.flatMap(q => LINES[q.id].stones.flatMap(o => { const out = []; for (let k = o.first; k <= o.last; k++) out.push({ s: this.on(q.id, o.from + k * 1000), road: o.road, cap: o.cap, n: k }); return out; }));
     this.tunnels = put('tunnels', (o, at) => { const a = at(o.a), b = at(o.b); return { a: Math.min(a, b), b: Math.max(a, b) }; });
     this.gaps = put('gaps', (s, at) => ({ s: at(s) })).map(o => o.s);
+    this.rocks = put('rocks', (s, at) => ({ s: at(s) })).map(o => o.s);
+    this.signs = put('signs', (o, at, d) => ({ ...o, at: o.s, s: at(o.s), dir: o.dir * d }));
+    this.closed = this.parts.filter(q => LINES[q.id].closed).map(q => { const c = LINES[q.id].closed; return { gates: c.gates.map(s => this.on(q.id, s)), d: q.d }; })[0] || null; // d: the way cars would drive in
     const paint = put('centre', ([a, b], at) => [Math.min(at(a), at(b)), Math.max(at(a), at(b))]); this.painted = s => paint.some(q => s >= q[0] && s <= q[1]);
     // Frenet-like frame per point: forward and right in plan
     this.f = this.p.map((_, i) => { const a = this.p[Math.max(0, i - 1)], b = this.p[Math.min(n - 1, i + 1)], x = b[0] - a[0], z = b[2] - a[2], l = Math.hypot(x, z) || 1; return [x / l, z / l]; });
