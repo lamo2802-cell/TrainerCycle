@@ -676,8 +676,9 @@ const supabase = createSupabaseClient();
   let recentPowerBuffer = []; // {t, power} for the last powerSmoothingSec seconds - dash display only
 
   // ---- distance ----
-  // Best source first: the trainer's own total distance (FTMS), then the speed it sends, and for
-  // trainers that send neither a virtual road speed worked out from power. Only running seconds
+  // In a workout ERG fixes the power whatever the gear, so the trainer's flywheel speed says more about
+  // the gear than the effort: speed comes from power instead (virtualSpeed). A free ride uses the best
+  // source the trainer has: its own total distance (FTMS), then the speed it sends, then power. Only running seconds
   // count, so pauses and auto-pauses add nothing even if the flywheel is still spinning.
   let rideDistanceM = 0, distSource = null;
   let trainerTotalM = null, trainerTotalBase = null, trainerDistMoves = false;
@@ -1882,7 +1883,9 @@ const supabase = createSupabaseClient();
   function addDistanceSecond(){
     const now = performance.now(), fresh = t => now - t < 3000;
     let d = null;
-    if (trainerDistMoves && trainerTotalM != null){
+    const byPower = flatSteps.length > 0 && latestRawPower != null; // false for a trainer that sends no power
+    if (byPower){ d = fresh(latestPowerAt) ? virtualSpeed(latestRawPower) : 0; distSource = 'power'; trainerTotalBase = trainerTotalM; }
+    else if (trainerDistMoves && trainerTotalM != null){
       const delta = trainerTotalBase != null ? trainerTotalM - trainerTotalBase : null;
       trainerTotalBase = trainerTotalM;
       if (delta != null && delta >= 0 && delta <= 40){ d = delta; distSource = 'trainer'; } // a reset (reconnect) or jump falls back below
