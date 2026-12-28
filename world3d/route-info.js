@@ -446,6 +446,44 @@ export const LINES = {
     lanes: [[13600, 14120]],
     wild: [[23000, 26796]], // houses on the hill, but no street with pavements
   },
+  arta: { // from the roundabout past Can Picafort along the Ma-12 to Artà, and by the lane over the hills to the hermitage of Betlem
+    file: 'road-arta.bin', placesFile: 'places-arta.json', streetFile: 'street-arta.json', plain: [[0, 26300]],
+    rounds: [[644, 7.5, 'lawn', 19131.0, 7966.5], [1164, 22.2, 'palms', 19457.5, 8370.6], [21164, 14.1, 'olives', 35415.5, 15663.9]],
+    climbs: [
+      { id: 'betlem', name: 'Coll des Pescadors', a: 26600, b: 29330 },
+      { id: 'betlem-back', name: 'Coll des Pescadors', a: 30840, b: 29330 },
+      { id: 'morell', name: 'Coll de Morell', a: 10560, b: 17000 },
+    ],
+    places: [
+      { s: 2198, name: 'Torrent de Son Bauló', note: 'A dry stream that ends in a lagoon by the beach' },
+      { s: 4450, name: 'Son Real', note: 'An old estate, with a burial ground 2,700 years old down by the sea' },
+      { s: 7640, name: 'Son Serra de Marina', note: 'The turning to the long, empty beach' },
+      { s: 14100, name: 'Colònia de Sant Pere', note: 'The turning to the village under the mountains' },
+      { s: 16860, name: 'Coll de Morell' },
+      { s: 21960, name: 'Artà', note: 'The town below its fortress church, Sant Salvador' },
+      { s: 29330, name: 'Coll des Pescadors', note: 'The Bay of Alcúdia opens up in front of you' },
+      { s: 30830, name: 'Ermita de Betlem', note: 'The hermitage among its olive trees, founded in 1805' },
+    ],
+    towns: [{ s: 1100, name: 'Can Picafort', side: -1 }, { s: 21240, name: 'Artà', side: 1 }, { s: 22560, name: 'Artà', side: -1 }],
+    signs: [
+      { s: 260, dir: 1, rows: [['up', 'Artà', 'Ma-12', 21960]] },
+      { s: 6380, dir: 1, rows: [['up', 'Artà', 'Ma-12', 21960], ['right', 'Santa Margalida']] },
+      { s: 6690, dir: -1, rows: [['up', 'Can Picafort', 'Ma-12', 0], ['left', 'Santa Margalida']] },
+      { s: 7480, dir: 1, rows: [['left', 'Son Serra de Marina'], ['up', 'Artà', 'Ma-12', 21960]] },
+      { s: 7860, dir: -1, rows: [['right', 'Son Serra de Marina'], ['up', 'Can Picafort', 'Ma-12', 0]] },
+      { s: 11940, dir: 1, rows: [['up', 'Artà', 'Ma-12', 21960], ['right', 'Manacor']] },
+      { s: 12270, dir: -1, rows: [['up', 'Can Picafort', 'Ma-12', 0], ['left', 'Manacor']] },
+      { s: 13900, dir: 1, rows: [['left', 'Colònia de Sant Pere'], ['up', 'Artà', 'Ma-12', 21960]] },
+      { s: 14320, dir: -1, rows: [['right', 'Colònia de Sant Pere'], ['up', 'Can Picafort', 'Ma-12', 0]] },
+      { s: 21000, dir: 1, rows: [['up', 'Artà', '', 21960], ['right', 'Capdepera', 'Ma-15']] },
+      { s: 22300, dir: 1, rows: [['up', 'Ermita de Betlem', '', 30830]] },
+      { s: 21320, dir: -1, rows: [['up', 'Alcúdia', 'Ma-12'], ['left', 'Capdepera', 'Ma-15']] },
+    ],
+    centre: [[0, 21140]],
+    unlined: [[21190, 22170]],
+    lanes: [[22170, 30852]],
+    wild: [[22900, 30852]],
+  },
   port: { file: 'road-port.bin' }, // the streets of Port de Pollença between the two
 };
 export const RIDES = [
@@ -463,6 +501,8 @@ export const RIDES = [
   { id: 'petra-sineu', name: 'Petra and Sineu', ends: ['Port de Pollença', 'Port de Pollença'], loop: ['By Alcúdia first', 'By Sa Pobla first'], parts: [['bay', 1, 0, 21754], ['pla', 1], ['bay', 1, 31728, 57620]], text: 'The long flat ride: out to the coffee stop in Petra, through the old market town of Sineu, and home by Llubí and Muro.' },
   { id: 'petra-randa', name: 'Puig de Randa', ends: ['Petra', 'Santuari de Cura'], parts: [['pla', 1, 18950, 20486], ['randa', 1]], text: 'From the coffee stop in Petra by the quiet farm towns of Sant Joan and Montuïri to Randa, then 4.5 km up to the monastery with half the island below.' },
   { id: 'pollenca-randa', name: 'Pollença to Randa', ends: ['Port de Pollença', 'Santuari de Cura'], parts: [['bay', 1, 0, 21754], ['pla', 1, 0, 20486], ['randa', 1]], text: 'Across the whole plain to the holy mountain: the bay, Santa Margalida and Petra, then Montuïri and the climb to Cura.' },
+  { id: 'arta-betlem', name: 'Ermita de Betlem', ends: ['Artà', 'Ermita de Betlem'], parts: [['arta', 1, 21400]], text: 'A quiet lane from the old town of Artà into the empty hills, over Coll des Pescadors with the whole bay below, and down to the hermitage.' },
+  { id: 'pollenca-arta', name: 'Pollença to Artà', ends: ['Port de Pollença', 'Ermita de Betlem'], parts: [['bay', 1, 0, 19600], ['arta', 1]], text: 'The full length of the bay: Alcúdia, Can Picafort and the rolling Ma-12 to Artà, then the lane over the hills to the hermitage of Betlem.' },
   { id: 'inca-batalla', name: 'Coll de sa Batalla', ends: ['Inca', 'Coll de sa Batalla'], parts: [['inca', -1]], text: 'The classic climb from Inca: through Selva and Caimari, then 8 km of steady hairpins to the Repsol garage.' },
   // the road home from Pollença is the road out, so it is only drawn once
   { id: 'lluc-caimari', name: 'Lluc and Caimari', ends: ['Port de Pollença', 'Port de Pollença'], loop: ['By Lluc first', 'By Campanet first'], parts: [['calobra', 1, 262, 26452], ['inca', 1, 0, 8526], ['campanet', 1], ['bay', 1, 45742, 57620]], again: [['bay', 51980, 57620]], files: '-caimari.json', text: 'Over Coll de Femenia to the garage, down the hairpins to Caimari, and home on the old lane past Campanet.' },

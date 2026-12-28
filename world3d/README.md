@@ -19,7 +19,7 @@ picture are `world-hud.js` and the trainer and heart rate strap are `world-train
 | `street.js` | car parks, bus stops, viewpoints, the summer barriers on the Formentor road, the lighthouse; positions in `land/street.json` |
 | `goats.js` | the goats: where the herds are, how they behave when a rider comes, their shape (`data/goat.bin`) and coats |
 | `junctions.js` | Mallorca's junctions: tarmac with rounded corners, who gives way, lines, words and signs; positions under `j` in the places files, made by `junc.py` and `junc2.py`; `level.py` then levels the ground |
-| `town.js` | roundabouts, pavements, crossings, lamps, palms, pools, beaches, piers and boats; positions in `land/places.json` |
+| `town.js` | roundabouts, pavements, crossings, lamps, palms, cypresses, pools, beaches, piers and boats; positions in `land/places.json` |
 | `plain.js` | the flat land: windmill towers, water tanks, the walls of Alcúdia, the big churches, the old towers against pirates (`fort`: x, z, kind, half width or width, height, turn); positions in the `land/places-*.json` files |
 | `lakes.js` | the reservoirs by Puig Major (`lake` in `land/places-soller.json`), the dam, and the radar dome on the summit; the radar station on Puig de Randa (`dome` in `land/places-randa.json`) |
 | `tram.js` | the tram of Sóller, its rails and wire (`rail` in `land/places-soller.json`), and today's railway beside the road to Inca, without a train (`track` in `land/places-orient.json`); `rail` on a line says which side of the road it is on, so that walls and signs leave room (`Route.railSide()`). Where a road crosses the rails (`crossings` on the line) they lie in the tarmac, and the tram waits for whoever is coming |

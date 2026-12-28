@@ -26,6 +26,12 @@ export function palm(seed, H) { // a date palm: rough trunk, a crown of arching 
     for (let i = 0; i < n; i++) for (const s of [-1, 1]) for (const q of [0, .5]) { const t = (i + q) / n, w = Math.sin(Math.min(1, t * 1.25 + .16) * 2.6) * .56 + .08, a0 = P(i, 0, 0), a1 = P(i + 1, 0, 0), m = k => a0.map((v, c) => v + (a1[c] - v) * k), tip = P(Math.min(n, i + 1), s * w, -w * .38 - .02), k0 = m(q), k1 = m(q + .44); tip[0] += dx * .1; tip[2] += dz * .1; M.tri(k0, k1, tip, O, O, O, g); }
   } return M.geo();
 }
+function cypress(seed, H) { // a slim dark flame of many upright sprays, on a short trunk
+  const M = new Mesher(4), R = seeded(seed), n = 11, rows = 9; tube(M, [[0, -.4, 0], [0, .7, 0]], [.13, .11], C(.15, .115, .085), 5);
+  const W = t => .74 * Math.sin(Math.min(1, t * 1.9 + .32) * 1.571) * Math.pow(1 - t, .62) + .03; for (let j = 0; j < rows; j++) for (let i = 0; i < n; i++) {
+    const t = j / rows, a = (i + (j & 1) * .5 + R() * .4) / n * 6.2832, y = .35 + t * (H - .7), w = W(t) * (.86 + R() * .26), h = H / rows * (1.25 + R() * .7), k = .55 * (.8 + R() * .4), x = Math.cos(a), z = Math.sin(a), up = W(Math.min(1, t + h / H)) * .8, g = R(), c = C(.030 + g * .020, .050 + g * .028, .022 + g * .008);
+    const l = [x * w - z * k * w, y, z * w + x * k * w], r = [x * w + z * k * w, y, z * w - x * k * w], tip = [x * up, y + h, z * up], out = [x * w * 1.16, y + h * .3, z * w * 1.16]; M.tri(l, out, tip, O, O, O, c); M.tri(out, r, tip, O, O, O, c); M.tri(l, r, out, O, O, O, c); } return M.geo();
+}
 function lamp() { const M = new Mesher(4); tube(M, [[0, -.4, 0], [0, .9, 0], [0, 1, 0], [0, 5.2, 0], [.12, 5.75, 0], [.5, 6.05, 0], [1.35, 6.15, 0]], [.085, .085, .055, .045, .04, .035, .03], STEEL, 6); block(M, 1.1, 1.75, 6.06, 6.18, -.13, .13, STEEL); block(M, 1.18, 1.68, 6.04, 6.065, -.09, .09, C(.7, .69, .62)); return M.geo(); }
 function parasol() { // a straw parasol and two loungers
   const M = new Mesher(4), straw = C(.36, .27, .15), n = 14; tube(M, [[0, -.5, 0], [0, 2.35, 0]], [.04, .035], C(.24, .17, .10), 6);
@@ -110,6 +116,9 @@ export function makeTown(world, kit, data, tiles, walk) {
 
   // ---- palms along the seafront and wherever the map has a tree in town
   strew('palm0', () => palm(7, 6.4), data.tree || [], low ? 420 : 800, ([x, z]) => clear(x, z, 3.6) && H(x, z) < 9 && !kit.track(x, z) ? [x, H(x, z), z, .8 + .5 * rnd(x, z), rnd(z, x) * 6.28] : null);
+
+  // ---- cypresses, where an avenue of them leads up to a house
+  strew('cypress', () => cypress(3, 9), data.cypress || [], low ? 420 : 900, ([x, z]) => [x, H(x, z), z, .78 + .4 * rnd(x, z), rnd(z, x) * 6.28]);
 
   // ---- swimming pools
   const wet = [12, 0, 0, 0]; for (const p of data.pool || []) stream.add({ x: p[0], z: p[1], r: 420, ground: 1, into: flat, *make() { const c = []; let y = -1e9; for (let i = 0; i < p.length; i += 2) { c.push(new THREE.Vector2(p[i], p[i + 1])); y = Math.max(y, H(p[i], p[i + 1])); } const M = new Mesher(4), mx = c.reduce((a, q) => a + q.x, 0) / c.length, mz = c.reduce((a, q) => a + q.y, 0) / c.length, out = c.map(q => { const d = Math.hypot(q.x - mx, q.y - mz) || 1; return [q.x + (q.x - mx) / d * .55, q.y + (q.y - mz) / d * .55]; });
