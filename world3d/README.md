@@ -1,4 +1,4 @@
-# TrainerCycle World: Mallorca in 3D
+# TrainerCycle World: Mallorca and Broughton in 3D
 
 A real-time WebGL2 world of the roads from Port de Pollença to Sa Calobra (47.6 km: Ma-2200, Ma-10 and Ma-2141), to Cap de Formentor
 (19.4 km: Ma-2210) and round the bay of Alcúdia and the plain (57.6 km: Alcúdia, Can Picafort, Muro, Sa Pobla), used by `world.html`. There is no build step: the browser loads these modules directly. The page itself is `world-page.js`, the numbers over the
@@ -18,15 +18,29 @@ picture are `world-hud.js` and the trainer and heart rate strap are `world-train
 | `town.js` | roundabouts, pavements, crossings, lamps, palms, pools, beaches, piers and boats; positions in `land/places.json` |
 | `plain.js` | the flat land: windmill towers, water tanks, the walls of Alcúdia, the big churches; positions in `land/places-bay.json` |
 | `tunnel.js` | the tunnel under En Fumat and the rock gap above Sa Calobra |
+| `*-britain.js` `route-info-broughton.js` | Broughton's versions of the ground, road, plants, places and signs, its landmarks (`landmarks-britain.js`), and its roads and rides; picked by `modules` in `PLACES` |
+| `group.js` | the club riders who come along: two abreast, one behind another when it is quick or something is coming |
 | `glsl.js` | shared lighting, shadows, ground and haze |
 | `shadows.js` `post.js` | sun shadow maps; contact shadows, bloom, tone curve, edge smoothing |
 | `land/` | the land: `n/` detailed tiles (576 m, 2.25 m apart) along the road, `f/` wide tiles (3456 m, 13.5 m apart), the road and the places |
+| `land-broughton/` | the same for Broughton, with `places-*.json` and `street-*.json` per ride |
 | `data/` `tex/` | rider animation, sky, cover picture, map for the start page (`mallorca.webp`, a window of it is shown round each ride); tiling surface textures |
 
 World coordinates are metres: x east, y up, z south, with the origin at UTM 31N 494006, 4409196, the middle of the island. Tiles are
 named by their place in one grid that covers all of Mallorca, so a new road means adding its tiles, its line and its climbs (`route-info.js`), then a ride that uses it.
 
+## Broughton
+
+Four Sunday rides of the Broughton Wheelers in North Lincolnshire, all starting and finishing at the Co-op by the Dog and Rat, with the detours to café stops
+taken out. The files hold no recorded rides: the lines are the public roads. Coordinates start at UTM 30N 662000, 5935000. Riding is on the left (`left` in `PLACES`).
+House, shop and church shapes are generated from the real outlines and heights; materials, doors, gardens, walls and parked cars are our own choice. Shops carry plain words
+instead of their names, apart from the Co-op the rides start at; pubs keep their names. The scripts are in the project files under `broughton-world/source/`; run `shops.py` after `things.py`.
+
 ## Sources and licences
+
+For Broughton: heights from the Environment Agency's LIDAR, (c) Environment Agency copyright and/or database right, Open Government Licence v3.0, by way of
+[Terrain Tiles](https://registry.opendata.aws/terrain-tiles/); ground colour from Copernicus Sentinel-2 (2026); roads, buildings, field edges and names from OpenStreetMap through Overture Maps;
+tarmac from Poly Haven asphalt_pit_lane and asphalt_floor (CC0). The club jersey is drawn from the club's own kit. For Mallorca:
 
 - **Heights:** laser-measured bare ground, MDT05 (c) Instituto Geográfico Nacional (scne.es), CC BY 4.0, smoothed under the roads, with a little invented roughness on rock.
 - **Colour of the ground near the roads, and where woods, fields, lawns and paving are:** PNOA aerial photos (c) Instituto Geográfico Nacional (scne.es), CC BY 4.0, evened out to match the wider map.
