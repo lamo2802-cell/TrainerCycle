@@ -8,9 +8,21 @@ uniform sampler2D uRockC;
 float reliefH(vec2 p){ return textureLod(uRockC,p/9.,1.).a*.62+textureLod(uRockC,p/3.1+.37,1.).a*.26; }
 `;
 
+// Some graphics chips quietly refuse to draw a long shader: the ground is missing and nothing says so. These two are tried in
+// turn when that happens (check() below): one that needs few pictures and little sorting out, then the plainest that works.
+const SIMPLE = more => /* glsl */`
+in vec3 vP; in float vRel; uniform sampler2D uNearC; ${more ? 'uniform lowp sampler2DArray uSoilC;' : ''}
+void main(){
+  vec2 p=vP.xz; float w=nearW(p),d=distance(vP,uCam); if(distance(p,uCam.xz)>uReach.z) discard; vec3 v=normalize(uCam-vP);
+  vec3 n=groundN(p,w); vec3 L=groundL(p,w); vec3 a=mix(texture(uAlb,farUV(p)).rgb,texture(uNearC,nearUV(p)).rgb,w); a=a*a*(a*.2+.8);
+  float f=fbm2(p*.21); float k=.72+.5*f; float near=1.-smoothstep(60.,240.,d);
+${more ? `  if(near>0.){ vec3 g=texture(uSoilC,vec3(p/2.1,1.)).rgb*.65+texture(uSoilC,vec3(p.yx/5.3,1.)).rgb*.35; float y=dot(g,vec3(.3,.6,.1)); k*=mix(1.,clamp(y*y*7.,.45,1.7),near); }` : '  k*=mix(1.,.7+.6*vnoise(p*7.),near);'}
+  float s=L.x*(d<420.?castShadow(vP,n):1.); vec3 c=a*k*(1.+vRel*.05); vec3 o=c*(uSunCol*max(dot(n,uSun),0.)*s/PI+skyIrr(n)/PI*L.y+uSunCol*.026*L.y);
+  outColor=vec4(haze(o,vP),1.); }`;
+
 export class Terrain {
-  constructor(land, tex, q, ground) {
-    this.land = land; this.q = q;
+  constructor(land, tex, q, ground, plain) {
+    this.land = land; this.q = q; this.plain = !!plain;
     const G = 32; this.G = G;
     const pos = [], idx = [];
     for (let j = 0; j <= G; j++) for (let i = 0; i <= G; i++) pos.push(i / G, 0, j / G);
@@ -19,7 +31,7 @@ export class Terrain {
     this.max = 900; this.inst = new Float32Array(this.max * 4); this.attr = new THREE.InstancedBufferAttribute(this.inst, 4); this.attr.setUsage(THREE.DynamicDrawUsage); g.setAttribute('node', this.attr);
     this.leaf = q.terrainLeaf; this.levels = Math.round(Math.log2(16384 / this.leaf)) + 1; this.k = q.terrainK;
     this.uniforms = { uRockC: { value: tex.rock_c }, uRockN: { value: tex.rock_n }, uSoilC: { value: tex.soil_c }, uSoilN: { value: tex.soil_n }, uK: { value: new THREE.Vector2(this.leaf, this.k) } };
-    this.material = mat({
+    const make = frag => mat({
       uniforms: this.uniforms, defines: { HQ: q.level >= 2 ? 1 : 0 },
       vertexShader: COMMON + GROUND + RELIEF + /* glsl */`
 in vec4 node; uniform vec2 uK; out vec3 vP; out float vRel;
@@ -31,7 +43,7 @@ void main(){
   if(s<100.){ float w=nearW(p); vec3 L=groundL(p,w); vec3 sp=texture(uNearS,nearUV(p)).rgb; float rd=L.z*40.; vec3 n=groundN(p,w); float st=smoothstep(.95,.7,n.y);
     float a=max(sp.r*.85,st)*smoothstep(4.9,8.5,rd)*(1.-smoothstep(70.,130.,d)); if(a>.01&&h>0.){ float e=reliefH(p+h*.35)-.42; vRel=e*a; h+=e*a*1.7; } }
   vP=vec3(p.x,h,p.y); gl_Position=projectionMatrix*toEye(vP); }`,
-      fragmentShader: COMMON + SHADOW + GROUND + LIGHT + (ground || /* glsl */`
+      fragmentShader: COMMON + SHADOW + GROUND + LIGHT + (frag || ground || /* glsl */`
 in vec3 vP; in float vRel; uniform sampler2D uRockC,uRockN,uNearC; uniform lowp sampler2DArray uSoilC,uSoilN; // layers: earth, grass, needles
 struct M{ vec3 c; float h; vec3 n; float r; float ao; };
 vec3 lin(vec3 c){ return c*c*(c*.2+.8); }
@@ -94,10 +106,25 @@ void main(){
   o+=col*sat*uSunCol*.035*(1.-L.y)*2.2;
   outColor=vec4(haze(o,vP),1.); }`),
     });
+    this.material = make(); this.kinds = [null, () => make(plain || SIMPLE(true)), () => make(SIMPLE(false))]; this.kind = 0;
     this.mesh = new THREE.Mesh(g, this.material); this.mesh.frustumCulled = false; g.instanceCount = 0;
     this.box = new THREE.Box3(); this.fr = new THREE.Frustum(); this.pm = new THREE.Matrix4();
   }
   height(x, z) { return this.land.height(x, z); }
+  // does the ground really get drawn? Looks straight down at a patch of it on a tiny picture, and changes to a simpler
+  // shader until something shows. Leaves the ground as it was if even the plainest shows nothing.
+  check(renderer, x, z) {
+    const cam = new THREE.PerspectiveCamera(50, 1, 1, 2000), h = this.height(x, z) + 60, T = new THREE.WebGLRenderTarget(16, 16), scene = new THREE.Scene(), px = new Uint8Array(16 * 16 * 4), parent = this.mesh.parent, eye = U.uCam.value.clone(), was = renderer.getRenderTarget(), col = renderer.getClearColor(new THREE.Color()), al = renderer.getClearAlpha();
+    const e = [U.uEyeA?.value.clone(), U.uEyeB?.value.clone()]; cam.position.set(x, h, z); cam.up.set(0, 0, -1); cam.lookAt(x, 0, z); cam.updateMatrixWorld(); cam.matrixWorldInverse.copy(cam.matrixWorld).invert();
+    U.uCam.value.copy(cam.position); if (e[0]) { U.uEyeA.value.copy(cam.position); U.uEyeB.value.set(0, 0, 0); }
+    const seen = () => { renderer.setRenderTarget(T); renderer.setClearColor(0, 0); renderer.clear(); renderer.render(scene, cam); renderer.readRenderTargetPixels(T, 0, 0, 16, 16, px); let n = 0; for (let i = 3; i < px.length; i += 4) if (px[i] > 0) n++; return n > 128; };
+    this.update(cam); scene.add(this.mesh);
+    // PowerVR chips (Pixel 10) are known for this with Britain's ground, so they start with the simpler one
+    const gl = renderer.getContext(), dbg = gl.getExtension('WEBGL_debug_renderer_info'), chip = String(gl.getParameter(dbg ? dbg.UNMASKED_RENDERER_WEBGL : gl.RENDERER)); let ok = !(this.plain && /PowerVR|Imagination/i.test(chip)) && seen(); this.chip = chip;
+    for (let k = 1; !ok && k < this.kinds.length; k++) { this.mesh.material = this.kinds[k](); if (ok = seen()) { this.kind = k; this.material.dispose(); this.material = this.mesh.material; } else this.mesh.material.dispose(); }
+    if (!ok) { this.mesh.material = this.material; this.kind = -1; }
+    (parent || scene).add(this.mesh); U.uCam.value.copy(eye); if (e[0]) { U.uEyeA.value.copy(e[0]); U.uEyeB.value.copy(e[1]); } renderer.setRenderTarget(was); renderer.setClearColor(col, al); T.dispose(); return this.kind;
+  }
   update(cam) {
     this.pm.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse); this.fr.setFromProjectionMatrix(this.pm); const c = cam.position, R = U.uReach.value.z, r = this.rng ||= [0, 0], ox = Math.round(c.x / 2048) * 2048 - 8192, oz = Math.round(c.z / 2048) * 2048 - 8192; let k = 0;
     const visit = (x, z, s) => {

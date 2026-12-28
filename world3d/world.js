@@ -58,7 +58,7 @@ export async function createWorld({ canvas, quality = 'high', ride, start = 0, b
 
   const az = j.sun[0] * Math.PI / 180, el = j.sun[1] * Math.PI / 180; U.uSun.value.set(Math.sin(az) * Math.cos(el), Math.sin(el), -Math.cos(az) * Math.cos(el));
   const scene = eyeScene(); scene.matrixWorldAutoUpdate = true; const camera = new THREE.PerspectiveCamera(52, 1, .3, 60000);
-  const terrain = new Terrain(land, T, q, groundFile?.GROUND_FRAGMENT), stream = new Stream(land), stone = stoneMat(T); scene.add(terrain.mesh);
+  const terrain = new Terrain(land, T, q, groundFile?.GROUND_FRAGMENT, groundFile?.GROUND_SIMPLE), stream = new Stream(land), stone = stoneMat(T); scene.add(terrain.mesh);
   (roadFile?.makeRoad || makeRoad)(route, T, stream, scene, land, street); const walls = makeWalls(route, land, stone, stream, scene, place.walls === false);
   if (route.on('calobra', KNOT) !== null) { const k = route.at(route.on('calobra', KNOT)); stream.add({ x: k.x, z: k.z, r: 1500, ground: 1, into: walls, make: () => makeBridge(route, land, stone) }); }
   const tunnels = route.tunnels.map(t => new Tunnel(route, t, land, T, stream, walls));
@@ -86,7 +86,10 @@ export async function createWorld({ canvas, quality = 'high', ride, start = 0, b
     for (const f of world.places.live) f(world.focus, dt); camera.updateMatrixWorld(); U.uCam.value.copy(camera.position); U.uTime.value = time; camera.getWorldDirection(fwd); fwd.y = 0; fwd.normalize(); terrain.update(camera); sea.position.set(camera.position.x, 0, camera.position.z); sea.updateMatrixWorld();
     // eyes adjust: open up a little when the road goes into shade
     { const f = world.focus, L = land.sample(f.x, f.z, cov); if (L) { const o = world.plants.look(f.x, f.z), lit = tunnels.some(t => t.inside(f, 0)) ? 0 : cov.sun / 255 * (1 - .6 * o.t), want = .70 * (1.95 - .95 * Math.min(1, lit * 1.2)) * (1.12 - .12 * cov.sky / 255); world.ex = world.ex === undefined ? want : world.ex + (want - world.ex) * (world.cut && world.cut.distanceToSquared(f) < 900 ? Math.min(1, (time - (world.et ?? time)) * .55) : 1); world.et = time; (world.cut ||= new THREE.Vector3()).copy(f); post.fin.uniforms.ex.value = world.ex; } }
-    if (world.plants) world.plants.update(camera, time); shadows.update(scene, world.focus, fwd, swap); post.render(scene, camera, time, world.fade);
+    if (world.plants) world.plants.update(camera, time); shadows.update(scene, world.focus, fwd, swap);
+    // the first time: 0 is the full ground, 1 or 2 a simpler one that this graphics chip can draw, below 0 none of them showed
+    if (world.ground === undefined) { try { world.ground = terrain.check(renderer, world.focus.x, world.focus.z); } catch (_) { world.ground = -2; } terrain.update(camera); }
+    post.render(scene, camera, time, world.fade);
   };
   return world;
 }
