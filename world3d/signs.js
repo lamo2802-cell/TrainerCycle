@@ -27,6 +27,7 @@ const SMALL = {
   bends: x => tri(x, () => { line(x, [[56, 94], [56, 86], [70, 76], [70, 70], [58, 62], [58, 56]], 7); fill(x, [[49, 57], [67, 57], [58, 44]]); }),
   bikes: x => tri(x, () => bike(x, 64, 80, 1.5)),
   rocks: x => tri(x, () => { fill(x, [[34, 98], [34, 76], [50, 62], [52, 80], [60, 98]]); for (const [a, b, r] of [[64, 66, 5], [74, 78, 6], [66, 90, 5], [84, 92, 5]]) { x.beginPath(); x.arc(a, b, r, 0, 7); x.fill(); } }),
+  tram: x => tri(x, () => { x.fillStyle = INK; x.beginPath(); x.roundRect(45, 54, 38, 38, 5); x.fill(); x.fillStyle = WHITE; x.fillRect(50, 60, 28, 13); for (const u of [51, 77]) { x.beginPath(); x.arc(u, 83, 3.4, 0, 7); x.fill(); } line(x, [[64, 54], [64, 45]], 3); line(x, [[54, 45], [74, 45]], 3); line(x, [[50, 98], [78, 98]], 4); }),
   bus: x => { x.fillStyle = BLUE; x.fillRect(6, 6, 116, 116); x.fillStyle = WHITE; x.fillRect(26, 22, 76, 84); x.fillStyle = INK; x.beginPath(); x.roundRect(36, 34, 56, 52, 8); x.fill(); x.fillStyle = WHITE; x.fillRect(42, 42, 44, 20); for (const u of [46, 82]) { x.beginPath(); x.arc(u, 74, 4, 0, 7); x.fill(); } x.fillStyle = INK; x.fillRect(40, 86, 11, 9); x.fillRect(77, 86, 11, 9); },
   park: x => { x.fillStyle = BLUE; x.fillRect(6, 6, 116, 116); x.strokeStyle = WHITE; x.lineWidth = 3; x.strokeRect(11, 11, 106, 106); x.fillStyle = WHITE; x.font = '700 92px Arial, sans-serif'; x.fillText('P', 66, 69); },
   turnR: x => { x.fillStyle = '#0f3f8c'; x.fillRect(4, 4, 120, 120); for (const u of [18, 62]) fill(x, [[u, 14], [u + 26, 14], [u + 50, 64], [u + 26, 114], [u, 114], [u + 24, 64]], WHITE); },
@@ -95,6 +96,7 @@ export function makeSigns(world, kit, street) {
   for (const d of [1, -1]) { let last = -1e9; for (let s = d > 0 ? 100 : end - 100; s > 0 && s < end; s += 50 * d) { const e = s + 400 * d; if (e < 0 || e > end) break; const g = (route.at(e, {}).y - route.at(s, {}).y) / 4; if (Math.abs(g) < 7.6 || Math.abs(s - last) < 1900) continue; if (add(s, d, steep(A, Math.round(Math.abs(g)), g > 0), { w: .8, tries: 3 })) last = s; } }
   // watch out for cyclists, and leave them room
   for (const d of [1, -1]) for (let s = 1300, k = 0; s < end; s += 3700, k++) add(d > 0 ? s : end - s, d, small(A, k & 1 ? 'gap' : 'bikes'), { w: k & 1 ? .95 : .8 });
+  for (const s of route.crossings) for (const d of [1, -1]) add(s - d * 95, d, small(A, 'tram'), { w: .8 });
   for (const s of route.rocks) for (const d of [1, -1]) add(s - d * 150, d, small(A, 'rocks'), { w: .8 });
 
   // ---- posts and panels, a stretch at a time
