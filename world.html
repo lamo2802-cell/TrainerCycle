@@ -11,7 +11,7 @@
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="icon-192.png">
 <meta name="theme-color" content="#10141A">
-<link rel="stylesheet" href="world.css?v=6">
+<link rel="stylesheet" href="world.css?v=7">
 <script>if('serviceWorker' in navigator){navigator.serviceWorker.register('service-worker.js');}</script>
 </head>
 <body>
@@ -58,11 +58,11 @@
   <button type="button" id="bCam" aria-label="Change camera"><svg viewBox="0 0 24 24"><rect x="3" y="7" width="13" height="10" rx="2"/><path d="M16 11l5-3v8l-5-3"/></svg></button>
   <button type="button" id="bMore" aria-label="Ride menu" aria-expanded="false"><svg viewBox="0 0 24 24"><path d="M5 12h.01M12 12h.01M19 12h.01" stroke-width="3.4"/></svg></button>
   <div class="menu" id="menu" hidden>
-    <button type="button" data-do="view"></button><button type="button" data-do="hills"></button><button type="button" data-do="sound"></button><button type="button" data-do="turn">Turn round</button><button type="button" data-do="full">Full screen</button><button type="button" data-do="end" class="end">End ride</button>
+    <button type="button" data-do="view"></button><button type="button" data-do="hills"></button><button type="button" data-do="sound"></button><button type="button" data-do="turn">Turn round</button><button type="button" data-do="full">Full screen</button><button type="button" data-do="end" class="end">End ride</button><small id="gfx"></small>
   </div>
 </div>
 <div class="banner" id="banner" hidden></div>
 <div class="watts" id="watts" hidden><label for="w"><span>Your power</span><b><i id="wv">220</i> W</b></label><input id="w" type="range" min="0" max="600" step="5" value="220"></div>
-<script type="module" src="world-page.js?v=7"></script>
+<script type="module" src="world-page.js?v=8"></script>
 </body>
 </html>
