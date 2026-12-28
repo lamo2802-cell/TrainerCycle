@@ -92,9 +92,10 @@ export function makeTown(world, kit, data, tiles, walk) {
   }
 
   // ---- pavements beside the streets of the towns
+  const homes = new Set(); for (const b of data.b.concat(data.old?.b || [])) { const c = b[2]; for (let i = 0; i < c.length; i += 2) homes.add(Math.floor(c[i] / 12) + '_' + Math.floor(c[i + 1] / 12)); } const home = (x, z) => { const a = Math.floor(x / 12), b = Math.floor(z / 12); for (let u = -1; u <= 1; u++) for (let v = -1; v <= 1; v++) if (homes.has((a + u) + '_' + (b + v))) return true; return false; }; // no pavement along a country road
   const sg = data.near; for (const t of tiles.values()) if (t.b.length >= 26 && t.r.length) stream.add({ x: t.x, z: t.z, r: 560, ground: 1, roads: t.r.some(l => kit.own.has(l[2])), into: flat, *make() {
     const M = new Mesher(4); let m = 0; for (const [cl, hw, id, c] of t.r) { if (cl > 5 || cl === 4) continue; const pts = [...walk(c, 4)]; for (const s of [-1, 1]) { let was = null, run = 0; const ok = pts.map(([x, z, fx, fz]) => {
-      const X = x - fz * (hw + 1.4) * s, Z = z + fx * (hw + 1.4) * s, bad = kit.side(X, Z, id) || kit.side(x - fz * (hw + .3) * s, z + fx * (hw + .3) * s, id) || !clear(X, Z, 6.4) || kit.taken(id, x, z) || route.rounds.some(o => { const q = o.c ||= route.at(o.s, {}); return Math.hypot(q.x - X, q.z - Z) < o.r + 6; }); return !bad; });
+      const X = x - fz * (hw + 1.4) * s, Z = z + fx * (hw + 1.4) * s, bad = !home(X, Z) || world.junctions.on(X, Z) || kit.side(X, Z, id) || kit.side(x - fz * (hw + .3) * s, z + fx * (hw + .3) * s, id) || !clear(X, Z, 6.4) || kit.taken(id, x, z) || route.rounds.some(o => { const q = o.c ||= route.at(o.s, {}); return Math.hypot(q.x - X, q.z - Z) < o.r + 6; }); return !bad; });
       for (let i = 0; i < pts.length; i++) { const [x, z, fx, fz, l] = pts[i], X = x - fz * (hw + 1.4) * s, Z = z + fx * (hw + 1.4) * s; if (!ok[i]) { was = null; run = 0; continue; } if (!run) while (ok[i + run]) run++; if (run < 4) continue; // no stray slabs
       const h = Math.max(H(x - fz * hw * s, z + fx * hw * s), H(X, Z)) + .06, P = (w, u) => [x - fz * w * s, h + u, z + fx * w * s], a = P(hw + .02, -.12), b = P(hw + .02, .13), d = P(hw + 1.45, .15), e = P(hw + 1.45, -.5); if (was && Math.hypot(was[4][0] - x, was[4][1] - z) < 6) { const L = l - was[5]; M.quad(was[1], b, d, was[2], [was[5], 0], [l, 0], [l, 1.45], [was[5], 1.45], SLAB); M.quad(was[0], a, b, was[1], [was[5], 0], [l, 0], [l, .12], [was[5], .12], KERB); M.quad(was[3], e, d, was[2], [was[5], 0], [l, 0], [l, .12], [was[5], .12], KERB); } was = [a, b, d, e, [x, z], l]; if (++m % 60 === 0) yield; } } }
     return M.empty ? null : new THREE.Mesh(M.geo(), hm); } });
@@ -125,5 +126,5 @@ export function makeTown(world, kit, data, tiles, walk) {
   // ---- parasols in rows on the wide parts of the beach
   const shade = []; for (const p of data.beach || []) { const [x0, x1, z0, z1] = bounds(p); for (let z = z0; z < z1; z += 4.6) for (let x = x0; x < x1; x += 4.6) if (rnd(Math.floor(x / 60), Math.floor(z / 60)) < .62 && inside(p, x, z) && inside(p, x + 3, z) && inside(p, x - 3, z) && inside(p, x, z + 3) && inside(p, x, z - 3)) shade.push([x, z]); }
   strew('parasol', parasol, shade, low ? 260 : 560, ([x, z]) => { const y = H(x, z); return y > .3 && y < 3 && clear(x, z, 7) ? [x, y, z, 1, 2.2 + rnd(x, z) * .3, .9 + .2 * rnd(z, x)] : null; });
-  return { inside, bounds, strew, many };
+  return { inside, bounds, strew, many, paint };
 }
