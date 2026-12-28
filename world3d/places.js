@@ -99,7 +99,7 @@ function boxOf(p) {
 // which side of a house in town has a shop: one that looks onto a street
 const shopAt = (a, b, out, kind, street) => { const W = Math.hypot(b[0] - a[0], b[1] - a[1]); if (!street || W < 4.6 || kind === 2 || kind === 7 || rnd(a[0], b[1]) > (kind === 4 ? .95 : kind === 5 ? .6 : .34)) return false; const nx = (b[1] - a[1]) / W * out, nz = -(b[0] - a[0]) / W * out, x = (a[0] + b[0]) / 2, z = (a[1] + b[1]) / 2; return street(x + nx * 4.5, z + nz * 4.5) || street(x + nx * 7.5, z + nz * 7.5); };
 // the stone villages of the mountains, where nearly every house is bare stone under a tiled roof: middle, radius, share of stone houses
-const STONE = [[-24120, 9350, 1300, 1], [-23600, 7520, 420, 1], [-26230, 13480, 480, .85], [-26620, 13480, 420, .45], [-16227, 5635, 700, .95], [-17111, 6343, 400, .95], [-25780, 8980, 300, 1], [-26780, 10330, 300, 1],
+const STONE = [[-14600, 10880, 420, 1], [-19680, 15060, 520, .6], [-11950, 13980, 600, .45], [-20430, 12850, 260, 1], [-24120, 9350, 1300, 1], [-23600, 7520, 420, 1], [-26230, 13480, 480, .85], [-26620, 13480, 420, .45], [-16227, 5635, 700, .95], [-17111, 6343, 400, .95], [-25780, 8980, 300, 1], [-26780, 10330, 300, 1],
   [-35700, 16060, 560, .9], [-38500, 19780, 420, .95], [-43600, 28250, 520, .4]]; // Deià, Llucalcari, Valldemossa old and new, Fornalutx, Biniaraix, Son Marroig, Miramar, Banyalbufar, Estellencs, Andratx
 const stoneTown = (x, z, r) => STONE.some(([a, b, R, k]) => Math.hypot(x - a, z - b) < R && r < k);
 // part 0: walls and roof, seen from afar; 1: balconies, awnings, steps and shop names, only built close by
@@ -271,8 +271,8 @@ export function makePlaces(world, data, stone, streetData, signs = makeSigns) {
   }, 1);
 
   const street = readStreet(route, streetData, world.had), kit = { solid, flat, hm, sm, at, box, post, car, boxOf, rnd, board, picture, near: data.near, taken, own, side: other, town, street, houseMat: vs => houseMat(tex, vs), boardMat: t => { const m = boardMat(); m.uniforms.uT.value = t; return m; } };
-  { const cells = world.tracks ||= new Set(), key = (x, z) => Math.floor(x) * 262144 + Math.floor(z); for (const p of data.rail || []) for (const q of p) for (let u = -3; u <= 3; u++) for (let v = -3; v <= 3; v++) if (u * u + v * v < 8) cells.add(key(q[0] + u, q[2] + v)); kit.track = (x, z) => cells.has(key(x, z)); } // is this on the tram's rails?
+  { const cells = world.tracks ||= new Set(), key = (x, z) => Math.floor(x) * 262144 + Math.floor(z); for (const p of [...data.rail || [], ...data.track || []]) for (const q of p) for (let u = -3; u <= 3; u++) for (let v = -3; v <= 3; v++) if (u * u + v * v < 8) cells.add(key(q[0] + u, q[2] + v)); kit.track = (x, z) => cells.has(key(x, z)); } // is this on the tram's rails?
   const townKit = makeTown(world, kit, data, tiles, walk); makeJunctions(world, kit, joins, townKit.paint); makePlain(world, kit, data, townKit); const { live } = makeStreet(world, kit, street); signs(world, kit, street);
-  if (data.lake?.length) makeLakes(world, kit, data.lake); if (data.rail?.length) live.push(makeTram(world, kit, data.rail)); if (data.rock?.length) makeHeadland(world, kit).catch(e => console.warn(e)); // it can come a little later
+  if (data.lake?.length) makeLakes(world, kit, data.lake); if (data.rail?.length || data.track?.length) live.push(makeTram(world, kit, data.rail || [], data.track)); if (data.rock?.length) makeHeadland(world, kit).catch(e => console.warn(e)); // it can come a little later
   return { solid, flat, live };
 }

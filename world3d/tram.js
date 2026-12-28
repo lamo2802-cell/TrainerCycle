@@ -30,11 +30,12 @@ function carriage(motor) {
   return M.geo();
 }
 
-export function makeTram(world, kit, rails) {
-  const { stream, land } = world, { solid, flat, hm } = kit, H = (x, z) => land.height(x, z), way = rails.map(p => p.map((q, i) => { const a = p[Math.max(0, i - 1)], b = p[Math.min(p.length - 1, i + 1)], l = Math.hypot(b[0] - a[0], b[2] - a[2]) || 1; return { x: q[0], y: q[1], z: q[2], cross: q[3], fx: (b[0] - a[0]) / l, fz: (b[2] - a[2]) / l }; }));
+// rails: the old line; tracks: the railway of today, where no train is running yet
+export function makeTram(world, kit, rails, tracks = []) {
+  const { stream, land } = world, { solid, flat, hm } = kit, H = (x, z) => land.height(x, z), way = [...rails, ...tracks].map(p => p.map((q, i) => { const a = p[Math.max(0, i - 1)], b = p[Math.min(p.length - 1, i + 1)], l = Math.hypot(b[0] - a[0], b[2] - a[2]) || 1; return { x: q[0], y: q[1], z: q[2], cross: q[3], fx: (b[0] - a[0]) / l, fz: (b[2] - a[2]) / l }; }));
   const on = (p, u, y) => [p.x - p.fz * u, p.y + y, p.z + p.fx * u];
   const road = p => world.junctions?.on(p.x, p.z) || kit.near(p.x, p.z); // where a street crosses the rails there is no bed of grass
-  const main = way.reduce((a, b) => b.length > a.length ? b : a);
+  const main = way.slice(0, rails.length).reduce((a, b) => b.length > a.length ? b : a, []), today = new Set(way.slice(rails.length));
   way.forEach(p => { for (let a = 0; a < p.length - 1; a += 24) { const l = p.slice(a, a + 25), m = l[l.length >> 1]; stream.add({ x: m.x, z: m.z, r: 900, ground: 1, into: flat, *make() {
     const M = new Mesher(4); let s = a * 4; for (let i = 0; i < l.length - 1; i++) { const A = l[i], B = l[i + 1], q = (u0, y0, u1, y1, e) => M.quad(on(A, u0, y0), on(B, u0, y0), on(B, u1, y1), on(A, u1, y1), [u0, s], [u0, s + 4], [u1, s + 4], [u1, s], e), bed = A.z < PORT ? SLAB : TIED, port = bed === SLAB, w = port ? 1.55 : 1.35, over = A.cross && B.cross || road(A) && road(B), h = over ? .05 : port ? .17 : .09; s += 4;
       if (!over) q(-w, h, w, h, bed); if (!over) for (const d of [-1, 1]) { if (port) q(d * w, h, d * (w + .12), -.75, [5, .9, 1, 1]); else { const [a, b, c, e] = [on(A, d * w, h), on(B, d * w, h), on(B, d * 2.3, 0), on(A, d * 2.3, 0)]; c[1] = H(c[0], c[2]) - .04; e[1] = H(e[0], e[2]) - .04; M.quad(a, b, c, e, O, O, O, O, bed); } }
@@ -45,11 +46,12 @@ export function makeTram(world, kit, rails) {
     } return new THREE.Mesh(M.geo(), hm); } });
     // masts and the wire over the rails
     stream.add({ x: m.x, z: m.z, r: 420, ground: 1, into: solid, *make() { const M = new Mesher(4); for (let i = 0; i < l.length - 1; i += 8) { const A = l[i], B = l[Math.min(l.length - 1, i + 8)], sd = u => { const q = on(A, u, 0); return Math.min(world.paved.near([q[0], null, q[2]], 8), data(q)); }, d = sd(2.3) > sd(-2.3) ? 1 : -1, f = on(A, d * 2.1, 0), g = H(f[0], f[2]);
-      if (p === main) { tube(M, [[f[0], g - .4, f[2]], [f[0], g + 1.1, f[2]], [f[0], A.y + 6, f[2]]], [.10, .085, .06], C(.05, .07, .06), 7); tube(M, [on(A, d * 2.1, 5.75), on(A, d * -.3, 5.85)], [.03, .025], STEEL, 5); tube(M, [on(A, 0, 5.84), on(A, 0, 5.32)], [.012, .012], STEEL, 4); } tube(M, [on(A, 0, 5.32), on(B, 0, 5.32)], [.011, .011], STEEL, 4); } return new THREE.Mesh(M.geo(), hm); } }); } });
+      if (p === main || today.has(p)) { tube(M, [[f[0], g - .4, f[2]], [f[0], g + 1.1, f[2]], [f[0], A.y + 6, f[2]]], [.10, .085, .06], C(.05, .07, .06), 7); tube(M, [on(A, d * 2.1, 5.75), on(A, d * -.3, 5.85)], [.03, .025], STEEL, 5); tube(M, [on(A, 0, 5.84), on(A, 0, 5.32)], [.012, .012], STEEL, 4); } tube(M, [on(A, 0, 5.32), on(B, 0, 5.32)], [.011, .011], STEEL, 4); } return new THREE.Mesh(M.geo(), hm); } }); } });
   function data(q) { return kit.near?.(q[0], q[2]) ? 1 : 8; } // keep the masts out of the side streets too
   // room for the rails: no plants on them
   const cells = new Set(), key = (x, z) => Math.floor(x / 2) * 262144 + Math.floor(z / 2); for (const p of way) for (const q of p) for (let u = -3; u <= 3; u += 1.5) for (let v = -2; v < 2; v += 2) cells.add(key(q.x - q.fz * u + q.fx * v, q.z + q.fx * u + q.fz * v)); const bare = world.bare; world.bare = (x, z) => cells.has(key(x, z)) || bare(x, z);
 
+  if (!main.length) return () => {};
   // the train: a motor car and two open ones, up and down the long line. It sets off so that it meets the rider.
   const len = (main.length - 1) * 4, mat = kit.houseMat(VS), G = new THREE.Group(), cars = [[true, 0], [false, 9.6], [false, 18.6]]; let s = null, dir = 1, wait = 0, v = 0; G.userData.cast = true; G.visible = false; world.scene.add(G);
   const meshes = cars.map(([motor]) => { const o = new THREE.Mesh(carriage(motor), mat); o.matrixAutoUpdate = false; G.add(o); return o; }), m4 = new THREE.Matrix4(), X = new THREE.Vector3(), Y = new THREE.Vector3(), Z = new THREE.Vector3();

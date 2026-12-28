@@ -47,7 +47,7 @@ export async function createWorld({ canvas, quality = 'high', ride, start = 0, b
   const jobs = []; for (const n of names) for (const k of ['_c', '_n']) jobs.push(tex('tex/' + n + k + '.webp', { resize: 1 }).then(t => { T[n + k] = t; }));
   if (roadFile?.load) jobs.push(roadFile.load(tex, T));
   // the roads of this ride may each bring their own files
-  const loaded = new Set(), files = (key, route) => Promise.all((route.ride.files ? [key + route.ride.files] : [...new Set(route.parts.map(p => LINES[p.id][key + 'File'] || key + '.json'))]).filter(f => !loaded.has(f) && loaded.add(f)).map(f => fetch(folder + f).then(r => { if (!r.ok) throw new Error(f + ' ' + r.status); return r.json(); })));
+  const loaded = new Set(), files = (key, route) => Promise.all((route.ride.files ? [key + route.ride.files] : [...new Set(route.parts.flatMap(p => [p.id, ...LINES[p.id].beside || []]).map(id => LINES[id][key + 'File'] || key + '.json'))]).filter(f => !loaded.has(f) && loaded.add(f)).map(f => fetch(folder + f).then(r => { if (!r.ok) throw new Error(f + ' ' + r.status); return r.json(); })));
   const street = Object.assign({}, ...await files('street', route).then(tick)); land.flat = treads(street);
   let places; const gather = all => { const o = {}; for (const f of all) for (const k in f) o[k] = (o[k] || []).concat(f[k]); return o; }; jobs.push(files('places', route).then(all => { places = gather(all); tick(); }));
   const s0 = route.at(start); jobs.push(land.settle(s0.x, s0.z).then(tick));
