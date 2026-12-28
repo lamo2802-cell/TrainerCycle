@@ -2,7 +2,8 @@
 // and cars that drive on the road (traffic.js). The people are four figures (data/folk*.bin), each baked in all its poses;
 // the graphics chip picks the points itself, so that everybody of one degree of detail is drawn in one go.
 //   Where people can be comes from whatever lays the pavements: world.walks is a Map of lists of lines, each line a list of
-//   points [x, y, z] along the middle of a pavement. world.seats is a Map of lists of [x, y, z, fx, fz]: benches, where y is
+//   points [x, y, z] along the middle of a pavement; a line may carry `half`, half the width of a narrow one, and a list
+//   may carry `main` (the pavements of the road that is ridden, where most people go). world.seats is a Map of lists of [x, y, z, fx, fz]: benches, where y is
 //   the ground and (fx, fz) the way you look when you sit there.
 //   How much: world.q.life = [cars, people], the most drawn at once.
 import * as THREE from './lib/three.module.min.js';
@@ -82,7 +83,7 @@ class People {
       if (this.all.some(m => Math.hypot(m.x - q.x, m.z - q.z) < 1.6)) continue; const way = Math.random() < .5 ? 1 : -1, still = Math.random();
       if (still < .22) { // two who stopped to talk
         const a = Math.random() * 6.283, x = Math.cos(a) * .42, z = Math.sin(a) * .42; for (const e of [-1, 1]) if (this.all.length < this.max) this.all.push(this.dress({ kind: e > 0 ? 1 : pick([1, 2]), L, x: q.x + x * e, y: q.y, z: q.z + z * e, fx: -Math.cos(a) * e, fz: -Math.sin(a) * e, chat: 1 })); return; }
-      if (still < .34) { const e = Math.random() < .5 ? 1 : -1; this.all.push(this.dress({ kind: 1 + Math.floor(Math.random() * 3) % 3, L, x: q.x - q.fz * .4 * e, y: q.y, z: q.z + q.fx * .4 * e, fx: q.fz * e, fz: -q.fx * e, phone: 1 })); return; }
+      if (still < .34) { const e = Math.random() < .5 ? 1 : -1, h = Math.min(.4, (L.half ?? 9) - .3); this.all.push(this.dress({ kind: 1 + Math.floor(Math.random() * 3) % 3, L, x: q.x - q.fz * h * e, y: q.y, z: q.z + q.fx * h * e, fx: q.fz * e, fz: -q.fx * e, phone: 1 })); return; }
       const pair = Math.random() < .35, one = this.dress({ kind: 0, L, s, way, side: pair ? .02 : .32 + Math.random() * .1 }); this.all.push(one); if (pair && this.all.length < this.max) { const two = this.dress({ kind: 0, L, s: s + .15, way, side: .62 }); two.pace = one.pace; this.all.push(two); } for (const m of [one, this.all[this.all.length - 1]]) this.walk(m, 0); return;
     }
   }
@@ -90,7 +91,7 @@ class People {
     m.s += m.pace * dt * m.way; m.ph = (m.ph + m.pace * dt / (this.who[m.who].stride * m.size)) % 1; const L = m.L, q = m.q ||= {};
     if (m.s < .3 && m.way < 0 || m.s > L.len - .3 && m.way > 0) { // the end: on along the next pavement if there is one, or back
       const e = L[m.way > 0 ? L.length - 1 : 0]; let to = null; for (const K of this.lines) if (K !== L) for (const [i, w] of [[0, 1], [K.length - 1, -1]]) if (Math.hypot(K[i][0] - e[0], K[i][2] - e[2]) < 2.5 && Math.abs(K[i][1] - e[1]) < .5) to = [K, w]; if (to) { m.L = to[0]; m.way = to[1]; m.s = m.way > 0 ? .3 : m.L.len - .3; } else m.way *= -1; }
-    this.on(m.L, clamp(m.s, 0, m.L.len), q); const x = q.x - q.fz * m.side * m.way, z = q.z + q.fx * m.side * m.way, k = dt ? 1 - Math.exp(-dt * 3) : 1, f = [q.fx * m.way, q.fz * m.way]; m.x = m.x === undefined || !dt ? x : m.x + (x - m.x) * Math.min(1, dt * 4); m.z = m.z === undefined || !dt ? z : m.z + (z - m.z) * Math.min(1, dt * 4); m.y = q.y;
+    this.on(m.L, clamp(m.s, 0, m.L.len), q); const side = Math.min(m.side, (m.L.half ?? 9) - .3), x = q.x - q.fz * side * m.way, z = q.z + q.fx * side * m.way, k = dt ? 1 - Math.exp(-dt * 3) : 1, f = [q.fx * m.way, q.fz * m.way]; m.x = m.x === undefined || !dt ? x : m.x + (x - m.x) * Math.min(1, dt * 4); m.z = m.z === undefined || !dt ? z : m.z + (z - m.z) * Math.min(1, dt * 4); m.y = q.y;
     if (!dt) [m.fx, m.fz] = f; else { const a = Math.atan2(m.fx * f[1] - m.fz * f[0], m.fx * f[0] + m.fz * f[1]) * k, c = Math.cos(a), s = Math.sin(a); [m.fx, m.fz] = [m.fx * c - m.fz * s, m.fz * c + m.fx * s]; }
   }
   update(dt, ride) {
