@@ -171,29 +171,32 @@ void main(){ if(vT.y<dth(gl_FragCoord.xy)) discard; vec3 v=normalize(uCam-vP); v
   cards(L) {
     const n = L.models.length, g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([-1, 0, 0, 1, 0, 0, 1, 1, 0, -1, 1, 0], 3)); g.setIndex([0, 1, 2, 0, 2, 3]); L.cardMax = Math.min(70000, Math.ceil(Math.PI * L.r1 * L.r1 / (L.gap * L.gap) * .75)); this.inst(g, L.cardMax);
     const g3 = new THREE.InstancedBufferGeometry(); g3.setAttribute('position', g.attributes.position); g3.setIndex(g.index); L.castMax = Math.min(L.cardMax, Math.ceil((this.castR = this.q.shadowExt[2] * 1.75 + 40) ** 2 * Math.PI / (L.gap * L.gap))); this.inst(g3, L.castMax); // the few that can reach a shadow map
-    const u = { uAt: { value: L.atlas[0].texture }, uAn: { value: L.atlas[1].texture }, uDim: { value: L.models.map(m => new THREE.Vector2(m.r, m.h)) }, uR: { value: new THREE.Vector2(L.r0, L.r1) }, uSelf: { value: L.models.reduce((a, m) => a + m.r * 1.3, 0) / n }, uToSun: { value: 0 }, uSunFrom: { value: 0 }, uTrans: { value: L.trans } }; L.cardU = u;
-    const vs = COMMON + PLACE + /* glsl */`uniform vec2 uDim[${n}]; uniform vec2 uR; uniform float uToSun,uSunFrom; out vec3 vU; flat out float vF; flat out float vS; out vec3 vP; flat out vec3 vT; flat out float vRot; out float vH;
+    const u = { uAt: { value: L.atlas[0].texture }, uAn: { value: L.atlas[1].texture }, uDim: { value: L.models.map(m => new THREE.Vector2(m.r, m.h)) }, uR: { value: new THREE.Vector2(L.r0, L.r1) }, uSelf: { value: L.models.reduce((a, m) => a + m.r * 1.3, 0) / n }, uHave: { value: new THREE.Vector4(0, 0, 0, 1e9) }, uToSun: { value: 0 }, uSunFrom: { value: 0 }, uTrans: { value: L.trans } }; L.cardU = u;
+    const vs = COMMON + PLACE + /* glsl */`uniform vec2 uDim[${n}]; uniform vec2 uR; uniform vec4 uHave; uniform float uToSun,uSunFrom; out vec3 vU; flat out float vF; flat out float vS; out vec3 vP; flat out vec3 vT; flat out float vRot; out float vH;
 void main(){ vec3 to=uToSun>.5?uSun*100.:uCam-iPos.xyz; float d=distance(uCam,iPos.xyz); vec2 f=normalize(to.xz+1e-4); int m=min(int(iVar.w*float(${n})),${n - 1}); vec2 dim=uDim[m]*iPos.w; vec3 rt=vec3(f.y,0.,-f.x); 
   float a=atan(f.x,f.y)-iVar.x; float s=a/(2.*PI)*${VIEWS}.; vF=fract(s); s=floor(s); float s2=s+1.; s-=${VIEWS}.*floor(s/${VIEWS}.); s2-=${VIEWS}.*floor(s2/${VIEWS}.); vS=iPos.w; vU=vec3((s+position.x*.496+.5)/${VIEWS}.,(float(m)+.004+position.y*.992)/float(${n}),(s2+position.x*.496+.5)/${VIEWS}.);
-  float grow=1.-smoothstep(uR.y*.8,uR.y,d+iVar.y*uR.y*.12); vP=iPos.xyz+rt*position.x*dim.x+vec3(0.,(position.y*1.04-.04)*dim.y*mix(.6,1.,grow),0.); if(uToSun>.5) vP+=uSun*0.; vT=vec3(iVar.y,uToSun>.5?step(uSunFrom,d):smoothstep(uR.x*${FADE},uR.x,d),grow); vRot=iVar.x; vH=position.y; gl_Position=projectionMatrix*toEye(vP); if(grow<=0.) gl_Position=vec4(2.,2.,2.,1.); }`;
+  float grow=1.-smoothstep(uR.y*.8,uR.y,d+iVar.y*uR.y*.12); vP=iPos.xyz+rt*position.x*dim.x+vec3(0.,(position.y*1.04-.04)*dim.y*mix(.6,1.,grow),0.); if(uToSun>.5) vP+=uSun*0.; vT=vec3(iVar.y,max(uToSun>.5?step(uSunFrom,d):smoothstep(uR.x*${FADE},uR.x,d),step(uHave.w,distance(iPos.xyz,uHave.xyz))),grow); vRot=iVar.x; vH=position.y; gl_Position=projectionMatrix*toEye(vP); if(grow<=0.||vT.y<=0.) gl_Position=vec4(2.,2.,2.,1.); }`;
     const fs = COMMON + SHADOW + GROUND + DITHER + LEAF_LIT + FAR_SUN + PLACE.replace(/in vec4 iPos.*\n/, '').replace(/vec3 sway[\s\S]*$/, '') + /* glsl */`uniform sampler2D uAt,uAn; uniform float uTrans,uSelf; in vec3 vU; flat in float vF; flat in float vS; in vec3 vP; flat in vec3 vT; flat in float vRot; in float vH;
 void main(){ if(vT.y<=1.-dth(gl_FragCoord.xy)-.004||vT.z<dth(gl_FragCoord.yx+3.)) discard; float f=smoothstep(.2,.8,vF); vec4 c=mix(texture(uAt,vU.xy,-.6),texture(uAt,vU.zy,-.6),f); if(c.a<.36) discard; vec4 k=mix(texture(uAn,vU.xy,-.6),texture(uAn,vU.zy,-.6),f); k=min(k/c.a,1.); c.rgb=min(c.rgb/c.a,1.); vec3 n=rotY(vRot)*(k.xyz*2.-1.);  vec3 v=normalize(uCam-vP); vec3 L=groundL(vP.xz,nearW(vP.xz)); vec3 col=vary(c.rgb*c.rgb,vT.x); float s=farSun(vP+vec3(v.x,v.y*.5,v.z)*uSelf*vS*.55,n,k.a,uSelf*vS,sunBase(L.x,vP.y-groundH(vP.xz)))*.82; outColor=vec4(haze(leafLit(col,n,v,s,k.a*mix(1.,L.y,.6),uTrans),vP),1.); }`;
     const o = new THREE.Mesh(g, mat({ uniforms: u, side: THREE.DoubleSide, vertexShader: vs, fragmentShader: fs })); o.frustumCulled = false; o.renderOrder = 3; const du = { ...u, uToSun: { value: 1 }, uSunFrom: { value: 0 } }; o.userData.sunFrom = du.uSunFrom; o.userData.r0 = L.r0; o.userData.depth = mat({ uniforms: du, side: THREE.DoubleSide, vertexShader: vs, fragmentShader: 'uniform sampler2D uAt; in vec3 vU; flat in vec3 vT; void main(){ if(vT.y<.5||texture(uAt,vU.xy).a<.4) discard; outColor=vec4(1.); }' }); o.userData.geos = [g, g3]; this.group.add(o); return o;
   }
   // Which plants to draw is worked out a little at a time: each layer has a job for its solid models and one for its
   // cards, a job reruns once the rider has moved on a bit, and no frame spends more than a small slice of time on it.
-  // The shaders fade by true distance, so a list that is a few metres old looks the same.
+  // The shaders fade by true distance, so a list that is a few metres old looks the same. On a slow computer a list can be
+  // much older: the solid models go first, and a plant they do not have yet stays a card (uHave) instead of vanishing.
   // the detailed ground of this square has just arrived: plant it afresh
   regrow(x, z, s) { this.layers.forEach(L => { const C = L.cell; if ((s / C + 2) ** 2 < L.cells.size) { for (let j = Math.floor(z / C) - 1; j * C < z + s; j++) for (let i = Math.floor(x / C) - 1; i * C < x + s; i++) L.cells.delete(i * 65536 + j); } else for (const k of L.cells.keys()) { const i = Math.round(k / 65536), j = k - i * 65536; if ((i + 1) * C >= x && i * C <= x + s && (j + 1) * C >= z && j * C <= z + s) L.cells.delete(k); } }); }
   update(cam) {
     const p = cam.position;
-    if (!this.jobs) this.jobs = this.layers.flatMap((L, i) => [L.r0 && { L, li: i + 1, card: 0, step: Math.max(3, L.r0 * .08), margin: Math.max(8, L.r0 * .2) }, L.r1 && { L, li: i + 1, card: 1, step: 16, margin: 34 }].filter(Boolean));
-    if (!this.last || this.last.distanceToSquared(p) > 1600) { for (const j of this.jobs) { j.at = p.clone(); for (const _ of this.build(j)); } this.job = null; this.last = p.clone(); return; }
-    this.last.copy(p); const end = performance.now() + 1.6;
-    do {
-      if (!this.job) { let best = 1; for (const j of this.jobs) { const k = j.at.distanceTo(p) / j.step; if (k >= best) { best = k; this.job = j; } } if (!this.job) return; this.job.at.copy(p); this.job.run = this.build(this.job); }
-      if (this.job.run.next().done) { this.job.run = null; this.job = null; }
-    } while (performance.now() < end);
+    if (!this.jobs) this.jobs = this.layers.flatMap((L, i) => [L.r0 && { L, li: i + 1, card: 0, lane: L.r1 ? 0 : 2, step: Math.max(3, L.r0 * .08), margin: Math.max(8, L.r0 * .2) }, L.r1 && { L, li: i + 1, card: 1, lane: 1, step: 16, margin: 34 }].filter(Boolean));
+    if (!this.last || this.last.distanceToSquared(p) > 1600) { for (const j of this.jobs) { j.at = p.clone(); for (const _ of this.build(j)); } this.run = [null, null, null]; this.last = p.clone(); return; }
+    this.last.copy(p); const now = performance.now(), slow = Math.max(1, Math.min(5, (now - (this.was ?? now)) / 16.7)); this.was = now; // fewer pictures a second, more work for each
+    for (const lane of [0, 1, 2]) { // trees, hedges and bushes; their cards; grass and stones close by, which take the longest
+      const end = performance.now() + [.5, .7, .9][lane] * slow; do {
+        let job = this.run[lane]; if (!job) { let best = 1; for (const j of this.jobs) if (j.lane === lane) { const k = j.at.distanceTo(p) / j.step; if (k >= best) { best = k; job = j; } } if (!job) break; this.run[lane] = job; job.at.copy(p); job.run = this.build(job); }
+        if (job.run.next().done) this.run[lane] = job.run = null;
+      } while (performance.now() < end);
+    }
   }
   // copy the plants that pass a test into the drawing list for one pass: 0 is the camera, 1 to 3 the shadow maps
   pick(pass, hit) {
@@ -215,18 +218,18 @@ void main(){ if(vT.y<=1.-dth(gl_FragCoord.xy)-.004||vT.z<dth(gl_FragCoord.yx+3.)
     this.pick(i + 1, (x, y, z, r) => { x -= c.x; y -= c.y; z -= c.z; return Math.abs(x * a.x + y * a.y + z * a.z) < e + r && Math.abs(x * b.x + y * b.y + z * b.z) < e + r; });
   }
   * build({ L, li, card, at, margin }) {
-    const p = at.clone(), C = L.cell, R = (card ? L.r1 : L.r0) + (card ? 0 : margin), n = L.models.length, geos = card ? L.card.userData.geos : [], cnt = (card ? [0, 0] : L.models).map(() => 0), max = card ? L.cardMax : L.models[0].max, out = card ? geos.map(g => [g.attributes.iPos.array, g.attributes.iVar.array]) : L.models.map(m => [m.A1 ||= new Float32Array(m.A.length), m.B1 ||= new Float32Array(m.B.length)]), hi = R * R, near = card ? this.castR ** 2 : 0, lo = card ? Math.max(0, L.r0 * FADE - margin) ** 2 : -1;
+    const p = at.clone(), C = L.cell, R = (card ? L.r1 : L.r0) + (card ? 0 : margin), n = L.models.length, geos = card ? L.card.userData.geos : [], cnt = (card ? [0, 0] : L.models).map(() => 0), max = card ? L.cardMax : L.models[0].max, out = card ? geos.map(g => [g.attributes.iPos.array, g.attributes.iVar.array]) : L.models.map(m => [m.A1 ||= new Float32Array(m.A.length), m.B1 ||= new Float32Array(m.B.length)]), hi = R * R, near = card ? this.castR ** 2 : 0;
     const a0 = Math.floor((p.x - R) / C), a1 = Math.floor((p.x + R) / C), b0 = Math.floor((p.z - R) / C), b1 = Math.floor((p.z + R) / C);
     for (let j = b0; j <= b1; j++) for (let i = a0; i <= a1; i++) {
       const dx = Math.max(i * C - p.x, 0, p.x - (i + 1) * C), dz = Math.max(j * C - p.z, 0, p.z - (j + 1) * C); if (dx * dx + dz * dz > hi) continue; const c = this.cell(L, i, j, li);
       for (let k = 0; k < c.length; k += 8) {
-        const d = (c[k] - p.x) ** 2 + (c[k + 1] - p.y) ** 2 + (c[k + 2] - p.z) ** 2; if (d < lo || !card && d > hi) continue; const m = card ? 0 : Math.min(n - 1, c[k + 7] * n | 0); if (cnt[m] >= max) continue;
+        const d = (c[k] - p.x) ** 2 + (c[k + 1] - p.y) ** 2 + (c[k + 2] - p.z) ** 2; if (!card && d > hi) continue; const m = card ? 0 : Math.min(n - 1, c[k + 7] * n | 0); if (cnt[m] >= max) continue;
         const s = cnt[m]++ * 4, A = out[m][0], B = out[m][1]; A[s] = c[k]; A[s + 1] = c[k + 1]; A[s + 2] = c[k + 2]; A[s + 3] = c[k + 3]; B[s] = c[k + 4]; B[s + 1] = c[k + 5]; B[s + 2] = c[k + 6]; B[s + 3] = c[k + 7];
         if (card && d < near && cnt[1] < L.castMax) { const s = cnt[1]++ * 4, A = out[1][0], B = out[1][1]; for (let q = 0; q < 4; q++) { A[s + q] = c[k + q]; B[s + q] = c[k + 4 + q]; } }
       }
       yield;
     }
-    if (!card) L.models.forEach((m, i) => { [m.A, m.A1] = [m.A1, m.A]; [m.B, m.B1] = [m.B1, m.B]; m.n = cnt[i]; });
+    if (!card) L.models.forEach((m, i) => { [m.A, m.A1] = [m.A1, m.A]; [m.B, m.B1] = [m.B1, m.B]; m.n = cnt[i]; }); if (!card && L.card) L.card.material.uniforms.uHave.value.set(p.x, p.y, p.z, R);
     // an empty list keeps one plant of size nothing, so every shader is ready before the ride starts
     geos.forEach((g, m) => { if (!cnt[m]) { cnt[m] = 1; out[m][0].fill(0, 0, 4); } for (const a of ['iPos', 'iVar']) { const t = g.attributes[a]; t.clearUpdateRanges(); t.addUpdateRange(0, cnt[m] * 4); t.needsUpdate = true; } g.instanceCount = cnt[m]; });
     if (L.cells.size > 6000) for (const k of L.cells.keys()) { const i = Math.round(k / 65536), j = k - i * 65536; if (Math.hypot((i + .5) * C - p.x, (j + .5) * C - p.z) > (L.r1 || R) * 1.5 + C) L.cells.delete(k); }
