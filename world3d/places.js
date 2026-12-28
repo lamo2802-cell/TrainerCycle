@@ -5,16 +5,17 @@ import { Mesher } from './stream.js';
 import { makeGap } from './tunnel.js';
 import { readStreet, makeStreet } from './street.js';
 import { makeSigns } from './signs.js';
+import { makeTown } from './town.js';
 
 const TILE = 576, rnd = (a, b = 0) => { let h = Math.imul(Math.round(a * 10), 374761393) + Math.imul(Math.round(b * 10), 668265263) | 0; h = Math.imul(h ^ h >>> 13, 1274126177); return ((h ^ h >>> 16) >>> 0) / 4294967296; };
 const VS = `in vec4 info; out vec3 vP; out vec3 vQ; out vec3 vN; out vec2 vU; flat out vec4 vI; void main(){ vP=position; vQ=near_(vP); vN=normal; vU=uv; vI=info; gl_Position=projectionMatrix*toEye(vP); }`;
 
 // info: kind, seed, height of the wall, length of the wall
 // kinds: 0 wall with windows, 1 plain wall, 2 tiled roof, 3 flat roof, 4 metal or paint in the colour the seed picks,
-// 5 paving, 6 railing, 7 awning, 8 car paint, 9 dark glass, 10 solar panels
-function houseMat(tex) {
+// 5 paving, 6 railing, 7 awning, 8 car paint, 9 dark glass, 10 solar panels, 11 any colour (the other three numbers), 12 pool water, 13 gravel and planting
+function houseMat(tex, vs = VS) {
   return mat({
-    uniforms: { uC: { value: tex.wall_c }, uN: { value: tex.wall_n } }, side: THREE.DoubleSide, vertexShader: VS,
+    uniforms: { uC: { value: tex.wall_c }, uN: { value: tex.wall_n } }, side: THREE.DoubleSide, vertexShader: vs,
     fragmentShader: COMMON + SHADOW + GROUND + LIGHT + /* glsl */`in vec3 vP; in vec3 vQ; in vec3 vN; in vec2 vU; flat in vec4 vI; uniform sampler2D uC,uN;
 float box(vec2 p,vec2 c,vec2 h,vec2 w){ vec2 d=(h-abs(p-c))/max(w,1e-4)+.5; d=clamp(d,0.,1.); return d.x*d.y; }
 void main(){ vec3 n=normalize(vN),v=normalize(uCam-vP); if(dot(n,v)<0.) n=-n; float k=vI.x,sd=vI.y,H=vI.z,W=vI.w; vec2 u=vU; vec2 w=fwidth(u); float d=distance(vP,uCam),r=.88,ao=1.; vec3 c; vec3 N=n; float far=smoothstep(60.,220.,d);
@@ -22,17 +23,20 @@ void main(){ vec3 n=normalize(vN),v=normalize(uCam-vP); if(dot(n,v)<0.) n=-n; fl
   if(k<1.5){ // rendered or stone walls
     float a=fract(sd*7.31); vec3 pl=a<.38?vec3(.66,.63,.56):a<.62?vec3(.62,.52,.36):a<.8?vec3(.60,.42,.25):vec3(.64,.60,.50); pl*=.82+.3*fract(sd*3.7); if(sd<0.) pl=vec3(.80,.79,.755); // whitewash
     float dirt=fbm2(u*.55+sd*40.); c=pl*(.80+.32*dirt); c*=1.-.35*smoothstep(.9,.0,u.y+(dirt-.5)*.8); c*=1.-.18*smoothstep(.35,.75,vnoise(vec2(u.x*2.3+sd*9.,u.y*.25)))*smoothstep(H-3.,H,u.y);
-    float stone=step(.66,sd); if(stone>.5){ vec4 s=texture(uC,u/2.6),m=texture(uN,u/2.6); vec3 sc=s.rgb*s.rgb*vec3(1.35,1.18,.92); c=mix(sc,vec3(.42,.33,.21)*(.8+.4*dirt),.25); vec2 t=(m.xy*2.-1.)*(1.-far); N=normalize(n+T*t.x*.8+up*t.y*.8); ao=mix(m.w,1.,far); }
+    float stone=step(.66,sd); if(stone>.5){ vec4 s=texture(uC,u/1.7),m=texture(uN,u/1.7); vec3 sc=s.rgb*s.rgb*vec3(1.35,1.18,.92); c=mix(sc,vec3(.46,.37,.25)*(.8+.4*dirt),.45); vec2 t=(m.xy*2.-1.)*(1.-far); N=normalize(n+T*t.x*.5+up*t.y*.5); ao=mix(m.w,1.,far); }
+    float near2=1.-smoothstep(30.,90.,d);
+    if(k<.5&&stone<.5){ float z=fract(sd*17.3); if(z<.45) c=mix(c,c*vec3(.62,.60,.58),box(vec2(0.,u.y),vec2(0.,.3),vec2(1.,.42),w)); // a darker foot, a band under the roof
+      if(z>.3){ c=mix(c,vec3(.72,.69,.61)*(.85+.2*dirt),box(vec2(0.,u.y),vec2(0.,H-.12),vec2(1.,.11),w)); c*=1.-.3*box(vec2(0.,u.y),vec2(0.,H-.29),vec2(1.,.05),w); } }
     if(k<.5&&W>2.6&&H>2.3){
       float fl=max(1.,floor(H/2.75+.15)),fh=H/fl,bays=max(1.,floor(W/3.1)),bw=W/bays; vec2 id=floor(vec2(u.x/bw,u.y/fh)); vec2 p=vec2(u.x-(id.x+.5)*bw,u.y-id.y*fh);
-      float h=hash12(id+sd*91.),on=step(.18,h)*step(0.,id.y)*step(id.y,fl-.5)*step(0.,u.y); bool door=id.y<.5&&abs(id.x-floor(bays*fract(sd*13.)))<.5; 
-      vec2 ce=door?vec2(0.,1.05):vec2(0.,fh*.52),hs=door?vec2(.52,1.05):vec2(.46,.62); if(door) on=1.;
-      float open=step(.45,hash12(id+sd*37.)); vec3 sh=fract(sd*5.3)<.62?vec3(.035,.115,.060):fract(sd*5.3)<.85?vec3(.16,.075,.035):vec3(.05,.11,.17);
+      float h=hash12(id+sd*91.),on=step(.18,h)*step(0.,id.y)*step(id.y,fl-.5)*step(0.,u.y); bool door=id.y<.5&&abs(id.x-floor(bays*fract(sd*13.)))<.5; bool shop=k>.2&&id.y<.5&&u.y>0.&&!door; // shop windows on the ground floor
+      vec2 ce=door?vec2(0.,1.05):shop?vec2(0.,1.32):vec2(0.,fh*.52),hs=door?vec2(.52,1.05):shop?vec2(bw*.42,1.02):vec2(.46,.62); if(door||shop) on=1.;
+      float open=shop?1.:step(.45,hash12(id+sd*37.)); vec3 sh=fract(sd*5.3)<.62?vec3(.035,.115,.060):fract(sd*5.3)<.85?vec3(.16,.075,.035):vec3(.05,.11,.17);
       float fr=box(p,ce,hs+.13,w)*on; c=mix(c,vec3(.60,.52,.38)*(.85+.3*dirt),fr*.75);
-      float gl=box(p,ce,hs,w)*on; vec3 inside=vec3(.018,.021,.024); float slat=.72+.28*step(.35,fract(p.y/.075)); slat=mix(slat,.85,clamp(w.y*18.,0.,1.));
+      float gl=box(p,ce,hs,w)*on; vec3 inside=vec3(.018,.021,.024); if(shop){ float q=hash12(floor(vec2(p.x/.31+sd*77.,p.y/.42))); inside=mix(vec3(.026,.023,.019),vec3(.11,.085,.06),vnoise(vec2(p.x*2.1+sd*77.,p.y*3.))*step(p.y,1.7)*.6*near2+q*0.); } float slat=.72+.28*step(.35,fract(p.y/.075)); slat=mix(slat,.85,clamp(w.y*18.,0.,1.));
       float shut=door?1.:1.-open; vec3 wn=mix(inside,sh*slat,shut); float bar=1.-box(vec2(abs(p.x),p.y),vec2(hs.x*.5,ce.y),vec2(hs.x*.5-.03,hs.y-.05),w); if(!door&&open>.5) wn=mix(wn,vec3(.45,.43,.38),bar); if(door) wn=sh*(.8+.2*step(.5,fract(p.x/.17)));
       c=mix(c,wn,gl); r=mix(r,mix(.12,.6,shut),gl); 
-      float sp=open*step(.3,h)*(door?0.:1.); float s2=box(vec2(abs(p.x),p.y),vec2(ce.x+hs.x*1.5+.08,ce.y),vec2(hs.x*.46,hs.y),w)*on*sp; c=mix(c,sh*slat,s2); 
+      float sp=open*step(.3,h)*(door||shop?0.:1.); if(!door&&!shop){ float sl=box(p,vec2(0.,ce.y-hs.y-.10),vec2(hs.x+.18,.05),w)*on; c=mix(c,vec3(.62,.58,.50),sl); c*=1.-.35*box(p,vec2(0.,ce.y-hs.y-.21),vec2(hs.x+.16,.06),w)*on*(1.-far); } float s2=box(vec2(abs(p.x),p.y),vec2(ce.x+hs.x*1.5+.08,ce.y),vec2(hs.x*.46,hs.y),w)*on*sp; c=mix(c,sh*slat,s2); 
       { float m=max(gl,max(fr*.8,s2)); N=normalize(mix(N,n,m)); ao=mix(ao,1.,m); } // glass and wood are smooth, whatever the wall is
       // shade under the lintel and the sill
       c*=1.-.5*box(p,ce+vec2(0.,hs.y-.07),vec2(hs.x,.08),w)*on; }
@@ -41,6 +45,9 @@ void main(){ vec3 n=normalize(vN),v=normalize(uCam-vP); if(dot(n,v)<0.) n=-n; fl
     float q=u.x/.21,ro=u.y/.36; float f=fract(q),b=sin(f*PI),near=1.-smoothstep(12.,60.,d); float tn=hash12(vec2(floor(q),floor(ro))+sd*50.); vec3 a=mix(vec3(.46,.235,.125),vec3(.60,.37,.21),tn); a=mix(a,vec3(.40,.31,.20),smoothstep(.45,.75,fbm2(vP.xz*.45))*.6); c=a*mix(.86,mix(.38,1.12,b)*(1.-.35*smoothstep(.85,1.,fract(ro))),near);
     c*=.85+.3*fbm2(u*.35+sd*9.); vec3 s=normalize(cross(n,up)+1e-5); N=normalize(n+s*cos(f*PI)*.75*near); r=.85;
   } else if(k<3.5){ c=mix(vec3(.42,.37,.31),vec3(.40,.23,.15),step(.6,sd))*(.75+.5*fbm2(vP.xz*.5)); }
+  else if(k>12.5){ float a=fbm2(vP.xz*1.7),b=vnoise(vP.xz*9.)*.6+vnoise(vP.xz*31.)*.4; c=mix(vec3(.30,.235,.155),vec3(.10,.115,.04),smoothstep(.42,.62,a))*(.7+.6*b); N=normalize(n+vec3(b-.5,0.,vnoise(vP.zx*9.+3.)-.5)*.6); r=.95; }
+  else if(k>11.5){ vec2 q=vP.xz*1.3+uTime*vec2(.25,.17); float a=vnoise(q)-vnoise(q+.35),b=vnoise(q.yx*1.7+uTime*.3)-vnoise(q.yx*1.7+.35+uTime*.3); N=normalize(n+vec3(a,0.,b)*.22); vec2 g=abs(fract(vP.xz/.3+vec2(a,b)*.25)-.5); c=mix(vec3(.10,.42,.52),vec3(.06,.30,.42),smoothstep(.42,.5,max(g.x,g.y))); r=.06; }
+  else if(k>10.5){ c=vI.yzw; r=.6; }
   else if(k>9.5){ vec2 q=abs(fract(u/vec2(1.05,1.72))-.5),f=abs(fract(u/.172)-.5); float near=1.-smoothstep(12.,45.,d); c=mix(vec3(.012,.018,.040),vec3(.10,.12,.16),step(.47,max(f.x,f.y))*.35*near); c=mix(c,vec3(.45),step(.482,max(q.x,q.y))*(1.-smoothstep(60.,160.,d))); r=.12; }
   else if(k>8.5){ c=vec3(.012,.014,.016); r=.07; }
   else if(k>7.5){ c=sd<.34?vec3(.74,.75,.75):sd<.5?vec3(.40,.42,.44):sd<.64?vec3(.10,.11,.12):sd<.76?vec3(.42,.02,.02):sd<.88?vec3(.03,.10,.26):vec3(.45,.39,.28); r=.24;
@@ -81,9 +88,11 @@ function boxOf(p) {
   if (!best) return null; best.fill = Math.abs(area) / 2 / best.A; best.area = Math.abs(area) / 2; if (best.u1 - best.u0 < best.v1 - best.v0) { const { x, z, u0, u1, v0, v1 } = best; Object.assign(best, { x: -z, z: x, u0: v0, u1: v1, v0: -u1, v1: -u0 }); } return best;
 }
 
-function house(M, land, [tag, kind, flat], country) {
+// which side of a house in town has a shop: one that looks onto a street
+const shopAt = (a, b, out, kind, street) => { const W = Math.hypot(b[0] - a[0], b[1] - a[1]); if (!street || W < 4.6 || kind === 2 || kind === 7 || rnd(a[0], b[1]) > (kind === 4 ? .95 : kind === 5 ? .6 : .34)) return false; const nx = (b[1] - a[1]) / W * out, nz = -(b[0] - a[0]) / W * out, x = (a[0] + b[0]) / 2, z = (a[1] + b[1]) / 2; return street(x + nx * 4.5, z + nz * 4.5) || street(x + nx * 7.5, z + nz * 7.5); };
+function house(M, land, [tag, kind, flat], country, street, names) {
   const p = []; for (let i = 0; i < flat.length; i += 2) p.push([flat[i], flat[i + 1]]); const B = boxOf(p); if (!B || B.area < 9) return;
-  const g = p.map(q => land.height(q[0], q[1])), lo = Math.min(...g), hi = Math.max(...g), y0 = lo - .7, sd = rnd(p[0][0], p[0][1]), white = p[0][0] > 24050 && p[0][1] < -14250, seed = white ? -.35 : kind === 7 ? .7 + sd * .3 : country ? .3 + sd * .7 : sd * .8;
+  const g = p.map(q => land.height(q[0], q[1])), lo = Math.min(...g), hi = Math.max(...g), y0 = lo - .7, sd = rnd(p[0][0], p[0][1]), white = p[0][0] > 24050 && p[0][1] < -14250, seed = white ? -.35 : kind === 7 ? .7 + sd * .3 : country ? .3 + sd * .62 : sd * .70;
   let H = tag || (white ? (B.area > 200 ? 4.6 : 3.4) : 0) || (kind === 5 ? 12 : kind === 3 ? 6 : B.area < 36 ? 2.7 : B.area < 80 ? 3.2 : sd < (country ? .55 : .3) ? 3.5 : sd < .8 ? 6.2 : country ? 6.2 : 8.8); H = Math.max(2.3, Math.min(24, H)); const base = lo + Math.min(2.6, (hi - lo) * .75), y1 = base + H;
   if (kind === 1) { // an open roof on posts
     const f = (u, v, y) => [B.x * u - B.z * v, y, B.z * u + B.x * v], t = Math.min(y1, base + 3.6), e = [4, .85, 1, 1]; slab(M, B, t, .22, e); if (B.area > 250) box(M, B, B.u0 + .3, B.u1 - .3, B.v0 + .3, B.v1 - .3, t + .22, t + .27, [10, sd, 1, 1]); // solar panels over a car park
@@ -92,9 +101,9 @@ function house(M, land, [tag, kind, flat], country) {
   const tiled = B.fill > .8 && B.v1 - B.v0 < 15 && kind !== 5 && kind !== 3 && kind !== 6 && !(kind !== 7 && !country && sd > .72);
   const at = (u, v, y) => [B.x * u - B.z * v, y, B.z * u + B.x * v]; let ring = p;
   if (tiled) ring = [at(B.u0, B.v0, 0), at(B.u1, B.v0, 0), at(B.u1, B.v1, 0), at(B.u0, B.v1, 0)].map(q => [q[0], q[2]]);
-  const wallTop = tiled ? y1 : y1 + .55, n = ring.length;
-  for (let i = 0; i < n; i++) { const a = ring[i], b = ring[(i + 1) % n], L = Math.hypot(b[0] - a[0], b[1] - a[1]); if (L < .05) continue; M.quad([a[0], y0, a[1]], [b[0], y0, b[1]], [b[0], wallTop, b[1]], [a[0], wallTop, a[1]], [0, y0 - base], [L, y0 - base], [L, wallTop - base], [0, wallTop - base], [kind === 1 ? 1 : 0, seed, H, L]); }
-  if (!kind || kind > 7) dress(M, ring, base, H, seed, sd, land, country);
+  const wallTop = tiled ? y1 : y1 + .55, n = ring.length; let turn = 0; for (let i = 0; i < n; i++) { const a = ring[i], b = ring[(i + 1) % n]; turn += a[0] * b[1] - b[0] * a[1]; } const out = Math.sign(turn) || 1, shop = ring.map((a, i) => !country && H > 2.6 && shopAt(a, ring[(i + 1) % n], out, kind, street));
+  for (let i = 0; i < n; i++) { const a = ring[i], b = ring[(i + 1) % n], L = Math.hypot(b[0] - a[0], b[1] - a[1]); if (L < .05) continue; M.quad([a[0], y0, a[1]], [b[0], y0, b[1]], [b[0], wallTop, b[1]], [a[0], wallTop, a[1]], [0, y0 - base], [L, y0 - base], [L, wallTop - base], [0, wallTop - base], [kind === 1 ? 1 : shop[i] ? .25 : 0, seed, H, L]); }
+  if (!kind || kind > 7) dress(M, ring, base, H, seed, sd, land, country, shop, names);
   if (tiled) {
     const w = (B.v1 - B.v0) / 2, m = (B.v0 + B.v1) / 2, t = .36, rise = w * t, o = .32, e = [2, sd, 0, 0], u0 = B.u0 - o, u1 = B.u1 + o, sl = Math.hypot(1, t), Lu = u1 - u0, dn = o * t;
     M.quad(at(u0, B.v0 - o, y1 - dn + .06), at(u1, B.v0 - o, y1 - dn + .06), at(u1, m, y1 + rise + .06), at(u0, m, y1 + rise + .06), [0, (w + o) * sl], [Lu, (w + o) * sl], [Lu, 0], [0, 0], e); M.quad(at(u1, B.v1 + o, y1 - dn + .06), at(u0, B.v1 + o, y1 - dn + .06), at(u0, m, y1 + rise + .06), at(u1, m, y1 + rise + .06), [0, (w + o) * sl], [Lu, (w + o) * sl], [Lu, 0], [0, 0], e);
@@ -110,12 +119,15 @@ function house(M, land, [tag, kind, flat], country) {
   }
 }
 // balconies over the street, awnings over shop doors and a step at the door, lined up with the windows the walls draw
-function dress(M, ring, base, H, seed, sd, land, country) {
+function dress(M, ring, base, H, seed, sd, land, country, shop, names) {
   let area = 0; const n = ring.length; for (let i = 0; i < n; i++) { const a = ring[i], b = ring[(i + 1) % n]; area += a[0] * b[1] - b[0] * a[1]; } const out = Math.sign(area) || 1, fl = Math.max(1, Math.floor(H / 2.75 + .15)), fh = H / fl;
   for (let i = 0; i < n; i++) {
     const a = ring[i], b = ring[(i + 1) % n], W = Math.hypot(b[0] - a[0], b[1] - a[1]); if (W < 4 || H < 2.4) continue; const x = (b[0] - a[0]) / W, z = (b[1] - a[1]) / W, bays = Math.max(1, Math.floor(W / 3.1)), bw = W / bays, F = { x, z }, u0 = a[0] * x + a[1] * z, v0 = -a[0] * z + a[1] * x, o = -out, P = (u, v, y) => [x * (u0 + u) - z * (v0 + v * o), y, z * (u0 + u) + x * (v0 + v * o)];
     const door = (Math.floor(bays * ((seed * 13 % 1 + 1) % 1)) + .5) * bw, g = P(door, .5, 0), gy = land.height(g[0], g[2]); if (gy < base + .6) { const top = Math.max(base + .02, gy + .05), v = [v0, v0 + .75 * o]; if (top - gy < 1.2) box(M, F, u0 + door - .75, u0 + door + .75, Math.min(...v), Math.max(...v), gy - .6, top, [5, .9, 1, 1]); }
-    if (!country && rnd(a[0], b[1]) < .32) { const y = base + 2.72, k = 1.5, e = [7, sd, 0, 0]; M.quad(P(door - k, .02, y), P(door + k, .02, y), P(door + k, 1.25, y - .55), P(door - k, 1.25, y - .55), [0, 0], [2 * k, 0], [2 * k, 1.4], [0, 1.4], e); M.quad(P(door - k, 1.25, y - .55), P(door + k, 1.25, y - .55), P(door + k, 1.25, y - .77), P(door - k, 1.25, y - .77), [0, 0], [2 * k, 0], [2 * k, .2], [0, .2], e); }
+    if (shop[i]) { // the name over the shop
+      const y = base + 2.42, w = Math.min(3.4, W * .7), h = .5, m = W / 2, k = Math.floor(rnd(b[0], a[1]) * 16), u = k % 4 / 4, v = (k >> 2) / 4, l = o; const q = [P(m - w / 2, .06, y), P(m + w / 2, .06, y), P(m + w / 2, .06, y + h), P(m - w / 2, .06, y + h)], T = l < 0 ? [[u + .25, v + .25], [u, v + .25], [u, v], [u + .25, v]] : [[u, v + .25], [u + .25, v + .25], [u + .25, v], [u, v]]; names.quad(q[1], q[0], q[3], q[2], T[1], T[0], T[3], T[2], [0, 0, 0, 0]);
+    }
+    if (!country && (shop[i] ? rnd(a[0], b[1]) < .2 : rnd(a[0], b[1]) > .9)) { const y = base + (shop[i] ? 2.4 : 2.72), k = shop[i] ? W / 2 - .3 : 1.5, door = shop[i] ? W / 2 : Math.max(1.6, Math.min(W - 1.6, W / 2)), e = [7, sd, 0, 0]; M.quad(P(door - k, .02, y), P(door + k, .02, y), P(door + k, 1.25, y - .55), P(door - k, 1.25, y - .55), [0, 0], [2 * k, 0], [2 * k, 1.4], [0, 1.4], e); M.quad(P(door - k, 1.25, y - .55), P(door + k, 1.25, y - .55), P(door + k, 1.25, y - .77), P(door - k, 1.25, y - .77), [0, 0], [2 * k, 0], [2 * k, .2], [0, .2], e); }
     if (seed >= .66 && country) continue; for (let f = 1; f < fl; f++) for (let c = 0; c < bays; c++) { if (rnd(a[0] + c * 3, a[1] + f * 7) > (country ? .14 : .42)) continue; const m = (c + .5) * bw, y = base + f * fh + .22, d = .85, k = Math.min(1.05, bw / 2 - .1), h = .98, v = [v0, v0 + d * o]; box(M, F, u0 + m - k, u0 + m + k, Math.min(...v), Math.max(...v), y - .14, y, [1, .2, 99, 1]);
       const e = [6, 0, h, 0]; M.quad(P(m - k, d - .03, y), P(m + k, d - .03, y), P(m + k, d - .03, y + h), P(m - k, d - .03, y + h), [0, 0], [2 * k, 0], [2 * k, h], [0, h], e); for (const s of [-k, k]) M.quad(P(m + s, 0, y), P(m + s, d - .03, y), P(m + s, d - .03, y + h), P(m + s, 0, y + h), [0, 0], [d, 0], [d, h], [0, h], e); }
   }
@@ -139,7 +151,7 @@ function box(M, B, u0, u1, v0, v1, y0, y1, e) {
 const slab = (M, B, y, t, e) => box(M, B, B.u0, B.u1, B.v0, B.v1, y, y + t, e);
 function post(M, p, y0, y1, r, e) { box(M, { x: 1, z: 0 }, p[0] - r, p[0] + r, p[2] - r, p[2] + r, y0, y1, e); }
 
-export function makePlaces(world, data, stone, streetData) {
+export function makePlaces(world, data, stone, streetData, signs = makeSigns) {
   const { scene, stream, land, route, tex } = world, hm = houseMat(tex), sm = sideMat(tex), bm = boardMat();
   const solid = new THREE.Group(), flat = new THREE.Group(); solid.userData.cast = true; scene.add(solid, flat);
   const tiles = new Map(), tile = (x, z) => { const i = Math.floor(x / TILE), j = Math.floor(z / TILE), k = i + '_' + j; let t = tiles.get(k); if (!t) tiles.set(k, t = { x: (i + .5) * TILE, z: (j + .5) * TILE, b: [], r: [], w: [] }); return t; };
@@ -151,12 +163,15 @@ export function makePlaces(world, data, stone, streetData) {
   cut(data.r, 'r'); cut(data.w, 'w');
   // is there a side road here?
   const sg = new Map(), sk = (x, z) => Math.floor(x / 4) * 65536 + Math.floor(z / 4); data.near = (x, z) => { for (let v = -1; v <= 1; v++) for (let u = -1; u <= 1; u++) if (sg.has(sk(x + u * 4, z + v * 4))) return true; return false; };
+  const other = (x, z, id) => { const k = sg.get(sk(x, z)); return k !== undefined && k !== id; }; // a different street here?
   const walk = function* (c, gap) { let left = 0; for (let i = 0; i < c.length - 2; i += 2) { const dx = c[i + 2] - c[i], dz = c[i + 3] - c[i + 1], l = Math.hypot(dx, dz); if (l < .01) continue; const n = Math.max(1, Math.round(l / gap)); for (let k = 0; k < n; k++) yield [c[i] + dx * k / n, c[i + 1] + dz * k / n, dx / l, dz / l, left + l * k / n]; left += l; if (i + 4 >= c.length) yield [c[i + 2], c[i + 3], dx / l, dz / l, left]; } };
+  const rg = new Set(); for (const p of route.p) rg.add(sk(p[0], p[2])); const street0 = (x, z) => { if (data.near(x, z)) return true; for (let v = -1; v <= 1; v++) for (let u = -1; u <= 1; u++) if (rg.has(sk(x + u * 4, z + v * 4))) return true; return false; };
+  let nm = null; const shopNames = () => { if (nm) return nm; const c = document.createElement('canvas'); c.width = 2048; c.height = 384; const x = c.getContext('2d'); x.textAlign = 'center'; x.textBaseline = 'middle'; const L = [['CAFÈ', '#20382c', '#f1e6c9'], ['FORN', '#6d2f1a', '#f6e8cf'], ['RESTAURANT', '#f3efe4', '#1f3a5a'], ['FARMÀCIA', '#f4f6f4', '#0a7a3c'], ['SUPERMERCAT', '#b3231d', '#ffffff'], ['GELATERIA', '#f6d9dc', '#8c2743'], ['BICICLETES', '#15181c', '#e9c33b'], ['PIZZERIA', '#1e4d2b', '#ffffff'], ['SOUVENIRS', '#1d6f8f', '#ffffff'], ['LLIBRERIA', '#3c2a1c', '#e8d9b0'], ['BAR', '#7a1420', '#f4e7c8'], ['HOTEL', '#f1ead8', '#4a3a22'], ['FRUITERIA', '#3f7a2a', '#fdf6d8'], ['PERRUQUERIA', '#e9e6e0', '#2a2a2e'], ['PEIXATERIA', '#0f4c81', '#ffffff'], ['TAPES I VINS', '#4b1d2a', '#ecd9ae']]; L.forEach(([t, bg, fg], i) => { const X = i % 4 * 512, Y = (i >> 2) * 96; x.fillStyle = bg; x.fillRect(X, Y, 512, 96); x.strokeStyle = fg; x.globalAlpha = .5; x.lineWidth = 3; x.strokeRect(X + 8, Y + 8, 496, 80); x.globalAlpha = 1; x.fillStyle = fg; let px = 62; do { x.font = `600 ${px}px ${i % 3 ? 'Oswald, "Arial Narrow", Arial, sans-serif' : 'Georgia, serif'}`; px -= 2; } while (x.measureText(t).width > 450); x.fillText(t, X + 256, Y + 51); }); const T = new THREE.CanvasTexture(c); T.flipY = false; T.anisotropy = 4; T.generateMipmaps = true; nm = boardMat(); nm.uniforms.uT.value = T; return nm; };
   for (const t of tiles.values()) {
     const country = t.b.length < 26;
-    if (t.b.length) stream.add({ x: t.x, z: t.z, r: 1650, ground: 1, into: solid, *make() { const M = new Mesher(4); let n = 0; for (const b of t.b) { house(M, land, b, country); if (++n % 3 === 0) yield; } yield; return M.empty ? null : new THREE.Mesh(M.geo(), hm); } });
+    if (t.b.length) stream.add({ x: t.x, z: t.z, r: 1650, ground: 1, into: solid, *make() { const M = new Mesher(4), N = new Mesher(4); let n = 0; for (const b of t.b) { house(M, land, b, country, country ? null : street0, N); if (++n % 3 === 0) yield; } yield; if (M.empty) return null; const o = new THREE.Mesh(M.geo(), hm); if (N.empty) return o; const G = new THREE.Group(); G.add(o, new THREE.Mesh(N.geo(), shopNames())); return G; } });
     if (t.r.length) stream.add({ x: t.x, z: t.z, r: 900, ground: 1, into: flat, *make() {
-      const P = [], T = [], E = [], I = []; for (const [cl, hw, , c] of t.r) { let prev = -1, m = 0; const e = [cl >= 7 ? 1 : 0, 0, hw, 0], pts = [...walk(c, 3)]; for (let q = 0; q < pts.length; q++) { const [x, z, , , s] = pts[q], a = pts[Math.max(0, q - 1)], b = pts[Math.min(pts.length - 1, q + 1)], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, fx = (b[0] - a[0]) / l, fz = (b[1] - a[1]) / l, k = P.length / 3; for (let v = -2; v <= 2; v++) { const X = x - fz * hw * v / 2, Z = z + fx * hw * v / 2; P.push(X, land.height(X, Z) + .06, Z); T.push(hw * v / 2, s); E.push(...e); } if (prev >= 0) for (let v = 0; v < 4; v++) I.push(prev + v, prev + v + 1, k + v, prev + v + 1, k + v + 1, k + v); prev = k; if (++m % 60 === 0) yield; } }
+      const P = [], T = [], E = [], I = []; for (const [cl, hw, , c] of t.r) { let prev = -1, m = 0; const e = [cl === 7 ? 1 : 0, 0, hw, 0], pts = [...walk(c, 3)]; for (let q = 0; q < pts.length; q++) { const [x, z, , , s] = pts[q], a = pts[Math.max(0, q - 1)], b = pts[Math.min(pts.length - 1, q + 1)], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, fx = (b[0] - a[0]) / l, fz = (b[1] - a[1]) / l, k = P.length / 3; for (let v = -2; v <= 2; v++) { const X = x - fz * hw * v / 2, Z = z + fx * hw * v / 2; P.push(X, land.height(X, Z) + .06, Z); T.push(hw * v / 2, s); E.push(...e); } if (prev >= 0) for (let v = 0; v < 4; v++) I.push(prev + v, prev + v + 1, k + v, prev + v + 1, k + v + 1, k + v); prev = k; if (++m % 60 === 0) yield; } }
       const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(T, 2)); g.setAttribute('info', new THREE.Float32BufferAttribute(E, 4)); g.setIndex(I); g.computeVertexNormals(); const o = new THREE.Mesh(g, sm); o.renderOrder = .5; return o; } });
     if (t.w.length) stream.add({ x: t.x, z: t.z, r: 700, ground: 1, into: solid, *make() { // dry-stone walls round the fields
       const M = new Mesher(); let m = 0; for (const [k, c] of t.w) { if (k > 1) continue; let a = null; for (const p of walk(c, 4)) { const y = land.height(p[0], p[1]); if (a) { const h = k ? 1.25 : .95, w = .27, L = p[4] - a[4], q = (r, sd, up) => [r[0] - r[3] * w * sd, r[5] + up, r[1] + r[2] * w * sd], b = [...p, y]; b[2] = a[2] = p[2]; b[3] = a[3] = p[3]; for (const sd of [-1, 1]) M.quad(q(a, sd, -.4), q(b, sd, -.4), q(b, sd, h), q(a, sd, h), [a[4], 0], [a[4] + L, 0], [a[4] + L, h + .4], [a[4], h + .4]); M.quad(q(a, -1, h), q(b, -1, h), q(b, 1, h), q(a, 1, h), [a[4], 0], [a[4] + L, 0], [a[4] + L, .5], [a[4], .5]); } a = p[4] === 0 && a ? null : [...p, y]; if (++m % 40 === 0) yield; } } return M.empty ? null : new THREE.Mesh(M.geo(), stone); } });
@@ -165,16 +180,16 @@ export function makePlaces(world, data, stone, streetData) {
   for (const [cl, , id, c] of data.r) if (cl < 8) for (const p of walk(c, 3)) { const k = sk(p[0], p[1]); sg.set(k, sg.has(k) && sg.get(k) !== id ? -1 : id); }
 
   // cars parked along the streets of the towns
-  const rg = new Set(); for (const p of route.p) rg.add(sk(p[0], p[2])); const clear = (x, z, id) => { for (let v = -2; v <= 2; v++) for (let u = -2; u <= 2; u++) { const k = sk(x + u * 4, z + v * 4); if (rg.has(k) || sg.has(k) && sg.get(k) !== id) return false; } return true; };
+  const clear = (x, z, id) => { for (let v = -2; v <= 2; v++) for (let u = -2; u <= 2; u++) { const k = sk(x + u * 4, z + v * 4); if (rg.has(k) || sg.has(k) && sg.get(k) !== id) return false; } return true; };
   for (const t of tiles.values()) if (t.b.length >= 26 && t.r.length) stream.add({ x: t.x, z: t.z, r: 620, ground: 1, into: solid, *make() {
     const M = new Mesher(4); let n = 0; for (const [cl, hw, id, c] of t.r) { if (cl < 2 || cl > 6 || hw < 2) continue; for (const [x, z, fx, fz] of walk(c, 7)) { const r = rnd(x, z); if (r > .3) continue; const s = rnd(z, x) < .8 ? 1 : -1, X = x - fz * (hw - .55) * s, Z = z + fx * (hw - .55) * s; if (!clear(x, z, id)) continue; const a = land.height(X - fx * 1.3, Z - fz * 1.3), b = land.height(X + fx * 1.3, Z + fz * 1.3); car(M, X, Z, fx * s, fz * s, (a + b) / 2 + .06, (b - a) / 2.6 * s, r / .3); if (++n % 2 === 0) yield; } }
     return M.empty ? null : new THREE.Mesh(M.geo(), hm); } });
 
   // pavements where houses stand close to the road
-  const town = new Uint8Array(route.n); { const g = new Map(); for (const b of data.b) { const k = Math.floor(b[2][0] / 40) + '_' + Math.floor(b[2][1] / 40); g.set(k, (g.get(k) || 0) + 1); } for (let i = 0; i < route.n; i += 10) { const p = route.p[i], a = Math.floor(p[0] / 40), b = Math.floor(p[2] / 40); let n = 0; for (let v = -1; v <= 1; v++) for (let u = -1; u <= 1; u++) n += g.get((a + u) + '_' + (b + v)) || 0; if (n >= 7) town.fill(1, Math.max(0, i - 20), i + 30); } }
+  const town = new Uint8Array(route.n); { const g = new Map(); for (const b of data.b) { const k = Math.floor(b[2][0] / 40) + '_' + Math.floor(b[2][1] / 40); g.set(k, (g.get(k) || 0) + 1); } for (let i = 0; i < route.n; i += 10) { const p = route.p[i], a = Math.floor(p[0] / 40), b = Math.floor(p[2] / 40); let n = 0; for (let v = -1; v <= 1; v++) for (let u = -1; u <= 1; u++) n += g.get((a + u) + '_' + (b + v)) || 0; if (n >= 7 && !route.again(i * route.step)) town.fill(1, Math.max(0, i - 20), i + 30); } }
   for (let a = 0; a < route.n - 1; a += 46) { if (!town.subarray(a, a + 46).some(v => v)) continue; const c = route.p[Math.min(route.n - 1, a + 23)]; stream.add({ x: c[0], z: c[2], r: 520, ground: 1, into: flat, *make() {
     const M = new Mesher(4), o = {}, e = [5, .5, 1, 1], q = (i, x, y) => { const p = route.p[i], f = route.f[i]; return [p[0] - f[1] * x, p[1] + y, p[2] + f[0] * x]; }, open = (i, sd) => { const p = q(i, sd * 5.2, 0); return !data.near(p[0], p[2]); };
-    for (const sd of [-1, 1]) for (let i = a; i < Math.min(route.n - 1, a + 46); i++) { if (!town[i] || !open(i, sd) || !open(i + 1, sd)) continue; const k = sd * 3.15, w = sd * 5.05, s = i * 2; M.quad(q(i, k, .14), q(i + 1, k, .14), q(i + 1, w, .17), q(i, w, .17), [s, 0], [s + 2, 0], [s + 2, 1.9], [s, 1.9], e); M.quad(q(i, k, -.1), q(i + 1, k, -.1), q(i + 1, k, .14), q(i, k, .14), [s, 0], [s + 2, 0], [s + 2, .1], [s, .1], [5, .9, 1, 1]); M.quad(q(i, w, -.5), q(i + 1, w, -.5), q(i + 1, w, .17), q(i, w, .17), [s, 0], [s + 2, 0], [s + 2, .1], [s, .1], [5, .9, 1, 1]); }
+    for (const sd of [-1, 1]) for (let i = a; i < Math.min(route.n - 1, a + 46); i++) { if (!town[i] || route.round(i * route.step, 3) || !open(i, sd) || !open(i + 1, sd)) continue; const k = sd * 2.93, w = sd * 5.05, s = i * 2; M.quad(q(i, k, .14), q(i + 1, k, .14), q(i + 1, w, .17), q(i, w, .17), [s, 0], [s + 2, 0], [s + 2, 1.9], [s, 1.9], e); M.quad(q(i, k, -.1), q(i + 1, k, -.1), q(i + 1, k, .14), q(i, k, .14), [s, 0], [s + 2, 0], [s + 2, .1], [s, .1], [5, .9, 1, 1]); M.quad(q(i, w, -.5), q(i + 1, w, -.5), q(i + 1, w, .17), q(i, w, .17), [s, 0], [s + 2, 0], [s + 2, .1], [s, .1], [5, .9, 1, 1]); }
     yield; return M.empty ? null : new THREE.Mesh(M.geo(), hm); } }); }
 
   // and a few pulled in beside the road at the places people stop, where the ground is level enough
@@ -209,7 +224,7 @@ export function makePlaces(world, data, stone, streetData) {
 
   // Els Arcs: the aqueduct over the road at the turn for Sa Calobra
   if (arcs !== null) near(arcs, 1500, function* () {
-    const a = [-9032.3, 1862.8], b = [-9014.7, 1764.6]; const L = Math.hypot(b[0] - a[0], b[1] - a[1]), F = { x: (b[0] - a[0]) / L, z: (b[1] - a[1]) / L }, u0 = a[0] * F.x + a[1] * F.z, v0 = -a[0] * F.z + a[1] * F.x, M = new Mesher(4), q = route.at(arcs, {}), ur = q.x * F.x + q.z * F.z - u0, top = q.y + 8.4, w = .85, span = 6.4, pier = 1.35, step = span + pier, e = [1, .9, 99, 99];
+    const a = [-9032.3, 1862.8], b = [-9014.7, 1764.6]; const L = Math.hypot(b[0] - a[0], b[1] - a[1]), F = { x: (b[0] - a[0]) / L, z: (b[1] - a[1]) / L }, u0 = a[0] * F.x + a[1] * F.z, v0 = -a[0] * F.z + a[1] * F.x, M = new Mesher(4), q = {}, off = s => { route.at(s, q); return Math.abs(-q.x * F.z + q.z * F.x - v0); }; let under = arcs; for (let s = arcs - 60; s <= arcs + 60; s += .5) if (off(s) < off(under)) under = s; route.at(under, q); const ur = q.x * F.x + q.z * F.z - u0, top = q.y + 8.4, w = .85, span = 6.4, pier = 1.35, step = span + pier, e = [1, .9, 99, 99];
     const g = u => land.height(F.x * (u0 + u) - F.z * v0, F.z * (u0 + u) + F.x * v0), P = (u, v, y) => [F.x * (u0 + u) - F.z * (v0 + v), y, F.z * (u0 + u) + F.x * (v0 + v)];
     const first = ur - step / 2 - Math.floor((ur - step / 2) / step) * step - step; for (let c = first; c < L + step; c += step) {
       const m = c + step / 2; if (m < 1 || m > L - 1) continue; const spring = top - 1.2 - span / 2, bot = Math.min(g(c), g(c + step)) - 1; for (const [x0, x1] of [[c, c + pier / 2], [c + step - pier / 2, c + step]]) box(M, F, u0 + x0, u0 + x1, v0 - w, v0 + w, bot, top, e);
@@ -230,7 +245,7 @@ export function makePlaces(world, data, stone, streetData) {
     return G;
   }, 1);
 
-  const street = readStreet(route, streetData), kit = { solid, flat, hm, sm, at, box, post, car, boxOf, rnd, board, picture, near: data.near, boardMat: t => { const m = boardMat(); m.uniforms.uT.value = t; return m; } };
-  const { live } = makeStreet(world, kit, street); makeSigns(world, kit, street);
+  const street = readStreet(route, streetData), kit = { solid, flat, hm, sm, at, box, post, car, boxOf, rnd, board, picture, near: data.near, side: other, town, street, houseMat: vs => houseMat(tex, vs), boardMat: t => { const m = boardMat(); m.uniforms.uT.value = t; return m; } };
+  makeTown(world, kit, data, tiles, walk); const { live } = makeStreet(world, kit, street); signs(world, kit, street);
   return { solid, flat, live };
 }

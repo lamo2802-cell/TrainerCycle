@@ -50,17 +50,18 @@ class Others {
   advance(dt) {
     const R = this.r; if (R.t < 4) return;
     if (R.v > .5 && (this.wait -= dt) <= 0) { this.wait = 18 + Math.random() * 50; this.send(); }
-    for (const m of this.all) { if (!m.on) continue; const a = R.w.route.at(m.s, R.ahead), g = a.grade * m.d, x = a.fx, z = a.fz; m.v = stepSpeed(m.v, m.watts, g, 82, dt, 13); const b = R.w.route.at(m.s + 6 * m.d, R.ahead), k = (x * b.fz - z * b.fx) / 6; m.v = Math.min(m.v, Math.sqrt(4 / Math.max(Math.abs(k), .012))); m.s += m.v * dt * m.d; m.dist += m.v * dt; m.ph += (g < -.03 ? 0 : m.cad) / 60 * 6.283 * dt; m.roll += (Math.max(-.45, Math.min(.45, -Math.atan(m.v * m.v * k / G))) * .85 - m.roll) * Math.min(1, dt * 4);
+    for (const m of this.all) { if (!m.on) continue; const a = R.w.route.lane(m.s, m.d, R.ahead), kk = a.k, g = a.grade * m.d, x = a.fx, z = a.fz; m.v = stepSpeed(m.v, m.watts, g, 82, dt, 13); const b = R.w.route.lane(m.s + 6 * m.d, m.d, R.ahead), k = (x * b.fz - z * b.fx) / 6; m.v = Math.min(m.v, Math.sqrt(4 / Math.max(Math.abs(k), .012))); m.s += m.v * dt * m.d / kk; m.dist += m.v * dt; m.ph += (g < -.03 ? 0 : m.cad) / 60 * 6.283 * dt; m.roll += (Math.max(-.45, Math.min(.45, -Math.atan(m.v * m.v * k / G))) * .85 - m.roll) * Math.min(1, dt * 4);
       const gone = (R.s - m.s) * R.dir; if (gone > 45 || gone < -900 || m.s < 40 || m.s > R.L - 40 || m.d === R.dir) m.on = false; }
   }
   place() { const R = this.r; for (const m of this.all) { m.root.visible = !!m.on; m.root.userData.vis = undefined; if (!m.on) continue; const d = Math.abs(m.s - R.s); if (m.hi >= 0) m.hi += R.dt || 0; else if (m.hi === -1 && d < 14 + (m.v + R.v) * 1.7 && (R.s - m.s) * R.dir < 0) { m.hi = 0; if (R.nod !== undefined && Math.random() < .55) R.hello(.35 + Math.random() * .4); } m.root.userData.cast = d < 26; m.detail(d < (R.w.q.level ? 55 : 22) ? 1 : 2); R.w.seat(m, m.s, m.d, m.lat, m.roll); const want = d < 30 && d > 4 ? .35 : 0; m.look += (want - m.look) * .05; if (m.sip >= 0) m.sip = m.sip > DRINK ? -1 : m.sip + (R.dt || 0); else if (m.dry && d < 75 && d > 30 && (R.s - m.s) * R.dir < 0) { m.dry = false; if (R.w.route.at(m.s, R.ahead).grade * m.d < .03 && m.v < 10.5 && Math.abs(m.roll) < .12) m.sip = 0; } m.pose(m.ph, m.dist, 0, m.roll, [m.look, 0, .003 * Math.sin(R.t * 2.6 + m.ph * .01)], m.hi, m.sip); } }
 }
 
 export class RideWorld {
-  static async create({ canvas, quality, sex = 'male', kit = 'green', others = true, ftp = 200, mass = 84, ride, start = 60, dir = 1, onProgress }) {
-    const r = new RideWorld(); r.canvas = canvas; r.quality = quality && QUALITY[quality] ? quality : pickQuality() || 'low'; r.mass = mass; r.ftp = ftp || 200; r.sip = -1; r.thirst = 100 + Math.random() * 80; r.easy = 0; r.load = 0; r.w = await createWorld({ canvas, quality: r.quality, ride, start: Math.max(60, start), onProgress }); r.rider = await r.w.addRider(sex, kit); r.others = others ? new Others(r, sex) : null; r.goats = await Goats.load(r.w).catch(() => null);
+  static async create({ canvas, quality, sex = 'male', kit = 'green', others = true, ftp = 200, mass = 84, ride, group = null, start = 60, dir = 1, onProgress }) {
+    const r = new RideWorld(); r.canvas = canvas; r.quality = quality && QUALITY[quality] ? quality : pickQuality() || 'low'; r.mass = mass; r.ftp = ftp || 200; r.sip = -1; r.thirst = 100 + Math.random() * 80; r.easy = 0; r.load = 0; r.w = await createWorld({ canvas, quality: r.quality, ride, start: Math.max(60, start), onProgress }); r.rider = await r.w.addRider(sex, kit); r.others = others ? new Others(r, sex) : null; r.goats = r.w.route.place.goats === false ? null : await Goats.load(r.w).catch(() => null);
     r.L = r.w.route.length; start = Math.min(r.L - 60, Math.max(60, start)); r.dir = dir < 0 ? -1 : 1; r.s = start; r.v = 0; r.dist = 0; r.watts = 0; r.cad = 0; r.phase = 1.2; r.stand = 0; r.standWant = 0; r.standT = 0; r.view = 'chase'; r.t = 0; r.tick = 1 / 60; r.owed = 0; r.every = 1; r.gaps = []; r.beat = 0; r.seen = 0; r.late = 0; r.good = 0; r.tried = false; r.lat = 1.25; r.moving = false; r.climbed = 0; r.fade = 1; r.cam = { p: new THREE.Vector3(), l: new THREE.Vector3(), init: false }; r.fps = 60; r.at = {}; r.ahead = {}; r.roll = 0; r.look = 0; r.nod = 0; r.scale = 1; r.slow = 0; r.lost = false;
-    canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); r.lost = true; r.onLost?.(); }); r.resize(); r._rz = () => r.resize(); window.addEventListener('resize', r._rz); await r.others?.warm(); return r;
+    canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); r.lost = true; r.onLost?.(); }); r.resize(); r._rz = () => r.resize(); window.addEventListener('resize', r._rz); await r.others?.warm();
+    if (group) r.group = await (await r.w.route.place.modules?.group?.())?.Group.load(r, group); return r; // riders who go along with you, where a place has them
   }
   resize() { const b = this.canvas.parentElement.getBoundingClientRect(); if (b.width > 1 && b.height > 1) { this.w.scale = this.scale; this.w.lift = this.lift || 0; this.w.resize(b.width, b.height); } }
   // what the rider is doing now. moving=false holds them still (paused)
@@ -80,23 +81,23 @@ export class RideWorld {
     this.thirst -= dt; const calm = this.moving && p < .68 && g < .045 && this.v > 2.5 && this.v < 11 && this.stand < .05 && !this.waves && !this.turn && Math.abs(this.roll) < .12 && this.bendLimit() > 11.5; this.easy = calm ? this.easy + dt : 0;
     if (this.easy > (this.dry ? 5 : 3) && (this.dry || this.thirst < 0)) { this.sip = 0; this.dry = false; this.load = 0; this.thirst = 200 + Math.random() * 200; }
   }
-  bendLimit() { let k = 0; for (let d = 4; d < 45; d += 8) { const a = this.w.route.at(this.s + d * this.dir, this.ahead), x = a.fx, z = a.fz; const b = this.w.route.at(this.s + (d + 8) * this.dir, this.ahead); k = Math.max(k, Math.abs(x * b.fz - z * b.fx) / 8); } return Math.min(18, Math.sqrt(4.4 / Math.max(k, .008))); }
+  bendLimit() { let k = 0; for (let d = 4; d < 45; d += 8) { const a = this.w.route.lane(this.s + d * this.dir, this.dir, this.ahead), x = a.fx, z = a.fz; const b = this.w.route.lane(this.s + (d + 8) * this.dir, this.dir, this.ahead); k = Math.max(k, Math.abs(x * b.fz - z * b.fx) / 8); } return Math.min(18, Math.sqrt(4.4 / Math.max(k, .008))); }
   advance(dt) {
     const g = this.grade; if (this.moving) { this.v = stepSpeed(this.v, this.watts, g, this.mass, dt, this.bendLimit()); } else this.v = Math.max(0, this.v - 2.5 * dt);
-    const d = this.v * dt; this.dist += d; if (g > 0) this.climbed += d * g; this.s += d * this.dir;
+    const d = this.v * dt; this.dist += d; if (g > 0) this.climbed += d * g; this.s += d * this.dir / this.w.route.lane(this.s, this.dir, this.ahead).k;
     if (!this.turn && (this.s < 45 && this.dir < 0 || this.s > this.L - 45 && this.dir > 0)) this.turn = 1;
     if (this.turn) { this.turn -= dt * 1.1; if (this.turn < .5 && !this.turned) { this.dir *= -1; this.s = Math.min(this.L - 50, Math.max(50, this.s)); this.turned = true; this.cam.init = false; } if (this.turn <= 0) { this.turn = 0; this.turned = false; } } this.fade = this.turn ? Math.min(1, Math.abs(this.turn - .5) * 2.6) : Math.min(1, this.fade + dt);
     // pedals: follow the cadence, coast when it drops away
     const c = this.moving ? this.cad : 0; this.cadS = (this.cadS ?? c) + (c - (this.cadS ?? c)) * Math.min(1, dt * 3); this.phase += this.cadS / 60 * 2 * Math.PI * dt; this.standT -= dt; if (this.standT <= 0) { const up = this.standWant; this.standWant = !up && g > .055 && this.cadS > 35 && this.cadS < 84 && Math.random() < (g > .085 ? .65 : .35) ? 1 : 0; this.standT = this.standWant ? 9 + Math.random() * 9 : 16 + Math.random() * 26; } this.drinks(dt, g); if (this.cadS < 30 || this.sip >= 0) this.standWant = 0; this.stand += (this.standWant - this.stand) * Math.min(1, dt * 1.8);
-    const a = this.w.route.at(this.s, this.at), x = a.fx, z = a.fz, b = this.w.route.at(this.s + 6 * this.dir, this.ahead), k = (x * b.fz - z * b.fx) * this.dir / 6 * this.dir; const want = Math.max(-.5, Math.min(.5, -Math.atan(this.v * this.v * k / G))) * .85 + Math.sin(this.phase) * .012; this.roll += (want - this.roll) * Math.min(1, dt * 4);
+    const a = this.w.route.lane(this.s, this.dir, this.at), x = a.fx, z = a.fz, b = this.w.route.lane(this.s + 6 * this.dir, this.dir, this.ahead), k = (x * b.fz - z * b.fx) * this.dir / 6 * this.dir; const want = Math.max(-.5, Math.min(.5, -Math.atan(this.v * this.v * k / G))) * .85 + Math.sin(this.phase) * .012; this.roll += (want - this.roll) * Math.min(1, dt * 4);
   }
   place() {
-    const w = this.w, br = Math.sin(this.t * .7) * .07; w.route.at(this.s, this.at); w.seat(this.rider, this.s, this.dir, this.lat + br, this.roll); const e = this.stand * this.stand * (3 - 2 * this.stand); { const f = w.route.at(this.s + 16 * this.dir, this.ahead), tn = (this.at.fx * f.fz - this.at.fz * f.fx) * -1, idle = Math.max(0, Math.sin(this.t * .23) * Math.sin(this.t * .071 + 1) - .45) * (this.t % 90 < 45 ? 1 : -1); const want = Math.max(-.55, Math.min(.55, tn * .75 + idle)); this.look += (want - this.look) * .06; }
+    const w = this.w, br = Math.sin(this.t * .7) * .07; w.route.lane(this.s, this.dir, this.at); w.seat(this.rider, this.s, this.dir, this.lat + br, this.roll); const e = this.stand * this.stand * (3 - 2 * this.stand); { const f = w.route.lane(this.s + 16 * this.dir, this.dir, this.ahead), tn = (this.at.fx * f.fz - this.at.fz * f.fx) * -1, idle = Math.max(0, Math.sin(this.t * .23) * Math.sin(this.t * .071 + 1) - .45) * (this.t % 90 < 45 ? 1 : -1); const want = Math.max(-.55, Math.min(.55, tn * .75 + idle)); this.look += (want - this.look) * .06; }
     const hard = Math.min(1, this.watts / 300), bt = this.t * (1.7 + hard * 1.6), breath = [this.look, .03 * Math.sin(this.t * .37) + .05 * e, (.0025 + .0035 * hard) * Math.sin(bt)]; if (this.waves) { this.nod += this.dt || 0; if (this.nod > WAVE) { this.waves = false; this.nod = 0; } } this.rider.pose(this.phase, this.dist, e, this.roll, breath, this.waves ? this.nod : -1, this.sip);
     this.others?.place();
   }
   camera(dt) {
-    const m = this.rider.root.matrix.elements, P = new THREE.Vector3(m[12], m[13], m[14]), X = new THREE.Vector3(m[0], 0, m[2]).normalize(); const a = this.w.route.at(this.s + this.dir * 9, this.ahead); const F = new THREE.Vector3(-m[8], 0, -m[10]).normalize(), Fa = new THREE.Vector3(a.fx * this.dir, 0, a.fz * this.dir), pitch = -m[9]; const g = this.grade, c = this.w.camera, p = new THREE.Vector3(), l = new THREE.Vector3(); let fov = 50, stiff = 3.2; const t = this.t;
+    const m = this.rider.root.matrix.elements, P = new THREE.Vector3(m[12], m[13], m[14]), X = new THREE.Vector3(m[0], 0, m[2]).normalize(); const a = this.w.route.lane(this.s + this.dir * 9, this.dir, this.ahead); const F = new THREE.Vector3(-m[8], 0, -m[10]).normalize(), Fa = new THREE.Vector3(a.fx * this.dir, 0, a.fz * this.dir), pitch = -m[9]; const g = this.grade, c = this.w.camera, p = new THREE.Vector3(), l = new THREE.Vector3(); let fov = 50, stiff = 3.2; const t = this.t;
     const narrow = c.aspect < 1; const mx = F.clone().lerp(Fa, .55).normalize();
     const tun = this.w.tunnels.find(q => q.inside(P, 14)), view = tun && (this.view === 'drone' || this.view === 'side' || this.view === 'front') ? 'chase' : this.view; // no room for the wide views in a tunnel
     switch (view) {
@@ -118,7 +119,7 @@ export class RideWorld {
   frame(now) {
     if (this.lost) return; const raw = this.last ? (now - this.last) / 1000 : this.tick; this.last = now; let step = raw;
     if (raw < .25) { step = Math.max(1, Math.round(raw / this.tick)) * this.tick; this.owed += raw - step; const pay = this.owed * .03; this.owed -= pay; step += pay; } else this.owed = 0;
-    const dt = this.dt = Math.min(.1, step); this.t += dt; let left = Math.min(step, 5); while (left > 1e-4) { const q = Math.min(.1, left); this.advance(q); left -= q; } this.others?.advance(dt); this.goats?.update(dt, { s: this.s, dir: this.dir, v: this.v, x: this.lat * this.dir }); this.place(); this.camera(dt); this.w.fade = this.fade; this.w.draw(this.t);
+    const dt = this.dt = Math.min(.1, step); this.t += dt; let left = Math.min(step, 5); while (left > 1e-4) { const q = Math.min(.1, left); this.advance(q); left -= q; } this.others?.advance(dt); { const me = { s: this.s, dir: this.dir, v: this.v, x: this.lat * this.dir }; this.goats?.update(dt, me); this.group?.update(dt, me); } this.place(); this.camera(dt); this.w.fade = this.fade; this.w.draw(this.t);
     if (this.snd) { const p = this.at, o = this.w.plants?.look(p.x + 14, p.z + 9); this.snd.update(this.v, o ? Math.min(1, o.t + .12) : 0, Math.max(0, 1 - p.y / 90), this.cadS < 20, this.t); }
     if (raw < 1) this.fps += (1 / raw - this.fps) * .04;
   }
@@ -143,6 +144,6 @@ export class RideWorld {
   start() { if (this.raf) return; this.last = 0; this.was = 0; const f = n => { this.raf = requestAnimationFrame(f); this.pace(n); }; this.raf = requestAnimationFrame(f); }
   stop() { cancelAnimationFrame(this.raf); this.raf = 0; }
   get progress() { return this.dir < 0 ? 1 - this.s / this.L : this.s / this.L; }
-  dispose() { this.stop(); this.setSound(false); window.removeEventListener('resize', this._rz); this.w.dispose(); this.w.renderer.dispose(); this.w.renderer.forceContextLoss(); }
+  dispose() { this.stop(); this.group?.dispose(); this.setSound(false); window.removeEventListener('resize', this._rz); this.w.dispose(); this.w.renderer.dispose(); this.w.renderer.forceContextLoss(); }
 }
 export { KITS, QUALITY };
