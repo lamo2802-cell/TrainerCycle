@@ -6,7 +6,7 @@ picture are `world-hud.js` and the trainer and heart rate strap are `world-train
 
 | File | What it does |
 | --- | --- |
-| `ride.js` | `RideWorld`: speed from power and slope, other cyclists, cameras, sound, even frame pacing |
+| `ride.js` | `RideWorld`: speed from power and slope, other cyclists, cameras, even frame pacing |
 | `turns.js` | junctions: found from the lines themselves, so a new road brings its own. What each way is called, and the ride that leaves the present one there (`plan`). `RideWorld.junction` offers the ways, `choose` picks one, `World.extend` then builds only the new road next to what stands, and `fork` moves the rider onto it where both lines are the same. Every line needs its own places and street files for this. The buttons are `../world-turn.js` |
 | `route.js` `route-info.js` | the line of a ride (position, slope, latitude and longitude); the roads (`LINES`) with their climbs, places and towns, the rides made by joining them (`RIDES`) and the parts of the world they are in (`PLACES`) |
 | `world.js` | puts the scene together, quality presets (`low`, `medium`, `high`, `ultra`), `jump(s)` to any point |
@@ -17,13 +17,16 @@ picture are `world-hud.js` and the trainer and heart rate strap are `world-train
 | `street.js` | car parks, bus stops, viewpoints, the summer barriers on the Formentor road, the lighthouse; positions in `land/street.json` |
 | `goats.js` | the goats: where the herds are, how they behave when a rider comes, their shape (`data/goat.bin`) and coats |
 | `town.js` | roundabouts, pavements, crossings, lamps, palms, pools, beaches, piers and boats; positions in `land/places.json` |
-| `plain.js` | the flat land: windmill towers, water tanks, the walls of Alcúdia, the big churches; positions in `land/places-bay.json` |
+| `plain.js` | the flat land: windmill towers, water tanks, the walls of Alcúdia, the big churches, the old towers against pirates (`fort`: x, z, kind, half width or width, height, turn); positions in the `land/places-*.json` files |
 | `lakes.js` | the reservoirs by Puig Major (`lake` in `land/places-soller.json`), the dam, and the radar dome on the summit |
 | `tram.js` | the tram of Sóller, its rails and wire (`rail` in `land/places-soller.json`); `rail` on a line says which side of the road it is on, so that walls and signs leave room (`Route.railSide()`). Where a road crosses the rails (`crossings` on the line) they lie in the tarmac, and the tram waits for whoever is coming |
 | `headland.js` | Sa Foradada, the headland with a hole through it: a mesh (`land/foradada.bin`, from `source/isl/rock.py`), because the land is a sheet of heights. Loaded when a places file has `rock` |
 | `tunnel.js` | the road tunnels (`tunnels` on a line) and the rock gap above Sa Calobra |
 | `*-britain.js` `route-info-broughton.js` | Broughton's versions of the ground, road, plants, places and signs, its landmarks (`landmarks-britain.js`), and its roads and rides; picked by `modules` in `PLACES`. A module may offer `steps`, the same work as a generator: `World.extend` then runs it a few milliseconds at a time (`drain` in `stream.js` runs it in one go). `redo` in `places-britain.js` marks side roads and pavements that are made again when a rider turns onto them |
-| `group.js` | the club riders who come along: two abreast, one behind another when it is quick or something is coming |
+| `sound.js` | everything you hear, made in code: freewheel, chain, tyres, wind, birds, sea, riders near you. The wind must stay under the bike |
+| `cars.js` | parked cars: eight shapes drawn by instances. `Cars.free()` leaves out any car near a line somebody rides, or close to a junction |
+| `junctions-britain.js` | every junction and roundabout on the Broughton roads: who gives way comes from the map (`land-broughton/junctions.json`), not from the way the ride goes |
+| `group.js` | the club riders who come along, changing places now and then: two abreast, one behind another when it is quick or something is coming |
 | `glsl.js` | shared lighting, shadows, ground and haze |
 | `shadows.js` `post.js` | sun shadow maps; contact shadows, bloom, tone curve, edge smoothing |
 | `land/` | the land: `n/` detailed tiles (576 m, 2.25 m apart) along the road, `f/` wide tiles (3456 m, 13.5 m apart), the road and the places |
@@ -48,6 +51,7 @@ For Broughton: heights from the Environment Agency's LIDAR, (c) Environment Agen
 tarmac from Poly Haven asphalt_pit_lane and asphalt_floor (CC0). The club jersey is drawn from the club's own kit. For Mallorca:
 
 - **Heights:** laser-measured bare ground, MDT05 (c) Instituto Geográfico Nacional (scne.es), CC BY 4.0, smoothed under the roads, with a little invented roughness on rock.
+- **Terraces:** the aerial photo shows where a slope is striped along its contours; there the heights are stepped (4 m a step, our choice), and what is both paved and steep is drawn as a dry-stone wall (`terrain.js`).
 - **Colour of the ground near the roads, and where woods, fields, lawns and paving are:** PNOA aerial photos (c) Instituto Geográfico Nacional (scne.es), CC BY 4.0, evened out to match the wider map.
 - **Hills in the far distance:** Copernicus GLO-30 DEM. Produced using Copernicus WorldDEM-30 (c) DLR e.V. 2010-2014 and (c) Airbus Defence and
   Space GmbH 2014-2018, provided under COPERNICUS by the European Union and ESA; all rights reserved.
