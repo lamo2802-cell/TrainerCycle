@@ -29,7 +29,7 @@ export class Group {
   update(dt, me) {
     const r = this.r, R = r.w.route, a = this.a ||= {}, b = this.b ||= {}; this.t += dt; const g = R.at(me.s, a).grade * me.dir, L = R.length;
     // someone is coming, or it's fast: single file
-    const near = r.others?.all.some(m => m.on && (m.s - me.s) * me.dir > -12 && (m.s - me.s) * me.dir < 85), fast = me.v > 12.5, wide = near || fast || r.back ? 0 : 1; this.wide = mix(this.wide ?? 1, wide, Math.min(1, dt * .8));
+    const near = r.tandem?.beside || r.others?.all.some(m => m.on && (m.s - me.s) * me.dir > -12 && (m.s - me.s) * me.dir < 85), fast = me.v > 12.5, wide = near || fast || r.back ? 0 : 1; this.wide = mix(this.wide ?? 1, wide, Math.min(1, dt * .8));
     const gap = 1 + clamp(g - .015, 0, .08) * 9 + clamp(me.v - 10, 0, 8) * .10;
     this.change(dt, me.v > 4 && Math.abs(g) < .045 && this.wide > .8 && !near && !r.turn);
     const B = r.back; if (!B && (this.dir !== me.dir || Math.abs((this.s ?? me.s) - me.s) > 60)) { for (const m of this.all) m.off = SLOTS[m.slot][0]; } this.dir = me.dir; this.s = me.s;

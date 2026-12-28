@@ -6,7 +6,7 @@ export const PLACES = {
     name: 'Broughton', land: 'land-broughton/', utm: [662000, 5935000], zone: 30, kit: 'club', left: true, river: true, walls: false, goats: false, margin: 14, minis: [[-138.8, -2988.1, 1.25]],
     lead: 'Broughton Wheelers club rides on the real roads round Broughton and Brigg. Pick a ride, and your trainer follows every slope.',
     map: { file: 'data/map-broughton.webp', x: -31667, z: -17498, size: 59792, w: 1080, h: 667, names: [['Broughton', -300, -2700, 'start'], ['Brigg', 4275, -1609, 'end'], ['Scunthorpe', -6785, -5241, 'start'], ['Kirton in Lindsey', -2398, 6972, 'start'], ['Humber', 3200, -14300, 'mid']] },
-    modules: { plants: () => import('./plants-britain.js'), signs: () => import('./signs-britain.js'), places: () => import('./places-britain.js'), ground: () => import('./ground-britain.js'), road: () => import('./road-britain.js'), group: () => import('./group.js') },
+    modules: { plants: () => import('./plants-britain.js'), signs: () => import('./signs-britain.js'), places: () => import('./places-britain.js'), ground: () => import('./ground-britain.js'), road: () => import('./road-britain.js'), group: () => import('./group.js'), tandem: () => import('./tandem.js') },
   },
 };
 const HOME = 'The Co-op by the Dog and Rat';
