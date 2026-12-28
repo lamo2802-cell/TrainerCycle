@@ -28,7 +28,7 @@ void main(){ float u=vU.x,sl=vU.y,s=sl+vS0,au=abs(u); // sl restarts in every pi
   float rough=mix(an.z,.80,.3), ao=an.w; vec2 nn=(an.xy*2.-1.)*(1.-smoothstep(15.,70.,d));
   // worn white edge lines; some roads have none (.18), nor has a country lane (.3), which is narrower too
   float lane=step(.24,vC)*step(vC,.45), none=step(.1,vC)*step(vC,.45);
-  float wn=ac.a*.5+big*.6; float line=smoothstep(.065,.045,abs(au-2.62)); float worn=smoothstep(.30,.46,wn+.10); line*=mix(.35,1.,worn)*step(au,2.9)*(1.-none)*step(vM,.5); if(vC>.5) line=max(line,smoothstep(.062,.048,au)*step(fract(sl/9.2),.40)*mix(.45,1.,worn)); col=mix(col,vec3(.62,.61,.57)*(.75+.35*mac),line*.88);
+  float wn=ac.a*.5+big*.6; float line=smoothstep(.065,.045,abs(au-2.62)); float worn=smoothstep(.30,.46,wn+.10); line*=mix(.35,1.,worn)*step(au,2.9)*(1.-none)*(vM<.5?1.:vM<1.5?step(fract(sl/2.),.5):0.); if(vC>.5) line=max(line,smoothstep(.062,.048,au)*step(fract(sl/9.2),.40)*mix(.45,1.,worn)); col=mix(col,vec3(.62,.61,.57)*(.75+.35*mac),line*.88);
   // crumbling edge, gravel and dust at the sides
   float edge=2.84-.42*lane+(vnoise(vec2(s*1.7,sign(u)*4.))-.5)*.20+(vnoise(vec2(s*7.,sign(u)*9.))-.5)*.07; vec4 gc=texture(uGndC,p/1.9),gn=texture(uGndN,p/1.9); float k=smoothstep(edge-.03,edge+.03,au+(gc.a-.5)*.10)*(1.-smoothstep(.35,.65,vM+(gc.a-.5)*.3)); // no verge where a side road comes out
   float dust=smoothstep(2.0,2.9,au+.42*lane)*smoothstep(.45,.75,big+gc.a*.25)*.55; col=mix(col,vec3(.24,.205,.155),dust*.6);
@@ -37,7 +37,7 @@ void main(){ float u=vU.x,sl=vU.y,s=sl+vS0,au=abs(u); // sl restarts in every pi
   outColor=vec4(haze(shade(col,N,v,rough,0.,L.x*sh,ao*mix(1.,L.y,.8))*daylight(vP),vP),1.); }`,
   });
   const w = X.length, make = function* (a) {
-    const e = Math.min(route.n - 1, a + CHUNK), P = [], T = [], F = [], O = [], I = []; for (let i = a; i <= e; i++) { const p = route.p[i], f = route.f[i], s = i * route.step, c = route.tunnelAt(s) ? -1 : route.painted(s) ? 1 : route.narrow(s) ? .3 : route.unlined(s) ? .18 : 0; for (let k = 0; k < w; k++) { P.push(p[0] - f[1] * X[k], p[1] + Y[k], p[2] + f[0] * X[k]); T.push(X[k], (i - a) * 2); F.push(f[0], f[1], a * 2, c); O.push(route.open && X[k] ? route.open[i * 2 + (X[k] > 0 ? 1 : 0)] : 0); } }
+    const e = Math.min(route.n - 1, a + CHUNK), P = [], T = [], F = [], O = [], I = []; for (let i = a; i <= e; i++) { const p = route.p[i], f = route.f[i], s = i * route.step, c = route.tunnelAt(s) ? -1 : route.painted(s) ? route.unmid?.[i] ? .48 : 1 : route.narrow(s) ? .3 : route.unlined(s) ? .18 : 0; for (let k = 0; k < w; k++) { P.push(p[0] - f[1] * X[k], p[1] + Y[k], p[2] + f[0] * X[k]); T.push(X[k], (i - a) * 2); F.push(f[0], f[1], a * 2, c); O.push(route.open && X[k] ? route.open[i * 2 + (X[k] > 0 ? 1 : 0)] : 0); } }
     for (let j = 0; j < e - a; j++) { if (route.round((a + j + .5) * route.step, -1) || route.laid((a + j + .5) * route.step)) continue; for (let i = 0; i < w - 1; i++) { const q = j * w + i; I.push(q, q + 1, q + w, q + 1, q + w + 1, q + w); } }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(T, 2)); g.setAttribute('info', new THREE.Float32BufferAttribute(F, 4)); g.setAttribute('mouth', new THREE.Float32BufferAttribute(O, 1)); g.setIndex(I); g.computeVertexNormals();
     // both ends take their slope from the road itself, so neighbouring pieces meet without a crease
@@ -66,12 +66,13 @@ export function makeWalls(route, land, material, stream, scene, none) {
   if (none) return group;
   const at = (s, x) => { const q = route.at(s, {}); return [q.x - q.fz * x, q.y, q.z + q.fx * x]; }, up = (p, y) => [p[0], p[1] + y, p[2]];
   const K = route.on('calobra', KNOT) ?? -999, kd = K > 0 ? route.parts.find(p => p.id === 'calobra').d : 1, knot = s => (s - K) * kd > -23 && (s - K) * kd < 25 || route.tunnelAt(s, 4) || route.round(s, 6) || route.again(s) || route.gaps.some(g => Math.abs(s - g) < 14), h = p => land.height(p[0], p[2]);
+  const joined = (s, side) => { if (!route.open) return false; const k = side > 0 ? 1 : 0; for (let i = Math.max(0, Math.floor(s / route.step) - 1); i <= Math.min(route.n - 1, Math.ceil(s / route.step) + 3); i++) if (route.open[i * 2 + k]) return true; return false; }; // where another road comes out
   const other = p => { const c = land.sample(p[0], p[2], o); return c && c.near && c.d < 3.6; }; // a side road or a house is in the way
   const make = function* (s0, s1) {
     const M = new Mesher();
     for (const side of [-1, 1]) {
       let s = s0; while (s < s1 - .4) {
-        if (knot(s) || route.railSide(s) === side) { s += 3; continue; } const a = at(s, side * 9), b = at(s, side * 14), drop = Math.max(a[1] - h(a), (b[1] - h(b)) * .75);
+        if (knot(s) || route.railSide(s) === side || joined(s, side)) { s += 3; continue; } const a = at(s, side * 9), b = at(s, side * 14), drop = Math.max(a[1] - h(a), (b[1] - h(b)) * .75);
         if (drop > (a[1] < 90 || route.flat(s) ? 1.9 : 1.1) && !other(at(s + 1.4, side * 6.6))) {
           const n = Math.round(s), L = Math.min(s1 - s, 2.6 + ((n * 7919) % 10) * .06), H = .62 + ((n * 104729) % 7) * .015, i = side * 3.62, q = side * 4.10, seg = 2;
           for (let k = 0; k < seg; k++) { const u0 = s + L * k / seg, u1 = s + L * (k + 1) / seg, v0 = u0 - s0, v1 = u1 - s0, A = at(u0, i), B = at(u1, i), C = at(u0, q), D = at(u1, q);

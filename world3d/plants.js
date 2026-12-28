@@ -121,7 +121,7 @@ export class Plants {
   *roads(route) { for (let i = 0; i < route.n; i++) { if (i % 3000 === 2999) yield; if (route.tunnelAt(i * route.step, -8)) continue; const p = route.p[i], k = Math.floor(p[0] / 16) * 4096 + Math.floor(p[2] / 16); let a = this.rg.get(k); if (!a) this.rg.set(k, a = []); a.push(p); } }
   // another road was laid: keep it clear, and take in the orchards and fields along it
   join(x, z, grown = []) { this.rg = this.gaps = null; if (grown.length && this.fields) this.fields.add(grown); this.regrow(x - 70, z - 70, 140); }
-  bare(x, z) { return this.w.bare(x, z); } // no plants on car parks
+  bare(x, z) { return this.w.bare(x, z) || !!this.w.junctions?.on(x, z); } // no plants on car parks, nor where roads meet
   look(x, z) { // ground cover at a point
     const w = this.w, o = this._o || (this._o = {}); if (!w.land.sample(x, z, o)) { o.d = 0; o.r = o.t = o.so = o.paved = o.lawn = o.sand = 0; o.y = -20; o.s = 9; o.patch = 0; return o; }
     const near = o.near; if (near && o.d < 14) o.d = Math.min(o.d, this.roadDist(x, z)); for (const g of this.gaps ||= w.routes.flatMap(r => r.gaps.map(s => r.at(s, {})))) if (Math.hypot(g.x - x, g.z - z) < 15) o.d = 0;
