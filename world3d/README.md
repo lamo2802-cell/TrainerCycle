@@ -28,6 +28,7 @@ picture are `world-hud.js` and the trainer and heart rate strap are `world-train
 | `sound.js` | everything you hear, made in code: freewheel, chain, tyres, wind, birds, sea, riders near you. The wind must stay under the bike |
 | `cars.js` | parked cars: eight shapes drawn by instances. `Cars.free()` leaves out any car near a line somebody rides, or close to a junction |
 | `junctions-britain.js` | every junction and roundabout on the Broughton roads: who gives way comes from the map (`land-broughton/junctions.json`), not from the way the ride goes |
+| `lines-britain.js` | the white lines of the Broughton roads, for every point of a ride: which kind (centre, warning, double, edge, cycle lane) follows the speed limit, the view ahead and the next junction, as the Traffic Signs Manual chapter 5 lays down; double lines and roads with no line come from the map. Limits and road types are in `street-*.json`, from OpenStreetMap's own tags |
 | `group.js` | the club riders who come along, changing places now and then: two abreast, one behind another when it is quick or something is coming |
 | `glsl.js` | shared lighting, shadows, ground and haze |
 | `shadows.js` `post.js` | sun shadow maps; contact shadows, bloom, tone curve, edge smoothing |
