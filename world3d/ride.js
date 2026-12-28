@@ -1,7 +1,6 @@
 // A ride through the 3D world: turns power into speed on the real gradient, follows the road, moves the camera and
 // animates the rider and the cyclists coming the other way. Used by world.html.
 import { createWorld, QUALITY, KITS } from './world.js';
-import { climbAt, nextClimb, ROUTE } from './route.js';
 import * as THREE from './lib/three.module.min.js';
 
 export const CAMERAS = [['chase', 'Behind'], ['close', 'Close up'], ['side', 'Side on'], ['front', 'In front'], ['helmet', 'Rider\'s eye'], ['drone', 'Drone']];
@@ -56,9 +55,9 @@ class Others {
 }
 
 export class RideWorld {
-  static async create({ canvas, quality, sex = 'male', kit = 'green', others = true, mass = 84, start = 60, dir = 1, onProgress }) {
-    const r = new RideWorld(); r.canvas = canvas; r.quality = quality && QUALITY[quality] ? quality : pickQuality() || 'low'; r.mass = mass; r.L0 = ROUTE.length; start = Math.min(r.L0 - 60, Math.max(60, start)); r.w = await createWorld({ canvas, quality: r.quality, start, onProgress }); r.rider = await r.w.addRider(sex, kit); r.others = others ? new Others(r, sex) : null;
-    r.L = r.w.route.length; r.dir = dir < 0 ? -1 : 1; r.s = start; r.v = 0; r.dist = 0; r.watts = 0; r.cad = 0; r.phase = 1.2; r.stand = 0; r.standWant = 0; r.standT = 0; r.view = 'chase'; r.t = 0; r.tick = 1 / 60; r.owed = 0; r.every = 1; r.gaps = []; r.beat = 0; r.seen = 0; r.late = 0; r.good = 0; r.tried = false; r.lat = 1.25; r.moving = false; r.climbed = 0; r.fade = 1; r.cam = { p: new THREE.Vector3(), l: new THREE.Vector3(), init: false }; r.fps = 60; r.at = {}; r.ahead = {}; r.roll = 0; r.look = 0; r.scale = 1; r.slow = 0; r.lost = false;
+  static async create({ canvas, quality, sex = 'male', kit = 'green', others = true, mass = 84, ride, start = 60, dir = 1, onProgress }) {
+    const r = new RideWorld(); r.canvas = canvas; r.quality = quality && QUALITY[quality] ? quality : pickQuality() || 'low'; r.mass = mass; r.w = await createWorld({ canvas, quality: r.quality, ride, start: Math.max(60, start), onProgress }); r.rider = await r.w.addRider(sex, kit); r.others = others ? new Others(r, sex) : null;
+    r.L = r.w.route.length; start = Math.min(r.L - 60, Math.max(60, start)); r.dir = dir < 0 ? -1 : 1; r.s = start; r.v = 0; r.dist = 0; r.watts = 0; r.cad = 0; r.phase = 1.2; r.stand = 0; r.standWant = 0; r.standT = 0; r.view = 'chase'; r.t = 0; r.tick = 1 / 60; r.owed = 0; r.every = 1; r.gaps = []; r.beat = 0; r.seen = 0; r.late = 0; r.good = 0; r.tried = false; r.lat = 1.25; r.moving = false; r.climbed = 0; r.fade = 1; r.cam = { p: new THREE.Vector3(), l: new THREE.Vector3(), init: false }; r.fps = 60; r.at = {}; r.ahead = {}; r.roll = 0; r.look = 0; r.scale = 1; r.slow = 0; r.lost = false;
     canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); r.lost = true; r.onLost?.(); }); r.resize(); r._rz = () => r.resize(); window.addEventListener('resize', r._rz); await r.others?.warm(); return r;
   }
   resize() { const b = this.canvas.parentElement.getBoundingClientRect(); if (b.width > 1 && b.height > 1) { this.w.scale = this.scale; this.w.lift = this.lift || 0; this.w.resize(b.width, b.height); } }
@@ -67,8 +66,8 @@ export class RideWorld {
   get grade() { return this.w.route.at(this.s, this.at).grade * this.dir; }
   get altitude() { return Math.max(0, this.w.route.at(this.s, this.at).y); }
   // the climb the rider is on: how far in, how far to go, metres left to climb
-  get climb() { const c = climbAt(this.s, this.dir); if (!c) return null; const R = this.w.route, top = R.at(c.b, this.ahead).y; return { ...c, length: Math.abs(c.b - c.a), done: Math.abs(this.s - c.a), left: Math.abs(c.b - this.s), up: Math.max(0, top - this.altitude) }; }
-  get coming() { const c = nextClimb(this.s, this.dir); return c && { ...c, length: Math.abs(c.b - c.a), away: Math.abs(c.a - this.s) }; }
+  get climb() { const c = this.w.route.climbAt(this.s, this.dir); if (!c) return null; const R = this.w.route, top = R.at(c.b, this.ahead).y; return { ...c, length: Math.abs(c.b - c.a), done: Math.abs(this.s - c.a), left: Math.abs(c.b - this.s), up: Math.max(0, top - this.altitude) }; }
+  get coming() { const c = this.w.route.nextClimb(this.s, this.dir); return c && { ...c, length: Math.abs(c.b - c.a), away: Math.abs(c.a - this.s) }; }
   get toGo() { return this.dir > 0 ? this.L - 50 - this.s : this.s - 50; }
   bendLimit() { let k = 0; for (let d = 4; d < 45; d += 8) { const a = this.w.route.at(this.s + d * this.dir, this.ahead), x = a.fx, z = a.fz; const b = this.w.route.at(this.s + (d + 8) * this.dir, this.ahead); k = Math.max(k, Math.abs(x * b.fz - z * b.fx) / 8); } return Math.min(18, Math.sqrt(4.4 / Math.max(k, .008))); }
   advance(dt) {
@@ -88,7 +87,8 @@ export class RideWorld {
   camera(dt) {
     const m = this.rider.root.matrix.elements, P = new THREE.Vector3(m[12], m[13], m[14]), X = new THREE.Vector3(m[0], 0, m[2]).normalize(); const a = this.w.route.at(this.s + this.dir * 9, this.ahead); const F = new THREE.Vector3(-m[8], 0, -m[10]).normalize(), Fa = new THREE.Vector3(a.fx * this.dir, 0, a.fz * this.dir), pitch = -m[9]; const g = this.grade, c = this.w.camera, p = new THREE.Vector3(), l = new THREE.Vector3(); let fov = 50, stiff = 3.2; const t = this.t;
     const narrow = c.aspect < 1; const mx = F.clone().lerp(Fa, .55).normalize();
-    switch (this.view) {
+    const tun = this.w.tunnels.find(q => q.inside(P, 14)), view = tun && (this.view === 'drone' || this.view === 'side' || this.view === 'front') ? 'chase' : this.view; // no room for the wide views in a tunnel
+    switch (view) {
       case 'close': p.copy(P).addScaledVector(mx, -3.1).addScaledVector(X, -.75); p.y += 1.75 - g * 3.1; l.copy(P).addScaledVector(mx, 6); l.y += 1.0 + g * 6; fov = 46; break;
       case 'side': p.copy(P).addScaledVector(X, -4.0).addScaledVector(F, .9 + Math.sin(t * .13) * 1.2); p.y += 1.15; l.copy(P).addScaledVector(F, .35); l.y += .85; fov = 42; break;
       case 'front': p.copy(P).addScaledVector(F, 5.8).addScaledVector(X, -1.9 + Math.sin(t * .1) * .5); p.y += 1.25 + g * 4.6; l.copy(P); l.y += .95; fov = 40; break;
@@ -98,7 +98,7 @@ export class RideWorld {
     }
     if (narrow) fov = Math.min(78, fov * 1.32); const C = this.cam; if (!C.init) { C.p.copy(p); C.l.copy(l); C.off = p.clone().sub(P); C.lo = l.clone().sub(P); C.init = true; }
     // smooth the offset from the rider, not the position, so the rider never slides away at speed
-    const k = 1 - Math.exp(-dt * stiff); C.off.lerp(p.sub(P), k); C.lo.lerp(l.sub(P), k); c.position.copy(P).add(C.off); C.l.copy(P).add(C.lo); const r = this.view === 'helmet' ? 0 : .55; const gy = this.w.terrain.height(c.position.x, c.position.z) + r; if (c.position.y < gy) c.position.y = gy; if (Math.abs(c.fov - fov) > .05) { c.fov += (fov - c.fov) * Math.min(1, k * 1.5); c.updateProjectionMatrix(); } c.up.set(0, 1, 0); if (this.view === 'helmet') c.up.addScaledVector(X, this.roll * -.45).normalize(); c.lookAt(C.l); this.w.focus.copy(P); this.w.focus.y += .8;
+    const k = 1 - Math.exp(-dt * stiff); C.off.lerp(p.sub(P), k); C.lo.lerp(l.sub(P), k); c.position.copy(P).add(C.off); C.l.copy(P).add(C.lo); const r = this.view === 'helmet' ? 0 : .55; const gy = this.w.terrain.height(c.position.x, c.position.z) + r; if (c.position.y < gy && !tun?.inside(c.position, 3)) c.position.y = gy; if (Math.abs(c.fov - fov) > .05) { c.fov += (fov - c.fov) * Math.min(1, k * 1.5); c.updateProjectionMatrix(); } c.up.set(0, 1, 0); if (this.view === 'helmet') c.up.addScaledVector(X, this.roll * -.45).normalize(); c.lookAt(C.l); this.w.focus.copy(P); this.w.focus.y += .8;
   }
   setView(v) { if (this.view !== v) { this.view = v; this.cam.init = false; } }
   setSound(on) { if (on && !this.snd) { try { this.snd = new Sound(); } catch (_) {} } else if (!on && this.snd) { this.snd.close(); this.snd = null; } }
@@ -134,4 +134,4 @@ export class RideWorld {
   get progress() { return this.dir < 0 ? 1 - this.s / this.L : this.s / this.L; }
   dispose() { this.stop(); this.setSound(false); window.removeEventListener('resize', this._rz); this.w.dispose(); this.w.renderer.dispose(); this.w.renderer.forceContextLoss(); }
 }
-export { KITS, QUALITY, ROUTE };
+export { KITS, QUALITY };

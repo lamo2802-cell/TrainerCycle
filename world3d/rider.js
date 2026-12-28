@@ -92,7 +92,7 @@ void main(){ int m=vM; vec3 n=normalize(vN),v=normalize(uCam-vP); if(dot(n,v)<0.
   else { o=shade(c,n,v,r,me,s,ao*mix(1.,L.y,.6)); if(m==12) o=mix(vec3(dot(o,vec3(.3,.6,.1))),o,.3); if(m==1||m==2||m==3){ o+=c*.35*pow(1.-max(dot(n,v),0.),3.)*(uSunCol*s*.06+skyIrr(n)*.25); } }
   if(coat>0.){ float nv=max(dot(n,v),0.); float F=.04+.96*pow(1.-nv,5.); vec3 R=reflect(-v,n); vec3 e=R.y>0.?skyLod(R,2.):up*1.6; vec3 h=normalize(uSun+v); o=mix(o,e,F*coat*.8)+uSunCol*s*coat*.04*min(D_ggx(max(dot(n,h),0.),.05),90.)*max(dot(n,uSun),0.)*.25; }
   o+=c*up*max(-n.y*.5+.5,0.)*.55*(1.-me);
-  if(m==18) o=vec3(6.,.12,.08)*(.35+.9*smoothstep(.80,.9,fract(uTime*1.6)));
+  o*=daylight(vP); if(m==18) o=vec3(6.,.12,.08)*(.35+.9*smoothstep(.80,.9,fract(uTime*1.6)));
   outColor=vec4(haze(o,vP),1.); }`;
 const VB = BODY + `in float glove; out vec2 vUv; out float vGl; in float mid; in float dark; out vec3 vP; out vec3 vQ; out vec3 vN; out vec3 vR; flat out int vM; out float vDk; out vec3 vL; out vec3 vS; void main(){ vec3 p,n; bodyP(p,n); vS=n; vUv=uv; vGl=glove; vR=rest; vM=int(mid+.5); vDk=dark; vL=p; vec4 w=modelMatrix*vec4(p,1.); vP=w.xyz; vN=mat3(modelMatrix)*n; vQ=mat3(modelMatrix)*p; gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.); }`;
 const VR = `in float mid; out vec3 vP; out vec3 vQ; out vec3 vN; out vec3 vR; flat out int vM; out float vDk; out vec3 vL; out vec3 vS; void main(){ vS=normal; vR=position; vL=position; vM=int(mid+.5); vDk=0.; vec4 w=modelMatrix*vec4(position,1.); vP=w.xyz; vN=mat3(modelMatrix)*normal; vQ=mat3(modelMatrix)*position; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }`;

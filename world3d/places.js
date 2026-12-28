@@ -2,13 +2,14 @@
 import * as THREE from './lib/three.module.min.js';
 import { mat, COMMON, SHADOW, GROUND, LIGHT } from './glsl.js';
 import { Mesher } from './stream.js';
-import { CLIMBS, TOWNS } from './route-info.js';
+import { makeGap } from './tunnel.js';
 
 const TILE = 576, rnd = (a, b = 0) => { let h = Math.imul(Math.round(a * 10), 374761393) + Math.imul(Math.round(b * 10), 668265263) | 0; h = Math.imul(h ^ h >>> 13, 1274126177); return ((h ^ h >>> 16) >>> 0) / 4294967296; };
 const VS = `in vec4 info; out vec3 vP; out vec3 vQ; out vec3 vN; out vec2 vU; flat out vec4 vI; void main(){ vP=position; vQ=near_(vP); vN=normal; vU=uv; vI=info; gl_Position=projectionMatrix*toEye(vP); }`;
 
 // info: kind, seed, height of the wall, length of the wall
-// kinds: 0 wall with windows, 1 plain wall, 2 tiled roof, 3 flat roof, 4 metal or paint in the colour the seed picks, 5 paving
+// kinds: 0 wall with windows, 1 plain wall, 2 tiled roof, 3 flat roof, 4 metal or paint in the colour the seed picks,
+// 5 paving, 6 railing, 7 awning, 8 car paint, 9 dark glass
 function houseMat(tex) {
   return mat({
     uniforms: { uC: { value: tex.wall_c }, uN: { value: tex.wall_n } }, side: THREE.DoubleSide, vertexShader: VS,
@@ -38,10 +39,16 @@ void main(){ vec3 n=normalize(vN),v=normalize(uCam-vP); if(dot(n,v)<0.) n=-n; fl
     float q=u.x/.21,ro=u.y/.36; float f=fract(q),b=sin(f*PI),near=1.-smoothstep(12.,60.,d); float tn=hash12(vec2(floor(q),floor(ro))+sd*50.); vec3 a=mix(vec3(.46,.235,.125),vec3(.60,.37,.21),tn); a=mix(a,vec3(.40,.31,.20),smoothstep(.45,.75,fbm2(vP.xz*.45))*.6); c=a*mix(.86,mix(.38,1.12,b)*(1.-.35*smoothstep(.85,1.,fract(ro))),near);
     c*=.85+.3*fbm2(u*.35+sd*9.); vec3 s=normalize(cross(n,up)+1e-5); N=normalize(n+s*cos(f*PI)*.75*near); r=.85;
   } else if(k<3.5){ c=mix(vec3(.42,.37,.31),vec3(.40,.23,.15),step(.6,sd))*(.75+.5*fbm2(vP.xz*.5)); }
+  else if(k>8.5){ c=vec3(.012,.014,.016); r=.07; }
+  else if(k>7.5){ c=sd<.34?vec3(.74,.75,.75):sd<.5?vec3(.40,.42,.44):sd<.64?vec3(.10,.11,.12):sd<.76?vec3(.42,.02,.02):sd<.88?vec3(.03,.10,.26):vec3(.45,.39,.28); r=.24;
+    float nf=abs(dot(n,vec3(cos(H),0.,sin(H)))),side=1.-step(.27,nf); float gl=smoothstep(.955,.975,u.y)*(1.-smoothstep(1.345,1.365,u.y))*step(n.y,.95); gl*=1.-side*(step(abs(u.x+.42),.045)+step(1.52,-u.x)); gl*=1.-step(.27,nf)*step(nf,.38); 
+    c*=1.-.85*side*step(u.y,.93)*(step(abs(u.x+.42),.008)+step(abs(u.x-.68),.008)+step(abs(u.x+1.36),.008)*step(.6,u.y)); vec2 wh=vec2(min(abs(u.x+1.26),abs(u.x-1.28)),u.y-.31); float dk=max(side*step(length(wh),.385),step(u.y,.30)); c=mix(c,vec3(.012),dk); r=mix(r,.9,dk); if(gl>.5){ c=vec3(.010,.012,.014); r=.06; } }
+  else if(k>6.5){ float q=step(.5,fract(u.x/.44)); vec3 a=sd<.4?vec3(.06,.26,.14):sd<.7?vec3(.52,.11,.05):vec3(.10,.19,.36); c=mix(vec3(.74,.69,.58),a,q); r=.9; }
+  else if(k>5.5){ float q=abs(fract(u.x/.125)-.5)*.125, bar=max(step(q,.012),step(H-.06,u.y)+step(u.y,.05)); if(w.x>.045?mod(floor(gl_FragCoord.x),w.x>.16?3.:2.)>.5&&u.y<H-.09:bar<.5) discard; c=vec3(.03,.032,.035); r=.5; }
   else if(k>4.5){ vec2 q=u/.4; vec2 f=abs(fract(q)-.5); float j=smoothstep(.5-.03,.49,max(f.x,f.y))*(1.-smoothstep(10.,40.,d)); c=vec3(.40,.37,.33)*(.78+.4*fbm2(vP.xz*.6))*(.93+.14*hash12(floor(q))); c*=sd>.7?1.15:1.-.4*j; }
   else { c=sd<.1?vec3(.78,.78,.76):sd<.2?vec3(.80,.16,.020):sd<.3?vec3(.60,.016,.016):sd<.4?vec3(.10,.11,.12):sd<.5?vec3(.015,.05,.10):sd<.6?vec3(.02,.34,.36):sd<.7?vec3(.70,.47,.10):sd<.8?vec3(.30,.19,.10):vec3(.36,.36,.36); r=sd>.7?.8:.4; }
   vec3 L=groundL(vP.xz,nearW(vP.xz)); L.x=max(L.x,smoothstep(1.,5.,vP.y-groundH(vP.xz))*.7*step(.02,L.x)); float s=d<420.?castShadow(vP,n):1.; 
-  outColor=vec4(haze(shade(c,N,v,r,0.,L.x*s,ao*mix(1.,L.y,.7)),vP),1.); }`,
+  outColor=vec4(haze(shade(c,N,v,r,0.,L.x*s,ao*mix(1.,L.y,.7))*daylight(vP),vP),1.); }`,
   });
 }
 
@@ -60,7 +67,7 @@ function boardMat() {
   return mat({
     uniforms: { uT: { value: null } }, side: THREE.DoubleSide, vertexShader: VS,
     fragmentShader: COMMON + SHADOW + GROUND + LIGHT + /* glsl */`in vec3 vP; in vec3 vN; in vec2 vU; uniform sampler2D uT;
-void main(){ vec4 t=texture(uT,vU); if(t.a<.5) discard; vec3 n=normalize(vN),v=normalize(uCam-vP); if(dot(n,v)<0.) n=-n; vec3 L=groundL(vP.xz,1.); vec3 c=t.rgb*t.rgb*.85; outColor=vec4(haze(shade(c,n,v,.55,0.,L.x*castShadow(vP,n),L.y)+c*.55,vP),1.); }`,
+void main(){ vec4 t=texture(uT,vU); if(t.a<.5) discard; vec3 n=normalize(vN),v=normalize(uCam-vP); bool back=dot(n,v)<0.; if(back){ n=-n; t.rgb=vec3(.72); } vec3 L=groundL(vP.xz,1.); vec3 c=t.rgb*t.rgb*.85; outColor=vec4(haze(shade(c,n,v,.55,0.,L.x*castShadow(vP,n),L.y)+c*(back?0.:.55),vP),1.); }`,
   });
 }
 
@@ -83,6 +90,7 @@ function house(M, land, [tag, kind, flat], country) {
   if (tiled) ring = [at(B.u0, B.v0, 0), at(B.u1, B.v0, 0), at(B.u1, B.v1, 0), at(B.u0, B.v1, 0)].map(q => [q[0], q[2]]);
   const wallTop = tiled ? y1 : y1 + .55, n = ring.length;
   for (let i = 0; i < n; i++) { const a = ring[i], b = ring[(i + 1) % n], L = Math.hypot(b[0] - a[0], b[1] - a[1]); if (L < .05) continue; M.quad([a[0], y0, a[1]], [b[0], y0, b[1]], [b[0], wallTop, b[1]], [a[0], wallTop, a[1]], [0, y0 - base], [L, y0 - base], [L, wallTop - base], [0, wallTop - base], [kind === 1 ? 1 : 0, seed, H, L]); }
+  if (!kind || kind > 7) dress(M, ring, base, H, seed, sd, land, country);
   if (tiled) {
     const w = (B.v1 - B.v0) / 2, m = (B.v0 + B.v1) / 2, t = .36, rise = w * t, o = .32, e = [2, sd, 0, 0], u0 = B.u0 - o, u1 = B.u1 + o, sl = Math.hypot(1, t), Lu = u1 - u0, dn = o * t;
     M.quad(at(u0, B.v0 - o, y1 - dn + .06), at(u1, B.v0 - o, y1 - dn + .06), at(u1, m, y1 + rise + .06), at(u0, m, y1 + rise + .06), [0, (w + o) * sl], [Lu, (w + o) * sl], [Lu, 0], [0, 0], e); M.quad(at(u1, B.v1 + o, y1 - dn + .06), at(u0, B.v1 + o, y1 - dn + .06), at(u0, m, y1 + rise + .06), at(u1, m, y1 + rise + .06), [0, (w + o) * sl], [Lu, (w + o) * sl], [Lu, 0], [0, 0], e);
@@ -97,6 +105,28 @@ function house(M, land, [tag, kind, flat], country) {
     const u = B.u0, m = (B.v0 + B.v1) / 2, y = y1 + (B.v1 - B.v0) * .18; box(M, B, u - .1, u + .5, m - 1.1, m - .45, y, y + 2.2, [1, seed, 9, 1]); box(M, B, u - .1, u + .5, m + .45, m + 1.1, y, y + 2.2, [1, seed, 9, 1]); box(M, B, u - .1, u + .5, m - 1.1, m + 1.1, y + 2.2, y + 2.8, [1, seed, 9, 1]);
   }
 }
+// balconies over the street, awnings over shop doors and a step at the door, lined up with the windows the walls draw
+function dress(M, ring, base, H, seed, sd, land, country) {
+  let area = 0; const n = ring.length; for (let i = 0; i < n; i++) { const a = ring[i], b = ring[(i + 1) % n]; area += a[0] * b[1] - b[0] * a[1]; } const out = Math.sign(area) || 1, fl = Math.max(1, Math.floor(H / 2.75 + .15)), fh = H / fl;
+  for (let i = 0; i < n; i++) {
+    const a = ring[i], b = ring[(i + 1) % n], W = Math.hypot(b[0] - a[0], b[1] - a[1]); if (W < 4 || H < 2.4) continue; const x = (b[0] - a[0]) / W, z = (b[1] - a[1]) / W, bays = Math.max(1, Math.floor(W / 3.1)), bw = W / bays, F = { x, z }, u0 = a[0] * x + a[1] * z, v0 = -a[0] * z + a[1] * x, o = -out, P = (u, v, y) => [x * (u0 + u) - z * (v0 + v * o), y, z * (u0 + u) + x * (v0 + v * o)];
+    const door = (Math.floor(bays * (seed * 13 % 1)) + .5) * bw, g = P(door, .5, 0), gy = land.height(g[0], g[2]); if (gy < base + .6) { const top = Math.max(base + .02, gy + .05), v = [v0, v0 + .75 * o]; if (top - gy < 1.2) box(M, F, u0 + door - .75, u0 + door + .75, Math.min(...v), Math.max(...v), gy - .6, top, [5, .9, 1, 1]); }
+    if (!country && rnd(a[0], b[1]) < .32) { const y = base + 2.72, k = 1.5, e = [7, sd, 0, 0]; M.quad(P(door - k, .02, y), P(door + k, .02, y), P(door + k, 1.25, y - .55), P(door - k, 1.25, y - .55), [0, 0], [2 * k, 0], [2 * k, 1.4], [0, 1.4], e); M.quad(P(door - k, 1.25, y - .55), P(door + k, 1.25, y - .55), P(door + k, 1.25, y - .77), P(door - k, 1.25, y - .77), [0, 0], [2 * k, 0], [2 * k, .2], [0, .2], e); }
+    if (seed >= .66 && country) continue; for (let f = 1; f < fl; f++) for (let c = 0; c < bays; c++) { if (rnd(a[0] + c * 3, a[1] + f * 7) > (country ? .14 : .42)) continue; const m = (c + .5) * bw, y = base + f * fh + .22, d = .85, k = Math.min(1.05, bw / 2 - .1), h = .98, v = [v0, v0 + d * o]; box(M, F, u0 + m - k, u0 + m + k, Math.min(...v), Math.max(...v), y - .14, y, [1, .2, 99, 1]);
+      const e = [6, 0, h, 0]; M.quad(P(m - k, d - .03, y), P(m + k, d - .03, y), P(m + k, d - .03, y + h), P(m - k, d - .03, y + h), [0, 0], [2 * k, 0], [2 * k, h], [0, h], e); for (const s of [-k, k]) M.quad(P(m + s, 0, y), P(m + s, d - .03, y), P(m + s, d - .03, y + h), P(m + s, 0, y + h), [0, 0], [d, 0], [d, h], [0, h], e); }
+  }
+}
+// a small parked car: rounded sections joined from tail to nose; the shader adds windows, doors and wheel arches
+const CAR = [[-2.04, .62, .66, .60, .69], [-2.02, .78, .80, .68, .82], [-1.93, .92, .84, .70, .97], [-1.72, .95, .85, .64, 1.20], [-1.45, .95, .85, .60, 1.38], [-.85, .94, .85, .59, 1.45], [0, .93, .85, .59, 1.46], [.32, .92, .85, .60, 1.40], [.80, .91, .85, .66, 1.12], [1.02, .90, .84, .68, .97], [1.50, .84, .83, .62, .88], [1.88, .72, .79, .56, .76], [2.03, .56, .68, .50, .60]];
+function car(M, x, z, fx, fz, y, slope, sd) {
+  const van = sd > .86, P = (u, v, h) => [x + fx * u - fz * v, y + h + slope * u, z + fz * u + fx * v], grow = h => van && h > .95 ? .95 + (h - .95) * 1.55 : h, rows = [], uvs = [];
+  for (const [u, belt, w, rw, top] of CAR) { const half = [[w * .93, .24], [w, .42], [w, .66 * Math.min(1, belt / .8)], [w * .97, belt], [rw + .03, belt + (top - belt) * .9], [rw * .82, top], [rw * .4, top + .025]], all = [...half.map(([v, h]) => [-v, h]), ...half.reverse()]; rows.push(all.map(([v, h]) => P(u, v, grow(h)))); uvs.push(all.map(([, h]) => [u, h])); }
+  const e = [8, sd * 7.7 % 1, Math.atan2(fz, fx), 0]; M.skin(rows, uvs, e); for (const q of [rows[0], rows[rows.length - 1]]) for (let i = 0; i < 6; i++) M.quad(q[i], q[i + 1], q[12 - i], q[13 - i], [1.5, .5], [1.5, .5], [1.5, .5], [1.5, .5], e);
+  for (const s of [-1, 1]) { for (const u of [-1.26, 1.28]) for (let k = 0; k < 12; k++) { const a = k * Math.PI / 6, b = a + Math.PI / 6, q = (t, r, v) => P(u + Math.cos(t) * r, s * v, .31 + Math.sin(t) * r); M.tri(P(u, s * .85, .31), q(a, .20, .865), q(b, .20, .865), [0, 0], [0, 0], [0, 0], [4, k & 1 ? .95 : .35, 1, 1]); M.quad(q(a, .20, .865), q(b, .20, .865), q(b, .315, .85), q(a, .315, .85), [0, 0], [0, 0], [0, 0], [0, 0], [4, .35, 1, 1]); M.quad(q(a, .315, .85), q(b, .315, .85), q(b, .315, .66), q(a, .315, .66), [0, 0], [0, 0], [0, 0], [0, 0], [4, .35, 1, 1]); }
+    M.quad(P(2.07, s * .36, .50), P(2.01, s * .71, .52), P(1.95, s * .75, .65), P(2.02, s * .38, .63), [0, 1], [1, 1], [1, 1], [0, 1], [4, .05, 1, 1]); M.quad(P(-2.06, s * .52, .64), P(-2.03, s * .78, .64), P(-1.96, s * .80, .86), P(-2.01, s * .56, .86), [0, 1], [1, 1], [1, 1], [0, 1], [4, .25, 1, 1]);
+    const m = [[.62, .90, .93], [.80, .90, .93], [.80, .90, 1.04], [.62, .90, 1.04]].map(([u, v, h]) => P(u, s * v, h)), m2 = [[.62, 1.0, .94], [.72, 1.0, .94], [.72, 1.0, 1.04], [.62, 1.0, 1.04]].map(([u, v, h]) => P(u, s * v, h)); M.quad(...m2, [0, 0], [0, 0], [0, 0], [0, 0], [4, .35, 1, 1]); M.quad(m[0], m2[0], m2[3], m[3], [0, 0], [0, 0], [0, 0], [0, 0], [4, .35, 1, 1]); M.quad(m[3], m2[3], m2[2], m[2], [0, 0], [0, 0], [0, 0], [0, 0], [4, .35, 1, 1]); }
+  M.quad(P(2.045, -.26, .40), P(2.045, .26, .40), P(2.045, .26, .50), P(2.045, -.26, .50), [0, 1], [1, 1], [1, 1], [0, 1], [4, .05, 1, 1]); M.quad(P(-2.055, -.26, .62), P(-2.055, .26, .62), P(-2.05, .26, .72), P(-2.05, -.26, .72), [0, 1], [1, 1], [1, 1], [0, 1], [4, .05, 1, 1]);
+}
 function box(M, B, u0, u1, v0, v1, y0, y1, e) {
   const at = (u, v, y) => [B.x * u - B.z * v, y, B.z * u + B.x * v], c = [[u0, v0], [u1, v0], [u1, v1], [u0, v1]];
   for (let i = 0; i < 4; i++) { const a = c[i], b = c[(i + 1) % 4], L = Math.hypot(b[0] - a[0], b[1] - a[1]); M.quad(at(...a, y0), at(...b, y0), at(...b, y1), at(...a, y1), [0, 0], [L, 0], [L, y1 - y0], [0, y1 - y0], e); }
@@ -109,6 +139,8 @@ export function makePlaces(world, data, stone) {
   const { scene, stream, land, route, tex } = world, hm = houseMat(tex), sm = sideMat(tex), bm = boardMat();
   const solid = new THREE.Group(), flat = new THREE.Group(); solid.userData.cast = true; scene.add(solid, flat);
   const tiles = new Map(), tile = (x, z) => { const i = Math.floor(x / TILE), j = Math.floor(z / TILE), k = i + '_' + j; let t = tiles.get(k); if (!t) tiles.set(k, t = { x: (i + .5) * TILE, z: (j + .5) * TILE, b: [], r: [], w: [] }); return t; };
+  // a road the riders are on is drawn by road.js; the others are side roads, each with its own number
+  data.r = data.r.filter(l => !l[3] || route.on(l[3], 0) === null).map((l, i) => [l[0], l[1], i, l[2]]);
   for (const b of data.b) tile(b[2][0], b[2][1]).b.push(b);
   // long lines are cut where they cross into another tile
   const cut = (list, key) => { for (const l of list) { const c = l[l.length - 1]; let run = [c[0], c[1]], t = tile(c[0], c[1]); for (let i = 2; i < c.length; i += 2) { const n = Math.ceil(Math.hypot(c[i] - c[i - 2], c[i + 1] - c[i - 1]) / 120), x0 = c[i - 2], z0 = c[i - 1]; for (let k = 1; k <= n; k++) { const x = x0 + (c[i] - x0) * k / n, z = z0 + (c[i + 1] - z0) * k / n, u = tile(x, z); run.push(x, z); if (u !== t) { t[key].push([...l.slice(0, -1), run]); run = [x, z]; t = u; } } } if (run.length > 2) t[key].push([...l.slice(0, -1), run]); } };
@@ -120,13 +152,19 @@ export function makePlaces(world, data, stone) {
     const country = t.b.length < 26;
     if (t.b.length) stream.add({ x: t.x, z: t.z, r: 1650, ground: 1, into: solid, *make() { const M = new Mesher(4); let n = 0; for (const b of t.b) { house(M, land, b, country); if (++n % 3 === 0) yield; } yield; return M.empty ? null : new THREE.Mesh(M.geo(), hm); } });
     if (t.r.length) stream.add({ x: t.x, z: t.z, r: 900, ground: 1, into: flat, *make() {
-      const P = [], T = [], E = [], I = []; for (const [cl, hw, c] of t.r) { let prev = -1, m = 0; const e = [cl >= 7 ? 1 : 0, 0, hw, 0], pts = [...walk(c, 3)]; for (let q = 0; q < pts.length; q++) { const [x, z, , , s] = pts[q], a = pts[Math.max(0, q - 1)], b = pts[Math.min(pts.length - 1, q + 1)], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, fx = (b[0] - a[0]) / l, fz = (b[1] - a[1]) / l, k = P.length / 3; for (let v = -2; v <= 2; v++) { const X = x - fz * hw * v / 2, Z = z + fx * hw * v / 2; P.push(X, land.height(X, Z) + .06, Z); T.push(hw * v / 2, s); E.push(...e); } if (prev >= 0) for (let v = 0; v < 4; v++) I.push(prev + v, prev + v + 1, k + v, prev + v + 1, k + v + 1, k + v); prev = k; if (++m % 60 === 0) yield; } }
+      const P = [], T = [], E = [], I = []; for (const [cl, hw, , c] of t.r) { let prev = -1, m = 0; const e = [cl >= 7 ? 1 : 0, 0, hw, 0], pts = [...walk(c, 3)]; for (let q = 0; q < pts.length; q++) { const [x, z, , , s] = pts[q], a = pts[Math.max(0, q - 1)], b = pts[Math.min(pts.length - 1, q + 1)], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, fx = (b[0] - a[0]) / l, fz = (b[1] - a[1]) / l, k = P.length / 3; for (let v = -2; v <= 2; v++) { const X = x - fz * hw * v / 2, Z = z + fx * hw * v / 2; P.push(X, land.height(X, Z) + .06, Z); T.push(hw * v / 2, s); E.push(...e); } if (prev >= 0) for (let v = 0; v < 4; v++) I.push(prev + v, prev + v + 1, k + v, prev + v + 1, k + v + 1, k + v); prev = k; if (++m % 60 === 0) yield; } }
       const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(T, 2)); g.setAttribute('info', new THREE.Float32BufferAttribute(E, 4)); g.setIndex(I); g.computeVertexNormals(); const o = new THREE.Mesh(g, sm); o.renderOrder = .5; return o; } });
     if (t.w.length) stream.add({ x: t.x, z: t.z, r: 700, ground: 1, into: solid, *make() { // dry-stone walls round the fields
       const M = new Mesher(); let m = 0; for (const [k, c] of t.w) { if (k > 1) continue; let a = null; for (const p of walk(c, 4)) { const y = land.height(p[0], p[1]); if (a) { const h = k ? 1.25 : .95, w = .27, L = p[4] - a[4], q = (r, sd, up) => [r[0] - r[3] * w * sd, r[5] + up, r[1] + r[2] * w * sd], b = [...p, y]; b[2] = a[2] = p[2]; b[3] = a[3] = p[3]; for (const sd of [-1, 1]) M.quad(q(a, sd, -.4), q(b, sd, -.4), q(b, sd, h), q(a, sd, h), [a[4], 0], [a[4] + L, 0], [a[4] + L, h + .4], [a[4], h + .4]); M.quad(q(a, -1, h), q(b, -1, h), q(b, 1, h), q(a, 1, h), [a[4], 0], [a[4] + L, 0], [a[4] + L, .5], [a[4], .5]); } a = p[4] === 0 && a ? null : [...p, y]; if (++m % 40 === 0) yield; } } return M.empty ? null : new THREE.Mesh(M.geo(), stone); } });
   }
 
-  for (const l of data.r) if (l[0] < 8) for (const p of walk(l[2], 3)) sg.set(sk(p[0], p[1]), 1);
+  for (const [cl, , id, c] of data.r) if (cl < 8) for (const p of walk(c, 3)) { const k = sk(p[0], p[1]); sg.set(k, sg.has(k) && sg.get(k) !== id ? -1 : id); }
+
+  // cars parked along the streets of the towns
+  const rg = new Set(); for (const p of route.p) rg.add(sk(p[0], p[2])); const clear = (x, z, id) => { for (let v = -2; v <= 2; v++) for (let u = -2; u <= 2; u++) { const k = sk(x + u * 4, z + v * 4); if (rg.has(k) || sg.has(k) && sg.get(k) !== id) return false; } return true; };
+  for (const t of tiles.values()) if (t.b.length >= 26 && t.r.length) stream.add({ x: t.x, z: t.z, r: 620, ground: 1, into: solid, *make() {
+    const M = new Mesher(4); let n = 0; for (const [cl, hw, id, c] of t.r) { if (cl < 2 || cl > 6 || hw < 2) continue; for (const [x, z, fx, fz] of walk(c, 7)) { const r = rnd(x, z); if (r > .3) continue; const s = rnd(z, x) < .8 ? 1 : -1, X = x - fz * (hw - .55) * s, Z = z + fx * (hw - .55) * s; if (!clear(x, z, id)) continue; const a = land.height(X - fx * 1.3, Z - fz * 1.3), b = land.height(X + fx * 1.3, Z + fz * 1.3); car(M, X, Z, fx * s, fz * s, (a + b) / 2 + .06, (b - a) / 2.6 * s, r / .3); if (++n % 2 === 0) yield; } }
+    return M.empty ? null : new THREE.Mesh(M.geo(), hm); } });
 
   // pavements where houses stand close to the road
   const town = new Uint8Array(route.n); { const g = new Map(); for (const b of data.b) { const k = Math.floor(b[2][0] / 40) + '_' + Math.floor(b[2][1] / 40); g.set(k, (g.get(k) || 0) + 1); } for (let i = 0; i < route.n; i += 10) { const p = route.p[i], a = Math.floor(p[0] / 40), b = Math.floor(p[2] / 40); let n = 0; for (let v = -1; v <= 1; v++) for (let u = -1; u <= 1; u++) n += g.get((a + u) + '_' + (b + v)) || 0; if (n >= 7) town.fill(1, Math.max(0, i - 20), i + 30); } }
@@ -134,6 +172,11 @@ export function makePlaces(world, data, stone) {
     const M = new Mesher(4), o = {}, e = [5, .5, 1, 1], q = (i, x, y) => { const p = route.p[i], f = route.f[i]; return [p[0] - f[1] * x, p[1] + y, p[2] + f[0] * x]; }, open = (i, sd) => { const p = q(i, sd * 5.2, 0); return !data.near(p[0], p[2]); };
     for (const sd of [-1, 1]) for (let i = a; i < Math.min(route.n - 1, a + 46); i++) { if (!town[i] || !open(i, sd) || !open(i + 1, sd)) continue; const k = sd * 3.15, w = sd * 5.05, s = i * 2; M.quad(q(i, k, .14), q(i + 1, k, .14), q(i + 1, w, .17), q(i, w, .17), [s, 0], [s + 2, 0], [s + 2, 1.9], [s, 1.9], e); M.quad(q(i, k, -.1), q(i + 1, k, -.1), q(i + 1, k, .14), q(i, k, .14), [s, 0], [s + 2, 0], [s + 2, .1], [s, .1], [5, .9, 1, 1]); M.quad(q(i, w, -.5), q(i + 1, w, -.5), q(i + 1, w, .17), q(i, w, .17), [s, 0], [s + 2, 0], [s + 2, .1], [s, .1], [5, .9, 1, 1]); }
     yield; return M.empty ? null : new THREE.Mesh(M.geo(), hm); } }); }
+
+  // and a few pulled in beside the road at the places people stop, where the ground is level enough
+  for (const [id, a, side] of [['calobra', 26380, 1], ['calobra', 32338, 1], ['calobra', 37700, -1], ['calobra', 47700, -1], ['calobra', 1200, 1], ['formentor', 5065, 1], ['formentor', 5065, -1], ['formentor', 8640, -1], ['formentor', 8640, 1], ['formentor', 14676, 1], ['formentor', 19290, -1], ['formentor', 19290, 1]]) { const m = route.on(id, a); if (m === null) continue; const c = route.at(m, {}); stream.add({ x: c.x, z: c.z, r: 420, ground: 1, into: solid, *make() {
+    const M = new Mesher(4), q = {}; for (let k = -4; k <= 4; k++) { const s = m + k * 6.1, r = rnd(a + k * 13, side); if (r > .40 || s < 10 || s > route.length - 10) continue; route.at(s, q); const e = 5.4 + r * .7, X = q.x - q.fz * e * side, Z = q.z + q.fx * e * side, h = (u, v) => land.height(X + q.fx * u - q.fz * v, Z + q.fz * u + q.fx * v), y = [h(-1.3, -.8), h(1.3, -.8), h(-1.3, .8), h(1.3, .8)], lo = Math.min(...y), hi = Math.max(...y); if (hi - lo > .5 || Math.abs(hi - q.y) > 1 || data.near(X, Z)) continue; const d = r > .2 ? 1 : -1; car(M, X, Z, q.fx * d, q.fz * d, (y[0] + y[1] + y[2] + y[3]) / 4, (y[1] + y[3] - y[0] - y[2]) / 5.2 * d, r / .40); yield; }
+    return M.empty ? null : new THREE.Mesh(M.geo(), hm); } }); }
 
   // ---- signs and landmarks
   const at = (s, x = 0, y = 0) => { const q = route.at(s, {}); return [q.x - q.fz * x, q.y + y, q.z + q.fx * x]; };
@@ -154,24 +197,28 @@ export function makePlaces(world, data, stone) {
   }, 1);
   const line = s => { const M = new Mesher(4); const a = s - .3, b = s + .3; for (let i = 0; i < 10; i++) { const x0 = -2.6 + i * .52, x1 = x0 + .52, y = x => .098 - Math.abs(x) * .012; for (let k = 0; k < 2; k++) { const u = k ? s : a, v = k ? b : s; M.quad(at(u, x0, y(x0)), at(u, x1, y(x1)), at(v, x1, y(x1)), at(v, x0, y(x0)), [0, 0], [1, 0], [1, 1], [0, 1], [4, (i + k) & 1 ? .05 : .35, 1, 1]); } } return M; };
   const fmt = m => (m / 1000).toFixed(1) + ' km';
-  for (const c of CLIMBS) {
+  for (const c of route.climbs) {
     const dir = Math.sign(c.b - c.a), L = Math.abs(c.b - c.a), rise = route.at(c.b, {}).y - route.at(c.a, {}).y; c.gain = rise;
-    if (!CLIMBS.some(o => o !== c && Math.abs(o.b - c.a) < 60 && Math.sign(o.b - o.a) === dir)) arch(c.a, dir, ['Climb start', c.name, `${fmt(L)}  ${(rise / L * 100).toFixed(1)}%`], ['Climb foot', c.name, 'Well ridden']);
-    if (c.id === 'escorca-back' || c.id === 'calobra') continue; // shares its top with the climb from the other side
-    const next = CLIMBS.find(o => o !== c && Math.abs(o.a - c.b) < 60 && Math.sign(o.b - o.a) === dir); const nl = next && Math.abs(next.b - next.a); arch(c.b, dir, ['Summit', c.name, next ? `${next.name} next` : 'Top of the climb'], ['Summit', c.id === 'reis' ? 'Coll dels Reis' : c.name, 'Top of the climb']);
+    if (!route.climbs.some(o => o !== c && Math.abs(o.b - c.a) < 60 && Math.sign(o.b - o.a) === dir)) arch(c.a, dir, ['Climb start', c.name, `${fmt(L)}  ${(rise / L * 100).toFixed(1)}%`], ['Climb foot', c.name, 'Well ridden']);
+    if (c.quiet) continue; // shares its top with the climb from the other side
+    const next = route.climbs.find(o => o !== c && Math.abs(o.a - c.b) < 60 && Math.sign(o.b - o.a) === dir); arch(c.b, dir, ['Summit', c.name, next ? `${next.name} next` : 'Top of the climb'], ['Summit', c.back || c.name, 'Top of the climb']);
     near(c.b, 260, function* () { return new THREE.Mesh(line(c.b).geo(), hm); });
   }
-  for (const t of TOWNS) near(t.s, 420, function* () { // white place-name boards, black edge
+  for (const t of route.towns) near(t.s, 420, function* () { // white place-name boards, black edge
     const G = new THREE.Group(), side = 1, d = t.side, M = new Mesher(4), p0 = at(t.s, 4.5 * side * d), p1 = at(t.s, 6.3 * side * d); for (const p of [p0, p1]) post(M, p, land.height(p[0], p[2]) - .4, p[1] + 2.3, .035, [4, .85, 1, 1]); G.add(new THREE.Mesh(M.geo(), hm)); yield;
     G.add(board(panel(t.s, 4.3, 6.5, 1.55, 2.3, d), picture(512, 176, (x, w, h) => { x.fillStyle = '#111'; x.fillRect(0, 0, w, h); x.fillStyle = '#f4f3ee'; x.fillRect(8, 8, w - 16, h - 16); x.fillStyle = '#111'; x.textAlign = 'center'; x.textBaseline = 'middle'; fit(x, t.name, 92, w - 60); x.fillText(t.name, w / 2, h / 2 + 4); }))); return G;
   }, 1);
-  // kilometre stones: Ma-10 counts from Pollença, Ma-2141 from the junction above Sa Calobra
+  // kilometre stones
   const km = (s, name, n, cap) => near(s, 230, function* () { const G = new THREE.Group(); for (const d of [1, -1]) G.add(board(panel(s, 3.35, 3.85, -.1, .72, d), picture(96, 160, (x, w, h) => { x.fillStyle = cap; x.beginPath(); x.moveTo(0, h); x.lineTo(0, 40); x.arc(w / 2, 48, w / 2, Math.PI, 0); x.lineTo(w, h); x.fill(); x.fillStyle = '#f2f0ea'; x.fillRect(0, 62, w, h - 62); x.fillStyle = '#16181a'; x.textAlign = 'center'; x.font = '700 27px Arial'; x.fillText(name, w / 2, 48); x.font = '700 52px Arial'; x.fillText(n, w / 2, 122); }))); return G; }, 1);
-  for (let k = 3; k <= 29; k++) km(5960 + k * 1000, 'Ma-10', k, '#e0a526'); for (let k = 1; k <= 12; k++) km(35163 + k * 1000, 'Ma-2141', k, '#e8d24a');
+  for (const k of route.stones) if (!route.tunnelAt(k.s, 6)) km(k.s, k.road, k.n, k.cap);
+
+  const arcs = route.on('calobra', 35069), garage = route.on('calobra', 26450), far = route.on('formentor', 19100);
+  // The gap in the rock on the way down to Sa Calobra
+  for (const g of route.gaps) near(g, 1000, () => makeGap((u, x) => at(g + u, x), land, tex), 1);
 
   // Els Arcs: the aqueduct over the road at the turn for Sa Calobra
-  near(35069, 1500, function* () {
-    const a = [-9032.3, 1862.8], b = [-9014.7, 1764.6]; const L = Math.hypot(b[0] - a[0], b[1] - a[1]), F = { x: (b[0] - a[0]) / L, z: (b[1] - a[1]) / L }, u0 = a[0] * F.x + a[1] * F.z, v0 = -a[0] * F.z + a[1] * F.x, M = new Mesher(4), q = route.at(35069, {}), ur = q.x * F.x + q.z * F.z - u0, top = q.y + 8.4, w = .85, span = 6.4, pier = 1.35, step = span + pier, e = [1, .9, 99, 99];
+  if (arcs !== null) near(arcs, 1500, function* () {
+    const a = [-9032.3, 1862.8], b = [-9014.7, 1764.6]; const L = Math.hypot(b[0] - a[0], b[1] - a[1]), F = { x: (b[0] - a[0]) / L, z: (b[1] - a[1]) / L }, u0 = a[0] * F.x + a[1] * F.z, v0 = -a[0] * F.z + a[1] * F.x, M = new Mesher(4), q = route.at(arcs, {}), ur = q.x * F.x + q.z * F.z - u0, top = q.y + 8.4, w = .85, span = 6.4, pier = 1.35, step = span + pier, e = [1, .9, 99, 99];
     const g = u => land.height(F.x * (u0 + u) - F.z * v0, F.z * (u0 + u) + F.x * v0), P = (u, v, y) => [F.x * (u0 + u) - F.z * (v0 + v), y, F.z * (u0 + u) + F.x * (v0 + v)];
     const first = ur - step / 2 - Math.floor((ur - step / 2) / step) * step - step; for (let c = first; c < L + step; c += step) {
       const m = c + step / 2; if (m < 1 || m > L - 1) continue; const spring = top - 1.2 - span / 2, bot = Math.min(g(c), g(c + step)) - 1; for (const [x0, x1] of [[c, c + pier / 2], [c + step - pier / 2, c + step]]) box(M, F, u0 + x0, u0 + x1, v0 - w, v0 + w, bot, top, e);
@@ -181,7 +228,7 @@ export function makePlaces(world, data, stone) {
   }, 1);
 
   // The garage at Coll de sa Batalla: canopy, pumps and price totem on its real forecourt beside the Inca road
-  near(26450, 1300, function* () {
+  if (garage !== null) near(garage, 1300, function* () {
     const G = new THREE.Group(), M = new Mesher(4), c = [-3446.6, 2239.5], F = { x: .196, z: .981 }, u = c[0] * F.x + c[1] * F.z, v = -c[0] * F.z + c[1] * F.x, y = land.height(c[0], c[1]) + .05; const at2 = (a, b, h) => [F.x * (u + a) - F.z * (v + b), y + h, F.z * (u + a) + F.x * (v + b)];
     box(M, F, u - 8, u + 8, v - 3.6, v + 3.6, y + 4.5, y + 4.65, [4, .05, 1, 1]); box(M, F, u - 8.1, u + 8.1, v - 3.7, v + 3.7, y + 4.65, y + 5.35, [4, .15, 1, 1]); box(M, F, u - 8.12, u + 8.12, v - 3.72, v + 3.72, y + 4.52, y + 4.66, [4, .25, 1, 1]);
     for (const a of [-5, 5]) { box(M, F, u + a - .18, u + a + .18, v - .18, v + .18, y - 1, y + 4.6, [4, .05, 1, 1]); box(M, F, u + a - 1.6, u + a + 1.6, v - .6, v + .6, y - 1, y + .16, [4, .95, 1, 1]); for (const b of [-.85, .85]) { box(M, F, u + a + b - .3, u + a + b + .3, v - .28, v + .28, y + .16, y + 1.75, [4, .05, 1, 1]); box(M, F, u + a + b - .31, u + a + b + .31, v - .29, v + .29, y + 1.35, y + 1.76, [4, .15, 1, 1]); } } yield;
@@ -191,5 +238,14 @@ export function makePlaces(world, data, stone) {
       const t = new Mesher(4), z = p[1] + .17 * s; face(t, [p[0] - .72 * s, g + 4.4, z], [p[0] + .72 * s, g + 4.4, z], [p[0] + .72 * s, g + 5.1, z], [p[0] - .72 * s, g + 5.1, z]); G.add(board(t, name('#e4591a', 256, 124))); const q = new Mesher(4); face(q, [p[0] - .7 * s, g + 1.6, z], [p[0] + .7 * s, g + 1.6, z], [p[0] + .7 * s, g + 4, z], [p[0] - .7 * s, g + 4, z]); G.add(board(q, picture(128, 220, (x, w, h) => { x.fillStyle = '#f5f4f0'; x.fillRect(0, 0, w, h); ['95', '98', 'Diesel', 'Café'].forEach((k, i) => { x.fillStyle = '#1b2a4a'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.font = '700 30px Arial'; x.fillText(k, w / 2, 30 + i * 54); }); }))); }
     return G;
   }, 1);
+
+  // The lighthouse at Cap de Formentor: a white tower standing in the middle of its house
+  if (far !== null) near(far, 6000, function* () {
+    const M = new Mesher(4), C = [24123.8, -14295.9], y0 = Math.max(land.height(...C), 140) - 1, N = 28, white = [4, .05, 1, 1], grey = [4, .95, 1, 1], p = (k, r, h) => { const a = k / N * 2 * Math.PI; return [C[0] + Math.cos(a) * r, y0 + h, C[1] + Math.sin(a) * r]; };
+    const ring = (r0, h0, r1, h1, e) => { for (let k = 0; k < N; k++) { const L = .2244 * Math.max(r0, r1); M.quad(p(k, r0, h0), p(k + 1, r0, h0), p(k + 1, r1, h1), p(k, r1, h1), [k * L, 0], [k * L + L, 0], [k * L + L, h1 - h0], [k * L, h1 - h0], e); } };
+    ring(2.35, 0, 1.95, 16.2, white); ring(1.95, 16.2, 2.75, 16.9, white); ring(2.75, 16.9, 2.75, 17.15, white); ring(2.75, 17.15, 0, 17.16, grey); yield; ring(2.65, 17.15, 2.65, 18.15, [6, 0, 1, 0]); ring(1.45, 17.15, 1.45, 18.1, white); ring(1.4, 18.1, 1.4, 20.3, [9, 0, 0, 0]); ring(1.7, 20.3, 1.7, 20.45, grey); ring(1.7, 20.45, 1.0, 21.25, grey); ring(1.0, 21.25, .12, 21.6, grey); ring(.12, 21.6, .05, 23, grey);
+    for (let k = 0; k < N; k += 3.5) { const a = p(k, 1.46, 0); box(M, { x: 1, z: 0 }, a[0] - .04, a[0] + .04, a[2] - .04, a[2] + .04, y0 + 18.1, y0 + 20.3, grey); } for (const h of [4.5, 9, 13]) for (const k of [3.5, 17.5]) { const r = 2.38 - h * .0247, a = p(k - .8, r, h), b = p(k + .8, r, h); M.quad(a, b, [b[0], b[1] + 1.1, b[2]], [a[0], a[1] + 1.1, a[2]], [0, 0], [1, 0], [1, 1], [0, 1], [9, 0, 0, 0]); }
+    return new THREE.Mesh(M.geo(), hm);
+  });
   return { solid, flat };
 }

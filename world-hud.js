@@ -1,8 +1,6 @@
 // The on-screen display for TrainerCycle World: the numbers, the climb card and the route profile.
 // Text changes a few times a second and the profiles are drawn once, with only a marker moving over them, so the
 // display costs the 3D picture next to nothing.
-import { climbsFor, climbAt, nextClimb } from './world3d/route.js';
-import { PLACES } from './world3d/route-info.js';
 
 export const ZONES = [{ max:60, c:'#7A8798', n:'Recovery' }, { max:76, c:'#4C8BF5', n:'Endurance' }, { max:91, c:'#3DBE7A', n:'Tempo' }, { max:106, c:'#E8B93D', n:'Threshold' }, { max:121, c:'#F08A3C', n:'VO2 max' }, { max:151, c:'#E5484D', n:'Anaerobic' }, { max:Infinity, c:'#B14AED', n:'Sprint' }];
 export const zoneOf = pct => ZONES.findIndex(z => pct < z.max);
@@ -51,15 +49,15 @@ export class Hud {
   toast(title, note = ''){ const t = this.$('hToast'); t.innerHTML = '<b></b><span></span>'; t.firstChild.textContent = title; t.lastChild.textContent = note; t.classList.add('on'); clearTimeout(this._t); this._t = setTimeout(() => t.classList.remove('on'), 6500); }
   // d: { watts, cadence, hr, elapsed, paused }
   update(ride, d, now){
-    if (now < this.next) return; this.next = now + 180; if (ride.dir !== this.dir){ this.layout(ride.dir); this.was = null; const end = ride.dir > 0 ? ride.s < 400 : ride.s > this.r.length - 400; this.toast(end ? 'You made it to '+(ride.dir > 0 ? 'Port de Pollença' : 'Sa Calobra') : 'Turned round', end ? 'The end of the road. Ride back, or end the ride from the menu' : 'Now riding to '+(ride.dir > 0 ? 'Sa Calobra' : 'Port de Pollença')); }
+    if (now < this.next) return; this.next = now + 180; if (ride.dir !== this.dir){ this.layout(ride.dir); this.was = null; const end = ride.dir > 0 ? ride.s < 400 : ride.s > this.r.length - 400; this.toast(end ? 'You made it to '+this.r.ends[ride.dir > 0 ? 0 : 1] : 'Turned round', end ? 'The end of the road. Ride back, or end the ride from the menu' : 'Now riding to '+this.r.ends[ride.dir > 0 ? 1 : 0]); }
     const w = Math.round(d.watts), g = ride.grade * 100;
     this.text('hW', w); this.text('hK', this.kg ? (w / this.kg).toFixed(1)+' W/kg' : ''); this.text('hC', d.cadence == null ? '–' : Math.round(d.cadence)); this.text('hH', d.hr || '–'); this.text('hS', (ride.v * 3.6).toFixed(1));
     this.text('hT', clock(d.elapsed)); this.text('hD', km(ride.dist)); this.text('hU', Math.round(ride.climbed)); this.g = this.g == null ? g : this.g + (g - this.g) * .4; const r = this.g.toFixed(1); this.text('hG', (r === '-0.0' ? '0.0' : r.replace('-', '−'))+'%');
     const gc = slopeColour(this.g); if (gc !== this.gc){ this.gc = gc; this.$('hG').parentElement.style.setProperty('--c', gc); }
     const z = w > 0 && this.ftp ? zoneOf(w / this.ftp * 100) : -1; if (z !== this.zone){ this.zone = z; [...this.$('hZ').children].forEach((e, i) => e.classList.toggle('on', i === z)); this.$('hW').style.color = z < 0 ? '' : ZONES[z].c === '#7A8798' ? '' : `color-mix(in srgb, ${ZONES[z].c} 72%, #fff)`; }
     // where we are on the whole route
-    const L = this.r.length, y = this.r.at(ride.s, {}).y; this.dot('hRd', ride.progress, this.ry(y)); this.text('hRn', 'To '+(ride.dir > 0 ? 'Sa Calobra' : 'Port de Pollença')); this.text('hRi', km(Math.max(0, ride.toGo))+' km to go');
-    const c = climbAt(ride.s, ride.dir), n = !c && nextClimb(ride.s, ride.dir), show = c || n && Math.abs(n.a - ride.s) < 1500 && n; this.$('hCl').classList.toggle('on', !!show);
+    const L = this.r.length, y = this.r.at(ride.s, {}).y; this.dot('hRd', ride.progress, this.ry(y)); this.text('hRn', 'To '+this.r.ends[ride.dir > 0 ? 1 : 0]); this.text('hRi', km(Math.max(0, ride.toGo))+' km to go');
+    const c = this.r.climbAt(ride.s, ride.dir), n = !c && this.r.nextClimb(ride.s, ride.dir), show = c || n && Math.abs(n.a - ride.s) < 1500 && n; this.$('hCl').classList.toggle('on', !!show);
     if (show){
       this.climb(show); const len = Math.abs(show.b - show.a), done = c ? Math.abs(ride.s - c.a) : 0, top = this.r.at(show.b, {}).y; this.text('hCn', show.name); this.$('hCd').style.display = c ? '' : 'none';
       if (c){ this.dot('hCd', done / len, this.cy(y)); const left = len - done; this.text('hCi', (left < 1000 ? Math.round(left / 10) * 10+' m' : km(left)+' km')+' to the top'); this.text('hCf', Math.max(0, Math.round(top - y))+' m still to climb · average '+this.avg.toFixed(1)+'%'); }
@@ -70,7 +68,7 @@ export class Hud {
   dot(id, x, y){ const e = this.$(id), p = e.parentElement; e.style.transform = `translate(${(x * p.clientWidth).toFixed(1)}px,${(y * p.clientHeight).toFixed(1)}px)`; }
   announce(ride){
     const s = ride.s, was = this.was; this.was = s; if (was == null || Math.abs(s - was) > 400 || s === was) return; const past = x => (x - was) * ride.dir > 0 && (s - x) * ride.dir >= 0;
-    for (const c of climbsFor(ride.dir)){ if (past(c.a)) return this.toast(c.name, km(Math.abs(c.b - c.a))+' km climb, '+Math.round(this.r.at(c.b, {}).y - this.r.at(c.a, {}).y)+' m up'); if (past(c.b)) return this.toast('Top of '+c.name, 'Climb done'); }
-    for (const p of PLACES) if (p.s > 200 && past(p.s - 90 * ride.dir) && !climbsFor(ride.dir).some(c => c.name === p.name && Math.abs(c.b - p.s) < 200)) return this.toast(p.name, p.note || '');
+    for (const c of this.r.climbsFor(ride.dir)){ if (past(c.a)) return this.toast(c.name, km(Math.abs(c.b - c.a))+' km climb, '+Math.round(this.r.at(c.b, {}).y - this.r.at(c.a, {}).y)+' m up'); if (past(c.b)) return this.toast('Top of '+c.name, 'Climb done'); }
+    for (const p of this.r.places) if (p.s > 200 && past(p.s - 90 * ride.dir) && !this.r.climbsFor(ride.dir).some(c => c.name === p.name && Math.abs(c.b - p.s) < 200)) return this.toast(p.name, p.note || '');
   }
 }

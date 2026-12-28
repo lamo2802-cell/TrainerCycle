@@ -5,14 +5,14 @@ import { Mesher } from './stream.js';
 
 export const HALF = 2.9; // metres from the centre to the edge of the tarmac
 
-export const CHUNK = 92, MA10 = 35160; // points in one piece of road (184 m, a whole number of every repeat in the tarmac); where the main road is left
+export const CHUNK = 92; // points in one piece of road (184 m, a whole number of every repeat in the tarmac)
 
 export function makeRoad(route, tex, stream, scene) {
   const group = new THREE.Group(), X = [-4.35, -3.75, -3.05, -2.9, -1.5, 0, 1.5, 2.9, 3.05, 3.75, 4.35], Y = [-.5, -.05, .02, .045, .075, .09, .075, .045, .02, -.05, -.5];
   const m = mat({
     uniforms: { uAspC: { value: tex.asphalt_c }, uAspN: { value: tex.asphalt_n }, uGndC: { value: tex.ground_c }, uGndN: { value: tex.ground_n } }, side: THREE.DoubleSide,
-    vertexShader: COMMON + GROUND + `in vec4 info; out vec3 vP; out vec3 vQ; out vec3 vN; out vec2 vU; out vec2 vF; flat out float vS0; void main(){ vP=position; float d=distance(vP.xz,uCam.xz); if(d>1100.) vP.y=max(vP.y,groundH(vP.xz)+d*.0007); vQ=near_(vP); vN=normal; vU=uv; vF=info.xy; vS0=info.z; gl_Position=projectionMatrix*toEye(vP); }`,
-    fragmentShader: COMMON + SHADOW + GROUND + LIGHT + /* glsl */`in vec3 vP; in vec3 vQ; in vec3 vN; in vec2 vU; in vec2 vF; flat in float vS0; uniform sampler2D uAspC,uAspN,uGndC,uGndN;
+    vertexShader: COMMON + GROUND + `in vec4 info; out vec3 vP; out vec3 vQ; out vec3 vN; out vec2 vU; out vec2 vF; out float vC; flat out float vS0; void main(){ vP=position; vC=info.w; float d=distance(vP.xz,uCam.xz); if(d>1100.&&info.w>=0.) vP.y=max(vP.y,groundH(vP.xz)+d*.0007); vQ=near_(vP); vN=normal; vU=uv; vF=info.xy; vS0=info.z; gl_Position=projectionMatrix*toEye(vP); }`,
+    fragmentShader: COMMON + SHADOW + GROUND + LIGHT + /* glsl */`in vec3 vP; in vec3 vQ; in vec3 vN; in vec2 vU; in vec2 vF; in float vC; flat in float vS0; uniform sampler2D uAspC,uAspN,uGndC,uGndN;
 void main(){ float u=vU.x,sl=vU.y,s=sl+vS0,au=abs(u); // sl restarts in every piece, which keeps the fine grain sharp far down the road
   vec2 p=vP.xz; vec3 v=normalize(uCam-vP); vec3 n=normalize(vN); if(n.y<0.) n=-n; float d=distance(uCam,vP);
   vec3 t=normalize(vec3(vF.x,0.,vF.y)-n*dot(n,vec3(vF.x,0.,vF.y))); vec3 rt=normalize(cross(t,n));
@@ -27,16 +27,16 @@ void main(){ float u=vU.x,sl=vU.y,s=sl+vS0,au=abs(u); // sl restarts in every pi
   float seam=smoothstep(.035,.01,abs(u+.06*(fbm2(vec2(s*.6,2.))-.5)))*smoothstep(.45,.6,fbm2(vec2(s*.07,8.))); col*=1.-.45*seam;
   float rough=mix(an.z,.80,.3), ao=an.w; vec2 nn=(an.xy*2.-1.)*(1.-smoothstep(15.,70.,d));
   // worn white edge lines
-  float wn=ac.a*.5+big*.6; float line=smoothstep(.065,.045,abs(au-2.62)); float worn=smoothstep(.30,.46,wn+.10); line*=mix(.35,1.,worn)*step(au,2.9); if(s<35150.) line=max(line,smoothstep(.062,.048,au)*step(fract(sl/9.2),.40)*mix(.45,1.,worn)); col=mix(col,vec3(.62,.61,.57)*(.75+.35*mac),line*.88);
+  float wn=ac.a*.5+big*.6; float line=smoothstep(.065,.045,abs(au-2.62)); float worn=smoothstep(.30,.46,wn+.10); line*=mix(.35,1.,worn)*step(au,2.9); if(vC>.5) line=max(line,smoothstep(.062,.048,au)*step(fract(sl/9.2),.40)*mix(.45,1.,worn)); col=mix(col,vec3(.62,.61,.57)*(.75+.35*mac),line*.88);
   // crumbling edge, gravel and dust at the sides
   float edge=2.84+(vnoise(vec2(s*1.7,sign(u)*4.))-.5)*.20+(vnoise(vec2(s*7.,sign(u)*9.))-.5)*.07; vec4 gc=texture(uGndC,p/1.9),gn=texture(uGndN,p/1.9); float k=smoothstep(edge-.03,edge+.03,au+(gc.a-.5)*.10);
   float dust=smoothstep(2.0,2.9,au)*smoothstep(.45,.75,big+gc.a*.25)*.55; col=mix(col,vec3(.24,.205,.155),dust*.6);
   col=mix(col,gc.rgb*gc.rgb*1.55,k); rough=mix(rough,.95,k); ao=mix(ao,gn.w,k); nn=mix(nn,gn.xy*2.-1.,k);
   vec3 N=normalize(n+rt*nn.x*.8+t*nn.y*.8); vec3 L=groundL(p,1.); float sh=castShadow(vP,n);
-  outColor=vec4(haze(shade(col,N,v,rough,0.,L.x*sh,ao*mix(1.,L.y,.8)),vP),1.); }`,
+  outColor=vec4(haze(shade(col,N,v,rough,0.,L.x*sh,ao*mix(1.,L.y,.8))*daylight(vP),vP),1.); }`,
   });
   const w = X.length, make = function* (a) {
-    const e = Math.min(route.n - 1, a + CHUNK), P = [], T = [], F = [], I = []; for (let i = a; i <= e; i++) { const p = route.p[i], f = route.f[i]; for (let k = 0; k < w; k++) { P.push(p[0] - f[1] * X[k], p[1] + Y[k], p[2] + f[0] * X[k]); T.push(X[k], (i - a) * 2); F.push(f[0], f[1], a * 2, 0); } }
+    const e = Math.min(route.n - 1, a + CHUNK), P = [], T = [], F = [], I = []; for (let i = a; i <= e; i++) { const p = route.p[i], f = route.f[i], s = i * route.step, c = route.tunnelAt(s) ? -1 : route.painted(s) ? 1 : 0; for (let k = 0; k < w; k++) { P.push(p[0] - f[1] * X[k], p[1] + Y[k], p[2] + f[0] * X[k]); T.push(X[k], (i - a) * 2); F.push(f[0], f[1], a * 2, c); } }
     for (let j = 0; j < e - a; j++) for (let i = 0; i < w - 1; i++) { const q = j * w + i; I.push(q, q + 1, q + w, q + 1, q + w + 1, q + w); }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(T, 2)); g.setAttribute('info', new THREE.Float32BufferAttribute(F, 4)); g.setIndex(I); g.computeVertexNormals();
     // both ends take their slope from the road itself, so neighbouring pieces meet without a crease
@@ -61,9 +61,9 @@ void main(){ vec3 n=normalize(vN); vec3 v=normalize(uCam-vP); if(dot(n,v)<0.) n=
 
 // Low stone parapets on the outside of the road, dry-stone retaining walls below it
 export function makeWalls(route, land, material, stream, scene) {
-  const group = new THREE.Group(); group.userData.cast = true; scene.add(group); const o = {};
+  const group = new THREE.Group(); group.userData.cast = true; group.userData.stone = material; scene.add(group); const o = {};
   const at = (s, x) => { const q = route.at(s, {}); return [q.x - q.fz * x, q.y, q.z + q.fx * x]; }, up = (p, y) => [p[0], p[1] + y, p[2]];
-  const knot = s => s > KNOT - 23 && s < KNOT + 25, h = p => land.height(p[0], p[2]);
+  const K = route.on('calobra', KNOT) ?? -999, kd = K > 0 ? route.parts.find(p => p.id === 'calobra').d : 1, knot = s => (s - K) * kd > -23 && (s - K) * kd < 25 || route.tunnelAt(s, 4) || route.gaps.some(g => Math.abs(s - g) < 14), h = p => land.height(p[0], p[2]);
   const other = p => { const c = land.sample(p[0], p[2], o); return c && c.near && c.d < 3.6; }; // a side road or a house is in the way
   const make = function* (s0, s1) {
     const M = new Mesher();
@@ -92,6 +92,7 @@ export function makeWalls(route, land, material, stream, scene) {
 // The "knot" (Nus de sa Corbata): the road passes under its own arch
 export const KNOT = 38304.3;
 export function* makeBridge(route, land, material) {
+  const line = route, kd = line.parts.find(p => p.id === 'calobra').d; route = { at: (s, o) => { const q = line.at(line.on('calobra', s), o); q.fx *= kd; q.fz *= kd; return q; } }; // in metres along its own road
   const M = new Mesher(), quad = M.quad.bind(M), s0 = KNOT - 29, s1 = KNOT + 31, W = 4.4, N = 60, q = {}; const at = (s, x, y) => { route.at(s, q); return [q.x - q.fz * x, q.y + y, q.z + q.fx * x]; };
   const low = route.at(KNOT + 144).y, arch = s => { const d = Math.abs(s - KNOT) / 6.6; if (d >= 1) return null; return low + 1.6 + Math.sqrt(1 - d * d) * 5.0; };
   for (const sd of [-1, 1]) for (let i = 0; i < N; i++) {

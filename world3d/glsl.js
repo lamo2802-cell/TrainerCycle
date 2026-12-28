@@ -13,6 +13,7 @@ export const U = {
   uNearL: { value: null }, uFarL: { value: null }, uNearS: { value: null }, uFarS: { value: null }, uAlb: { value: null },
   uGrid: { value: new THREE.Vector4() }, uReach: { value: new THREE.Vector3(1, 2, 3) }, // land windows: 1/width of each, cells across; how far each one is complete
   uEyeA: { value: new THREE.Vector3() }, uEyeB: { value: new THREE.Vector3() },
+  uTunA: { value: new THREE.Vector4(0, 0, 0, 0) }, uTunB: { value: new THREE.Vector4(1, 0, 0, 0) }, // a tunnel: x, y, z of one mouth and its length; direction, rise and bend
   uShadow: { value: [null, null, null] },
   uShadowM: { value: [new THREE.Matrix4(), new THREE.Matrix4(), new THREE.Matrix4()] },
   uShadowTexel: { value: new THREE.Vector3(1, 1, 1) },
@@ -22,6 +23,10 @@ export const U = {
 export const COMMON = /* glsl */`
 #define PI 3.14159265
 uniform vec3 uSun; uniform vec3 uSunCol; uniform vec3 uSH[9]; uniform sampler2D uSky; uniform float uTime; uniform vec3 uCam;
+uniform vec4 uTunA,uTunB;
+// how far along the nearest tunnel (0..length), how far from its middle line and how high above its floor
+vec3 tunnel(vec3 p){ if(uTunA.w<1.) return vec3(-99.); vec2 q=p.xz-uTunA.xz; float a=dot(q,uTunB.xy),t=a/uTunA.w; return vec3(a,dot(q,vec2(-uTunB.y,uTunB.x))-uTunB.w*4.*t*(1.-t),p.y-uTunA.y-uTunB.z*t); }
+bool inTunnel(vec3 t,float side,float top){ return t.x>0.&&t.x<uTunA.w&&abs(t.y)<side&&t.z>-1.5&&t.z<top; }
 float hash12(vec2 p){ vec3 q=fract(vec3(p.xyx)*.1031); q+=dot(q,q.yzx+33.33); return fract((q.x+q.y)*q.z); }
 float vnoise(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f); return mix(mix(hash12(i),hash12(i+vec2(1,0)),f.x),mix(hash12(i+vec2(0,1)),hash12(i+vec2(1,1)),f.x),f.y); }
 float fbm2(vec2 p){ return vnoise(p)*.5+vnoise(p*2.03+7.1)*.27+vnoise(p*4.1+3.3)*.15+vnoise(p*8.3+1.7)*.08; }
@@ -69,6 +74,8 @@ vec3 groundL(vec2 p,float w){ return mix(vec3(texture(uFarL,farUV(p)).rg,1.),tex
 
 export const LIGHT = /* glsl */`
 float D_ggx(float nh,float a){ float a2=a*a,d=nh*nh*(a2-1.)+1.; return a2/(PI*d*d); }
+// daylight only reaches a little way into a tunnel
+float daylight(vec3 p){ vec3 t=tunnel(p); if(!inTunnel(t,4.6,6.2)) return 1.; return .10+.90*exp(-max(min(t.x,uTunA.w-t.x),0.)/13.); }
 vec3 shade(vec3 alb,vec3 n,vec3 v,float rough,float metal,float sun,float ao){
   vec3 f0=mix(vec3(.04),alb,metal); float nl=max(dot(n,uSun),0.); float nv=max(dot(n,v),.03); vec3 h=normalize(uSun+v);
   float a=max(rough*rough,.02); float nh=max(dot(n,h),0.),vh=max(dot(v,h),0.); float k=a*.5+.01;
