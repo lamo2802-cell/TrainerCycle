@@ -1,24 +1,25 @@
 # TrainerCycle World: Mallorca in 3D
 
-A real-time WebGL2 world of the road from Port de Pollença to Sa Calobra (47.9 km: Ma-2200, Ma-10 and Ma-2141), used by
-`world.html`. There is no build step: the browser loads these modules directly. The page itself is `world-page.js`, the numbers over the
+A real-time WebGL2 world of the roads from Port de Pollença to Sa Calobra (47.9 km: Ma-2200, Ma-10 and Ma-2141) and to Cap de Formentor
+(19.4 km: Ma-2210), used by `world.html`. There is no build step: the browser loads these modules directly. The page itself is `world-page.js`, the numbers over the
 picture are `world-hud.js` and the trainer and heart rate strap are `world-trainer.js`.
 
 | File | What it does |
 | --- | --- |
 | `ride.js` | `RideWorld`: speed from power and slope, other cyclists, cameras, sound, even frame pacing |
-| `route.js` `route-info.js` | the road line (position, slope, latitude and longitude); climbs, places and towns along it |
+| `route.js` `route-info.js` | the line of a ride (position, slope, latitude and longitude); the roads (`LINES`) with their climbs, places and towns, and the rides made by joining them (`RIDES`) |
 | `world.js` | puts the scene together, quality presets (`low`, `medium`, `high`, `ultra`), `jump(s)` to any point |
 | `land.js` `decode.js` `tiles-worker.js` | loads and unpacks land tiles round the rider while riding, off the page's own thread where possible |
 | `stream.js` | builds and drops the things beside the road a little at a time |
 | `terrain.js` `road.js` `places.js` `plants.js` `skysea.js` `rider.js` | landscape; road, walls and bridges; houses, side roads, signs and landmarks; vegetation; sky and sea; riders and bikes |
+| `tunnel.js` | the tunnel under En Fumat and the rock gap above Sa Calobra |
 | `glsl.js` | shared lighting, shadows, ground and haze |
 | `shadows.js` `post.js` | sun shadow maps; contact shadows, bloom, tone curve, edge smoothing |
 | `land/` | the land: `n/` detailed tiles (576 m, 2.25 m apart) along the road, `f/` wide tiles (3456 m, 13.5 m apart), the road and the places |
-| `data/` `tex/` | rider animation, sky, cover picture; tiling surface textures |
+| `data/` `tex/` | rider animation, sky, cover picture, map for the start page; tiling surface textures |
 
 World coordinates are metres: x east, y up, z south, with the origin at UTM 31N 494006, 4409196, the middle of the island. Tiles are
-named by their place in one grid that covers all of Mallorca, so a new road means adding its tiles, its line and its climbs, and nothing already made has to change.
+named by their place in one grid that covers all of Mallorca, so a new road means adding its tiles, its line and its climbs (`route-info.js`), then a ride that uses it.
 
 ## Sources and licences
 
@@ -38,5 +39,6 @@ named by their place in one grid that covers all of Mallorca, so a new road mean
 
 The Repsol name on the garage at Coll de sa Batalla is there because the garage is a real landmark; the canopy and sign are our own simple shapes.
 Heights on climbs come from the elevation data and can differ from the road signs by a few tens of metres (Coll dels Reis most of all).
+The lighthouse terrace, the height of the tower and the shape of the rock gap are modelled by eye, because the elevation data is too coarse to show them.
 
 The scripts that made `land/`, `data/` and `tex/` are kept in the project files under `majorca-world/source/`.

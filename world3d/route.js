@@ -1,20 +1,40 @@
 // The line of the road: position, heading and gradient at any distance along it. No 3D code here, so the page can draw
 // the profile and the map before the world itself is loaded.
 import { gunzip } from './decode.js';
-import { CLIMBS, ROUTE } from './route-info.js';
+import { LINES, RIDES } from './route-info.js';
 
 const E0 = 494006, N0 = 4409196; // the world's origin, in metres on the UTM 31N grid
 
+// east, south and height in centimetres, each as the change from the point before
+const unpack = q => { const n = q.length / 3, p = new Array(n); let x = 0, y = 0, z = 0; for (let i = 0; i < n; i++) { x += q[i]; z += q[n + i]; y += q[2 * n + i]; p[i] = [x / 100, y / 100, z / 100]; } return p; };
+const lines = new Map(); // each road is fetched once
+const line = (base, id) => { if (!lines.has(id)) lines.set(id, fetch(base + 'land/' + LINES[id].file).then(async r => { if (!r.ok) throw new Error('road ' + r.status); const b = await gunzip(new Uint8Array(await r.arrayBuffer())); return unpack(new Int32Array(b.buffer, b.byteOffset, b.byteLength >> 2)); }).catch(e => { lines.delete(id); throw e; })); return lines.get(id); };
+
 export class Route {
-  static async load(base) { const r = await fetch(base + 'land/road.bin'); if (!r.ok) throw new Error('road ' + r.status); const b = await gunzip(new Uint8Array(await r.arrayBuffer())); return new Route(new Int32Array(b.buffer, b.byteOffset, b.byteLength >> 2)); }
-  constructor(q) { // east, south and height in centimetres, each as the change from the point before
-    const n = this.n = q.length / 3; this.p = new Array(n); let x = 0, y = 0, z = 0, len = 0; for (let i = 0; i < n; i++) { x += q[i]; z += q[n + i]; y += q[2 * n + i]; this.p[i] = [x / 100, y / 100, z / 100]; if (i) len += Math.hypot(q[i], q[n + i]) / 100; }
+  // the points of one road, for drawing it on a map
+  static line(base, id) { return line(base, id); }
+  static async load(base, id) { const ride = RIDES.find(r => r.id === id) || RIDES[0]; return new Route(ride, await Promise.all(ride.parts.map(p => line(base, p[0])))); }
+  constructor(ride, parts) {
+    this.id = ride.id; this.ride = ride; this.ends = ride.ends; const p = this.p = [], join = []; this.parts = [];
+    ride.parts.forEach(([id, d], k) => { const q = d < 0 ? [...parts[k]].reverse() : parts[k]; if (k) { join.push(p.length - 1); p.push(...q.slice(1)); } else p.push(...q); this.parts.push({ id, d, i0: p.length - q.length, i1: p.length - 1 }); });
+    // where two roads meet at a corner, ride round it
+    const K = 9; for (const j of join) { const a = p[j - K], b = p[j], c = p[j + K], y0 = a[1], y1 = c[1]; for (let i = 1 - K; i < K; i++) { const t = (i + K) / (2 * K), u = 1 - t, m = v => u * u * a[v] + 2 * u * t * b[v] + t * t * c[v]; p[j + i] = [m(0), y0 * u + y1 * t, m(2)]; } }
+    const n = this.n = p.length; let len = 0; for (let i = 1; i < n; i++) len += Math.hypot(p[i][0] - p[i - 1][0], p[i][2] - p[i - 1][2]);
     this.step = len / (n - 1); this.length = len;
+    // everything along the roads, in metres along this ride
+    const put = (key, make) => this.parts.flatMap(q => (LINES[q.id][key] || []).map(o => make(o, s => this.on(q.id, s), q.d))).filter(Boolean);
+    this.climbs = put('climbs', (c, at) => ({ ...c, a: at(c.a), b: at(c.b) }));
+    this.places = put('places', (o, at) => ({ ...o, s: at(o.s) })).sort((a, b) => a.s - b.s).filter((o, i, all) => !i || o.name !== all[i - 1].name || o.s - all[i - 1].s > 300);
+    this.towns = put('towns', (o, at, d) => ({ ...o, s: at(o.s), side: o.side * d }));
+    this.stones = this.parts.flatMap(q => LINES[q.id].stones.flatMap(o => { const out = []; for (let k = o.first; k <= o.last; k++) out.push({ s: this.on(q.id, o.from + k * 1000), road: o.road, cap: o.cap, n: k }); return out; }));
+    this.tunnels = put('tunnels', (o, at) => { const a = at(o.a), b = at(o.b); return { a: Math.min(a, b), b: Math.max(a, b) }; });
+    this.gaps = put('gaps', (s, at) => ({ s: at(s) })).map(o => o.s);
+    const paint = put('centre', ([a, b], at) => [Math.min(at(a), at(b)), Math.max(at(a), at(b))]); this.painted = s => paint.some(q => s >= q[0] && s <= q[1]);
     // Frenet-like frame per point: forward and right in plan
     this.f = this.p.map((_, i) => { const a = this.p[Math.max(0, i - 1)], b = this.p[Math.min(n - 1, i + 1)], x = b[0] - a[0], z = b[2] - a[2], l = Math.hypot(x, z) || 1; return [x / l, z / l]; });
     this.g = this.p.map((_, i) => { const a = this.p[Math.max(0, i - 3)], b = this.p[Math.min(n - 1, i + 3)]; return (b[1] - a[1]) / ((Math.min(n - 1, i + 3) - Math.max(0, i - 3)) * this.step); });
   }
-  // position, heading and gradient at distance s along the line from Port de Pollença
+  // position, heading and gradient at distance s along the ride
   at(s, out = {}) {
     const u = Math.min(this.n - 1.001, Math.max(0, s / this.step)), i = Math.floor(u), t = u - i, p = this.p, m = (k, c) => p[Math.min(this.n - 1, Math.max(0, k))][c];
     const cr = c => { const a = m(i - 1, c), b = m(i, c), d = m(i + 1, c), e = m(i + 2, c); return b + .5 * t * (d - a + t * (2 * a - 5 * b + 4 * d - e + t * (3 * (b - d) + e - a))); };
@@ -32,10 +52,12 @@ export class Route {
   }
   // metres climbed between two points, ignoring ripples under a metre
   gain(a, b) { const d = Math.sign(b - a) || 1; let up = 0, ref = this.at(a, {}).y; const o = {}; for (let s = a; d > 0 ? s <= b : s >= b; s += 10 * d) { const y = this.at(s, o).y; if (y > ref + 1) { up += y - ref; ref = y; } else if (y < ref - 1) ref = y; } return up; }
+  // where a point of one of the roads is on this ride, or null if the ride does not use that road
+  on(id, s) { const q = this.parts.find(p => p.id === id); return q ? (q.d > 0 ? q.i0 * this.step + s : q.i1 * this.step - s) : null; }
+  climbsFor(dir) { return this.climbs.filter(c => Math.sign(c.b - c.a) === dir).sort((p, q) => (p.a - q.a) * dir); }
+  climbAt(s, dir) { return this.climbsFor(dir).find(c => (s - c.a) * dir >= 0 && (c.b - s) * dir > 0) || null; } // the climb the rider is on, or null
+  nextClimb(s, dir) { return this.climbsFor(dir).find(c => (c.a - s) * dir > 0) || null; }
+  tunnelAt(s, more = 0) { return this.tunnels.find(t => s > t.a - more && s < t.b + more) || null; }
 }
 
-export const climbsFor = dir => CLIMBS.filter(c => Math.sign(c.b - c.a) === dir).sort((p, q) => (p.a - q.a) * dir);
-// the climb the rider is on, or null
-export const climbAt = (s, dir) => climbsFor(dir).find(c => (s - c.a) * dir >= 0 && (c.b - s) * dir > 0) || null;
-export const nextClimb = (s, dir) => climbsFor(dir).find(c => (c.a - s) * dir > 0) || null;
-export { ROUTE, CLIMBS };
+export { RIDES };

@@ -85,20 +85,21 @@ export class Plants {
       { name: 'lentisk', reach: 1.7, models: [shrub(4, 4, 1.5, .95), shrub(9, 5, 1.3, .8)], gap: 3.1 / Math.sqrt(D), r0: bush, r1: [130, 220, 340, 460][q.level], cell: 32, tint: [1, 1, 1], trans: .45, size: r => .45 + r * r * 1.15, want: c => c.d > 5.0 ? (.26 + .22 * (1 - c.r) + .25 * c.t) * (c.s > 1.5 ? .3 : 1) * field(c) : 0, cast: 1 },
       { name: 'rosemary', reach: 1.6, models: [shrub(14, 6, 1.0, .75)], gap: 2.5 / Math.sqrt(D), r0: bush * .8, r1: [70, 120, 190, 260][q.level], cell: 24, off: 1.1, tint: [1, 1, 1], trans: .5, size: r => .4 + r * .75, want: c => c.d > 4.8 ? (.32 + .06 * (1 - c.r)) * field(c) : 0, cast: 1 },
       { name: 'carritx', reach: 1.4, models: [tuft(2, [7, 8], 6, 1.5, 1.3), tuft(6, [8, 7], 6, 1.4, 1.35)], gap: 1.75 / Math.sqrt(D), r0: [26, 42, 70, 90][q.level], r1: 0, cell: 16, off: .6, tint: [1, 1, 1], trans: 1, size: r => .5 + r * .75, want: c => c.d > 4.6 ? (.44 + .14 * (1 - c.r)) * (1 - c.t * .7) * c.patch : 0, cast: 1 },
-      { name: 'grass', models: [tuft(31, [9, 8], 3, .55, .46)], gap: .62 / Math.sqrt(D), r0: [0, 17, 26, 34][q.level], r1: 0, cell: 8, off: .2, tint: [1, 1, 1], trans: 1, size: r => .5 + r * .8, want: c => c.d > 3.35 ? (c.d < 6 ? .5 : .55 * (1 - c.r * .7)) * (1 - c.t * .6) : 0 },
+      { name: 'grass', models: [tuft(31, [9, 8], 3, .55, .46)], gap: .52 / Math.sqrt(D), r0: [0, 20, 30, 40][q.level], r1: 0, cell: 8, off: .2, tint: [1, 1, 1], trans: 1, size: r => .5 + r * .8, want: c => c.d > 3.35 ? (c.d < 5.5 ? .72 : .55 * (1 - c.r * .7)) * (1 - c.t * .6) : 0 },
       { name: 'rock', rock: 1, reach: 2.4, models: [boulder(3, 3), boulder(11, 3), boulder(29, 3)], gap: 2.3 / Math.sqrt(D), r0: [45, 75, 120, 160][q.level], r1: 0, cell: 32, off: .9, size: r => .10 + Math.pow(r, 5) * 1.15, want: c => c.d > 4.7 ? .16 + .42 * c.r : 0, cast: 1 },
+      { name: 'pebbles', rock: 1, models: [boulder(5, 1), boulder(17, 1)], gap: .8 / Math.sqrt(D), r0: [0, 15, 24, 30][q.level], r1: 0, cell: 8, off: .4, size: r => .025 + r * r * r * .10, want: c => c.d > 3.1 ? c.d < 5 ? .5 : .1 + .35 * c.r : 0 },
     ];
     this.group = new THREE.Group(); world.scene.add(this.group); this.group.userData.cast = true; this.group.userData.castMax = 9;
     for (const L of this.layers) { L.cells = new Map(); L.meshes = L.models.map((m, i) => this.solid(L, m, i)); if (L.r1) { this.photograph(L); L.card = this.cards(L); } }
     this.last = null;
   }
   roadDist(x, z) { // exact distance to the centre line; the baked map is only good to a metre or two
-    if (!this.rg) { this.rg = new Map(); this.w.route.p.forEach((p, i) => { const k = Math.floor(p[0] / 16) * 4096 + Math.floor(p[2] / 16); let a = this.rg.get(k); if (!a) this.rg.set(k, a = []); a.push(p); }); }
+    if (!this.rg) { this.rg = new Map(); this.w.route.p.forEach((p, i) => { if (this.w.route.tunnelAt(i * this.w.route.step, -8)) return; const k = Math.floor(p[0] / 16) * 4096 + Math.floor(p[2] / 16); let a = this.rg.get(k); if (!a) this.rg.set(k, a = []); a.push(p); }); }
     let b = 1e9; const i = Math.floor(x / 16), j = Math.floor(z / 16); for (let v = -1; v <= 1; v++) for (let u = -1; u <= 1; u++) { const a = this.rg.get((i + u) * 4096 + j + v); if (a) for (const p of a) b = Math.min(b, (p[0] - x) ** 2 + (p[2] - z) ** 2); } return Math.sqrt(b);
   }
   look(x, z) { // ground cover at a point
     const w = this.w, o = this._o || (this._o = {}); if (!w.land.sample(x, z, o)) { o.d = 0; o.r = o.t = o.so = 0; o.y = -20; o.s = 9; o.patch = 0; return o; }
-    const near = o.near; if (near && o.d < 14) o.d = Math.min(o.d, this.roadDist(x, z));
+    const near = o.near; if (near && o.d < 14) o.d = Math.min(o.d, this.roadDist(x, z)); for (const g of this.gaps ||= w.route.gaps.map(s => w.route.at(s, {}))) if (Math.hypot(g.x - x, g.z - z) < 15) o.d = 0;
     const e = near ? 1.5 : 8, y = w.terrain.height(x, z), sx = (w.terrain.height(x + e, z) - y) / e, sz = (w.terrain.height(x, z + e) - y) / e; o.t = Math.min(1, o.t * 1.15); o.y = y; o.s = Math.hypot(sx, sz); o.patch = .35 + 1.1 * h2(Math.floor(x / 7), Math.floor(z / 7), 5); return o;
   }
   cell(L, i, j, li) {

@@ -1,39 +1,55 @@
 // TrainerCycle World: choose where to start and which way to go, connect a trainer, ride, save.
 // The 3D world is in world3d/, the numbers over it in world-hud.js, Bluetooth in world-trainer.js.
 // window.TC_PREVIEW = true runs it without an account: the power slider only, and nothing is saved.
-import { Route, climbsFor, climbAt } from './world3d/route.js';
-import { PLACES, ROUTE } from './world3d/route-info.js';
-import { Hud, section, drawProfile, km } from './world-hud.js?v=1';
+import { Route, RIDES } from './world3d/route.js';
+import { Hud, section, drawProfile, km } from './world-hud.js?v=2';
 import { createDevices } from './world-trainer.js?v=1';
 import { notify, ask, showSheet } from './sheet.js?v=3';
 
 const $ = id => document.getElementById(id), preview = !!window.TC_PREVIEW, BASE = new URL('./world3d/', import.meta.url).href;
 const pref = { get(k, d){ try { return localStorage.getItem('tc_world_'+k) ?? d; } catch(_){ return d; } }, set(k, v){ try { localStorage.setItem('tc_world_'+k, v); } catch(_){} } };
 let user = null, supabase = null, app = null, rides = [], ftp = 200, weight = null, smoothing = 3;
-let route = null, dir = pref.get('dir') === '-1' ? -1 : 1, from = 0, ride = null, hud = null, devices = null, busy = false;
+let routes = [], route = null, dir = pref.get('dir') === '-1' ? -1 : 1, from = 0, ride = null, hud = null, devices = null, busy = false;
 
 // ---- the start page ----
 for (const [id, key] of [['oSex', 'sex'], ['oKit', 'kit'], ['oHill', 'hill'], ['oOthers', 'others'], ['oQ', 'quality'], ['oSnd', 'sound']]){
   const v = pref.get(key, null), el = $(id); if (v !== null && [...el.options].some(o => o.value === v)) el.value = v;
   el.addEventListener('change', () => { pref.set(key, el.value); if (id === 'oHill') devices?.setStrength(+el.value); });
 }
-const L = ROUTE.length, along = s => dir > 0 ? s : L - s; // distance along the way we're going <-> distance along the road
+let L = 0; const along = s => dir > 0 ? s : L - s; // distance along the way we're going <-> distance along the road
 function drawSetup(){
   const n = 200; drawProfile($('prof'), section(route, along(0), along(L), n), { lo:0, pad:8, base:.1 });
-  const top = climbsFor(dir).filter(c => Math.abs(c.b - c.a) > 2500); $('names').innerHTML = ''; let last = -1;
-  for (const c of top){ const x = Math.abs(along(c.b)) / L; if (x - last < .2) continue; last = x; const s = document.createElement('span'); s.textContent = c.name; s.style.left = Math.max(12, Math.min(86, x * 100))+'%'; $('names').append(s); }
-  const pick = $('place'), stops = [{ s:along(0) }].concat(climbsFor(dir).map(c => ({ s:c.a, name:'Foot of '+c.name })), PLACES).map(p => ({ at:Math.round(Math.max(0, Math.min(L - 1000, along(p.s))) / 50) * 50, name:p.name })).filter(p => p.name && p.at < L - 2500).sort((a, b) => a.at - b.at);
+  const top = route.climbsFor(dir).filter(c => Math.abs(c.b - c.a) > 2500); $('names').innerHTML = ''; let last = -1;
+  for (const c of top){ const x = Math.abs(along(c.b)) / L; if (x - last < 105 / $('names').clientWidth) continue; last = x; const s = document.createElement('span'); s.textContent = c.name; s.style.left = Math.max(12, Math.min(86, x * 100))+'%'; $('names').append(s); }
+  const pick = $('place'), begin = route.ends[dir > 0 ? 0 : 1], stops = [{ s:along(0), name:begin }].concat(route.climbsFor(dir).map(c => ({ s:c.a, name:'Foot of '+c.name })), route.places.filter(p => p.name !== begin || along(p.s) > 500)).map(p => ({ at:Math.round(Math.max(0, Math.min(L - 1000, along(p.s))) / 50) * 50, name:p.name })).filter(p => p.name && p.at < L - 2500).sort((a, b) => a.at - b.at);
   pick.innerHTML = '<option value="">Anywhere on the profile</option>'; for (const p of stops) pick.add(new Option(p.name+(p.at ? ' · '+km(p.at, 0)+' km in' : ''), p.at)); $('from').max = Math.floor((L - 1000) / 50) * 50;
 }
 function setFrom(v, keep){
   from = Math.max(0, Math.min(L - 1000, v)); const x = from / L * 100; $('pin').style.left = $('gone').style.width = x+'%'; if (+$('from').value !== from) $('from').value = from; if (!keep) $('place').value = [...$('place').options].some(o => o.value !== '' && +o.value === from) ? String(from) : '';
-  const a = along(from), b = along(L), next = climbAt(a, dir) || climbsFor(dir).find(c => (c.a - a) * dir >= 0); const up = Math.round(route.gain(a, b) / 10) * 10;
-  $('sum').innerHTML = '<b>'+km(L - from)+' km</b> to '+(dir > 0 ? 'Sa Calobra' : 'Port de Pollença')+', <b>'+up+' m</b> of climbing. <span>'+(next ? (climbAt(a, dir) ? 'You start on ' : 'First climb: ')+next.name+'.' : 'No big climbs left on this side.')+'</span>'; $('from').setAttribute('aria-valuetext', km(from)+' kilometres in');
+  const a = along(from), b = along(L), next = route.climbAt(a, dir) || route.climbsFor(dir).find(c => (c.a - a) * dir >= 0); const up = Math.round(route.gain(a, b) / 10) * 10;
+  $('sum').innerHTML = '<b>'+km(L - from)+' km</b> to '+route.ends[dir > 0 ? 1 : 0]+', <b>'+up+' m</b> of climbing. <span>'+(next ? (route.climbAt(a, dir) ? 'You start on ' : 'First climb: ')+next.name+'.' : 'No big climbs left on this side.')+'</span>'; $('from').setAttribute('aria-valuetext', km(from)+' kilometres in');
+  const p = route.at(a, {}), [mx, my] = onMap(p.x, p.z); $('at').setAttribute('cx', mx); $('at').setAttribute('cy', my);
 }
-function setDir(d){ dir = d; pref.set('dir', d); for (const b of document.querySelectorAll('[data-dir]')) b.setAttribute('aria-checked', String(+b.dataset.dir === d)); drawSetup(); setFrom(+pref.get('from'+d, 0) || 0); }
+// the map: world3d/data/map.webp shows this part of the island, in metres on the world's own grid
+const MAP = { x:-21000, z:-18600, size:48600, w:1080, h:667 }, onMap = (x, z) => [(x - MAP.x) / MAP.size * MAP.w, (z - MAP.z) / MAP.size * MAP.w];
+const NAMES = [['Port de Pollença', 13130, -8360, 'end'], ['Sa Calobra', -13000, -1500, 'start'], ['Cap de Formentor', 24100, -14300, 'cape'], ['Lluc', -3400, 2200, 'below']];
+function drawMap(){
+  const line = (r, cls) => '<path class="'+cls+'" d="M'+r.p.filter((_, i) => i % 14 === 0 || i === r.n - 1).map(p => onMap(p[0], p[2]).map(v => v.toFixed(1)).join(' ')).join('L')+'"/>', ends = [0, route.length].map(s => { const p = route.at(s, {}), [x, y] = onMap(p.x, p.z); return '<circle cx="'+x.toFixed(1)+'" cy="'+y.toFixed(1)+'" r="9"/>'; }).join('');
+  $('map').innerHTML = routes.filter(r => r !== route && r.parts.length < 2).map(r => line(r, 'other')).join('')+line(route, 'edge')+line(route, 'mine')+ends+NAMES.map(([n, x, z, k]) => { const [a, b] = onMap(x, z), [dx, dy, t] = { end:[22, 36, 'start'], start:[-18, -22, 'end'], cape:[62, -32, 'end'], below:[0, 46, 'middle'] }[k]; return '<text x="'+(a + dx).toFixed(0)+'" y="'+(b + dy).toFixed(0)+'" text-anchor="'+t+'">'+n+'</text>'; }).join('')+'<circle id="at" r="14"/>';
+}
+function setRide(id){
+  route = routes.find(r => r.id === id) || routes[0]; L = route.length; pref.set('ride', route.id); for (const b of $('rides').children){ const on = b.dataset.ride === route.id; b.setAttribute('aria-checked', String(on)); b.tabIndex = on ? 0 : -1; }
+  $('about').textContent = route.ride.text; for (const b of document.querySelectorAll('[data-dir]')) b.textContent = 'To '+route.ends[+b.dataset.dir > 0 ? 1 : 0]; drawMap(); setDir(dir);
+}
+function listRides(){
+  $('rides').innerHTML = ''; for (const r of routes){ const b = document.createElement('button'); b.type = 'button'; b.setAttribute('role', 'radio'); b.dataset.ride = r.id; b.innerHTML = '<b></b><span></span>'; b.firstChild.textContent = r.ride.name; b.lastChild.textContent = km(r.length, 0)+' km, '+Math.round(r.gain(0, r.length) / 10) * 10+' m up'; b.addEventListener('click', () => setRide(r.id)); $('rides').append(b); }
+}
+$('rides').addEventListener('keydown', e => { const d = { ArrowDown:1, ArrowRight:1, ArrowUp:-1, ArrowLeft:-1 }[e.key]; if (!d) return; e.preventDefault(); const i = (routes.indexOf(route) + d + routes.length) % routes.length; setRide(routes[i].id); $('rides').children[i].focus(); });
+const fromKey = () => 'from_'+route.id+'_'+dir;
+function setDir(d){ dir = d; pref.set('dir', d); for (const b of document.querySelectorAll('[data-dir]')) b.setAttribute('aria-checked', String(+b.dataset.dir === d)); drawSetup(); setFrom(+pref.get(fromKey(), 0) || 0); }
 document.querySelectorAll('[data-dir]').forEach(b => b.addEventListener('click', () => route && setDir(+b.dataset.dir)));
-$('from').addEventListener('input', () => { setFrom(+$('from').value); pref.set('from'+dir, from); });
-$('place').addEventListener('change', () => { if ($('place').value !== ''){ setFrom(+$('place').value, true); pref.set('from'+dir, from); } });
+$('from').addEventListener('input', () => { setFrom(+$('from').value); pref.set(fromKey(), from); });
+$('place').addEventListener('change', () => { if ($('place').value !== ''){ setFrom(+$('place').value, true); pref.set(fromKey(), from); } });
 addEventListener('resize', () => { clearTimeout(drawSetup.t); drawSetup.t = setTimeout(() => { if (ride) hud?.layout(ride.dir); else if (route){ drawSetup(); setFrom(from); } }, 150); });
 
 // ---- trainer and heart rate ----
@@ -59,7 +75,7 @@ async function start(withTrainer){
     if (withTrainer && !(await app.canStart())){ busy = false; ready(); return; }
     go.textContent = 'Loading 0%'; real = withTrainer; startS = Math.max(60, Math.min(L - 60, along(from)));
     const { RideWorld, CAMERAS } = await import('./world3d/ride.js'); cameras = CAMERAS;
-    ride = await RideWorld.create({ canvas:$('view'), quality:$('oQ').value, sex:$('oSex').value, kit:$('oKit').value, others:$('oOthers').value === '1', mass:(weight || 75) + 9, start:startS, dir, onProgress:p => { go.textContent = 'Loading '+Math.round(p * 100)+'%'; } });
+    ride = await RideWorld.create({ canvas:$('view'), ride:route.id, quality:$('oQ').value, sex:$('oSex').value, kit:$('oKit').value, others:$('oOthers').value === '1', mass:(weight || 75) + 9, start:startS, dir, onProgress:p => { go.textContent = 'Loading '+Math.round(p * 100)+'%'; } });
     window.__ride = ride; ride.onLost = () => { banner('The picture stopped', 'Your ride is still being recorded. End the ride to save it.'); lostPicture = true; };
     if ($('oSnd').value === '1') ride.setSound(true); const v = pref.get('camera', 'chase'); if (cameras.some(c => c[0] === v)) ride.setView(v);
     hud = new Hud($('hud'), { route:ride.w.route, ftp, weight }); hud.layout(ride.dir); $('hud').className = 'hud on '+pref.get('hud', ''); $('ctl').hidden = false; $('watts').hidden = real;
@@ -88,7 +104,7 @@ function tick(){
   hud.update(ride, { watts:w, cadence:c, hr:bpm, elapsed }, now);
 }
 function second(w, c){
-  const p = ride.w.route.at(ride.s, {}), [lat, lng] = Route.lonlat(p.x, p.z), k = climbAt(ride.s, ride.dir), name = k ? k.name : ''; if (name !== lapName){ if (log.length) lap++; lapName = name; }
+  const p = ride.w.route.at(ride.s, {}), [lat, lng] = Route.lonlat(p.x, p.z), k = ride.w.route.climbAt(ride.s, ride.dir), name = k ? k.name : ''; if (name !== lapName){ if (log.length) lap++; lapName = name; }
   log.push({ elapsed, stepIdx:lap, stepElapsed:0, power:real ? Math.round(w) : '', cadence:c != null ? Math.round(c) : '', hr:bpm || '', target:'', dist:Math.round(ride.dist * 10) / 10, lat:+lat.toFixed(6), lng:+lng.toFixed(6), ele:Math.round(Math.max(0, p.y) * 10) / 10, ...(name ? { lap:name } : {}) }); elapsed++;
 }
 async function wake(on){ try { if (on && navigator.wakeLock) lock = await navigator.wakeLock.request('screen'); else if (!on){ lock?.release(); lock = null; } } catch(_){} }
@@ -129,7 +145,7 @@ const clearAuto = () => { try { localStorage.removeItem(autoKey()); } catch(_){}
 function autosave(){ if (!real || !began || !log.length || state === 'saved') return; try { localStorage.setItem(autoKey(), JSON.stringify({ began, climbed:ride.climbed, rows:log.map(r => [r.elapsed, r.stepIdx, r.power, r.cadence, r.hr, r.dist, r.lat, r.lng, r.ele, r.lap || '']) })); } catch(_){} }
 setInterval(autosave, 15000); addEventListener('pagehide', () => { autosave(); devices.close(); });
 addEventListener('beforeunload', e => { if (real && log.length > 60 && state !== 'saved') e.preventDefault(); });
-const near = s => { const p = { lat:s.lat, lng:s.lng }; let best = null, d = 1e9; for (const q of PLACES){ const a = route.at(q.s, {}), [la, lo] = Route.lonlat(a.x, a.z), x = Math.hypot((la - p.lat) * 111000, (lo - p.lng) * 85300); if (x < d){ d = x; best = q.name; } } return best; };
+const near = s => { const p = { lat:s.lat, lng:s.lng }; let best = null, d = 1e9; for (const r of routes) for (const q of r.places){ const a = r.at(q.s, {}), [la, lo] = Route.lonlat(a.x, a.z), x = Math.hypot((la - p.lat) * 111000, (lo - p.lng) * 85300); if (x < d){ d = x; best = q.name; } } return best; };
 // Google's encoded polyline, for the map in history: only the points needed to stay within 4 m of the line
 export function polyline(pts){
   const xy = pts.map(p => [p[1] * 85300, p[0] * 111000]), keep = new Uint8Array(pts.length); keep[0] = keep[pts.length - 1] = 1; const todo = [[0, pts.length - 1]];
@@ -173,7 +189,7 @@ async function signIn(){
 }
 (async () => {
   try {
-    const loading = Route.load(BASE); if (!preview) await signIn(); route = await loading; setDir(dir); ready(); if (preview){ document.querySelectorAll('.dev').forEach(e => e.closest('section').hidden = true); $('back').hidden = true; return; }
+    const loading = Promise.all(RIDES.map(r => Route.load(BASE, r.id))); if (!preview) await signIn(); routes = await loading; listRides(); setRide(pref.get('ride', '')); ready(); if (preview){ document.querySelectorAll('.dev').forEach(e => e.closest('section').hidden = true); $('back').hidden = true; return; }
     devices.auto(); recover();
   } catch(e){ console.error(e); $('msg').textContent = 'The route couldn\'t load. Check your connection and reload the page.'; $('go').textContent = 'Not ready'; }
 })();

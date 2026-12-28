@@ -43,7 +43,7 @@ M rock(vec3 p,vec3 n,float s){ vec3 w=pow(abs(n),vec3(5.)); w/=w.x+w.y+w.z; M o=
   if(w.z>.08){ vec4 a=texture(uRockC,p.xy/s),b=texture(uRockN,p.xy/s); vec2 t=b.xy*2.-1.; o.c+=a.rgb*w.z; o.h+=a.a*w.z; o.n+=vec3(t.x,t.y,0)*w.z; o.r+=b.z*w.z; o.ao+=b.w*w.z; }
   o.c=lin(o.c); return o; }
 void main(){
-  vec2 p=vP.xz; float d=distance(vP,uCam); if(distance(p,uCam.xz)>uReach.z) discard; vec3 v=normalize(uCam-vP); float w=nearW(p);
+  vec2 p=vP.xz; float d=distance(vP,uCam); if(distance(p,uCam.xz)>uReach.z) discard; { vec3 t=tunnel(vP); t.x+=1.; if(t.x<uTunA.w+2.&&inTunnel(vec3(min(t.x,uTunA.w-.01),t.yz),3.8,5.1)) discard; } vec3 v=normalize(uCam-vP); float w=nearW(p);
   vec3 n=groundN(p,w); vec3 L=groundL(p,w); vec3 sp=mix(texture(uFarS,farUV(p)).rgb,texture(uNearS,nearUV(p)).rgb,w); vec3 sat=lin(texture(uAlb,farUV(p)).rgb); { float g=dot(sat,vec3(.3,.6,.1)); sat=mix(vec3(g),sat,mix(.9,.45,smoothstep(.02,.12,sat.r-sat.g))); sat*=1.-.35*smoothstep(.16,.4,g); }
   float rd=L.z*40.;
   float nd=1.-smoothstep(350.,1500.,d), md=1.-smoothstep(1800.,6000.,d);

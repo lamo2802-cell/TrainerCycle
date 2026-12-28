@@ -23,6 +23,8 @@ export class Mesher { // collects quads and triangles: position, texture coordin
   constructor(extra = 0) { this.P = []; this.T = []; this.I = []; this.E = []; this.N = null; this.extra = extra; }
   quad(a, b, c, d, ua, ub, uc, ud, e) { const k = this.P.length / 3; this.P.push(...a, ...b, ...c, ...d); this.T.push(...ua, ...ub, ...uc, ...ud); if (this.extra) for (let i = 0; i < 4; i++) this.E.push(...e); this.I.push(k, k + 1, k + 2, k, k + 2, k + 3); }
   tri(a, b, c, ua, ub, uc, e) { const k = this.P.length / 3; this.P.push(...a, ...b, ...c); this.T.push(...ua, ...ub, ...uc); if (this.extra) for (let i = 0; i < 3; i++) this.E.push(...e); this.I.push(k, k + 1, k + 2); }
+  // rows of points joined into one smooth surface
+  skin(rows, uvs, e) { const k = this.P.length / 3, w = rows[0].length; rows.forEach((r, j) => r.forEach((p, i) => { this.P.push(...p); this.T.push(...uvs[j][i]); if (this.extra) this.E.push(...e); })); for (let j = 0; j < rows.length - 1; j++) for (let i = 0; i < w - 1; i++) { const a = k + j * w + i; this.I.push(a, a + 1, a + w, a + 1, a + w + 1, a + w); } }
   get empty() { return !this.I.length; }
   geo() { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(this.P, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(this.T, 2)); if (this.extra) g.setAttribute('info', new THREE.Float32BufferAttribute(this.E, this.extra)); g.setIndex(this.I); g.computeVertexNormals(); return g; }
 }

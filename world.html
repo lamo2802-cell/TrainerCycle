@@ -11,7 +11,7 @@
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="icon-192.png">
 <meta name="theme-color" content="#10141A">
-<link rel="stylesheet" href="world.css?v=1">
+<link rel="stylesheet" href="world.css?v=2">
 <script>if('serviceWorker' in navigator){navigator.serviceWorker.register('service-worker.js');}</script>
 </head>
 <body>
@@ -20,10 +20,13 @@
   <div class="su-in">
     <a class="su-back" id="back" href="index.html"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>Today</a>
     <h1>TrainerCycle World</h1>
-    <p class="su-lead">Mallorca, from the seafront at Port de Pollença over Coll de Femenia to the harbour at Sa Calobra. Your trainer follows every slope.</p>
-    <section class="su-card" aria-label="Your route">
+    <p class="su-lead">The real roads of Mallorca’s north coast. Pick a ride, and your trainer follows every slope.</p>
+    <section class="su-card" aria-label="Your ride">
+      <div class="su-map"><img src="world3d/data/map.webp" alt="" width="1080" height="667"><svg id="map" viewBox="0 0 1080 667" aria-hidden="true"></svg></div>
+      <div class="su-rides" id="rides" role="radiogroup" aria-label="Ride"></div>
+      <p class="su-about" id="about"></p>
       <div class="seg" role="radiogroup" aria-label="Direction">
-        <button type="button" role="radio" data-dir="1" aria-checked="true">To Sa Calobra</button><button type="button" role="radio" data-dir="-1" aria-checked="false">To Port de Pollença</button>
+        <button type="button" role="radio" data-dir="1" aria-checked="true"></button><button type="button" role="radio" data-dir="-1" aria-checked="false"></button>
       </div>
       <div class="su-from"><span>Start at</span><select id="place" aria-label="Start at a place or climb"></select></div>
       <div class="su-prof"><canvas id="prof"></canvas><div class="su-names" id="names"></div><div class="su-gone" id="gone"></div><i class="su-pin" id="pin"></i><input id="from" type="range" min="0" max="47800" step="50" value="0" aria-label="Start point along the route"></div>
@@ -57,6 +60,6 @@
 </div>
 <div class="banner" id="banner" hidden></div>
 <div class="watts" id="watts" hidden><label for="w"><span>Your power</span><b><i id="wv">220</i> W</b></label><input id="w" type="range" min="0" max="600" step="5" value="220"></div>
-<script type="module" src="world-page.js?v=1"></script>
+<script type="module" src="world-page.js?v=2"></script>
 </body>
 </html>
