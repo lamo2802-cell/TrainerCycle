@@ -1,7 +1,7 @@
-// Bluetooth for TrainerCycle World: a smart trainer (FTMS) that follows the slope of the road, and a heart rate strap.
+// Bluetooth for TrainerCycle World: a smart trainer (FTMS) that follows the slope of the road or, in a
+// workout, holds a target power (ERG), and a heart rate strap.
 // The way of connecting is the one Live Ride has settled on: tear down every failed attempt, one attempt at a time,
-// and look for a dropped device by itself. Live Ride keeps its own copy, because its trainer holds a target power
-// and this one is told the gradient instead.
+// and look for a dropped device by itself. Live Ride keeps its own copy, because its trainer is never told the gradient.
 const CONNECT_TIMEOUT_MS = 20000, RECONNECT_WINDOW_MS = 3 * 60 * 1000;
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
@@ -26,6 +26,9 @@ export function gradeBytes(percent){
   const g = Math.round(Math.max(-40, Math.min(40, percent)) * 100) & 0xFFFF;
   return new Uint8Array([0x11, 0, 0, g & 0xFF, g >> 8, 40, 51]);
 }
+
+// Set Target Power, in whole watts
+export function powerBytes(watts){ const w = Math.max(0, Math.min(4000, Math.round(watts))); return new Uint8Array([0x05, w & 0xFF, w >> 8]); }
 
 class Link {
   constructor(o){ Object.assign(this, o); this.device = null; this.gen = 0; this.up = false; this.text = 'Not connected'; this.state = ''; this.watched = new WeakSet(); }
@@ -92,7 +95,8 @@ class Link {
 
 // onBike({power, cadence, heartRate, speedKmh}), onHr(bpm), onChange(link) whenever a link's text or state changes
 export function createDevices({ onBike, onHr, onChange }){
-  let control = null, ready = false, queue = Promise.resolve(), waiting = false, want = null, sent = null, sentAt = 0, strength = 1;
+  // ready: the trainer follows slopes; held: it lets us control it, which is all a target power needs
+  let control = null, ready = false, held = false, power = null, sentPower = null, queue = Promise.resolve(), waiting = false, want = null, sent = null, sentAt = 0, strength = 1;
   const enqueue = fn => { const run = queue.then(fn, fn); queue = run.catch(() => {}); return run; }; // one Bluetooth write at a time
   const command = bytes => enqueue(async () => {
     const c = control; if (!c) return {};
@@ -104,25 +108,32 @@ export function createDevices({ onBike, onHr, onChange }){
   });
   const bike = e => onBike(parseBikeData(e.target.value));
   const pulse = e => { const v = e.target.value; onHr((v.getUint8(0) & 1) ? v.getUint16(1, true) : v.getUint8(1)); };
-  const machine = e => { const v = e.target.value; if (v.byteLength && v.getUint8(0) === 0xFF){ ready = false; trainer.status((trainer.device?.name || 'Trainer')+': another app has taken control', 'err'); } };
+  const machine = e => { const v = e.target.value; if (v.byteLength && v.getUint8(0) === 0xFF){ ready = held = false; trainer.status((trainer.device?.name || 'Trainer')+': another app has taken control', 'err'); } };
 
-  // Sends the newest slope, at most about once a second, and only when it has really changed
+  // Sends the newest target power or slope, at most about once a second, and only when it has really changed
   function push(force){
-    if (!ready || !control || want == null || waiting) return;
-    const now = performance.now(), g = Math.round(want * (want > 0 ? strength : Math.min(1, strength)) * 10) / 10;
+    if (!control || waiting) return;
+    const now = performance.now();
+    if (power != null){ // no repeats here: some trainers start their ramp again each time they are told
+      if (!held || !force && (now - sentAt < 900 || power === sentPower)) return;
+      waiting = true; sentAt = now;
+      return enqueue(async () => { waiting = false; if (!held || !control || power == null) return; const w = power; try { await control.writeValueWithResponse(powerBytes(w)); sentPower = w; sent = null; } catch(_){ sentPower = null; } });
+    }
+    if (!ready || want == null) return;
+    const g = Math.round(want * (want > 0 ? strength : Math.min(1, strength)) * 10) / 10;
     if (!force && (now - sentAt < 900 || sent != null && Math.abs(g - sent) < .1 && now - sentAt < 15000)) return;
     waiting = true; sentAt = now;
-    return enqueue(async () => { waiting = false; if (!ready || !control) return; try { await control.writeValueWithResponse(gradeBytes(g)); sent = g; } catch(_){ sent = null; } });
+    return enqueue(async () => { waiting = false; if (!ready || !control || power != null) return; try { await control.writeValueWithResponse(gradeBytes(g)); sent = g; sentPower = null; } catch(_){ sent = null; } });
   }
 
-  const trainer = new Link({ kind:'trainer', label:'trainer', service:'fitness_machine', more:['cycling_power'], changed:onChange, lost(){ ready = false; control = null; sent = null; },
+  const trainer = new Link({ kind:'trainer', label:'trainer', service:'fitness_machine', more:['cycling_power'], changed:onChange, lost(){ ready = held = false; control = null; sent = sentPower = null; },
     async setup(device, link){
       const server = await device.gatt.connect(), service = await server.getPrimaryService('fitness_machine');
-      let slope = false; ready = false; control = null;
+      let slope = false; ready = held = false; control = null; sentPower = null;
       try { // take control before asking for data: some trainers refuse it once they are streaming
         control = await service.getCharacteristic('fitness_machine_control_point'); await control.startNotifications();
         for (let n = 1; n <= 3 && !slope; n++){ slope = (await command([0x00])).code === 1; if (!slope && n < 3) await sleep(600 * n); }
-        if (slope){ await command([0x07]); const r = await command([...gradeBytes(want != null ? want * strength : 0)]); slope = r.code === 1 || !!r.late; }
+        held = slope; if (slope){ await command([0x07]); const r = await command([...gradeBytes(want != null ? want * strength : 0)]); slope = r.code === 1 || !!r.late; }
       } catch(_){ slope = false; }
       ready = slope;
       const data = await service.getCharacteristic('indoor_bike_data'); await data.startNotifications(); data.addEventListener('characteristicvaluechanged', bike);
@@ -150,10 +161,12 @@ export function createDevices({ onBike, onHr, onChange }){
       d.watchAdvertisements({ signal:stop.signal }).catch(() => { if (gen === link.gen) link.recover(d, 60000, text); });
     }
   }
-  async function flat(){ want = 0; await push(true); }
+  async function flat(){ power = null; want = 0; await push(true); }
   function close(){ for (const l of links){ l.gen++; l.up = false; l.drop(); } }
   return { trainer, hr, auto, flat, close,
     setGrade(percent){ want = percent; push(false); },
+    // watts to hold, or null to follow the road again
+    setPower(watts){ if (power === watts) return; power = watts == null ? null : Math.round(watts); push(false); },
     setStrength(x){ strength = x; sent = null; push(false); },
     get following(){ return ready; } };
 }
