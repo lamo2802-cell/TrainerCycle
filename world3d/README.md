@@ -17,7 +17,7 @@ picture are `world-hud.js` and the trainer and heart rate strap are `world-train
 | `street.js` | car parks, bus stops, viewpoints, the summer barriers on the Formentor road, the lighthouse; positions in `land/street.json` |
 | `goats.js` | the goats: where the herds are, how they behave when a rider comes, their shape (`data/goat.bin`) and coats |
 | `town.js` | roundabouts, pavements, crossings, lamps, palms, pools, beaches, piers and boats; positions in `land/places.json` |
-| `plain.js` | the flat land: windmill towers, water tanks, the walls of Alcúdia, the big churches; positions in `land/places-bay.json` |
+| `plain.js` | the flat land: windmill towers, water tanks, the walls of Alcúdia, the big churches, the old towers against pirates (`fort`: x, z, kind, half width or width, height, turn); positions in the `land/places-*.json` files |
 | `lakes.js` | the reservoirs by Puig Major (`lake` in `land/places-soller.json`), the dam, and the radar dome on the summit |
 | `tram.js` | the tram of Sóller, its rails and wire (`rail` in `land/places-soller.json`); `rail` on a line says which side of the road it is on, so that walls and signs leave room (`Route.railSide()`). Where a road crosses the rails (`crossings` on the line) they lie in the tarmac, and the tram waits for whoever is coming |
 | `headland.js` | Sa Foradada, the headland with a hole through it: a mesh (`land/foradada.bin`, from `source/isl/rock.py`), because the land is a sheet of heights. Loaded when a places file has `rock` |
@@ -48,6 +48,7 @@ For Broughton: heights from the Environment Agency's LIDAR, (c) Environment Agen
 tarmac from Poly Haven asphalt_pit_lane and asphalt_floor (CC0). The club jersey is drawn from the club's own kit. For Mallorca:
 
 - **Heights:** laser-measured bare ground, MDT05 (c) Instituto Geográfico Nacional (scne.es), CC BY 4.0, smoothed under the roads, with a little invented roughness on rock.
+- **Terraces:** the aerial photo shows where a slope is striped along its contours; there the heights are stepped (4 m a step, our choice), and what is both paved and steep is drawn as a dry-stone wall (`terrain.js`).
 - **Colour of the ground near the roads, and where woods, fields, lawns and paving are:** PNOA aerial photos (c) Instituto Geográfico Nacional (scne.es), CC BY 4.0, evened out to match the wider map.
 - **Hills in the far distance:** Copernicus GLO-30 DEM. Produced using Copernicus WorldDEM-30 (c) DLR e.V. 2010-2014 and (c) Airbus Defence and
   Space GmbH 2014-2018, provided under COPERNICUS by the European Union and ESA; all rights reserved.

@@ -41,7 +41,7 @@ void main(){
   vec2 gi=g*32.; vec2 od=fract(gi*.5)*2.; p-=od*(s/32.)*m;
   float h=groundH(p); vRel=0.;
   if(s<100.){ float w=nearW(p); vec3 L=groundL(p,w); vec3 sp=texture(uNearS,nearUV(p)).rgb; float rd=L.z*40.; vec3 n=groundN(p,w); float st=smoothstep(.95,.7,n.y);
-    float a=max(sp.r*.85,st)*smoothstep(4.9,8.5,rd)*(1.-smoothstep(70.,130.,d)); if(a>.01&&h>0.){ float e=reliefH(p+h*.35)-.42; vRel=e*a; h+=e*a*1.7; } }
+    float a=max(sp.r*.85,st)*smoothstep(4.9,8.5,rd)*(1.-smoothstep(70.,130.,d)); if(a>.01&&h>0.){ a*=1.-groundU(p,w).x; float e=reliefH(p+h*.35)-.42; vRel=e*a; h+=e*a*1.7; } }
   vP=vec3(p.x,h,p.y); gl_Position=projectionMatrix*toEye(vP); }`,
       fragmentShader: COMMON + SHADOW + GROUND + LIGHT + (frag || ground || /* glsl */`
 in vec3 vP; in float vRel; uniform sampler2D uRockC,uRockN,uNearC; uniform lowp sampler2DArray uSoilC,uSoilN; // layers: earth, grass, needles
@@ -56,7 +56,7 @@ M rock(vec3 p,vec3 n,float s){ vec3 w=pow(abs(n),vec3(5.)); w/=w.x+w.y+w.z; M o=
   o.c=lin(o.c); return o; }
 void main(){
   vec2 p=vP.xz; float d=distance(vP,uCam); if(distance(p,uCam.xz)>uReach.z) discard; { vec3 t=tunnel(vP); t.x+=1.; if(t.x<uTunA.w+2.&&inTunnel(vec3(min(t.x,uTunA.w-.01),t.yz),3.8,5.1)) discard; } vec3 v=normalize(uCam-vP); float w=nearW(p);
-  vec3 n=groundN(p,w); vec3 L=groundL(p,w); vec3 sp=mix(texture(uFarS,farUV(p)).rgb,texture(uNearS,nearUV(p)).rgb,w); vec3 sat=lin(mix(texture(uAlb,farUV(p)).rgb,texture(uNearC,nearUV(p)).rgb,w)); vec3 use=groundU(p,w); float flatg=max(use.x,max(use.y,use.z)); vec3 raw=sat; { float g=dot(sat,vec3(.3,.6,.1)); sat=mix(vec3(g),sat,mix(.9,.45,smoothstep(.02,.12,sat.r-sat.g))); sat*=1.-.35*smoothstep(.16,.4,g); }
+  vec3 n=groundN(p,w); vec3 L=groundL(p,w); vec3 sp=mix(texture(uFarS,farUV(p)).rgb,texture(uNearS,nearUV(p)).rgb,w); vec3 sat=lin(mix(texture(uAlb,farUV(p)).rgb,texture(uNearC,nearUV(p)).rgb,w)); vec3 use=groundU(p,w); float tw=smoothstep(.86,.74,n.y); use.x=mix(use.x,smoothstep(.12,.42,use.x),tw); float flatg=max(use.x,max(use.y,use.z)); vec3 raw=sat; { float g=dot(sat,vec3(.3,.6,.1)); sat=mix(vec3(g),sat,mix(.9,.45,smoothstep(.02,.12,sat.r-sat.g))); sat*=1.-.35*smoothstep(.16,.4,g); }
   float rd=L.z*40.;
   float nd=1.-smoothstep(350.,1500.,d), md=1.-smoothstep(1800.,6000.,d);
   // coarse relief for the middle distance, from the same rock texture stretched over tens of metres
@@ -85,7 +85,11 @@ void main(){
     vec3 cc=mix(b.c,r.c,k); float mean=mix(mix(.085,.06,tr),.27,k);
     float sl=dot(sat,vec3(.3,.6,.1)); vec3 tint=sat/max(sl,.01); tint=mix(tint,vec3(1.),.35); { float gy=tint.g-max(tint.r*.86,tint.b); tint=mix(tint,vec3(1.12,1.,.72),smoothstep(-.05,.25,gy)*.75); } /* summer grass is straw, not lawn */ cc*=mix(vec3(1),tint,mix(.75,.55,k)*(1.-tr)); float tgt=sl*mix(.95,1.3,k); cc*=mix(1.,clamp(tgt/mean,.4,1.05),.8*(1.-tr)); cc*=.72+.62*fbm2(p*.045+9.);
     // towns: paved yards, lawns that are watered, beach sand
-    if(flatg>.01){ float fine=.55+.9*g.h,big=.8+.4*fbm2(p*.3); vec3 pav=mix(vec3(dot(raw,vec3(.3,.6,.1))),raw,.6)*.80; pav=mix(pav,vec3(.20,.185,.165),.45)*mix(1.,fine,.22)*big; vec3 lawn=gs*vec3(.80,1.05,.42)*(.8+.4*fbm2(p*.5)); vec3 snd=vec3(.50,.41,.28)*(.86+.2*fbm2(p*2.1)+.10*g.h);
+    if(flatg>.01){ float fine=.55+.9*g.h,big=.8+.4*fbm2(p*.3); vec3 pav=mix(vec3(dot(raw,vec3(.3,.6,.1))),raw,.6)*.80; pav=mix(pav,vec3(.20,.185,.165),.45)*mix(1.,fine,.22)*big; 
+      if(tw>0.&&use.x>.02){ // paved and steep: the dry-stone wall of a terrace, in rough courses
+        float x=abs(n.x)>abs(n.z)?p.y:p.x; vec2 q=vec2(x/.44,vP.y/.23+vnoise(vec2(x*.8,vP.y*.5))*1.6); q.x+=vnoise(vec2(floor(q.y)*7.3,x*1.1))*5.; vec2 f=fract(q),e=min(f,1.-f);
+        float far=smoothstep(35.,110.,d),tone=vnoise(floor(q)*1.7+.5),gap=smoothstep(.02,.16,min(e.x*1.9,e.y)); pav=mix(pav,mix(vec3(.34,.305,.245)*(.5+.75*tone)*mix(.22,1.,gap),vec3(.245,.222,.18),far)*(.82+.36*fbm2(p*.4+vP.y)),tw); }
+      vec3 lawn=gs*vec3(.80,1.05,.42)*(.8+.4*fbm2(p*.5)); vec3 snd=vec3(.50,.41,.28)*(.86+.2*fbm2(p*2.1)+.10*g.h);
       cc=mix(cc,lawn,use.y*(1.-k)); cc=mix(cc,pav,use.x); cc=mix(cc,snd,use.z); b.n=mix(b.n*mix(1.,.35,use.x),vec3(vnoise(p*3.)-.5,0.,vnoise(p*3.+9.)-.5)*.35,use.z); }
     col=cc; dn=mix(b.n,r.n*1.05,k); rough=mix(b.r,r.r,k); ao=mix(b.ao,r.ao,k);
   }
