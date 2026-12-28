@@ -26,7 +26,7 @@ void main(){
     vec3 floor_=mix(l.c*vec3(.95,.78,.58)*1.3,green*.55*blade,smoothstep(.40,.62,f1+(f2-.5)*.5));
     vec3 yard=vec3(.115,.112,.105)*(.7+.35*s.h)*(.75+.5*f1);
     col=mix(past,lawn,urb*(1.-ar)); col=mix(col,cr,ar*smoothstep(5.6,7.,rd)); col=mix(col,floor_,wood); float pv=smoothstep(.3,.6,use.x+jit*.25); col=mix(col,yard,pv);
-    float lit=wood; dn=mix(mix(g.n,s.n,ar*(1.-gr)),l.n,lit)*mix(1.,.5,urb); ao=mix(mix(g.ao,s.ao,ar*(1.-gr)),l.ao,lit); rough=.93;
+    float lit=wood; dn=mix(mix(g.n,s.n,ar*(1.-gr)),l.n,lit)*mix(1.,.5,urb); ao=mix(mix(g.ao,s.ao,ar*(1.-gr)),l.ao,lit); ao*=1.+clamp(vRel,-1.,1.)*.05; rough=.93;
     // the verge: longer and paler towards the hedge, worn and dusty at the edge of the tarmac
     float ed=1.-smoothstep(3.1,3.9,rd+(f3-.5)*1.1); col=mix(col,mix(s.c*vec3(.62,.54,.44),green*.7*blade,.45),ed*.75);
     // over the whole field, the tone the satellite saw
@@ -42,3 +42,23 @@ void main(){
   // light through the blades when looking towards the sun
   o+=col*vec3(1.2,1.25,.4)*uSunCol*.05*pow(max(-dot(v,uSun),0.),4.)*sun*(1.-ar*(1.-gr));
   outColor=vec4(haze(o,vP),1.); }`;
+
+// The same country with a third of the work and no normal maps, for graphics chips that will not draw the one above (terrain.js, check).
+export const GROUND_SIMPLE = /* glsl */`
+in vec3 vP; in float vRel; uniform sampler2D uNearC; uniform lowp sampler2DArray uSoilC;
+void main(){
+  vec2 p=vP.xz; float d=distance(vP,uCam); if(distance(p,uCam.xz)>uReach.z) discard; float w=nearW(p);
+  vec3 n=groundN(p,w); vec3 L=groundL(p,w); vec3 use=groundU(p,w); vec3 sp=mix(texture(uFarS,farUV(p)).rgb,texture(uNearS,nearUV(p)).rgb,w);
+  vec3 sat=mix(texture(uAlb,farUV(p)).rgb,texture(uNearC,nearUV(p)).rgb,w); sat=sat*sat*(sat*.2+.8); float sl=max(dot(sat,vec3(.3,.6,.1)),.004); float rd=L.z*40.;
+  float f1=fbm2(p*.21); float f2=vnoise(p*.037+4.); float near=1.-smoothstep(200.,700.,d);
+  float urb=smoothstep(.2,.6,use.y+(f1-.5)*.2); float wood=smoothstep(.35,.65,sp.g+(f1-.5)*.35); float ar=smoothstep(.42,.58,sp.b)*(1.-wood);
+  float gr=clamp((sat.g-sat.r*.82)/max(sat.r+sat.g,.004)*5.+.1,0.,1.);
+  vec3 far=mix(vec3(sl),sat,1.1)*vec3(.98,1.04,.86)*1.1*(.78+.42*f1)*mix(1.,.62,wood*.8); vec3 col=far;
+  if(near>0.){
+    vec3 g=texture(uSoilC,vec3(p/2.1,1.)).rgb; vec3 e=texture(uSoilC,vec3(p/2.6,0.)).rgb; g*=g; e=e*e*vec3(.70,.55,.40); float b=clamp(.35+dot(g,vec3(.3,.6,.1))*5.9,.35,1.7);
+    vec3 green=mix(vec3(.060,.092,.022),vec3(.096,.118,.034),f2)*b*(.75+.5*f1);
+    col=mix(green,vec3(.066,.104,.026)*(.4+.6*b),urb*(1.-ar)); col=mix(col,mix(e*(.75+.5*f1),green*.92,gr),ar*smoothstep(5.6,7.,rd)); col=mix(col,mix(e,green,.4)*.8,wood);
+    col=mix(col,col*clamp(sl/max(dot(col,vec3(.3,.6,.1)),.01),.65,1.5),(1.-urb)*(1.-wood)*smoothstep(6.,14.,rd)*.8);
+    col=mix(col,vec3(.115,.112,.105)*(.75+.5*f1),smoothstep(.3,.6,use.x)); col=mix(col,mix(e,green*.7,.45),(1.-smoothstep(3.1,3.9,rd))*.75); col=mix(far,col,near); }
+  col*=1.+clamp(vRel,-1.,1.)*.05; float s=L.x*(d<420.?castShadow(vP,n):1.);
+  vec3 o=col*(uSunCol*max(dot(n,uSun),0.)*s/PI+skyIrr(n)/PI*L.y+uSunCol*.026*L.y); outColor=vec4(haze(o,vP),1.); }`;
