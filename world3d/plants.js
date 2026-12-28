@@ -3,6 +3,7 @@
 // flat cards photographed from the same models when the world loads.
 import * as THREE from './lib/three.module.min.js';
 import { U, mat, eyeScene, COMMON, SHADOW, GROUND, LIGHT } from './glsl.js';
+import { drain } from './stream.js';
 
 function rng(s) { return () => { s |= 0; s = s + 0x6D2B79F5 | 0; let t = Math.imul(s ^ s >>> 15, 1 | s); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
 const h2 = (x, z, k) => { let h = Math.imul(x, 374761393) + Math.imul(z, 668265263) + Math.imul(k, 1274126177) | 0; h = Math.imul(h ^ h >>> 13, 1274126177); h ^= h >>> 16; return (h >>> 0) / 4294967296; };
@@ -114,9 +115,10 @@ export class Plants {
     this.last = null;
   }
   roadDist(x, z) { // exact distance to the centre line; the baked map is only good to a metre or two
-    if (!this.rg) { this.rg = new Map(); for (const route of this.w.routes) route.p.forEach((p, i) => { if (route.tunnelAt(i * route.step, -8)) return; const k = Math.floor(p[0] / 16) * 4096 + Math.floor(p[2] / 16); let a = this.rg.get(k); if (!a) this.rg.set(k, a = []); a.push(p); }); }
+    if (!this.rg) { this.rg = new Map(); for (const route of this.w.routes) drain(this.roads(route)); }
     let b = 1e9; const i = Math.floor(x / 16), j = Math.floor(z / 16); for (let v = -1; v <= 1; v++) for (let u = -1; u <= 1; u++) { const a = this.rg.get((i + u) * 4096 + j + v); if (a) for (const p of a) b = Math.min(b, (p[0] - x) ** 2 + (p[2] - z) ** 2); } return Math.sqrt(b);
   }
+  *roads(route) { for (let i = 0; i < route.n; i++) { if (i % 3000 === 2999) yield; if (route.tunnelAt(i * route.step, -8)) continue; const p = route.p[i], k = Math.floor(p[0] / 16) * 4096 + Math.floor(p[2] / 16); let a = this.rg.get(k); if (!a) this.rg.set(k, a = []); a.push(p); } }
   // another road was laid: keep it clear, and take in the orchards and fields along it
   join(x, z, grown = []) { this.rg = this.gaps = null; if (grown.length && this.fields) this.fields.add(grown); this.regrow(x - 70, z - 70, 140); }
   bare(x, z) { return this.w.bare(x, z); } // no plants on car parks

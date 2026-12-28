@@ -130,9 +130,10 @@ export class Route {
 
 // The centre lines of every road laid so far
 export class Paved {
-  constructor() { this.cells = new Map(); this.rings = []; this.arms = []; }
-  add(route) { for (const o of route.rounds) if (o.c) { this.rings.push(o.c); this.arms.push(route.at(o.a, {}), route.at(o.b, {})); } for (const p of route.p) { const k = Math.floor(p[0] / 8) * 65536 + Math.floor(p[2] / 8); let c = this.cells.get(k); if (!c) this.cells.set(k, c = []); c.push(p); } }
-  near([x, y, z], r) { let d = r * r; const i = Math.floor(x / 8), j = Math.floor(z / 8); for (let v = -1; v <= 1; v++) for (let u = -1; u <= 1; u++) { const c = this.cells.get((i + u) * 65536 + j + v); if (c) for (const p of c) { const e = (p[0] - x) ** 2 + (p[2] - z) ** 2; if (e < d && (y === null || Math.abs(p[1] - y) < 3)) d = e; } } return Math.sqrt(d); } // how far the nearest one is, up to 8 m; y null: at any height
+  constructor() { this.cells = new Map(); this.rings = []; this.arms = []; this.n = 0; }
+  add(route) { const n = route.paved = this.n++; for (const o of route.rounds) if (o.c) { this.rings.push(o.c); this.arms.push(route.at(o.a, {}), route.at(o.b, {})); } for (const p of route.p) { const k = Math.floor(p[0] / 8) * 65536 + Math.floor(p[2] / 8); let c = this.cells.get(k); if (!c) this.cells.set(k, c = []); c.push(p, n); } }
+  // which: only the roads of which this is true, by their number (route.paved)
+  near([x, y, z], r, which) { let d = r * r; const i = Math.floor(x / 8), j = Math.floor(z / 8); for (let v = -1; v <= 1; v++) for (let u = -1; u <= 1; u++) { const c = this.cells.get((i + u) * 65536 + j + v); if (c) for (let n = 0; n < c.length; n += 2) { const p = c[n], e = (p[0] - x) ** 2 + (p[2] - z) ** 2; if (e < d && (!which || which(c[n + 1])) && (y === null || Math.abs(p[1] - y) < 3)) d = e; } } return Math.sqrt(d); } // how far the nearest one is, up to 8 m; y null: at any height
 }
 
 export { RIDES, PLACES };
