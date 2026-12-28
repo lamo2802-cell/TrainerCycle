@@ -6,17 +6,14 @@ import { TurnBack } from './turnback.js';
 import { Goats } from './goats.js';
 import { Sound } from './sound.js';
 import { Turns } from './turns.js';
+import { stepSpeed } from './pace.js';
 import * as THREE from './lib/three.module.min.js';
 
 export const CAMERAS = [['chase', 'Behind'], ['close', 'Close up'], ['side', 'Side on'], ['front', 'In front'], ['helmet', 'Rider\'s eye'], ['drone', 'Drone']];
 const G = 9.81;
 
 // Steady-state physics with inertia: speed after dt seconds at this power on this slope
-export function stepSpeed(v, watts, grade, mass, dt, limit = 25) {
-  const n = Math.max(1, Math.ceil(dt / .25)), h = dt / n, sl = Math.sin(Math.atan(grade)), cs = Math.cos(Math.atan(grade));
-  for (let i = 0; i < n; i++) { const drive = Math.max(0, watts) * .975 / Math.max(v, 1.2), a = (drive - mass * G * (sl + .004 * cs) - .5 * 1.2 * .32 * v * v) / (mass * 1.02); v = Math.max(0, v + a * h); if (v > limit) v = Math.max(limit, v - 3.2 * h); }
-  if (watts > 5 && v < .9) v = .9; return v;
-}
+export { stepSpeed };
 
 // the settings from light to heavy
 export const LEVELS = ['basic', 'low', 'medium', 'high', 'ultra'];
