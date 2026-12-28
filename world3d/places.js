@@ -10,7 +10,7 @@ import { openRoad, makeJunctions } from './junctions.js';
 import { LINES } from './route-info.js';
 import { makeTown } from './town.js';
 import { makePlain } from './plain.js';
-import { makeLakes } from './lakes.js';
+import { makeLakes, makeDomes } from './lakes.js';
 import { makeTram } from './tram.js';
 import { makeHeadland } from './headland.js';
 
@@ -100,7 +100,7 @@ function boxOf(p) {
 const shopAt = (a, b, out, kind, street) => { const W = Math.hypot(b[0] - a[0], b[1] - a[1]); if (!street || W < 4.6 || kind === 2 || kind === 7 || rnd(a[0], b[1]) > (kind === 4 ? .95 : kind === 5 ? .6 : .34)) return false; const nx = (b[1] - a[1]) / W * out, nz = -(b[0] - a[0]) / W * out, x = (a[0] + b[0]) / 2, z = (a[1] + b[1]) / 2; return street(x + nx * 4.5, z + nz * 4.5) || street(x + nx * 7.5, z + nz * 7.5); };
 // the stone villages of the mountains, where nearly every house is bare stone under a tiled roof: middle, radius, share of stone houses
 const STONE = [[-14600, 10880, 420, 1], [-19680, 15060, 520, .6], [-11950, 13980, 600, .45], [-20430, 12850, 260, 1], [-24120, 9350, 1300, 1], [-23600, 7520, 420, 1], [-26230, 13480, 480, .85], [-26620, 13480, 420, .45], [-16227, 5635, 700, .95], [-17111, 6343, 400, .95], [-25780, 8980, 300, 1], [-26780, 10330, 300, 1],
-  [-35700, 16060, 560, .9], [-38500, 19780, 420, .95], [-43600, 28250, 520, .4]]; // Deià, Llucalcari, Valldemossa old and new, Fornalutx, Biniaraix, Son Marroig, Miramar, Banyalbufar, Estellencs, Andratx
+  [-35700, 16060, 560, .9], [-38500, 19780, 420, .95], [-43600, 28250, 520, .4], [4480, 29400, 420, .7], [9250, 26250, 420, .35], [-1200, 34010, 260, .9], [-330, 33900, 140, 1], [-190, 34760, 120, 1]]; // Deià, Llucalcari, Valldemossa old and new, Fornalutx, Biniaraix, Son Marroig, Miramar, Banyalbufar, Estellencs, Andratx, Montuïri, Sant Joan, Randa, Cura, Sant Honorat
 const stoneTown = (x, z, r) => STONE.some(([a, b, R, k]) => Math.hypot(x - a, z - b) < R && r < k);
 // part 0: walls and roof, seen from afar; 1: balconies, awnings, steps and shop names, only built close by
 function house(M, land, [tag, kind, flat], country, street, names, part) {
@@ -209,7 +209,7 @@ export function makePlaces(world, data, stone, streetData, signs = makeSigns) {
 
   const fresh = s => s === null || route.again(s) ? null : s; // where something is still to be built, or null where it stands already
   // pavements where houses stand close to the road
-  const town = new Uint8Array(route.n); { const g = new Map(); for (const b of data.b.concat(data.old?.b || [])) { const k = Math.floor(b[2][0] / 40) + '_' + Math.floor(b[2][1] / 40); g.set(k, (g.get(k) || 0) + 1); } for (let i = 0; i < route.n; i += 10) { const p = route.p[i], a = Math.floor(p[0] / 40), b = Math.floor(p[2] / 40); let n = 0; for (let v = -1; v <= 1; v++) for (let u = -1; u <= 1; u++) n += g.get((a + u) + '_' + (b + v)) || 0; if (n >= 7 && !route.again(i * route.step)) town.fill(1, Math.max(0, i - 20), i + 30); } }
+  const town = new Uint8Array(route.n); { const g = new Map(); for (const b of data.b.concat(data.old?.b || [])) { const k = Math.floor(b[2][0] / 40) + '_' + Math.floor(b[2][1] / 40); g.set(k, (g.get(k) || 0) + 1); } for (let i = 0; i < route.n; i += 10) { const p = route.p[i], a = Math.floor(p[0] / 40), b = Math.floor(p[2] / 40); let n = 0; for (let v = -1; v <= 1; v++) for (let u = -1; u <= 1; u++) n += g.get((a + u) + '_' + (b + v)) || 0; if (n >= 7 && !route.again(i * route.step) && !route.wild(i * route.step)) town.fill(1, Math.max(0, i - 20), i + 30); } }
   for (let a = 0; a < route.n - 1; a += 46) { if (!town.subarray(a, a + 46).some(v => v)) continue; const c = route.p[Math.min(route.n - 1, a + 23)]; stream.add({ x: c[0], z: c[2], r: 520, ground: 1, roads: route.turnings.subarray(Math.max(0, a - 4), a + 50).some(v => v), into: flat, *make() {
     const M = new Mesher(4), o = {}, e = [5, .5, 1, 1], q = (i, x, y) => { const p = route.p[i], f = route.f[i]; return [p[0] - f[1] * x, p[1] + y, p[2] + f[0] * x]; }, open = (i, sd) => { const p = q(i, sd * 5.2, 0); const far = q(i, sd * 8, 0); return !data.near(far[0], far[2]) && !world.junctions.on(p[0], p[2]) && !kit.track(...[0, 2].map(k => q(i, sd * 4, 0)[k])) && !(route.turnings[i] && [3.1, 4.9].some(x => { const p = q(i, sd * x, 0); return world.paved.near([p[0], null, p[2]], 3) < 2.95; })); }; // nor where a rider turned off
     // where the ground stands above the street, a stone wall holds it back and the pavement is narrower
@@ -273,6 +273,6 @@ export function makePlaces(world, data, stone, streetData, signs = makeSigns) {
   const street = readStreet(route, streetData, world.had), kit = { solid, flat, hm, sm, at, box, post, car, boxOf, rnd, board, picture, near: data.near, taken, own, side: other, town, street, houseMat: vs => houseMat(tex, vs), boardMat: t => { const m = boardMat(); m.uniforms.uT.value = t; return m; } };
   { const cells = world.tracks ||= new Set(), key = (x, z) => Math.floor(x) * 262144 + Math.floor(z); for (const p of [...data.rail || [], ...data.track || []]) for (const q of p) for (let u = -3; u <= 3; u++) for (let v = -3; v <= 3; v++) if (u * u + v * v < 8) cells.add(key(q[0] + u, q[2] + v)); kit.track = (x, z) => cells.has(key(x, z)); } // is this on the tram's rails?
   const townKit = makeTown(world, kit, data, tiles, walk); makeJunctions(world, kit, joins, townKit.paint); makePlain(world, kit, data, townKit); const { live } = makeStreet(world, kit, street); signs(world, kit, street);
-  if (data.lake?.length) makeLakes(world, kit, data.lake); if (data.rail?.length || data.track?.length) live.push(makeTram(world, kit, data.rail || [], data.track)); if (data.rock?.length) makeHeadland(world, kit).catch(e => console.warn(e)); // it can come a little later
+  if (data.lake?.length) makeLakes(world, kit, data.lake); if (data.dome?.length) makeDomes(world, kit, data.dome); if (data.rail?.length || data.track?.length) live.push(makeTram(world, kit, data.rail || [], data.track)); if (data.rock?.length) makeHeadland(world, kit).catch(e => console.warn(e)); // it can come a little later
   return { solid, flat, live };
 }
