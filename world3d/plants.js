@@ -97,6 +97,7 @@ export class Plants {
     if (!this.rg) { this.rg = new Map(); this.w.route.p.forEach((p, i) => { if (this.w.route.tunnelAt(i * this.w.route.step, -8)) return; const k = Math.floor(p[0] / 16) * 4096 + Math.floor(p[2] / 16); let a = this.rg.get(k); if (!a) this.rg.set(k, a = []); a.push(p); }); }
     let b = 1e9; const i = Math.floor(x / 16), j = Math.floor(z / 16); for (let v = -1; v <= 1; v++) for (let u = -1; u <= 1; u++) { const a = this.rg.get((i + u) * 4096 + j + v); if (a) for (const p of a) b = Math.min(b, (p[0] - x) ** 2 + (p[2] - z) ** 2); } return Math.sqrt(b);
   }
+  bare(x, z) { return this.w.bare(x, z); } // no plants on car parks
   look(x, z) { // ground cover at a point
     const w = this.w, o = this._o || (this._o = {}); if (!w.land.sample(x, z, o)) { o.d = 0; o.r = o.t = o.so = 0; o.y = -20; o.s = 9; o.patch = 0; return o; }
     const near = o.near; if (near && o.d < 14) o.d = Math.min(o.d, this.roadDist(x, z)); for (const g of this.gaps ||= w.route.gaps.map(s => w.route.at(s, {}))) if (Math.hypot(g.x - x, g.z - z) < 15) o.d = 0;
@@ -104,7 +105,7 @@ export class Plants {
   }
   cell(L, i, j, li) {
     const key = i * 65536 + j; let c = L.cells.get(key); if (c) return c; const n = Math.round(L.cell / L.gap), g = L.cell / n, out = [];
-    for (let b = 0; b < n; b++) for (let a = 0; a < n; a++) { const X = i * n + a, Z = j * n + b, r1 = h2(X, Z, li * 7 + 1), r2 = h2(X, Z, li * 7 + 2), r3 = h2(X, Z, li * 7 + 3), r4 = h2(X, Z, li * 7 + 4), r5 = h2(X, Z, li * 7 + 5); const x = (X + .1 + r1 * .8) * g + (L.off || 0), z = (Z + .1 + r2 * .8) * g + (L.off || 0);
+    for (let b = 0; b < n; b++) for (let a = 0; a < n; a++) { const X = i * n + a, Z = j * n + b, r1 = h2(X, Z, li * 7 + 1), r2 = h2(X, Z, li * 7 + 2), r3 = h2(X, Z, li * 7 + 3), r4 = h2(X, Z, li * 7 + 4), r5 = h2(X, Z, li * 7 + 5); const x = (X + .1 + r1 * .8) * g + (L.off || 0), z = (Z + .1 + r2 * .8) * g + (L.off || 0); if (this.bare(x, z)) continue;
       const c = this.look(x, z); if (c.y < .9 || c.s > (L.rock ? 2.2 : 1.7) || c.s > 1.0 && r1 > .5) continue; if (r3 >= L.want(c, r5)) continue; const size = L.size(r4); if (L.reach && c.d < 3.2 + L.reach * size) continue; if (L.rock && size > .45 && c.d < 6.5) continue; out.push(x, c.y - (L.rock ? size * .25 : c.s * .18 * size), z, size, r5 * 6.283, r2, L.rock ? c.s : r1, r4); }
     c = new Float32Array(out); L.cells.set(key, c); return c;
   }

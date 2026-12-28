@@ -1,6 +1,8 @@
 // A ride through the 3D world: turns power into speed on the real gradient, follows the road, moves the camera and
 // animates the rider and the cyclists coming the other way. Used by world.html.
 import { createWorld, QUALITY, KITS } from './world.js';
+import { WAVE } from './rider.js';
+import { Goats } from './goats.js';
 import * as THREE from './lib/three.module.min.js';
 
 export const CAMERAS = [['chase', 'Behind'], ['close', 'Close up'], ['side', 'Side on'], ['front', 'In front'], ['helmet', 'Rider\'s eye'], ['drone', 'Drone']];
@@ -44,20 +46,20 @@ class Others {
     try { const m = await this.r.w.addRider(sex, { plain: 1, jersey: j, accent: dark ? [.82, .82, .80] : [.03, .03, .04], bibs: [.012, .013, .016], sock: pick([[.78, .78, .77], [.02, .02, .02], j]), shoe: pick([[.8, .8, .79], [.03, .03, .03]]), helmet: pick([[.8, .8, .8], [.03, .03, .035], j]), frame: pick(FRAMES) }); m.root.visible = false; m.detail(2); this.all.push(m); } catch (_) { this.max = this.all.length; }
     this.busy = false;
   }
-  send() { const free = this.all.filter(m => !m.on), R = this.r, n = Math.min(free.length, Math.random() < .6 ? 1 : Math.random() < .6 ? 2 : 3); let s = R.s + R.dir * (this.far + Math.random() * 60); if (s < 60 || s > R.L - 60 || !n) return; const w = 150 + Math.random() * 110; for (let i = 0; i < n; i++) { const m = free[i]; m.on = true; m.s = s + R.dir * (i * (2.4 + Math.random())); m.d = -R.dir; m.watts = w; m.lat = 1.35 + (i % 2) * .75 - Math.random() * .2; m.v = 6; for (let k = 0; k < 40; k++) m.v = stepSpeed(m.v, w, R.w.route.at(m.s, R.ahead).grade * m.d, 82, 1, 15); m.ph = Math.random() * 6; m.roll = 0; m.dist = 0; m.cad = 76 + Math.random() * 18; m.look = 0; } }
+  send() { const free = this.all.filter(m => !m.on), R = this.r, n = Math.min(free.length, Math.random() < .6 ? 1 : Math.random() < .6 ? 2 : 3); let s = R.s + R.dir * (this.far + Math.random() * 60); if (s < 60 || s > R.L - 60 || !n) return; const w = 150 + Math.random() * 110, who = Math.random() < .45 ? Math.floor(Math.random() * n) : -1; for (let i = 0; i < n; i++) { const m = free[i]; m.on = true; m.s = s + R.dir * (i * (2.4 + Math.random())); m.d = -R.dir; m.watts = w; m.lat = 1.35 + (i % 2) * .75 - Math.random() * .2; m.v = 6; for (let k = 0; k < 40; k++) m.v = stepSpeed(m.v, w, R.w.route.at(m.s, R.ahead).grade * m.d, 82, 1, 15); m.ph = Math.random() * 6; m.roll = 0; m.dist = 0; m.cad = 76 + Math.random() * 18; m.look = 0; m.hi = i === who ? -1 : -2; } }
   advance(dt) {
     const R = this.r; if (R.t < 4) return;
     if (R.v > .5 && (this.wait -= dt) <= 0) { this.wait = 18 + Math.random() * 50; this.send(); }
     for (const m of this.all) { if (!m.on) continue; const a = R.w.route.at(m.s, R.ahead), g = a.grade * m.d, x = a.fx, z = a.fz; m.v = stepSpeed(m.v, m.watts, g, 82, dt, 13); const b = R.w.route.at(m.s + 6 * m.d, R.ahead), k = (x * b.fz - z * b.fx) / 6; m.v = Math.min(m.v, Math.sqrt(4 / Math.max(Math.abs(k), .012))); m.s += m.v * dt * m.d; m.dist += m.v * dt; m.ph += (g < -.03 ? 0 : m.cad) / 60 * 6.283 * dt; m.roll += (Math.max(-.45, Math.min(.45, -Math.atan(m.v * m.v * k / G))) * .85 - m.roll) * Math.min(1, dt * 4);
       const gone = (R.s - m.s) * R.dir; if (gone > 45 || gone < -900 || m.s < 40 || m.s > R.L - 40 || m.d === R.dir) m.on = false; }
   }
-  place() { const R = this.r; for (const m of this.all) { m.root.visible = !!m.on; m.root.userData.vis = undefined; if (!m.on) continue; const d = Math.abs(m.s - R.s); m.root.userData.cast = d < 26; m.detail(d < (R.w.q.level ? 55 : 22) ? 1 : 2); R.w.seat(m, m.s, m.d, m.lat, m.roll); const want = d < 30 && d > 4 ? .35 : 0; m.look += (want - m.look) * .05; m.pose(m.ph, m.dist, 0, m.roll, [m.look, 0, .003 * Math.sin(R.t * 2.6 + m.ph * .01)]); } }
+  place() { const R = this.r; for (const m of this.all) { m.root.visible = !!m.on; m.root.userData.vis = undefined; if (!m.on) continue; const d = Math.abs(m.s - R.s); if (m.hi >= 0) m.hi += R.dt || 0; else if (m.hi === -1 && d < 14 + (m.v + R.v) * 1.7 && (R.s - m.s) * R.dir < 0) { m.hi = 0; if (R.nod !== undefined && Math.random() < .55) R.hello(.35 + Math.random() * .4); } m.root.userData.cast = d < 26; m.detail(d < (R.w.q.level ? 55 : 22) ? 1 : 2); R.w.seat(m, m.s, m.d, m.lat, m.roll); const want = d < 30 && d > 4 ? .35 : 0; m.look += (want - m.look) * .05; m.pose(m.ph, m.dist, 0, m.roll, [m.look, 0, .003 * Math.sin(R.t * 2.6 + m.ph * .01)], m.hi); } }
 }
 
 export class RideWorld {
   static async create({ canvas, quality, sex = 'male', kit = 'green', others = true, mass = 84, ride, start = 60, dir = 1, onProgress }) {
-    const r = new RideWorld(); r.canvas = canvas; r.quality = quality && QUALITY[quality] ? quality : pickQuality() || 'low'; r.mass = mass; r.w = await createWorld({ canvas, quality: r.quality, ride, start: Math.max(60, start), onProgress }); r.rider = await r.w.addRider(sex, kit); r.others = others ? new Others(r, sex) : null;
-    r.L = r.w.route.length; start = Math.min(r.L - 60, Math.max(60, start)); r.dir = dir < 0 ? -1 : 1; r.s = start; r.v = 0; r.dist = 0; r.watts = 0; r.cad = 0; r.phase = 1.2; r.stand = 0; r.standWant = 0; r.standT = 0; r.view = 'chase'; r.t = 0; r.tick = 1 / 60; r.owed = 0; r.every = 1; r.gaps = []; r.beat = 0; r.seen = 0; r.late = 0; r.good = 0; r.tried = false; r.lat = 1.25; r.moving = false; r.climbed = 0; r.fade = 1; r.cam = { p: new THREE.Vector3(), l: new THREE.Vector3(), init: false }; r.fps = 60; r.at = {}; r.ahead = {}; r.roll = 0; r.look = 0; r.scale = 1; r.slow = 0; r.lost = false;
+    const r = new RideWorld(); r.canvas = canvas; r.quality = quality && QUALITY[quality] ? quality : pickQuality() || 'low'; r.mass = mass; r.w = await createWorld({ canvas, quality: r.quality, ride, start: Math.max(60, start), onProgress }); r.rider = await r.w.addRider(sex, kit); r.others = others ? new Others(r, sex) : null; r.goats = await Goats.load(r.w).catch(() => null);
+    r.L = r.w.route.length; start = Math.min(r.L - 60, Math.max(60, start)); r.dir = dir < 0 ? -1 : 1; r.s = start; r.v = 0; r.dist = 0; r.watts = 0; r.cad = 0; r.phase = 1.2; r.stand = 0; r.standWant = 0; r.standT = 0; r.view = 'chase'; r.t = 0; r.tick = 1 / 60; r.owed = 0; r.every = 1; r.gaps = []; r.beat = 0; r.seen = 0; r.late = 0; r.good = 0; r.tried = false; r.lat = 1.25; r.moving = false; r.climbed = 0; r.fade = 1; r.cam = { p: new THREE.Vector3(), l: new THREE.Vector3(), init: false }; r.fps = 60; r.at = {}; r.ahead = {}; r.roll = 0; r.look = 0; r.nod = 0; r.scale = 1; r.slow = 0; r.lost = false;
     canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); r.lost = true; r.onLost?.(); }); r.resize(); r._rz = () => r.resize(); window.addEventListener('resize', r._rz); await r.others?.warm(); return r;
   }
   resize() { const b = this.canvas.parentElement.getBoundingClientRect(); if (b.width > 1 && b.height > 1) { this.w.scale = this.scale; this.w.lift = this.lift || 0; this.w.resize(b.width, b.height); } }
@@ -69,6 +71,8 @@ export class RideWorld {
   get climb() { const c = this.w.route.climbAt(this.s, this.dir); if (!c) return null; const R = this.w.route, top = R.at(c.b, this.ahead).y; return { ...c, length: Math.abs(c.b - c.a), done: Math.abs(this.s - c.a), left: Math.abs(c.b - this.s), up: Math.max(0, top - this.altitude) }; }
   get coming() { const c = this.w.route.nextClimb(this.s, this.dir); return c && { ...c, length: Math.abs(c.b - c.a), away: Math.abs(c.a - this.s) }; }
   get toGo() { return this.dir > 0 ? this.L - 50 - this.s : this.s - 50; }
+  // wave back, unless out of the saddle, going fast or in a bend
+  hello(wait) { if (this.nod > 0 || this.stand > .2 || this.v > 11 || Math.abs(this.roll) > .2 || !this.moving) return; this.nod = 1e-3 - wait; this.waves = true; }
   bendLimit() { let k = 0; for (let d = 4; d < 45; d += 8) { const a = this.w.route.at(this.s + d * this.dir, this.ahead), x = a.fx, z = a.fz; const b = this.w.route.at(this.s + (d + 8) * this.dir, this.ahead); k = Math.max(k, Math.abs(x * b.fz - z * b.fx) / 8); } return Math.min(18, Math.sqrt(4.4 / Math.max(k, .008))); }
   advance(dt) {
     const g = this.grade; if (this.moving) { this.v = stepSpeed(this.v, this.watts, g, this.mass, dt, this.bendLimit()); } else this.v = Math.max(0, this.v - 2.5 * dt);
@@ -81,7 +85,7 @@ export class RideWorld {
   }
   place() {
     const w = this.w, br = Math.sin(this.t * .7) * .07; w.route.at(this.s, this.at); w.seat(this.rider, this.s, this.dir, this.lat + br, this.roll); const e = this.stand * this.stand * (3 - 2 * this.stand); { const f = w.route.at(this.s + 16 * this.dir, this.ahead), tn = (this.at.fx * f.fz - this.at.fz * f.fx) * -1, idle = Math.max(0, Math.sin(this.t * .23) * Math.sin(this.t * .071 + 1) - .45) * (this.t % 90 < 45 ? 1 : -1); const want = Math.max(-.55, Math.min(.55, tn * .75 + idle)); this.look += (want - this.look) * .06; }
-    const hard = Math.min(1, this.watts / 300), bt = this.t * (1.7 + hard * 1.6), breath = [this.look, .03 * Math.sin(this.t * .37) + .05 * e, (.0025 + .0035 * hard) * Math.sin(bt)]; this.rider.pose(this.phase, this.dist, e, this.roll, breath);
+    const hard = Math.min(1, this.watts / 300), bt = this.t * (1.7 + hard * 1.6), breath = [this.look, .03 * Math.sin(this.t * .37) + .05 * e, (.0025 + .0035 * hard) * Math.sin(bt)]; if (this.waves) { this.nod += this.dt || 0; if (this.nod > WAVE) { this.waves = false; this.nod = 0; } } this.rider.pose(this.phase, this.dist, e, this.roll, breath, this.waves ? this.nod : -1);
     this.others?.place();
   }
   camera(dt) {
@@ -107,7 +111,7 @@ export class RideWorld {
   frame(now) {
     if (this.lost) return; const raw = this.last ? (now - this.last) / 1000 : this.tick; this.last = now; let step = raw;
     if (raw < .25) { step = Math.max(1, Math.round(raw / this.tick)) * this.tick; this.owed += raw - step; const pay = this.owed * .03; this.owed -= pay; step += pay; } else this.owed = 0;
-    const dt = Math.min(.1, step); this.t += dt; let left = Math.min(step, 5); while (left > 1e-4) { const q = Math.min(.1, left); this.advance(q); left -= q; } this.others?.advance(dt); this.place(); this.camera(dt); this.w.fade = this.fade; this.w.draw(this.t);
+    const dt = this.dt = Math.min(.1, step); this.t += dt; let left = Math.min(step, 5); while (left > 1e-4) { const q = Math.min(.1, left); this.advance(q); left -= q; } this.others?.advance(dt); this.goats?.update(dt, { s: this.s, dir: this.dir, v: this.v, x: this.lat * this.dir }); this.place(); this.camera(dt); this.w.fade = this.fade; this.w.draw(this.t);
     if (this.snd) { const p = this.at, o = this.w.plants?.look(p.x + 14, p.z + 9); this.snd.update(this.v, o ? Math.min(1, o.t + .12) : 0, Math.max(0, 1 - p.y / 90), this.cadS < 20, this.t); }
     if (raw < 1) this.fps += (1 / raw - this.fps) * .04;
   }

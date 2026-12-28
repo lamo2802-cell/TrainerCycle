@@ -76,8 +76,10 @@ export class Land {
     const f = this.info.far, kind = w.kind === 'far' ? 'far' : this.have.has(k) ? 'near' : 'fill'; let t = null;
     const fi = w.kind === 'far' ? i : Math.floor(i / 6), fj = w.kind === 'far' ? j : Math.floor(j / 6); if (kind !== 'near' && (fi < f.i0 || fj < f.j0 || fi >= f.i0 + f.ni || fj >= f.j0 + f.nj)) return;
     try { t = await this.tiles.get(kind, i, j); } catch (e) { console.warn('land tile', k, e.message); if (w.want.has(k)) { w.held.delete(k); this.missed = (this.missed || 0) + 1; w.retry = performance.now() + 5000; } return; }
-    const h = w.held.get(k); if (!h) return; h.t = t; w.place(h); if (w.kind === 'near') this.arrive.push([i * w.file, j * w.file, w.file]);
+    const h = w.held.get(k); if (!h) return; if (kind === 'near') this.tread(t, i * w.file, j * w.file); h.t = t; w.place(h); if (w.kind === 'near') this.arrive.push([i * w.file, j * w.file, w.file]);
   }
+  // car parks and paths count as road: no loose rock and no bumps on them. this.flat: plans as { x0, x1, z0, z1, in(x, z) }
+  tread(t, X, Z) { for (const f of this.flat || []) for (const [d, n, c] of [[t.L, 256, 2], [t.S, 128, 0]]) { const r = 576 / n, i0 = Math.max(0, Math.floor((f.x0 - X) / r)), i1 = Math.min(n - 1, Math.ceil((f.x1 - X) / r)), j0 = Math.max(0, Math.floor((f.z0 - Z) / r)), j1 = Math.min(n - 1, Math.ceil((f.z1 - Z) / r)); for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) if (f.in(X + (i + .5) * r, Z + (j + .5) * r)) d[(j * n + i) * 4 + c] = 0; } }
   // one small upload at a time; budget is the number of tile textures this frame may send
   upload(budget) {
     const g = this.r.getContext(), st = this.r.state; let n = 0;

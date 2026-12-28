@@ -11,6 +11,7 @@ import { Route } from './route.js';
 import { makeRoad, makeWalls, makeBridge, stoneMat, KNOT } from './road.js';
 import { Tunnel } from './tunnel.js';
 import { makePlaces } from './places.js';
+import { treads } from './street.js';
 import { Post } from './post.js';
 import { Plants } from './plants.js';
 import { loadRider, forgetBodies, KITS } from './rider.js';
@@ -27,11 +28,12 @@ export const QUALITY = {
 export async function createWorld({ canvas, quality = 'high', ride, start = 0, base = new URL('.', import.meta.url).href, onProgress = () => {} }) {
   const q = QUALITY[quality], renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance', stencil: false }); renderer.autoClear = false; renderer.outputColorSpace = THREE.LinearSRGBColorSpace; renderer.shadowMap.enabled = false;
   const aniso = Math.min(q.aniso, renderer.capabilities.getMaxAnisotropy());
-  let done = 0; const total = 26; const tick = x => { onProgress(Math.min(1, ++done / total)); return x; };
+  let done = 0; const total = 27; const tick = x => { onProgress(Math.min(1, ++done / total)); return x; };
   const tex = (path, o = {}) => fetch(base + path).then(r => { if (!r.ok) throw new Error(path + ' ' + r.status); return r.blob(); }).then(b => createImageBitmap(b, { premultiplyAlpha: 'none', colorSpaceConversion: 'none', imageOrientation: 'none', ...(o.resize && q.level === 0 ? { resizeWidth: 512, resizeHeight: 512 } : {}) })).then(b => { const t = new THREE.Texture(b); t.flipY = false; t.wrapS = t.wrapT = o.clamp ? THREE.ClampToEdgeWrapping : THREE.RepeatWrapping; t.anisotropy = o.aniso ?? aniso; t.minFilter = THREE.LinearMipmapLinearFilter; t.needsUpdate = true; return tick(t); });
   const names = ['rock', 'ground', 'grass', 'litter', 'asphalt', 'wall', 'bark']; const T = {};
   const [route, land] = await Promise.all([Route.load(base, ride).then(tick), Land.open(base, renderer, aniso).then(tick)]), j = land.info;
   const jobs = []; for (const n of names) for (const k of ['_c', '_n']) jobs.push(tex('tex/' + n + k + '.webp', { resize: 1 }).then(t => { T[n + k] = t; }));
+  const street = await fetch(base + 'land/street.json').then(r => r.json()).then(tick); land.flat = treads(street);
   let places; jobs.push(fetch(base + 'land/places.json').then(r => r.json()).then(p => { places = tick(p); }));
   const s0 = route.at(start); jobs.push(land.settle(s0.x, s0.z).then(tick));
   jobs.push(tex('data/sky.webp', { aniso: 1 }).then(t => { t.wrapT = THREE.ClampToEdgeWrapping; U.uSky.value = t; }), tex('tex/wave.webp').then(t => { T.wave = t; }), tex(q.level >= 2 ? 'tex/leaf-hi.webp' : 'tex/leaf.webp', { aniso: 4, clamp: 1 }).then(t => { T.leaf = t; }), tex(q.level >= 2 ? 'tex/leaf-hi_n.webp' : 'tex/leaf_n.webp', { aniso: 2, clamp: 1 }).then(t => { T.leafN = t; }));
@@ -48,7 +50,7 @@ export async function createWorld({ canvas, quality = 'high', ride, start = 0, b
   const post = new Post(renderer, q), shadows = new Shadows(renderer, q);
   const depthMat = new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, side: THREE.DoubleSide, vertexShader: 'void main(){ gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }', fragmentShader: 'out vec4 o; void main(){ o=vec4(1.); }' });
   const world = { scene, camera, renderer, terrain, land, stream, route, tunnels, q, tex: T, plants: null, fade: 1 };
-  world.places = makePlaces(world, places, stone);
+  world.places = makePlaces(world, places, stone, street);
 
   land.arrive.length = 0; world.plants = new Plants(world); stream.fill(s0.x, s0.z);
   world.dispose = () => { land.close(); forgetBodies(); };
@@ -64,7 +66,7 @@ export async function createWorld({ canvas, quality = 'high', ride, start = 0, b
   world.jump = async (s, onStep) => { const p = route.at(s); await land.settle(p.x, p.z, onStep); stream.fill(p.x, p.z); world.plants.last = null; };
   world.draw = (time) => {
     const dt = Math.min(.1, Math.max(0, time - clock)); clock = time; land.follow(camera.position.x, camera.position.z, dt); while (land.arrive.length) world.plants.regrow(...land.arrive.shift()); stream.update(camera.position.x, camera.position.z);
-    camera.updateMatrixWorld(); U.uCam.value.copy(camera.position); U.uTime.value = time; camera.getWorldDirection(fwd); fwd.y = 0; fwd.normalize(); terrain.update(camera); sea.position.set(camera.position.x, 0, camera.position.z); sea.updateMatrixWorld();
+    for (const f of world.places.live) f(world.focus, dt); camera.updateMatrixWorld(); U.uCam.value.copy(camera.position); U.uTime.value = time; camera.getWorldDirection(fwd); fwd.y = 0; fwd.normalize(); terrain.update(camera); sea.position.set(camera.position.x, 0, camera.position.z); sea.updateMatrixWorld();
     // eyes adjust: open up a little when the road goes into shade
     { const f = world.focus, L = land.sample(f.x, f.z, cov); if (L) { const o = world.plants.look(f.x, f.z), lit = tunnels.some(t => t.inside(f, 0)) ? 0 : cov.sun / 255 * (1 - .6 * o.t), want = .70 * (1.95 - .95 * Math.min(1, lit * 1.2)) * (1.12 - .12 * cov.sky / 255); world.ex = world.ex === undefined ? want : world.ex + (want - world.ex) * (world.cut && world.cut.distanceToSquared(f) < 900 ? Math.min(1, (time - (world.et ?? time)) * .55) : 1); world.et = time; (world.cut ||= new THREE.Vector3()).copy(f); post.fin.uniforms.ex.value = world.ex; } }
     if (world.plants) world.plants.update(camera, time); shadows.update(scene, world.focus, fwd, swap); post.render(scene, camera, time, world.fade);
