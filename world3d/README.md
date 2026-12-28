@@ -38,7 +38,7 @@ named by their place in one grid that covers all of Mallorca, so a new road mean
 Four Sunday rides of the Broughton Wheelers in North Lincolnshire, all starting and finishing at the Co-op by the Dog and Rat, with the detours to café stops
 taken out. The files hold no recorded rides: the lines are the public roads. Coordinates start at UTM 30N 662000, 5935000. Riding is on the left (`left` in `PLACES`).
 House, shop and church shapes are generated from the real outlines and heights; materials, doors, gardens, walls and parked cars are our own choice. Shops carry plain words
-instead of their names, apart from the Co-op the rides start at; pubs keep their names. The Co-op corner is `broughton-village.js`: plans from the map, shop front, bays and signs made up. Garden plots share the land out between neighbouring houses; what stands between them is made up.
+instead of their names, apart from the Co-op the rides start at; pubs keep their names. The middle of Broughton (Co-op, mini roundabout, Dog and Rat, St Mary's, white cottage) is `broughton-village.js`: plans and places from the map, shapes and colours modelled by hand to look like what is there, nothing measured or textured from photographs; bays, cars and small things made up. Garden plots share the land out between neighbouring houses; what stands between them is made up.
 The scripts are in the project files under `broughton-world/source/`: dem, net, coop -w (after copying net.pkl to net0.pkl), near -f, things, shops, far.
 
 ## Sources and licences
