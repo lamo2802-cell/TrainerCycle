@@ -2,6 +2,7 @@
 // Rat, and St Mary's up the High Street with its hedge, clock pillar and white cottage. Plans and places come from the open
 // map; the buildings are shaped after what stands there; bays, parked cars and the smaller things are made up to fit.
 import * as THREE from './lib/three.module.min.js';
+import { makeLots } from './lots-britain.js';
 import { at as junctionAt, shift, fine, join } from './junctions-britain.js';
 
 const SIGN = '#00566f', FONT = '"Overpass", "Arial Narrow", Arial, sans-serif';
@@ -65,6 +66,8 @@ export function makeVillage(world, kit, made) {
   const line = (M, a, b, w = .1, y = .075) => { const l = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.max(1, Math.ceil(l / 1.5)), sx = -(b[1] - a[1]) / l * w / 2, sz = (b[0] - a[0]) / l * w / 2; for (let i = 0; i < n; i++) { const p = [a[0] + (b[0] - a[0]) * i / n, a[1] + (b[1] - a[1]) * i / n], q = [a[0] + (b[0] - a[0]) * (i + 1) / n, a[1] + (b[1] - a[1]) * (i + 1) / n]; M.quad(floor(p[0] - sx, p[1] - sz, y), floor(p[0] + sx, p[1] + sz, y), floor(q[0] + sx, q[1] + sz, y), floor(q[0] - sx, q[1] - sz, y), [0, 0], [1, 0], [1, 1], [0, 1], white); } };
   // tarmac laid over any outline, cut into metre squares so that it follows the ground
   const lay = function* (M, poly, e, y, step = 1) { const xs = poly.map(p => p[0]), zs = poly.map(p => p[1]); let k = 0; for (let x = Math.floor(Math.min(...xs)); x < Math.max(...xs); x += step) for (let z = Math.floor(Math.min(...zs)); z < Math.max(...zs); z += step) { if (!inside(poly, x + step / 2, z + step / 2)) continue; M.quad(floor(x, z, y), floor(x + step, z, y), floor(x + step, z + step, y), floor(x, z + step, y), [x, z], [x + step, z], [x + step, z + step], [x, z + step], e); if (++k % 120 === 0) yield; } };
+
+  makeLots(world, kit, line);
 
   // ---- the car park
   if (shop) stream.add({ x: -140, z: -3032, r: 700, ground: 1, into: kit.solid, *make() {

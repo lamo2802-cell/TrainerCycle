@@ -5,10 +5,11 @@ import { mat, COMMON, SHADOW, GROUND, LIGHT } from './glsl.js';
 import { CHUNK } from './road.js';
 import { drain } from './stream.js';
 import { load as junctions, at as junctionAt } from './junctions-britain.js';
+import { load as lots } from './lots-britain.js';
 import { paint } from './lines-britain.js';
 
 // pictures of its own, fetched with the rest while the world loads
-export const load = (tex, T) => Promise.all([junctions(), ...['_c', '_n'].map(k => tex('land-broughton/tarmac' + k + '.webp', { resize: 1 }).then(t => { T['tarmac' + k] = t; }))]);
+export const load = (tex, T) => Promise.all([junctions(), lots(), ...['_c', '_n'].map(k => tex('land-broughton/tarmac' + k + '.webp', { resize: 1 }).then(t => { T['tarmac' + k] = t; }))]);
 
 export const stretch = (route, part, a, b) => route.span({ ...part, cut: true }, a, b); // from and to in metres of the ride, or null
 

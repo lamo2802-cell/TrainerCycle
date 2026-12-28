@@ -74,12 +74,12 @@ export function makeWalls(route, land, material, stream, scene, none) {
       let s = s0; while (s < s1 - .4) {
         if (knot(s) || route.railSide(s) === side || joined(s, side)) { s += 3; continue; } const a = at(s, side * 9), b = at(s, side * 14), drop = Math.max(a[1] - h(a), (b[1] - h(b)) * .75);
         if (drop > (a[1] < 90 || route.flat(s) ? 1.9 : 1.1) && !other(at(s + 1.4, side * 6.6))) {
-          const n = Math.round(s), L = Math.min(s1 - s, 2.6 + ((n * 7919) % 10) * .06), H = .62 + ((n * 104729) % 7) * .015, i = side * 3.62, q = side * 4.10, seg = 2;
+          const n = Math.round(s), L = Math.min(s1 - s, 2.6 + ((n * 7919) % 10) * .06), H = .62 + ((n * 104729) % 7) * .015, town = route.town?.[Math.min(route.n - 1, Math.round(s / route.step))] ? 1.44 : 0, i = side * (3.62 + town), q = side * (4.10 + town), seg = 2; // outside the pavement in a town
           for (let k = 0; k < seg; k++) { const u0 = s + L * k / seg, u1 = s + L * (k + 1) / seg, v0 = u0 - s0, v1 = u1 - s0, A = at(u0, i), B = at(u1, i), C = at(u0, q), D = at(u1, q);
             M.quad(up(A, -.3), up(B, -.3), up(B, H), up(A, H), [v0, 0], [v1, 0], [v1, H + .3], [v0, H + .3]); M.quad(up(A, H), up(B, H), up(D, H), up(C, H), [v0, 0], [v1, 0], [v1, .48], [v0, .48]);
             const yc = Math.min(-.3, h(C) - C[1] - .5), yd = Math.min(-.3, h(D) - D[1] - .5); M.quad(up(C, yc), up(D, yd), up(D, H), up(C, H), [v0, yc], [v1, yd], [v1, H], [v0, H]);
             if (k === 0) M.quad(up(A, -.3), up(C, yc), up(C, H), up(A, H), [0, 0], [.5, 0], [.5, .9], [0, .9]); if (k === seg - 1) M.quad(up(B, -.3), up(D, yd), up(D, H), up(B, H), [0, 0], [.5, 0], [.5, .9], [0, .9]); }
-          s += L + (drop > 4 ? .75 : 1.7);
+          s += L + (town ? 0 : drop > 4 ? .75 : 1.7);
         } else s += 3;
       }
       yield; // retaining wall face
