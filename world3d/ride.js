@@ -154,7 +154,7 @@ export class RideWorld {
     if (b.over) { this.back = null; this.lat = this.base; this.spin = 0; }
   }
   advance(dt) {
-    const g = this.grade, race = this.race; if (race && !this.moving && race.phase !== 'line') { this.cadS = Math.max(0, (this.cadS || 0) - 90 * dt); return; } // paused: the whole race waits for you, at the speed it had
+    const g = this.grade, race = this.race; if (race && !this.moving && race.phase !== 'line') { this.cadS = Math.max(0, (this.cadS || 0) - 90 * dt); return; } // paused with the button, or the trainer has gone: the race waits, at the speed it had
     if (race && this.moving) { const was = this.v; race.step(dt, this); this.v = Math.min(stepSpeed(this.v, this.watts, g, this.mass, dt, 25, 3.2, race.me.air), Math.max(race.limit, was - 5 * dt)); this.lat = race.me.lat; } // no brakes for bends here: nobody uses them
     else if (this.moving) { this.v = stepSpeed(this.v, this.watts, g, this.mass, dt, this.bends(dt), BRAKE + 1.5); } else this.v = Math.max(0, this.v - 2.5 * dt);
     this.around(dt);
