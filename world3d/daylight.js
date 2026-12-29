@@ -46,6 +46,8 @@ export class Daylight {
   constructor(renderer, place, when, small) {
     this.r = renderer; this.lat = place.live[0]; this.lon = place.live[1]; const now = Date.now(); this.skip = moment(when.time, this.lat, this.lon, now) - now; this.hold = when.time === 'night'; this.wx = when.weather; this.seen = { ...this.wx.now }; this.W = small ? 1024 : 2048; this.H = small ? 256 : 512;
     const m = new Date(now + this.skip).getMonth(); this.winter = mode.winter = when.season === 'winter' || when.season !== 'summer' && (m > 9 || m < 3);
+    // cold: people wear a coat, riders long sleeves and leggings
+    const t = this.wx.pick || when.season === 'winter' || when.season === 'summer' ? undefined : this.seen.temp; mode.cold = t === undefined ? this.winter : t < (this.winter ? 15 : 11);
     mode.fest = ['christmas', 'halloween'].includes(when.fest) ? when.fest : when.fest === 'none' ? '' : festival(now);
     // lamps are put into the shaders when they will be needed: it is dark, or will be before a long ride is over
     let low = 90; for (let h = 0; h < 4; h += .25) low = Math.min(low, sunAt(this.time + (this.hold ? 0 : h * 36e5), this.lat, this.lon).el); mode.night = low < 3 || this.seen.cover > .5 && low < 6;
