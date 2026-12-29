@@ -84,7 +84,10 @@ export function* makeCourse(world, kit, street) {
   const hw = s => { const u = route.lap(s) / route.step, i = Math.floor(u); return route.hw[Math.min(route.n - 1, i)]; }, pt = (s, x, y = 0) => { const q = route.at(s, {}); return [q.x - q.fz * x, q.y + y, q.z + q.fx * x, q]; };
   const walk = (s, side) => { const i = Math.min(route.n - 1, Math.round(route.lap(s) / route.step)); return route.kerb[i] && !route.mouth[side < 0 ? 0 : 1][i]; }; // a pavement here
   const foot = (s, side, x) => { const p = pt(s, side * x), g = H(p[0], p[2]); p[1] = x > hw(s) ? walk(s, side) && x < hw(s) + 1.6 ? p[1] + .155 : Math.max(g, p[1] - 1.5) + .03 : p[1] + .05; return p; };
-  const course = world.course = { bang, lap: lapB.show, folk: [], zones: CROWD.map(([a, b, side, , loud, hit]) => ({ a, b, side, loud, hit })) }, chunks = new Map(), G = (p, r = 420) => { const k = Math.floor(p[0] / 90) + ',' + Math.floor(p[2] / 90); if (!chunks.has(k)) chunks.set(k, { x: p[0], z: p[2], r, more: [] }); return chunks.get(k).more; };
+  const course = world.course = { bang, lap: lapB.show, folk: [], hard: [] /* [x, z, x, z, height, half thickness] of barriers and bales, for tools/bales.js */, zones: CROWD.map(([a, b, side, , loud, hit]) => ({ a, b, side, loud, hit })) }, chunks = new Map(), G = (p, r = 420) => { const k = Math.floor(p[0] / 90) + ',' + Math.floor(p[2] / 90); if (!chunks.has(k)) chunks.set(k, { x: p[0], z: p[2], r, more: [] }); return chunks.get(k).more; };
+  // straw bales on the inside of the tight corners. They and the barrier behind them stand up on the pavement there, clear of
+  // whoever cuts the corner; aside: how much further out than usual
+  const STRAW = [[590, 607, -1], [1194, 1208, -1], [1870, 1885, -1], [2243, 2252, -1]], aside = (s, side) => { let m = 0; for (const [a, b, sd] of STRAW) if (sd === side) { const d = Math.max(a - s, s - b, 0), t = Math.max(0, 1 - d / 7); m = Math.max(m, t * t * (3 - 2 * t)); } return m * .78; };
   // the sides that have barriers: the list above and every street that comes out onto the circuit
   const sides = { 1: [], [-1]: [] }; for (const [a, b, side] of RAILS) sides[side].push([a, b]); const mouths = [];
   for (const part of route.parts) for (const [s, side, cl, name] of street[part.id]?.side || []) if (cl < 6) { const w = cl < 5 ? 7 : 5.6, m = s > L / 2 + 900 && s > L - 90 ? s - L : s; mouths.push([m, side, cl, w, name]); if (!sides[side].some(([a, b]) => m - w > a && m + w < b)) sides[side].push([m - w, m + w]); }
@@ -92,9 +95,10 @@ export function* makeCourse(world, kit, street) {
   for (const side of [1, -1]) {
     const runs = sides[side].sort((p, q) => p[0] - q[0]), all = []; for (const r of runs) { const l = all[all.length - 1]; if (l && r[0] <= l[1] + 3) l[1] = Math.max(l[1], r[1]); else all.push([...r]); }
     for (const [a, b] of all) {
-      const line = s => pt(s, side * (hw(s) - EDGE)), zone = CROWD.find(z => z[2] === side && z[1] > a && z[0] < b), close = zone?.[4] === 1; let s = a, p = line(s), k = 0, two = null;
+      const line = s => { const o = aside(s, side); return o > .1 ? foot(s, side, hw(s) - EDGE + o) : pt(s, side * (hw(s) - EDGE)); }, zone = CROWD.find(z => z[2] === side && z[1] > a && z[0] < b), close = zone?.[4] === 1; let s = a, p = line(s), k = 0, two = null;
       while (s < b) {
         let e = s + .4, q = line(e); while (Math.hypot(q[0] - p[0], q[2] - p[2]) < WIDE && e < s + 6) { e += .1; q = line(e); } const P0 = p, P1 = q, S = s, m = [(p[0] + q[0]) / 2, 0, (p[2] + q[2]) / 2], i = k++; s = e; p = q; if (route.self(m[0], m[2], Math.round(route.lap(S) / route.step), -.3) || world.inside?.(m[0], m[2], 0)) continue;
+        course.hard.push([P0[0], P0[2], P1[0], P1[2], HIGH, .05]);
         // a board covers two barriers; they stand edge to edge along the finish, elsewhere there is one now and then
         const first = i % 2 === 0, want = close || zone && Math.floor(i / 2) % 3 === 1; if (first) two = want && s + 1 < b ? (ad++ % 4 === 1 ? 'logo' : ad % 4 === 0 ? 'club' : 'ad' + order[Math.floor(ad / 2) % order.length]) : null; const c = two && cells[two], half = i & 1, ph = rnd(m[0], m[2]), sh = zone ? .35 + .65 * zone[5] : 0;
         G([m[0], 0, m[2]]).push(B => {
@@ -110,8 +114,8 @@ export function* makeCourse(world, kit, street) {
   for (const [s, side, cl, w] of mouths) { const x = hw(s) + (cl < 5 ? 1.5 : .8), p = foot(s, side, x), q = p[3]; G(p).push(B => { for (const [u, name] of [[-1.1, 'closed'], [1.1, cl < 5 ? 'race' : null]]) { if (!name) continue; const c = cells[name], X = p[0] + q.fx * u, Z = p[2] + q.fz * u, y = H(X, Z) + .32, nx = -q.fz * side, nz = q.fx * side, a = .55, h = .75, e = v => [X - nz * v, 0, Z + nx * v], at = (v, t) => { const g = e(v); return [g[0], y + t, g[2]]; }; B.board.quad([at(-a, 0), at(a, 0), at(a, h), at(-a, h)], [[c.u1, c.v1], [c.u0, c.v1], [c.u0, c.v0], [c.u1, c.v0]], [0, 0, 0], [0, 0, 0, 0]); for (const v of [-a, a]) B.solid.box(...at(v, -.34), nx, nz, .5, .04, .36, [.08, .08, .08]); } });
     if (cl < 5 || rnd(p[0], p[2]) < .4) { const m = foot(s - 2.2, side, hw(s) + .55), f = m[3]; course.folk.push({ x: m[0], y: m[1], z: m[2], fx: f.fz * side, fz: -f.fx * side, s: s - 2.2, act: 'watch', vest: 1, loud: 0, hit: 0 }); } }
   yield;
-  // straw bales on the inside of the tight corners, and at the foot of the arch
-  for (const [a, b, side] of [[590, 607, -1], [1194, 1208, -1], [1870, 1885, -1], [2243, 2252, -1], [-2.4, 2.4, 1], [-2.4, 2.4, -1]]) for (let s = a; s < b; s += 1.12) { const p = pt(s, side * (hw(s) - EDGE - (Math.abs(a) < 9 ? 0 : .42))), q = p[3]; G(p).push(B => { for (const y of Math.abs(a) < 9 ? [0] : [0, .43]) B.solid.box(p[0] + (rnd(p[0], y) - .5) * .06, p[1] + .04 + y, p[2] + (rnd(p[2], y) - .5) * .06, q.fx, q.fz, 1.04, .46, .42, [.62, .47, .19], 3); }); }
+  // the bales, and two at each foot of the arch
+  for (const [a, b, side] of [...STRAW, [-2.4, 2.4, 1], [-2.4, 2.4, -1]]) { const arch = a < 0; for (let s = a; s < b; s += 1.12) { const x = hw(s) + (arch ? .12 : .17), p = foot(s, side, x), q = p[3]; course.hard.push([p[0] - q.fx * .52, p[2] - q.fz * .52, p[0] + q.fx * .52, p[2] + q.fz * .52, .85, .23]); G(p).push(B => { for (const y of arch ? [0] : [0, .43]) B.solid.box(p[0] + (rnd(p[0], y) - .5) * .06, p[1] + y, p[2] + (rnd(p[2], y) - .5) * .06, q.fx, q.fz, 1.04, .46, .42, [.62, .47, .19], 3); }); } }
   // ---- the line, the arch over it, the lap board and the last 150 metres
   { const at = (s, x, y) => { const p = pt(s, x, y); return [p[0], p[1], p[2]]; }, w = hw(0), far = G(pt(0, 0), 900); far.push(B => {
     const Q = .3; for (let j = 0; j < 2; j++) for (let x = -w, i = 0; x < w - .02; x += Q, i++) { const x1 = Math.min(w, x + Q), y = v => .108 - Math.abs(v) * .012, k = i + j & 1; B.solid.quad([at(j * Q, x, y(x)), at(j * Q, x1, y(x1)), at(j * Q + Q, x1, y(x1)), at(j * Q + Q, x, y(x))].reverse(), [[0, 0], [1, 0], [1, 1], [0, 1]], [0, 0, 1], [0, 0, 0, 0], k ? [.68, .68, .67] : [.018, .018, .02]); }
@@ -129,7 +133,7 @@ export function* makeCourse(world, kit, street) {
   yield;
   // ---- where people stand: two rows behind the barriers, the first against them, and a few along the pavements
   const many = [.4, .6, .9, 1, 1][small && world.q.lite ? 0 : world.q.level + 1], put = (s, side, x, o) => { const p = foot(s, side, x), q = p[3]; if (world.inside?.(p[0], p[2], -.2) || route.self(p[0], p[2], Math.round(route.lap(s) / route.step), .3)) return; course.folk.push({ x: p[0], y: p[1], z: p[2], fx: q.fz * side, fz: -q.fx * side, s, ...o }); };
-  for (const [a, b, side, per, loud, hit] of CROWD) for (let r = 0; r < 2; r++) { const gap = (r ? 1.55 : .78) / per / many; for (let s = a + gap * .5, i = 0; s < b; s += gap, i++) { const u = rnd(s + r * 7, side), S = s + (u - .5) * gap * .55; put(S, side, hw(S) - EDGE + (r ? 1.12 + u * .3 : .50), { loud, hit: r ? 0 : hit, row: r }); } yield; }
+  for (const [a, b, side, per, loud, hit] of CROWD) for (let r = 0; r < 2; r++) { const gap = (r ? 1.55 : .78) / per / many; for (let s = a + gap * .5, i = 0; s < b; s += gap, i++) { const u = rnd(s + r * 7, side), S = s + (u - .5) * gap * .55; put(S, side, hw(S) - EDGE + aside(S, side) + (r ? 1.12 + u * .3 : .50), { loud, hit: r ? 0 : hit, row: r }); } yield; }
   for (const [a, b, per] of STREW) for (let s = a; s < b; s += 1 / per / Math.max(.6, many)) { const u = rnd(s, 5), side = u < .5 ? 1 : -1, S = s + u * 9; if (!walk(S, side)) continue; for (let k = 0; k < 1 + Math.floor(rnd(s, 9) * 2.6); k++) put(S + k * .72, side, hw(S) + .55 + rnd(S, k) * .3, { loud: .25, hit: 0 }); }
   yield;
   for (const c of chunks.values()) stream.add({ x: c.x, z: c.z, r: c.r, ground: 1, into: kit.solid, *make() {
