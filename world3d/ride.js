@@ -95,7 +95,8 @@ export class RideWorld {
   }
   near(p) { const q = p.route.at(p.lead * p.route.step, {}); return this.w.built(q.x, q.z, 260); }
   // what the rider is doing now. moving=false holds them still (paused)
-  set({ watts, cadence, moving }) { if (watts != null) this.watts = watts; if (cadence != null) this.cad = cadence; if (moving != null) this.moving = moving; }
+  // turning: the pedals go round, even if there is hardly any power in it, as on a way down
+  set({ watts, cadence, moving, turning }) { if (turning != null) this.turning = turning; if (watts != null) this.watts = watts; if (cadence != null) this.cad = cadence; if (moving != null) this.moving = moving; }
   get grade() { return this.w.route.at(this.s, this.at).grade * this.dir; }
   get altitude() { return Math.max(0, this.w.route.at(this.s, this.at).y); }
   // the climb the rider is on: how far in, how far to go, metres left to climb
@@ -111,6 +112,8 @@ export class RideWorld {
     this.thirst -= dt; const calm = this.moving && p < .68 && g < .045 && this.v > 2.5 && this.v < 11 && this.stand < .05 && !this.waves && !this.turn && Math.abs(this.roll) < .12 && this.bendLimit() > 11.5; this.easy = calm ? this.easy + dt : 0;
     if (this.easy > (this.dry ? 5 : 3) && (this.dry || this.thirst < 0)) { this.sip = 0; this.dry = false; this.load = 0; this.thirst = 200 + Math.random() * 200; }
   }
+  // Who pedals keeps the speed their power gives, in bends too. Brakes are for who has stopped pedalling, after a moment
+  bends(dt) { this.rest = this.watts > 5 || this.cad > 14 || this.turning ? 0 : (this.rest || 0) + dt; return this.rest > 1.5 ? this.bendLimit() : undefined; }
   bendLimit() { let k = 0; for (let d = 4; d < 45; d += 8) { const a = this.w.route.lane(this.s + d * this.dir, this.dir, this.ahead), x = a.fx, z = a.fz; const b = this.w.route.lane(this.s + (d + 8) * this.dir, this.dir, this.ahead); k = Math.max(k, Math.abs(x * b.fz - z * b.fx) / 8); } return Math.min(18, Math.sqrt(4.4 / Math.max(k, .008))); }
   // ---- turning round, see turnback.js. at: metres along the ride, or here
   turnBack(at) {
@@ -129,7 +132,7 @@ export class RideWorld {
     if (b.over) { this.back = null; this.lat = this.base; this.spin = 0; }
   }
   advance(dt) {
-    const g = this.grade; if (this.moving) { this.v = stepSpeed(this.v, this.watts, g, this.mass, dt, this.bendLimit()); } else this.v = Math.max(0, this.v - 2.5 * dt);
+    const g = this.grade; if (this.moving) { this.v = stepSpeed(this.v, this.watts, g, this.mass, dt, this.bends(dt)); } else this.v = Math.max(0, this.v - 2.5 * dt);
     this.around(dt);
     this.hold = false; this.fork(); const d = this.v * dt; this.dist += d; if (g > 0) this.climbed += d * g; if (this.back) this.swing(d); else if (!this.hold) this.s += d * this.dir / this.w.route.lane(this.s, this.dir, this.ahead).k;
     this.fade = this.hold ? Math.max(0, this.fade - dt * 2) : Math.min(1, this.fade + dt); // hold: the new road is still on its way, so wait in the dark
