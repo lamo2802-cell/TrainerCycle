@@ -15,6 +15,7 @@ const G = 9.81;
 
 // Steady-state physics with inertia: speed after dt seconds at this power on this slope
 export { stepSpeed };
+const GRIP = 7.5, BRAKE = 4.5, LEAN = .68; // metres a second, squared: sideways on dry tarmac, and on the brakes; the furthest the bike leans
 
 // the settings from light to heavy
 export const LEVELS = ['basic', 'low', 'medium', 'high', 'ultra'];
@@ -109,12 +110,17 @@ export class RideWorld {
   drinks(dt, g) {
     const p = this.watts / this.ftp; this.load += ((p > .88 ? 1 : 0) - this.load) * dt / 45; if (this.load > .6) this.dry = true; // about 40 seconds of hard work
     if (this.sip >= 0) { this.sip += dt; if (this.sip > DRINK) this.sip = -1; return; }
-    this.thirst -= dt; const calm = this.moving && p < .68 && g < .045 && this.v > 2.5 && this.v < 11 && this.stand < .05 && !this.waves && !this.turn && Math.abs(this.roll) < .12 && this.bendLimit() > 11.5; this.easy = calm ? this.easy + dt : 0;
+    this.thirst -= dt; const calm = this.moving && p < .68 && g < .045 && this.v > 2.5 && this.v < 11 && this.stand < .05 && !this.waves && !this.turn && Math.abs(this.roll) < .12 && this.bendLimit() > 15; this.easy = calm ? this.easy + dt : 0;
     if (this.easy > (this.dry ? 5 : 3) && (this.dry || this.thirst < 0)) { this.sip = 0; this.dry = false; this.load = 0; this.thirst = 200 + Math.random() * 200; }
   }
-  // Who pedals keeps the speed their power gives, in bends too. Brakes are for who has stopped pedalling, after a moment
-  bends(dt) { this.rest = this.watts > 5 || this.cad > 14 || this.turning ? 0 : (this.rest || 0) + dt; return this.rest > 1.5 ? this.bendLimit() : undefined; }
-  bendLimit() { let k = 0; for (let d = 4; d < 45; d += 8) { const a = this.w.route.lane(this.s + d * this.dir, this.dir, this.ahead), x = a.fx, z = a.fz; const b = this.w.route.lane(this.s + (d + 8) * this.dir, this.dir, this.ahead); k = Math.max(k, Math.abs(x * b.fz - z * b.fx) / 8); } return Math.min(18, Math.sqrt(4.4 / Math.max(k, .008))); }
+  // Who pedals keeps the speed their power gives, in bends too. Who freewheels rides down as a racer would: no brakes
+  // unless a bend is too tight for the speed, and then late and hard, down to what the tyres hold
+  bends(dt) { this.rest = this.watts > 5 || this.cad > 14 || this.turning ? 0 : (this.rest || 0) + dt; return this.rest > .8 ? this.bendLimit() : undefined; }
+  // how fast one may go here with the bends ahead in mind. Each is measured over 12 m, as a rider cuts it a little
+  bendLimit() {
+    const h = this.heads ||= new Float64Array(30), R = this.w.route, n = 13; for (let i = 0; i < n + 2; i++) { const a = R.lane(this.s + i * 6 * this.dir, this.dir, this.ahead); h[i * 2] = a.fx; h[i * 2 + 1] = a.fz; }
+    let q = 900; for (let i = 0; i < n; i++) { const x = h[i * 2], z = h[i * 2 + 1], u = h[i * 2 + 4], w = h[i * 2 + 5], k = Math.abs(Math.atan2(x * w - z * u, x * u + z * w)) / 12; q = Math.min(q, GRIP / Math.max(k, 1e-4) + 2 * BRAKE * i * 6); } return Math.sqrt(q);
+  }
   // ---- turning round, see turnback.js. at: metres along the ride, or here
   turnBack(at) {
     if (this.back) return; const R = this.w.route, end = at !== undefined; if (!end) { at = this.s + this.dir * (TurnBack.room(this.v) + (this.group?.lead || 0)); at = Math.max(this.end * .75, Math.min(this.L - this.end * .75, at)); }
@@ -132,13 +138,13 @@ export class RideWorld {
     if (b.over) { this.back = null; this.lat = this.base; this.spin = 0; }
   }
   advance(dt) {
-    const g = this.grade; if (this.moving) { this.v = stepSpeed(this.v, this.watts, g, this.mass, dt, this.bends(dt)); } else this.v = Math.max(0, this.v - 2.5 * dt);
+    const g = this.grade; if (this.moving) { this.v = stepSpeed(this.v, this.watts, g, this.mass, dt, this.bends(dt), BRAKE + 1.5); } else this.v = Math.max(0, this.v - 2.5 * dt);
     this.around(dt);
     this.hold = false; this.fork(); const d = this.v * dt; this.dist += d; if (g > 0) this.climbed += d * g; if (this.back) this.swing(d); else if (!this.hold) this.s += d * this.dir / this.w.route.lane(this.s, this.dir, this.ahead).k;
     this.fade = this.hold ? Math.max(0, this.fade - dt * 2) : Math.min(1, this.fade + dt); // hold: the new road is still on its way, so wait in the dark
     // pedals: follow the cadence, coast when it drops away
-    const c = this.moving ? this.cad : 0; this.cadS = (this.cadS ?? c) + (c - (this.cadS ?? c)) * Math.min(1, dt * (c < 5 ? 7 : 3)); this.phase += this.cadS / 60 * 2 * Math.PI * dt; if (this.cadS < 12 && this.v > .7) { const q = (this.phase - Math.PI / 2) / Math.PI; this.phase += (Math.round(q) - q) * Math.PI * Math.min(1, dt * 3); } /* feet level while coasting */ this.standT -= dt; if (this.standT <= 0) { const up = this.standWant; this.standWant = !up && g > .055 && this.cadS > 35 && this.cadS < 84 && Math.random() < (g > .085 ? .65 : .35) ? 1 : 0; this.standT = this.standWant ? 9 + Math.random() * 9 : 16 + Math.random() * 26; } this.drinks(dt, g); if (this.cadS < 30 || this.sip >= 0) this.standWant = 0; this.stand += (this.standWant - this.stand) * Math.min(1, dt * 1.8);
-    const a = this.w.route.lane(this.s, this.dir, this.at), x = a.fx, z = a.fz, b = this.w.route.lane(this.s + 6 * this.dir, this.dir, this.ahead), k = (x * b.fz - z * b.fx) * this.dir / 6 * this.dir; const want = Math.max(-.5, Math.min(.5, this.spin ? Math.atan(this.v * this.v / this.back.r / G) * this.w.route.hand : -Math.atan(this.v * this.v * k / G))) * .85 + Math.sin(this.phase) * .012; this.roll += (want - this.roll) * Math.min(1, dt * 4);
+    const c = this.moving ? this.cad : 0; this.cadS = (this.cadS ?? c) + (c - (this.cadS ?? c)) * Math.min(1, dt * (c < 5 ? 7 : 3)); this.phase += this.cadS / 60 * 2 * Math.PI * dt; if (this.cadS < 12 && this.v > .7) { const lean = Math.abs(this.roll) > .22, n = lean ? 2 * Math.PI : Math.PI, q = (this.phase - (lean ? this.roll > 0 ? Math.PI : 0 : Math.PI / 2)) / n; this.phase += (Math.round(q) - q) * n * Math.min(1, dt * (lean ? 5 : 3)); } /* feet level while coasting, the outside one down in a bend */ this.standT -= dt; if (this.standT <= 0) { const up = this.standWant; this.standWant = !up && g > .055 && this.cadS > 35 && this.cadS < 84 && Math.random() < (g > .085 ? .65 : .35) ? 1 : 0; this.standT = this.standWant ? 9 + Math.random() * 9 : 16 + Math.random() * 26; } this.drinks(dt, g); if (this.cadS < 30 || this.sip >= 0) this.standWant = 0; this.stand += (this.standWant - this.stand) * Math.min(1, dt * 1.8);
+    const a = this.w.route.lane(this.s, this.dir, this.at), x = a.fx, z = a.fz, b = this.w.route.lane(this.s + 6 * this.dir, this.dir, this.ahead), k = (x * b.fz - z * b.fx) * this.dir / 6 * this.dir; const want = Math.max(-LEAN, Math.min(LEAN, this.spin ? Math.atan(this.v * this.v / this.back.r / G) * this.w.route.hand : -Math.atan(this.v * this.v * k / G))) * .9 + Math.sin(this.phase) * .012; this.roll += (want - this.roll) * Math.min(1, dt * 4);
   }
   place() {
     const w = this.w, br = Math.sin(this.t * .7) * .07; w.route.lane(this.s, this.dir, this.at); w.seat(this.rider, this.s, this.dir, this.lat + (this.spin ? 0 : br), this.roll); if (this.back || this.slip) this.face(); const e = this.stand * this.stand * (3 - 2 * this.stand); { const f = w.route.lane(this.s + 16 * this.dir, this.dir, this.ahead), tn = (this.at.fx * f.fz - this.at.fz * f.fx) * -1, idle = Math.max(0, Math.sin(this.t * .23) * Math.sin(this.t * .071 + 1) - .45) * (this.t % 90 < 45 ? 1 : -1); const want = this.spin ? .5 * w.route.hand : Math.max(-.55, Math.min(.55, tn * .75 + idle)); this.look += (want - this.look) * .06; }
