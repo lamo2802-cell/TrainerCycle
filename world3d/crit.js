@@ -3,6 +3,8 @@
 import { People, read } from './life.js';
 import { KITS } from './rider.js';
 import { stepSpeed } from './pace.js';
+import { Allez } from './allez.js';
+import { Placards, firstName, CARDS, SHEETS } from './placards.js';
 
 const JERSEYS = [[.72, .50, .06], [.62, .06, .05], [.045, .20, .46], [.70, .70, .68], [.06, .34, .38], [.45, .10, .32], [.75, .26, .04], [.02, .02, .025]], FRAMES = [[.02, .02, .022], [.50, .03, .03], [.70, .71, .70], [.03, .10, .30], [.55, .42, .06]];
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x)), pick = a => a[Math.floor(Math.random() * a.length)], G = 9.81;
@@ -10,8 +12,8 @@ const clamp = (x, a, b) => Math.max(a, Math.min(b, x)), pick = a => a[Math.floor
 const BUNCHES = { basic: [2], low: [2, 1], medium: [3, 2], high: [3, 2, 2], ultra: [4, 3, 2] };
 
 export class Crit {
-  static async load(ride, { sex, others }) {
-    const c = new Crit(); c.t = 0; c.r = ride; c.w = ride.w; c.field = []; c.packs = []; c.heard = { gain: 0, bang: 0, pan: 0 };
+  static async load(ride, { sex, others, name }) {
+    const c = new Crit(); c.t = 0; c.r = ride; c.w = ride.w; c.field = []; c.packs = []; c.heard = { gain: 0, bang: 0, pan: 0 }; c.allez = new Allez(); c.steep = 0;
     if (others) {
       let i = 0; for (const [k, n] of BUNCHES[ride.quality].entries()) {
         const p = { rel: [5, -7, 60][k] ?? 0, up: k !== 1, k: [1.05, .97, .92][k], wait: 6 + k * 9, all: [], kick: 0 }; c.packs.push(p);
@@ -19,7 +21,7 @@ export class Crit {
           Object.assign(m, { on: true, off: -j * (j % 2 ? 1.5 : 1.9) - (j > 1 ? 1 : 0), line: j % 2 ? -.95 : -1.75, lat: -1.4, ph: i * 1.7, dist: 0, roll: 0, v: 0, cad: 84 + i * 5 % 13, stand: 0, look: 0, i, s: 0 }); m.detail(1); p.all.push(m); c.field.push(m); }
       }
     }
-    c.crowd = await Crowd.load(ride.w).catch(e => (console.warn('crowd', e), null)); c.place(0); return c;
+    c.crowd = await Crowd.load(ride.w, firstName(name)).catch(e => (console.warn('crowd', e), null)); c.place(0); return c;
   }
   // Each bunch rides at about your own power, a little more or less, so that it comes past, gets away, tires and comes back
   // to you. Who stands still sees them come round lap after lap
@@ -50,6 +52,8 @@ export class Crit {
   listen(dt) {
     const r = this.r, R = this.w.route, L = R.length, s = R.lap(r.s), h = this.heard; let gain = 0, bang = 0, left = 0, right = 0; for (const z of this.w.course?.zones || []) { const off = v => v < z.a ? z.a - v : v > z.b ? v - z.b : 0, d = Math.min(off(s), off(s - L), off(s + L)); const k = z.loud / (1 + (d / 17) ** 2); if (k > gain) gain = k; const q = z.loud * z.hit / (1 + (d / 13) ** 2); if (q > bang) bang = q; if (z.side > 0) right = Math.max(right, k); else left = Math.max(left, k); }
     const keen = r.moving || r.v > 1 ? 1 : .45, e = Math.min(1, dt * 1.6); h.gain += (gain * keen - h.gain) * e; h.bang += (bang * keen - h.bang) * e; h.pan += (clamp((right - left) * 1.1, -.6, .6) - h.pan) * e;
+    // on a climb they shout "Allez!" at whoever is riding: not for somebody who stands still
+    const g = R.at(s + 12, this.g ||= {}).grade; this.steep += (clamp((g - .016) / .014, 0, 1) - this.steep) * Math.min(1, dt * .9); this.allez.update(r.snd, r.v > 1 ? this.steep * h.gain : 0, h.pan, dt);
   }
   dispose() { for (const m of this.field) m.root.removeFromParent(); this.field = []; }
 }
@@ -58,12 +62,21 @@ export const stamp = t => { const q = Math.max(0, Math.round(t * 10)); return Ma
 // ---- the crowd: the people of life.js in the poses of data/cheer*.bin (made by cheer.py), two and two: hands apart and
 // together, arms up, a fist in the air, on the barrier and off it, leaning on it, filming
 const POSE = { clap: 0, up: 2, fist: 4, bang: 6, lean: 8, film: 10 }, RATE = { clap: 3.3, up: 1.5, fist: 1.5, bang: 2.5, lean: .12, film: .2 };
+const TALL = [1.84, 1.71, 1.60, 1.61].map(h => h / 1.84); // the four figures, against the one the poses were made for
 const CROWDED = { basic: 34, low: 64, medium: 170, high: 300, ultra: 420 };
 class Crowd extends People {
-  static async load(w) {
+  static async load(w, name) {
     const p = new Crowd(), low = w.q.level === 0, max = CROWDED[Object.keys(CROWDED)[w.q.lite ? 0 : w.q.level + 1]]; p.w = w; p.max = max; p.reach = low ? 90 : 190; const [far, fine] = await Promise.all([read('cheer.bin'), low ? null : read('cheer-fine.bin')]); p.who = far.who;
     p.sets = (low ? [far.lod[0], far.lod[1]] : [fine.lod[0], far.lod[0], far.lod[1]]).map((l, i) => p.set(l, (low ? [20, max] : [6, 34, max])[i])); p.step = low ? [26, 1e9] : [7, 24, 1e9]; p.tris = far.lod[1].t;
-    p.all = (w.course?.folk || []).map(f => { const m = p.dress({ ...f }); if (f.vest) { m.top = [.62, .80, .03]; m.d = .1; m.hat = false; m.bag = false; } const u = Math.random(); m.act = f.act || (f.hit && u < f.hit * .62 ? 'bang' : pick(['clap', 'clap', 'clap', 'up', 'fist', 'film'])); m.rest = f.hit !== undefined && f.row === 0 && Math.random() < .6 ? 'lean' : 'clap'; if (m.act === 'watch') { m.act = m.rest = 'film'; m.still = 1; } m.hot = 0; m.go = Math.random(); m.pace = .85 + Math.random() * .35; m.ph = Math.random() * 9; m.near = 40 + Math.random() * 45; return m; }); return p;
+    p.all = (w.course?.folk || []).map(f => { const m = p.dress({ ...f }); if (f.vest) { m.top = [.62, .80, .03]; m.d = .1; m.hat = false; m.bag = false; } const u = Math.random(); m.act = f.act || (f.hit && u < f.hit * .62 ? 'bang' : pick(['clap', 'clap', 'clap', 'up', 'fist', 'film'])); m.rest = f.hit !== undefined && f.row === 0 && Math.random() < .6 ? 'lean' : 'clap'; if (m.act === 'watch') { m.act = m.rest = 'film'; m.still = 1; } m.hot = 0; m.go = Math.random(); m.pace = .85 + Math.random() * .35; m.ph = Math.random() * 9; m.near = 40 + Math.random() * 45; return m; }); p.signs(name); return p;
+  }
+  // who holds up a sign: one in nine, more on the climbs; and two and two in the back row with a sheet between them
+  signs(name) {
+    const R = this.w.route, q = {}; this.cards = new Placards(this.w, name, 70); let k = Math.floor(Math.random() * CARDS), n = Math.floor(Math.random() * SHEETS), last = -99, prev = null;
+    for (const m of this.all) {
+      if (m.vest || m.still) { prev = null; continue; } const hill = R.at(m.s, q).grade > .02; if (m.row === 1 && prev?.row === 1 && !prev.card && !prev.pole && Math.abs(m.s - last) > (hill ? 26 : 45)) { const d = Math.hypot(m.x - prev.x, m.z - prev.z); if (d > 1.3 && d < 3) { m.pole = prev.pole = { a: prev, b: m, kind: CARDS + n++ % SHEETS, seen: 0 }; m.hat = prev.hat = false; last = m.s; } }
+      if (!m.pole && m.hit !== undefined && Math.random() < (hill ? .2 : .11)) { m.card = 1 + k++ % CARDS; m.act = m.rest = 'up'; m.hat = false; } prev = m;
+    }
   }
   update(dt, me, crit) {
     const p = this.w.focus, R = this.w.route, L = R.length; this.t = (this.t || 0) + dt; const s0 = R.lap(me.s), h = this.h ||= {}; R.at(me.s, h); const ahead = (m, s) => { let d = m.s - s; d -= L * Math.round(d / L); return d; }, on = me.v > .8;
@@ -73,15 +86,17 @@ class Crowd extends People {
       const dx = m.x - p.x, dz = m.z - p.z, d = Math.hypot(dx, dz); if (d > this.reach || d > 25 && dx * h.fx + dz * h.fz < -20 && me.view !== 'front' && me.view !== 'drone') continue;
       let hot = 0; for (const s of on ? [s0, ...packs] : packs) { const a = ahead(m, s); if (a > -16 && a < m.near) hot = 1; } if (m.still) hot = 0; m.hot = clamp(m.hot + (hot ? 2.6 : -.8) * dt * m.pace, 0, 1); if (m.hot > .5 && m.act === 'bang' && d < 60) bang = Math.max(bang, m.hot); show.push([d, m, dx, dz]);
     }
-    const c = this.w.course; if (c) c.bang.value += (bang - c.bang.value) * Math.min(1, dt * 3); show.sort((a, b) => a[0] - b[0]); const at = this.sets.map(() => 0);
+    const c = this.w.course; if (c) c.bang.value += (bang - c.bang.value) * Math.min(1, dt * 3); show.sort((a, b) => a[0] - b[0]); const at = this.sets.map(() => 0); this.cards.begin();
     for (const [d, m, dx, dz] of show) {
       let k = this.step.findIndex(v => d < v || v === 0); if (k < 0) k = this.sets.length - 1; while (k < this.sets.length - 1 && at[k] >= this.sets[k].MAX) k++; const S = this.sets[k], i = at[k]; if (i >= S.MAX) continue; at[k]++;
       let yaw = 0; if (d < 45) { yaw = Math.atan2(m.fx * -dz - m.fz * -dx, m.fx * -dx + m.fz * -dz); yaw = Math.abs(yaw) > 2 ? 0 : clamp(yaw, -1.15, 1.15); } m.yaw += (yaw - m.yaw) * Math.min(1, dt * 3.5);
       // from what they do while they wait to what they do now, by way of the first of its two poses; then to and fro between them
       const act = POSE[m.act], rest = POSE[m.rest]; let a, b, t; if (m.hot <= 0) { a = rest; b = rest + 1; t = m.rest === 'clap' ? (Math.sin(this.t * .4 + m.ph * 7) > .3 ? this.beat(m, 'clap') : .85) : .5 + .5 * Math.sin(this.t * RATE[m.rest] * 6 + m.ph); m.o = t; } else if (m.hot < .4) { a = rest + (m.o > .5 ? 1 : 0); b = act; t = m.hot / .4; t *= t * (3 - 2 * t); } else { a = act; b = act + 1; t = this.beat(m, m.act) * Math.min(1, (m.hot - .4) * 6); }
-      const A = S.g.attributes, hop = m.act === 'up' && m.hot > .6 && m.d > .5 ? .07 * Math.abs(Math.sin(this.t * 5.2 * m.pace + m.ph)) : 0; A.iPos.setXYZW(i, m.x, m.y + hop, m.z, m.size); A.iTurn.setXYZW(i, m.fx, m.fz, m.yaw, m.d); A.iAnim.setXYZW(i, a, b, t, m.who + (m.hat ? 4 : 0) + (m.bag ? 8 : 0)); A.iTop.setXYZW(i, ...m.top, m.skin); A.iLow.setXYZW(i, ...m.low, m.hair);
+      let fx = m.fx, fz = m.fz; if (m.card || m.pole) { const c = TALL[m.who] * m.size, sway = Math.sin(this.t * 2.3 * m.pace + m.ph) * (.4 + .6 * m.hot); if (m.card) { a = 2; b = 3; t = .12 + .1 * sway; const w = clamp(m.yaw, -.7, .7) * .8, C = Math.cos(w), Q = Math.sin(w); [fx, fz] = [fx * C - fz * Q, fx * Q + fz * C]; m.up = m.hot > .5 ? .05 * Math.abs(Math.sin(this.t * 4.4 * m.pace + m.ph)) : 0; this.cards.put(m.x + fx * .215 * c, m.y + m.up + 1.97 * c, m.z + fz * .215 * c, sway * .07 + (m.d - .5) * .12, fx, fz, m.card - 1, m.d); }
+        else { a = 4; b = 5; t = 0; const o = m.pole; if (o.seen !== this.t) { o.seen = this.t; const { a: u, b: v } = o, hand = e => { const q = TALL[e.who] * e.size; return [e.x - e.fz * .24 * q + e.fx * .17 * q, e.y, e.z + e.fx * .24 * q + e.fz * .17 * q]; }, g = hand(u), h = hand(v), l = Math.hypot(g[0] - h[0], g[2] - h[2]); let nx = -(h[2] - g[2]) / l, nz = (h[0] - g[0]) / l; if (nx * u.fx + nz * u.fz < 0) { nx = -nx; nz = -nz; } this.cards.put((g[0] + h[0]) / 2, (g[1] + h[1]) / 2 + 2.02, (g[2] + h[2]) / 2, sway * .02, nx, nz, o.kind, m.d, l + .06); } } }
+      const A = S.g.attributes, hop = m.card ? m.up : m.pole ? 0 : m.act === 'up' && m.hot > .6 && m.d > .5 ? .07 * Math.abs(Math.sin(this.t * 5.2 * m.pace + m.ph)) : 0; A.iPos.setXYZW(i, m.x, m.y + hop, m.z, m.size); A.iTurn.setXYZW(i, fx, fz, m.card ? m.yaw * .3 : m.yaw, m.d); A.iAnim.setXYZW(i, a, b, t, m.who + (m.hat ? 4 : 0) + (m.bag ? 8 : 0)); A.iTop.setXYZW(i, ...m.top, m.skin); A.iLow.setXYZW(i, ...m.low, m.hair);
     }
-    this.sets.forEach((S, k) => { S.o.visible = at[k] > 0; S.o.userData.vis = undefined; if (at[k] || S.g.instanceCount) { S.g.instanceCount = at[k]; for (const n in S.g.attributes) { const q = S.g.attributes[n]; q.clearUpdateRanges(); q.addUpdateRange(0, at[k] * 4); q.needsUpdate = true; } } });
+    this.cards.end(); this.sets.forEach((S, k) => { S.o.visible = at[k] > 0; S.o.userData.vis = undefined; if (at[k] || S.g.instanceCount) { S.g.instanceCount = at[k]; for (const n in S.g.attributes) { const q = S.g.attributes[n]; q.clearUpdateRanges(); q.addUpdateRange(0, at[k] * 4); q.needsUpdate = true; } } });
   }
   // nobody keeps perfect time: each has a rhythm of their own that drifts
   beat(m, act) { const x = this.t * RATE[act] * m.pace * 6.283 + m.ph + .8 * Math.sin(this.t * .9 + m.ph * 3), s = .5 + .5 * Math.sin(x); return act === 'bang' || act === 'clap' ? 1 - (1 - s) ** 2.2 : s; }
