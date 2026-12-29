@@ -109,7 +109,7 @@ async function readBody(base, sex, small) {
   return { H, sex, nV, W, vat, skin, logo, body: [g, light('f1'), light('f2')], parts };
 }
 
-const FS = COMMON + SHADOW + GROUND + LIGHT + /* glsl */`uniform vec4 uPal[19]; uniform vec3 uAcc,uHelm; uniform sampler2D uLogo; uniform float uH,uBrake; uniform sampler2D uSkin; uniform vec2 uBk[6]; uniform vec4 uSleeve; uniform vec2 uSleeve2; uniform float uTeam,uClub; uniform sampler2D uBadge;
+const FS = COMMON + SHADOW + GROUND + LIGHT + /* glsl */`uniform vec4 uPal[19]; uniform vec3 uAcc,uHelm; uniform sampler2D uLogo; uniform float uH,uBrake; uniform sampler2D uSkin; uniform vec2 uBk[6]; uniform vec4 uSleeve; uniform vec2 uSleeve2; uniform float uTeam,uClub,uNum; uniform sampler2D uBadge;
 #ifdef BODY
 in vec2 vUv; in float vGl;
 #endif
@@ -126,10 +126,12 @@ vec3 clubJersey(vec3 w,vec3 p,vec3 n){ float x=abs(p.x),y=p.y/uH; vec3 teal=uAcc
   float q=max(fwidth(t),4e-4); c=mix(c,black,BAND(t,uSleeve2.y,.0075,q)*arm);
   bool back=p.z>uSleeve2.x; vec3 b=back?vec3(0.,.8000,.062):vec3(-.088,.7900,.041); vec2 u=vec2((p.x-b.x)*(back?1.:-1.),p.y-b.y*uH)/(2.*b.z)+.5; if(u.x>0.&&u.x<1.&&u.y>0.&&u.y<1.&&arm<.5) c=mix(c,black,smoothstep(.10,.55,texture(uBadge,u).r)); return c; }
 #endif
+// the name; whoever has a race number has it in the same picture, below the name
+float name_(vec2 u){ return texture(uLogo,uNum>.5?vec2(u.x,.5+.5*u.y):u).r; }
 float rdg(float x){ x=1.-abs(x*2.-1.); return x*x; }
 void main(){ int m=vM; vec3 n=normalize(vN),v=normalize(uCam-vP); if(dot(n,v)<0.&&(m==7||m==1||m==2||m==14)) n=-n; vec4 q=uPal[m]; vec3 c=q.rgb; float r=q.a,me=0.,coat=0.,ao=1.; vec3 a=vR/uH; float ax=abs(vR.x);
 #ifdef BODY
-  float far=distance(vP,uCam), near=1.-smoothstep(3.,14.,far),weave=1.-smoothstep(.8,2.2,far),fine=1.-smoothstep(1.2,3.2,far);
+  vec2 nx_=dFdx(vR.xy)*vec2(4.65,2.91),ny_=dFdy(vR.xy)*vec2(4.65,2.91); float far=distance(vP,uCam), near=1.-smoothstep(3.,14.,far),weave=1.-smoothstep(.8,2.2,far),fine=1.-smoothstep(1.2,3.2,far);
   if(m==0){ vec3 t=texture(uSkin,vUv).rgb; c=pow(t,vec3(2.2))*vec3(.56,.49,.44); float l=dot(t,vec3(.4,.5,.1)); if(near>0.) n=bump(n,(l-.6)*.010*near+(vnoise(vUv*150.)*.0010+vnoise(vUv*900.)*.00014)*near);
     float st=vnoise(vec2(atan(vR.x,vR.z)*60.,vR.y*30.)); c=mix(c,vec3(.030,.020,.014)*(.6+.9*st),vDk*.92); r=mix(.46,.55,vDk);
     float ge=max(fwidth(vGl),.002); float gk=smoothstep(.5-ge,.5+ge,vGl); if(gk>.5){ m=8; q=uPal[8]; c=q.rgb; r=q.a; } else c*=1.-.5*smoothstep(.40,.5,vGl); }
@@ -138,7 +140,7 @@ void main(){ int m=vM; vec3 n=normalize(vN),v=normalize(uCam-vP); if(dot(n,v)<0.
 #endif
   if(m==8&&near>0.) n=bump(n,(vnoise(vR.xz*170.)*.0005+vnoise(vR.xy*60.)*.0012)*near);
   if(m==1){ float hem=uH*.545; float band=smoothstep(.004,.0,abs(vR.y-uH*.735)-.012); float sl=smoothstep(uH*.158,uH*.160,ax); float yoke=smoothstep(uH*.752,uH*.754,vR.y-ax*.12); vec3 j=c; c=mix(c,c*.42,yoke); c=mix(c,uAcc,band*(1.-sl)); if(uClub>.5) c=clubJersey(j,vR,vS); 
-     if(uClub<.5&&vR.y<uH*.735+.036&&vR.y>uH*.735-.12&&ax<.17){ vec2 lu=vec2(vR.x*(vR.z>0.?1.:-1.)/.30+.5,(vR.y-(uH*.735-.062))/.075+.5); if(lu.x>0.&&lu.x<1.&&lu.y>0.&&lu.y<1.) c=mix(c,uAcc,texture(uLogo,lu).r); }
+     if(uClub<.5&&vR.y<uH*.735+.036&&vR.y>uH*.735-.12&&ax<.17){ vec2 lu=vec2(vR.x*(vR.z>0.?1.:-1.)/.30+.5,(vR.y-(uH*.735-.062))/.075+.5); if(lu.x>0.&&lu.x<1.&&lu.y>0.&&lu.y<1.) c=mix(c,uAcc,name_(lu)); }
      if(vR.z>0.02){ float py=uH*.615; float ln=smoothstep(.0022,.0008,abs(vR.y-py))*step(ax,uH*.075)+smoothstep(.0020,.0007,min(abs(ax-uH*.026),abs(ax-uH*.075)))*step(vR.y,py); c*=1.-.55*ln; } else c*=1.-.5*smoothstep(.0022,.0008,ax);
      // creases: across the stomach where the rider bends, out of the armpits, along the lower back, round the sleeves
      float fr=smoothstep(.01,-.05,vR.z),y=a.y,sg=sign(vR.x); vec2 wq=vec2(vR.x*5.,vR.y*7.); float wp=vnoise(wq+sg*3.);
@@ -148,6 +150,7 @@ void main(){ int m=vM; vec3 n=normalize(vN),v=normalize(uCam-vP); if(dot(n,v)<0.
      h+=.0026*(vnoise(vec2(ax*46.+vR.z*12.,vR.y*8.+sg*4.))-.5)*smoothstep(.17,.20,ax);
      h+=.0018*(fbm2(vR.xy*14.+vR.z*9.)-.5); h-=.0006*fine*smoothstep(.004,.0,abs(vR.y-hem-.010)); if(fr>.5) h+=.0005*fine*smoothstep(.0045,.0025,ax);
      n=bump(n,h*2.3*(1.-smoothstep(12.,45.,far))); c*=.74+.46*smoothstep(-.0018,.0035,h); c*=1.-.10*weave*step(.5,fract((vR.x+vR.y)*330.))*step(.5,fract((vR.x-vR.y)*330.)); r=.78; }
+  if(m==1&&uNum>.5&&vR.z>0.&&ax<.12){ vec2 u=vec2(vR.x/.215+.5,(vR.y-uH*.6235)/.172+.5); if(u.x>0.&&u.x<1.&&u.y>0.&&u.y<1.){ vec2 pin=abs(u-.5); c=mix(vec3(.80,.80,.78),vec3(.012),TEXG(uLogo,vec2(u.x,u.y*.5),nx_,ny_).r); c*=1.-.6*smoothstep(.018,.010,length((pin-vec2(.46,.44))*vec2(1.25,1.))); vec2 ed=.5-pin; c*=1.-.55*smoothstep(.016,.008,min(ed.x*1.25,ed.y)); r=.62; } } // the race number, pinned on over the pockets
   if(m==2){ if(vR.y>uH*.572+.012) discard; // tucked under the jersey
      float g=smoothstep(.0,.004,uH*.335-vR.y); c=mix(c,uAcc*.55,g*.0); float th=a.y; float h=.0045*(vnoise(vec2(ax*16.+vR.z*10.,vR.y*46.))-.5)*smoothstep(.45,.50,th)*smoothstep(.02,-.05,vR.z)+.0024*(vnoise(vec2(vR.y*34.+ax*9.,vR.z*13.+sign(vR.x)*5.))-.5)*smoothstep(.31,.36,th); h-=.0005*fine*smoothstep(.003,.0,abs(vR.z+.02)); n=bump(n,h*2.*(1.-smoothstep(12.,45.,far))); c*=1.+.25*weave*step(.5,fract((vR.y+vR.z)*300.)); float hm=uH*.316; 
 #ifndef COLD
@@ -170,7 +173,7 @@ void main(){ int m=vM; vec3 n=normalize(vN),v=normalize(uCam-vP); if(dot(n,v)<0.
      d=uBk[2]-uBk[3]; L=length(d); d/=L; t=dot(p-uBk[3],d); h=dot(p-uBk[3],vec2(d.y,-d.x)); if(d.x<0.) h=-h; h=-h; // top tube, from the seat to the head tube
      if(abs(h)<.034&&t>-.012&&t<L+.01&&p.y>uBk[1].y){ float q=(t+h*.9)/L; float e=max(fwidth(q),1e-4)*1.; float top=smoothstep(-.004,-.001,h); vec3 b=mix(navy,teal,smoothstep(.13-e,.13+e,q+h*2.5)); b=mix(b,gold,smoothstep(.60-e,.60+e,q)); b=mix(b,teal,smoothstep(.80-e,.80+e,q)); c=mix(c,b,top*(1.-smoothstep(.92-e,.92+e,q))); }
      d=uBk[1]-uBk[0]; L=length(d); d/=L; t=dot(p-uBk[0],d)/L; h=dot(p-uBk[0],vec2(-d.y,d.x)); if(d.x<0.) h=-h; // down tube
-     if(abs(h)<.040&&t>.10&&t<.96){ float u=(t-.13)/.78; if(vR.x<0.) u=1.-u; vec2 lu=vec2(u*.94+.03+h*(vR.x<0.?-1.:1.)*-.0,h/.112+.5); lu.x-=(h)*.34*(vR.x<0.?-1.:1.); if(lu.x>0.&&lu.x<1.) c=mix(c,navy,texture(uLogo,lu).r*side); }
+     if(abs(h)<.040&&t>.10&&t<.96){ float u=(t-.13)/.78; if(vR.x<0.) u=1.-u; vec2 lu=vec2(u*.94+.03+h*(vR.x<0.?-1.:1.)*-.0,h/.112+.5); lu.x-=(h)*.34*(vR.x<0.?-1.:1.); if(lu.x>0.&&lu.x<1.) c=mix(c,navy,name_(lu)*side); }
      d=uBk[5]-uBk[4]; L=length(d); d/=L; t=dot(p-uBk[4],d)/L; h=dot(p-uBk[4],vec2(-d.y,d.x)); // fork legs
      if(p.x<uBk[1].x+.02&&t>.28&&t<1.05&&abs(h)<.05){ float w=t*L*34.+abs(h)*24.; float e=fwidth(w); float st=smoothstep(.5-e,.5+e,abs(fract(w)-.5)*2.); c=mix(c,teal,st*side*smoothstep(.30,.36,t+h*2.)*smoothstep(1.02,.97,t)); } } } if(m==10){ coat=.35; float w=step(.5,fract((vL.x+vL.y+vL.z)*160.)); c*=.85+.3*w; } if(m==12) me=1.; if(m==11){ r=.9; c*=mix(1.,1.7,smoothstep(.004,.0,abs(vL.x)-.008)); } if(m==15){ c=mix(uAcc,uPal[1].rgb,smoothstep(.0,.004,abs(vL.y-.48)-.04)); }
 #endif
@@ -184,12 +187,17 @@ void main(){ int m=vM; vec3 n=normalize(vN),v=normalize(uCam-vP); if(dot(n,v)<0.
 const VB = BODY + `in float glove; out vec2 vUv; out float vGl; in float mid; in float dark; out vec3 vP; out vec3 vQ; out vec3 vN; out vec3 vR; flat out int vM; out float vDk; out vec3 vL; out vec3 vS; void main(){ vec3 p,n; bodyP(p,n); vS=n; vUv=uv; vGl=glove; vR=rest; vM=int(mid+.5); vDk=dark; vL=p; vec4 w=modelMatrix*vec4(p,1.); vP=w.xyz; vN=mat3(modelMatrix)*n; vQ=mat3(modelMatrix)*p; gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.); }`;
 const VR = `in float mid; out vec3 vP; out vec3 vQ; out vec3 vN; out vec3 vR; flat out int vM; out float vDk; out vec3 vL; out vec3 vS; void main(){ vS=normal; vR=position; vL=position; vM=int(mid+.5); vDk=0.; vec4 w=modelMatrix*vec4(position,1.); vP=w.xyz; vN=mat3(modelMatrix)*normal; vQ=mat3(modelMatrix)*position; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }`;
 
+// the name on the jersey with a race number under it, for one rider
+function numbered(no, small) {
+  const S = small ? 512 : 1024, cv = document.createElement('canvas'); cv.width = S; cv.height = S / 2; const x = cv.getContext('2d'); x.scale(S / 1024, S / 1024); x.fillStyle = '#000'; x.fillRect(0, 0, 1024, 512); x.fillStyle = '#fff'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.font = '700 132px Oswald, "Arial Narrow", Arial, sans-serif'; x.fillText('TRAINERCYCLE', 512, 132, 960);
+  x.save(); x.translate(512, 388); x.scale(3.2, 1); x.font = '900 196px Overpass, "Arial Black", Arial, sans-serif'; x.fillText(no, 0, 4, 290); x.restore(); const t = new THREE.CanvasTexture(cv); t.anisotropy = 8; return t;
+}
 // alter: makes other parts out of the usual ones, see tandem.js
 export async function loadRider(base, sex, kit, small, alter = b => b) { return makeRider(alter(await loadBody(base, sex, small)), kit); }
 export function makeRider({ H, sex, nV, W, vat, skin, logo, body: bodies, parts }, kit) {
   const k = typeof kit === 'object' ? kit : KITS[kit] || KITS.green, pal = Array.from({ length: 19 }, () => new THREE.Vector4(.5, .5, .5, .8)); const set = (i, c, r) => pal[i].set(...c, r);
   set(0, [.50, .285, .195], .52); set(1, k.jersey, .82); set(2, k.bibs, .72); set(3, k.sock, .9); set(4, k.shoe, .32); set(5, [.03, .03, .03], .6); set(6, k.helmet, .24); set(7, [.03, .035, .05], .04); set(8, [.018, .018, .02], .85); set(9, k.frame, .22); set(10, [.018, .018, .020], .32); set(11, [.022, .022, .023], .85); set(12, [.52, .52, .54], .30); set(13, [.02, .02, .021], .75); set(14, [.020, .020, .021], .55); set(15, [.72, .74, .74], .45); set(16, [.03, .02, .015], .8); set(17, [.6, .6, .58], .15); set(18, [.5, .01, .01], .3);
-  const uni = { uVat: { value: vat }, uAnim: { value: new THREE.Vector4(0, 0, H.frames, W) }, uV: { value: nV }, uPal: { value: pal }, uAcc: { value: new THREE.Vector3(...k.accent) }, uLogo: { value: logo }, uH: { value: H.height }, uBrake: { value: 0 }, uHelm: { value: new THREE.Vector3(...H.helm) }, uSkin: { value: skin }, uLook: { value: new THREE.Vector4() }, uNeck0: { value: new THREE.Vector3(...H.neck[0]) }, uNeck1: { value: new THREE.Vector3(...H.neck[1]) }, uBk: { value: H.paint.map(a => new THREE.Vector2(a[1], a[0])) }, uTeam: { value: k.plain ? 0 : 1 }, uClub: { value: k.club ? 1 : 0 }, uBadge: { value: k.club ? clubBadge() : logo }, uSleeve: { value: new THREE.Vector4(Math.abs(ARM[sex].S[0]), ARM[sex].S[1], Math.abs(ARM[sex].E[0]), ARM[sex].E[1]) }, uSleeve2: { value: new THREE.Vector2(-.03, .128) }, uArm: { value: Array.from({ length: 8 }, () => new THREE.Vector4()) }, uGrip: { value: [new THREE.Vector3(), new THREE.Vector3()] } }; const lift = waver(ARM[sex], uni.uArm); let waving = 0;
+  const uni = { uVat: { value: vat }, uAnim: { value: new THREE.Vector4(0, 0, H.frames, W) }, uV: { value: nV }, uPal: { value: pal }, uAcc: { value: new THREE.Vector3(...k.accent) }, uLogo: { value: k.no ? numbered(k.no, k.plain) : logo }, uH: { value: H.height }, uBrake: { value: 0 }, uHelm: { value: new THREE.Vector3(...H.helm) }, uSkin: { value: skin }, uLook: { value: new THREE.Vector4() }, uNeck0: { value: new THREE.Vector3(...H.neck[0]) }, uNeck1: { value: new THREE.Vector3(...H.neck[1]) }, uBk: { value: H.paint.map(a => new THREE.Vector2(a[1], a[0])) }, uTeam: { value: k.plain ? 0 : 1 }, uNum: { value: k.no ? 1 : 0 }, uClub: { value: k.club ? 1 : 0 }, uBadge: { value: k.club ? clubBadge() : logo }, uSleeve: { value: new THREE.Vector4(Math.abs(ARM[sex].S[0]), ARM[sex].S[1], Math.abs(ARM[sex].E[0]), ARM[sex].E[1]) }, uSleeve2: { value: new THREE.Vector2(-.03, .128) }, uArm: { value: Array.from({ length: 8 }, () => new THREE.Vector4()) }, uGrip: { value: [new THREE.Vector3(), new THREE.Vector3()] } }; const lift = waver(ARM[sex], uni.uArm); let waving = 0;
   const mb = mat({ uniforms: uni, defines: { BODY: 1 }, side: THREE.DoubleSide, vertexShader: VB, fragmentShader: FS }), mp = mat({ uniforms: uni, side: THREE.DoubleSide, vertexShader: VR, fragmentShader: FS }), db = mat({ uniforms: uni, side: THREE.DoubleSide, vertexShader: BODY + 'void main(){ vec3 p,n; bodyP(p,n); gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.); }', fragmentShader: 'void main(){ outColor=vec4(1.); }' });
   const root = new THREE.Group(), lean = new THREE.Group(); root.add(lean); const body = new THREE.Mesh(bodies[0], mb); body.frustumCulled = false; body.userData.depth = db; lean.add(body);
   const part = n => { const o = new THREE.Mesh(parts[n][0], mp); o.frustumCulled = false; return o; };

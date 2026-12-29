@@ -16,9 +16,9 @@ const mix = (a, b, t) => a + (b - a) * t, clamp = (x, a, b) => Math.max(a, Math.
 export class Group {
   // n: how many ride with you
   static async load(ride, { n = 4, sex = 'male' } = {}) {
-    const g = new Group(); g.r = ride; g.all = []; n = Math.min(n, SLOTS.length, [2, 4, 6, 7][ride.w.q.level]); g.turn = 22; g.t = 0; ride.lat = 1.9;
+    const g = new Group(); g.r = ride; g.all = []; n = Math.min(n, SLOTS.length, [2, 4, 6, 7][ride.w.q.level]); g.turn = 22; g.t = 0; ride.lat = 1.9; const nos = ride.w.route.circuit ? [3, 7, 9, 4, 8, 2, 6, 5].filter(k => k !== ride.no) : [];
     for (let i = 0; i < n; i++) {
-      const m = await ride.w.addRider(ride.w.q.level && i % 3 === 1 ? (sex === 'male' ? 'female' : 'male') : i % 3 === 2 && ride.w.q.level ? sex : 'male', { ...KITS.club, plain: 1, bibs: SHORTS, frame: FRAMES[i % FRAMES.length], helmet: HELMETS[(i * 3 + 1) % HELMETS.length], sock: SOCKS[i % SOCKS.length], shoe: i % 2 ? [.03, .03, .03] : [.8, .8, .79] });
+      const m = await ride.w.addRider(ride.w.q.level && i % 3 === 1 ? (sex === 'male' ? 'female' : 'male') : i % 3 === 2 && ride.w.q.level ? sex : 'male', { ...KITS.club, no: nos[i], plain: 1, bibs: SHORTS, frame: FRAMES[i % FRAMES.length], helmet: HELMETS[(i * 3 + 1) % HELMETS.length], sock: SOCKS[i % SOCKS.length], shoe: i % 2 ? [.03, .03, .03] : [.8, .8, .79] });
       Object.assign(m, { slot: i, off: SLOTS[i][0], lat: SLOTS[i][1], ph: i * 1.7, dist: 0, roll: 0, v: 0, cad: 80 + i * 3 % 11, k: i, stand: 0, look: 0, sip: -1, dry: 60 + i * 47 }); m.detail(i < 3 && ride.w.q.level > 1 ? 0 : 1); g.all.push(m);
     }
     g.update(0, { s: ride.s, dir: ride.dir, v: 0 }); return g;

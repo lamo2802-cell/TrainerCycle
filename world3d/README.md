@@ -12,6 +12,7 @@ picture are `world-hud.js` and the trainer and heart rate strap are `world-train
 | `route.js` `route-info.js` | the line of a ride (position, slope, latitude and longitude); the roads (`LINES`) with their climbs, places and towns, the rides made by joining them (`RIDES`) and the parts of the world they are in (`PLACES`) |
 | `world.js` | puts the scene together, quality presets (`basic`, `low`, `medium`, `high`, `ultra`; `basic` has shorter shaders of its own, `LITE` in glsl.js), `ready()` makes all shaders at once, `jump(s)` to any point |
 | `pace.js` | how fast a rider goes for their power, and how long a ride takes (no 3D code) |
+| `race.js` | the crit race: energy, shelter and tactics of eight riders (no 3D code, so it can be run in Node; the panel is `../world-race.js`) |
 | `land.js` `decode.js` `tiles-worker.js` | loads and unpacks land tiles round the rider while riding, off the page's own thread where possible |
 | `stream.js` | builds and drops the things beside the road a little at a time |
 | `terrain.js` `road.js` `places.js` `plants.js` `skysea.js` `rider.js` | landscape; road, walls and bridges; houses, side roads, signs and landmarks; vegetation; sky and sea; riders and bikes |
