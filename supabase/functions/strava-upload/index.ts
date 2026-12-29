@@ -3,8 +3,9 @@ import { createClient } from "jsr:@supabase/supabase-js@2";
 
 // Uploads a TCX file (built client-side, same as the manual export) to the signed-in
 // user's Strava account, refreshing their access token first if it's expired.
-// Live Ride rides are indoor trainer rides: they're uploaded with trainer=1 and, once Strava has
-// processed the file, set to sport type VirtualRide so their distance isn't counted as outdoor riding.
+// Rides are set to sport type VirtualRide so their distance isn't counted as outdoor riding.
+// Strava's trainer flag is its "Indoor" tag, and that hides the map. So Live Ride rides, which have no
+// route, carry it, and TrainerCycle World rides, which do, go up without it.
 
 const CLIENT_ID = Deno.env.get("STRAVA_CLIENT_ID") ?? "";
 const CLIENT_SECRET = Deno.env.get("STRAVA_CLIENT_SECRET") ?? "";
@@ -18,7 +19,7 @@ const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 // Waits for Strava to turn the upload into an activity, then marks it as a virtual ride.
 // Best effort: the ride is on Strava either way, so failures are only logged.
-async function markVirtual(token: string, uploadId: number) {
+async function markVirtual(token: string, uploadId: number, trainer: boolean) {
   const auth = { Authorization: `Bearer ${token}` };
   let activityId: number | null = null;
   for (let i = 0; i < 8 && !activityId; i++) {
@@ -33,7 +34,7 @@ async function markVirtual(token: string, uploadId: number) {
   const put = await fetch(`https://www.strava.com/api/v3/activities/${activityId}`, {
     method: "PUT",
     headers: { ...auth, "Content-Type": "application/json" },
-    body: JSON.stringify({ sport_type: "VirtualRide", trainer: true }),
+    body: JSON.stringify({ sport_type: "VirtualRide", trainer }),
   });
   if (!put.ok) console.error("strava-upload: couldn't set VirtualRide:", put.status, await put.text());
   return { activityId, virtual: put.ok };
@@ -107,12 +108,13 @@ Deno.serve(async (req) => {
       });
     }
 
+    const hasRoute = String(tcx).includes("<Position>");
     const form = new FormData();
     form.append("file", new Blob([tcx], { type: "application/xml" }), "ride.tcx");
     form.append("data_type", "tcx");
     form.append("name", name || "TrainerCycle Ride");
     if (virtual !== false) {
-      form.append("trainer", "1");
+      if (!hasRoute) form.append("trainer", "1");
       form.append("sport_type", "VirtualRide");
     }
 
@@ -132,7 +134,7 @@ Deno.serve(async (req) => {
 
     let marked: { activityId: number; virtual: boolean } | null = null;
     try {
-      if (virtual !== false && uploadData.id) marked = await markVirtual(freshConn.access_token, uploadData.id);
+      if (virtual !== false && uploadData.id) marked = await markVirtual(freshConn.access_token, uploadData.id, !hasRoute);
     } catch (e) { console.error("strava-upload: markVirtual threw:", e); }
 
     return new Response(JSON.stringify({ success: true, upload: uploadData, activity_id: marked?.activityId ?? null, virtual: !!marked?.virtual }), {
