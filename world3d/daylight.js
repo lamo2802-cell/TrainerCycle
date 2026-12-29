@@ -13,6 +13,7 @@ export function sunAt(ms, lat, lon) {
 }
 // a moment of today: 'now', or a part of the day as it is in this season
 export function moment(time, lat, lon, now = Date.now()) {
+  if (time === 'day') return [0, 1.5].every(h => sunAt(now + h * 36e5, lat, lon).el > 8) ? now : moment('midday', lat, lon, now); // daylight for the next hour and a half: the real hour, or else midday
   if (!time || time === 'now') return now; const noon = Math.floor(now / DAY) * DAY + DAY / 2 - lon / 360 * DAY, at = (h, el, up) => { let a = noon - DAY / 2, b = noon; if (!up) { a = noon; b = noon + DAY / 2; } for (let i = 0; i < 30; i++) { const m = (a + b) / 2, e = sunAt(m, lat, lon).el; if (e < el === up) a = m; else b = m; } return a; };
   return time === 'morning' ? at(0, Math.min(9, sunAt(noon, lat, lon).el * .6), true) : time === 'evening' ? at(0, 5, false) : time === 'night' ? noon + DAY / 2 : noon;
 }
@@ -42,21 +43,21 @@ const DRAW = /* glsl */`void main(){ float e=1.-vU.y; e=e*e*1.5708; float a=vU.x
 const LOOK = /* glsl */`void main(){ float y=vU.y,a=vU.x*6.28319; vec2 u=vec2(vU.x,1.-sqrt(asin(y)/1.5708)); vec3 e=textureLod(uSky,u,5.).rgb; e*=e; vec3 c=e*2./max(1.-e,.004); o=vec4(sqrt(clamp(c*uK,0.,1.)),1.); }`;
 
 export class Daylight {
-  // when: { time: now | morning | midday | evening | night, weather: a Weather, season: now | summer | winter, fest: now | christmas | halloween | none }
+  // when: { time: now | day | morning | midday | evening | night, weather: a Weather, season: now | summer | winter, fest: now | christmas | halloween | none }
   constructor(renderer, place, when, small) {
-    this.r = renderer; this.lat = place.live[0]; this.lon = place.live[1]; const now = Date.now(); this.skip = moment(when.time, this.lat, this.lon, now) - now; this.hold = when.time === 'night'; this.wx = when.weather; this.seen = { ...this.wx.now }; this.W = small ? 1024 : 2048; this.H = small ? 256 : 512;
+    this.r = renderer; this.lat = place.live[0]; this.lon = place.live[1]; const now = Date.now(); this.skip = moment(when.time, this.lat, this.lon, now) - now; this.hold = when.time === 'night'; this.until = when.time === 'day' ? now + 54e5 : Infinity; this.wx = when.weather; this.seen = { ...this.wx.now }; this.W = small ? 1024 : 2048; this.H = small ? 256 : 512;
     const m = new Date(now + this.skip).getMonth(); this.winter = mode.winter = when.season === 'winter' || when.season !== 'summer' && (m > 9 || m < 3);
     // cold: people wear a coat, riders long sleeves and leggings
     const t = this.wx.pick || when.season === 'winter' || when.season === 'summer' ? undefined : this.seen.temp; mode.cold = t === undefined ? this.winter : t < (this.winter ? 15 : 11);
     mode.fest = ['christmas', 'halloween'].includes(when.fest) ? when.fest : when.fest === 'none' ? '' : festival(now);
     // lamps are put into the shaders when they will be needed: it is dark, or will be before a long ride is over
-    let low = 90; for (let h = 0; h < 4; h += .25) low = Math.min(low, sunAt(this.time + (this.hold ? 0 : h * 36e5), this.lat, this.lon).el); mode.night = low < 3 || this.seen.cover > .5 && low < 6;
+    let low = 90; for (let h = 0; h < (when.time === 'day' ? 1.5 : 4); h += .25) low = Math.min(low, sunAt(this.time + (this.hold ? 0 : h * 36e5), this.lat, this.lon).el); mode.night = low < 3 || this.seen.cover > .5 && low < 6;
     const T = () => { const t = new THREE.WebGLRenderTarget(this.W, this.H, { type: THREE.HalfFloatType, depthBuffer: false, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter, wrapS: THREE.RepeatWrapping, wrapT: THREE.ClampToEdgeWrapping }); return t; };
     this.maps = [T(), T()]; this.on = 0; this.lo = new THREE.WebGLRenderTarget(48, 24, { depthBuffer: false, generateMipmaps: false, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter }); this.px = new Uint8Array(48 * 24 * 4);
     this.draw = sheet(DRAW); this.look = sheet(LOOK); this.draw.uniforms.uSeed.value.set(Math.random() * 90, Math.random() * 90); const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 3, -1, 0, -1, 3, 0], 3)); this.tri = new THREE.Mesh(g); this.tri.frustumCulled = false; this.sc = new THREE.Scene(); this.sc.add(this.tri); this.cam = new THREE.Camera();
     this.ex = 1; this.next = 0; this.strip = -1; this.begin(); while (this.strip >= 0) this.paint(); this.use();
   }
-  get time() { return Date.now() + this.skip; }
+  get time() { return Math.min(Date.now(), this.until) + this.skip; } // a race does not ride on into the evening
   begin() {
     const s = sunAt(this.hold ? this.time - 0 : this.time, this.lat, this.lon), w = this.seen; this.el = s.el; this.az = s.az; const a = s.az * RAD, e = Math.max(s.el, -18) * RAD, u = this.draw.uniforms; u.uTo.value.set(Math.sin(a) * Math.cos(e), Math.sin(e), -Math.cos(a) * Math.cos(e)); u.uCover.value = w.cover; u.uFog.value = w.fog; u.uGlow.value = 1; this.strip = 0;
   }

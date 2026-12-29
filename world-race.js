@@ -41,10 +41,10 @@ export class RacePanel {
     this.dots.forEach((e, i) => { if (!e) return; const o = r.riders[i], u = ((o.s % r.L) + r.L) % r.L; e.style.transform = `translate(${(u / r.L * e.parentElement.clientWidth).toFixed(1)}px,${(this.hud.ry(ride.w.route.at(u, this.q ||= {}).y) * e.parentElement.clientHeight).toFixed(1)}px)`; });
     if (now > this.listAt){ this.listAt = now + 600; this.list(st, pos); }
   }
-  // everybody in order; a line between groups says how far apart they are. On small screens only those around you
+  // everybody in order; a line between groups says how far apart they are. The leader and the eight around you, on small screens only the nearest
   list(st, pos){
-    const r = this.r, order = st ? st.map(x => x.o) : r.sorted; order.forEach((o, i) => { const li = this.rows[o.i], up = order[i - 1], gap = up && !st ? up.s - o.s : 0, v = Math.max(4, o.v); li.style.order = i; li.classList.toggle('near', Math.abs(i + 1 - pos) < 2 || (pos === 1 && i === 2) || (pos === order.length && i === order.length - 3));
-      const lap = !st && i ? Math.floor((order[0].s - o.s) / r.L) : 0, t = st ? (i ? st[i].laps < st[0].laps ? '+'+(st[0].laps - st[i].laps)+' lap'+(st[0].laps - st[i].laps > 1 ? 's' : '') : '+'+(st[i].t - st[0].t).toFixed(1) : clock(st[0].t)) : lap ? '+'+lap+' lap'+(lap > 1 ? 's' : '') : gap > 14 ? '+'+secs(gap / v) : ''; if (li.lastChild.textContent !== t) li.lastChild.textContent = t; li.classList.toggle('gap', gap > 14); });
+    const r = this.r, order = st ? st.map(x => x.o) : r.sorted, from = Math.max(0, Math.min(pos - 5, order.length - 8)); order.forEach((o, i) => { const li = this.rows[o.i], up = order[i - 1], gap = up && !st ? up.s - o.s : 0, v = Math.max(4, o.v); li.style.order = i; const out = i && (i < from || i > from + 7), skip = i && i === from && i > 1; li.classList.toggle('out', out); li.classList.toggle('near', Math.abs(i + 1 - pos) < 2 || (pos === 1 && i === 2) || (pos === order.length && i === order.length - 3));
+      const lap = !st && i ? Math.floor((order[0].s - o.s) / r.L) : 0, t = st ? (i ? st[i].laps < st[0].laps ? '+'+(st[0].laps - st[i].laps)+' lap'+(st[0].laps - st[i].laps > 1 ? 's' : '') : '+'+(st[i].t - st[0].t).toFixed(1) : clock(st[0].t)) : lap ? '+'+lap+' lap'+(lap > 1 ? 's' : '') : skip && o.g > 0 ? '+'+secs((order[0].s - o.s) / v) : gap > 14 ? '+'+secs(gap / v) : ''; if (li.lastChild.textContent !== t) li.lastChild.textContent = t; li.classList.toggle('gap', gap > 14 || skip); });
   }
   // what happens in the race, one thing at a time; what matters most does not wait
   call(now, say){
@@ -57,6 +57,7 @@ export class RacePanel {
       case 'roll': return { t:'Rolling out', n:'Find a wheel. The race is on in a moment', big:1 };
       case 'on': return { t:'Race on!', n:this.r.minutes+' minutes, then '+this.r.extra+' laps. Good luck', big:1, sound:'on' };
       case 'attack': return { t:n+' attacks!', n:tag };
+      case 'drive': return { t:n+' drives it up the climb', n:'Stay near the front. This is where it can split' };
       case 'goes': return o.me ? null : { t:n+' goes '+(e.with.me ? 'with you' : 'after '+e.with.name), n:tag };
       case 'away': return M.g > 0 ? { t:names(e.who2.map(who))+' '+(e.who2.length > 1 ? 'are' : 'is')+' away', n:secs(e.secs)+' ahead. Chase, or let the others do it?' } : null;
       case 'clear': return { t:e.who2.length > 1 ? 'You are away with '+names(e.who2.filter(x => !x.me).map(who)) : 'You have a gap', n:secs(e.secs)+' on the rest' };

@@ -7,7 +7,7 @@ import { Climbs, Attempt } from './world-climbs.js?v=3';
 import { TurnPanel } from './world-turn.js?v=1';
 import { createDevices } from './world-trainer.js?v=2';
 import { Workout, WorkoutPanel, pctOf, blocks, stepName, stepLine, total, wakeSound, beep, sayNext } from './world-workout.js?v=2';
-import { RacePanel, results, ring, LEVELS, nth } from './world-race.js?v=1';
+import { RacePanel, results, ring, LEVELS, nth } from './world-race.js?v=2';
 import { rideTime } from './world3d/pace.js';
 import { notify, ask, showSheet } from './sheet.js?v=3';
 
@@ -55,7 +55,7 @@ function setFrom(v, keep){
 const racing = () => !!route?.circuit && !asked && !(chosen && query.get('load')) && pref.get('race', '') === '1';
 const past = () => { try { return JSON.parse(pref.get('races', '[]')) || []; } catch(_){ return []; } };
 function showRace(){
-  const on = racing(); $('race').hidden = !route.circuit || !!asked || !!(chosen && query.get('load')); $('raceOpt').hidden = !on; for (const b of $('raceOn').children) b.setAttribute('aria-checked', String(!!b.dataset.race === on)); $('workout').hidden = on || !(asked || choices?.library.length); if (!on) return;
+  const on = racing(); $('race').hidden = !route.circuit || !!asked || !!(chosen && query.get('load')); $('raceOpt').hidden = !on; $('oTime').parentElement.hidden = on || !route.place.live; for (const b of $('raceOn').children) b.setAttribute('aria-checked', String(!!b.dataset.race === on)); $('workout').hidden = on || !(asked || choices?.library.length); if (!on) return;
   const lap = rideTime(route, 0, route.length, ftp * .95, mass()), min = +$('oMin').value + 2.5 * lap / 60 + ($('oWarm').value ? lap * 1.35 / 60 : 0), l = past().slice(-5).reverse(); $('raceSum').textContent = 'About '+Math.round(min)+' minutes in all. The others are matched to your FTP of '+Math.round(ftp)+' W. Your trainer follows the road, so you choose how hard you go.'+(l.length ? ' Your last '+(l.length > 1 ? 'races' : 'race')+': '+l.map(r => nth(r.p)).join(', ')+'.' : '');
   $('sum').lastChild.textContent = ''; $('what').lastChild.textContent = ' · race · '+$('oMin').value+' min + 2 laps';
 }

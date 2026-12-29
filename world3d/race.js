@@ -24,7 +24,7 @@ export const STYLES = {
   gambler: { name: 'Gambler', ftp: 1.0, tank: 1.1, sprint: 3.5, mass: 1.0, pull: .84, turn: 15, go: .5, hill: 1, follow: .7, chase: .45, jump: [180, 700] },
 };
 // made-up clubs, and first names
-const CLUBS = [['Soggy Chamois RT', [.72, .50, .06], [.03, .03, .04]], ['Punctured Egos CC', [.62, .06, .05], [.82, .82, .80]], ['Café Stop Velo', [.045, .20, .46], [.82, .82, .80]], ['Second Breakfast CC', [.75, .26, .04], [.03, .03, .04]], ['Team Marginal Losses', [.45, .10, .32], [.82, .82, .80]], ['Chain Reaction Wheelers', [.06, .34, .38], [.82, .82, .80]], ['Slow Lane Racing', [.02, .02, .025], [.75, .62, .10]], ['Tailwind Truthers', [.70, .70, .68], [.05, .12, .40]], ['The Late Brakers', [.22, .40, .05], [.03, .03, .04]]];
+const CLUBS = [['Soggy Chamois RT', [.72, .50, .06], [.03, .03, .04]], ['Punctured Egos CC', [.62, .06, .05], [.82, .82, .80]], ['Café Stop Velo', [.045, .20, .46], [.82, .82, .80]], ['Second Breakfast CC', [.75, .26, .04], [.03, .03, .04]], ['Team Marginal Losses', [.45, .10, .32], [.82, .82, .80]], ['Chain Reaction Wheelers', [.06, .34, .38], [.82, .82, .80]], ['Slow Lane Racing', [.02, .02, .025], [.75, .62, .10]], ['Tailwind Truthers', [.70, .70, .68], [.05, .12, .40]], ['The Late Brakers', [.22, .40, .05], [.03, .03, .04]], ['Flat White Racing', [.36, .20, .09], [.82, .82, .80]], ['Pain Au Chocolat RC', [.80, .32, .42], [.05, .05, .06]], ['Bonk & Sons', [.03, .16, .08], [.75, .62, .10]], ['Granny Gear Gang', [.28, .13, .52], [.72, .70, .20]], ['One More Lap CC', [.10, .50, .72], [.03, .03, .04]], ['Legs Like Jelly', [.55, .03, .10], [.10, .30, .55]], ['Hi-Vis Heroes', [.62, .72, .04], [.30, .32, .34]]];
 const NAMES = { m: ['Dan', 'Ollie', 'Kev', 'Josh', 'Craig', 'Tom', 'Liam', 'Nige', 'Callum', 'Baz', 'Hamish', 'Raj', 'Gaz', 'Pete', 'Theo', 'Femi'], f: ['Priya', 'Beth', 'Jess', 'Carys', 'Holly', 'Sam', 'Megan', 'Zoe', 'Freya', 'Nat', 'Amara', 'Steph'] };
 
 const seeded = a => () => { a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
@@ -32,15 +32,18 @@ const seeded = a => () => { a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 
 export class Race {
   // route: length and lane(). level: easy, club or hard. minutes, then two more laps. warm: a neutral lap first. name: yours,
   // so that nobody else has it. seed: the same one gives the same field and the same plans
-  constructor({ route, ftp = 200, tank = 0, mass = 84, level = 'club', minutes = 20, laps = 2, warm = false, name = '', seed = Math.random() * 2 ** 31 | 0, rivals = 7, avoid = [] }) {
+  constructor({ route, ftp = 200, tank = 0, mass = 84, level = 'club', minutes = 20, laps = 2, warm = false, name = '', seed = Math.random() * 2 ** 31 | 0, rivals = 0, avoid = [] }) {
     const r = this.rnd = seeded(seed); this.seed = seed; this.L = route.length; this.level = level; this.ftp = ftp; this.minutes = minutes; this.extra = laps; this.warm = warm; this.t = 0; this.clock = 0; this.phase = 'line'; this.toGo = null; this.final = null; this.events = []; this.log = []; this.moves = []; this.primes = []; this.calm = 0; this.thinkAt = 0; this.logAt = 0;
     const n = this.N = Math.round(this.L / 4), q = {}; this.g = new Float32Array(n); this.k = new Float32Array(n); for (let i = 0; i < n; i++) { route.lane((i + .5) * this.L / n, 1, q); this.g[i] = q.grade; this.k[i] = q.k; }
     this.hills = []; for (let i = 0; i < n; i++) { const up = this.g[i] > .034, h = this.hills[this.hills.length - 1], s = (i + .5) * this.L / n; if (up) { if (h && s - h[1] < 45) h[1] = s; else this.hills.push([s, s]); } } this.hills = this.hills.filter(h => h[1] - h[0] > 70);
     // the day: how lively, how hard the bunch rides, and how much it cares when somebody is away
-    this.day = { lively: lerp(.55, 1.7, r()), tempo: lerp(.80, .98, r()), chase: lerp(.55, 1.35, r()), nerves: r() };
+    this.day = { lively: lerp(.55, 1.7, r()), tempo: lerp(.80, .98, r()), chase: lerp(.55, 1.35, r()), nerves: r(), split: r(), shrug: lerp(.05, .5, r()), company: lerp(.45, .92, r()) };
+    // some days somebody strong rides so hard up a climb that the bunch comes apart: when, as a part of the race. Often never, at most three times
+    this.drives = Array.from({ length: Math.floor(this.day.split * 3.3 + r() * .7) }, () => lerp(.12, .95, r())).sort((a, b) => a - b);
+    rivals ||= 10 + Math.floor(r() * 6); // ten to fifteen of them, as it falls
     const T = tank > 0 ? tank : clamp(ftp * 78, 7000, 24000); this.me = { me: true, i: 0, name: name || 'You', ftp, W: T, w: T, mass, s: 0, v: 0, lat: .5, line: .5, p: 0, state: 'sit', air: 1, need: 0, plan: [] }; this.riders = [this.me];
-    // who comes: always a sprinter or a wheelsucker and somebody who attacks, the rest by chance, no style more than twice
-    const keys = Object.keys(STYLES), cast = [r() < .6 ? 'sprinter' : 'wheelsucker', r() < .6 ? 'attacker' : r() < .5 ? 'climber' : 'gambler']; while (cast.length < rivals) { const k = keys[Math.floor(r() * keys.length)]; if (cast.filter(c => c === k).length < 2) cast.push(k); } this.mix(cast);
+    // who comes: always a sprinter or a wheelsucker and somebody who attacks, the rest by chance, no style more than a few times
+    const keys = Object.keys(STYLES), cast = [r() < .6 ? 'sprinter' : 'wheelsucker', r() < .6 ? 'attacker' : r() < .5 ? 'climber' : 'gambler']; while (cast.length < rivals) { const k = keys[Math.floor(r() * keys.length)]; if (cast.filter(c => c === k).length < Math.ceil(rivals / 6) + 1) cast.push(k); } this.mix(cast);
     const clubs = this.mix(CLUBS.slice()), men = this.mix(NAMES.m.slice()), women = this.mix(NAMES.f.slice()), own = name.toLowerCase(), numbers = this.mix(Array.from({ length: 88 }, (_, i) => i + 11)); this.me.no = numbers.pop();
     const pair = r() < .5 ? [0, 1] : null; // in half of the races two of them ride for the same club, and work for each other
     cast.forEach((key, j) => {
@@ -121,6 +124,7 @@ export class Race {
     }
     if (!x) return o.ftp * clamp((o.pace || .85) + uphill, .25, 1.3); // nobody ahead: their own pace
     const d = x.s - o.s; if (d > REACH + 3) return Math.min(o.ftp * clamp((o.pace || .9) + uphill, .3, 1.5), this.able(o));
+    if (o.lax > this.t && d > 3) return Math.min(this.hold(o, x, g), o.ftp * clamp(.92 + uphill, .4, 1.12)); // let the wheel go
     return Math.min(this.hold(o, x, g), o.ftp * (d < 4.5 ? 1.3 + clamp(g * 4, 0, .3) : o.f > .3 ? 2.1 : 1 + 4 * o.f)); // they look past the wheel in front, and let small gaps be
   }
 
@@ -131,6 +135,9 @@ export class Race {
     const lead = G[M.g], others = lead.filter(o => !o.me), gv = others.length ? others.reduce((a, o) => a + o.v, 0) / others.length : M.v; if (!M.done) { const jump = M.v - (this.mv ?? M.v); this.mv = lerp(this.mv ?? M.v, M.v, .12); if (M.state !== 'attack' && M.at <= 1 && M.v > gv + .75 && jump > .22 && M.p > M.ftp * 1.15 && this.left(M) > 380) { M.state = 'attack'; M.since = this.t; this.surge(M); } else if (M.state === 'attack' && this.t - M.since > 25) M.state = 'sit'; }
     // how hard whoever leads a group is riding, as anybody can see from the speed and the slope
     for (const g of G) { const F = g[0], e = wattsFor(F.v, this.grade(F.s), M.mass, F.air, clamp((F.v - (F.vv ?? F.v)) / dt, -1, 1)); F.eff = lerp(F.eff ?? e, clamp(e, 0, 1200), .09); } for (const o of all) { o.vv = o.v; if (o.at) o.eff = undefined; }
+    const D = G[0]; if (this.drives.length && gone > this.drives[0] && this.left(this.top) > 900 && D.length > 5) { const h = this.hill(this.top.s + 40); if (gone > this.drives[0] + .2) this.drives.shift(); else if (h && !this.hill(this.top.s)) { // the foot of a climb
+      const o = D.slice(0, 9).filter(o => !o.me && o.f > .55 && ['sit', 'pull'].includes(o.state) && !['sprinter', 'wheelsucker'].includes(o.key)).sort((a, b) => b.ftp * b.f - a.ftp * a.f)[0]; if (o) { this.drives.shift(); o.drive = this.t + lerp(50, 95, r()); o.hard = lerp(1.22, 1.5, r()); if (o.state === 'sit') { o.state = 'through'; o.since = this.t; } if (o.g === M.g) this.say('drive', o); this.driving = o; this.moods = null; } } }
+    const drive = this.driving && this.driving.drive > this.t ? this.driving : null;
     for (const o of all) {
       if (o.me || o.done) continue; const S = o.S, grp = G[o.g], f = o.f, x = this.wheel(o), d = x ? x.s - o.s : 1e9, up = this.hill(o.s), left = this.left(o), ahead = o.g > 0 ? G[o.g - 1] : null, hole = o.at === 0 ? ahead ? ahead[ahead.length - 1].s - o.s : 1e9 : 0; if (o.rest > 0) o.rest -= dt;
       const first = o.at === 0 || grp.slice(0, o.at).every(y => y.state === 'swing'), behind = grp[o.at + 1];
@@ -146,14 +153,16 @@ export class Race {
       if (o.state === 'follow') { if (this.t > o.until || f < .12 || !o.goal || o.goal.s - o.s < 3.2) { o.state = 'sit'; o.goal = null; } else this.pass(o, o.goal); continue; }
       if (o.state === 'swing') continue;
       if (o.state === 'through') { if (first || this.t - o.since > 15) o.state = 'sit'; else { this.pass(o); continue; } }
+      // a climb ridden too hard for them: some look at the hole and leave it to somebody else
+      if (x && d > 2.7 && d < 9 && !(o.lax > this.t) && up && (drive && drive !== o && drive.g <= o.g || f < .45) && go(.30 * (1.35 - f) * (.35 + day.split) / o.will)) o.lax = this.t + lerp(18, 70, r());
       // somebody ahead lets the wheel go: come round them, if the legs allow it, or leave it to the next one
-      if (x && d < 6 && !first) { const y = this.wheel(x), h = y ? y.s - x.s : 1e9; if (h > 5.5 && h < 70 && y.v > x.v - .4 && y.state !== 'attack' && !(x.S && x.S === S && r() < .5)) { o.wait = (o.wait || 0) + dt; if (o.wait > 1.2 / o.will && f > .28) { o.state = 'follow'; o.goal = y; o.past = x; o.until = this.t + 14; o.dig = 1.7 + f; o.wait = 0; continue; } } else o.wait = 0; }
+      if (x && d < 6 && !first) { const y = this.wheel(x), h = y ? y.s - x.s : 1e9; if (h > 5.5 && h < 70 && y.v > x.v - .4 && y.state !== 'attack' && !(x.S && x.S === S && r() < .5)) { o.wait = (o.wait || 0) + dt; if (o.wait > 1.2 / o.will && f > .28 && !(o.lax > this.t)) { o.state = 'follow'; o.goal = y; o.past = x; o.until = this.t + 14; o.dig = 1.7 + f; o.wait = 0; continue; } } else o.wait = 0; }
       if (o.past && (o.past.s < o.s - 1 || o.past.s > o.s + 20)) o.past = null;
 
       // at the front: how hard, and for how long
       if (first) {
         if (o.state !== 'pull') { o.state = 'pull'; o.turn = S.turn * lerp(.6, 1.5, r()) * (o.f > .5 ? 1 : .5); o.mood = lerp(.94, 1.06, r()); }
-        o.pace = this.pace(o, grp, ahead, hole); if ((o.turn -= dt) < 0 && behind && o.s - behind.s < 7 && !grp.some(y => y.state === 'swing')) { o.state = 'swing'; o.since = this.t; o.line = o.lat > .3 ? MIN_LINE + .3 : MAX_LINE - .3; continue; }
+        o.pace = this.pace(o, grp, ahead, hole); if (o.drive > this.t && f > .2) { o.pace = Math.max(o.pace, o.hard - .24 + (up ? 0 : .02)); o.turn = Math.max(o.turn, 2); } if ((o.turn -= dt) < 0 && behind && o.s - behind.s < 7 && !grp.some(y => y.state === 'swing')) { o.state = 'swing'; o.since = this.t; o.line = o.lat > .3 ? MIN_LINE + .3 : MAX_LINE - .3; continue; }
       } else if (o.state === 'pull') o.state = 'sit';
       else if (o.at < 5 && f > (S.sprint > 3.8 ? .7 : .45) && S.pull > .7 && o.state === 'sit') { // the front is slower than they would ride themselves: they come through and take over
         const F = grp[0], hp = ahead ? ahead[ahead.length - 1].s - F.s : 1e9, mine = this.pace(o, grp, ahead, hp); if (F.eff < (mine - .05) * o.ftp && left > 500) { o.fed = (o.fed || 0) + dt * (o.at < 2 ? 1.3 : 1); if (o.fed > 5 / o.will && this.t - (this.lulled || -9) > 3) { this.lulled = this.t; o.fed = 0; o.state = 'through'; o.since = this.t; o.pace = mine; continue; } } else o.fed = 0;
@@ -163,7 +172,7 @@ export class Race {
       if (left < 700 || o.rest > 0 || o.at > 5 || this.clock < 75) continue; const next = o.plan[0]; let hit = false, why = '';
       if (next && gone > next.at) { if (gone > next.at + .22) o.plan.shift(); else if (f > .45 && (next.where === 'any' || next.where === 'hill' && up || next.where === 'after' && this.after(o.s)) && go(.35)) { hit = true; o.plan.shift(); } }
       if (!hit && f > .6) { let k = S.go * day.lively * .0022 * o.will; if (up) k *= S.hill * 1.3; if (o.g === M.g && grp[0].eff < this.ftp * .72) k *= S === STYLES.gambler ? 7 : 2.5; if (this.t - this.calm < 12 && this.calm) k *= S === STYLES.gambler ? 9 : 2; if (gone > .7) k *= 1.6; if (ahead && hole > 60 && hole < 350) k *= 2.2; if (M.g === o.g && M.at > 3) k *= 1.35; hit = go(k); }
-      if (hit) { o.state = 'attack'; o.quiet = false; o.since = this.t; o.kick = lerp(9, 19, r()); o.punch = Math.min(lerp(1.9, 2.9, r()), o.max / o.ftp * .85); o.keen = lerp(.97, 1.10, r()); o.floor = lerp(.12, .5, r()); o.stat.goes++; if (this.near(o)) this.say('attack', o); this.surge(o); }
+      if (hit) { o.state = 'attack'; o.quiet = false; o.since = this.t; o.kick = lerp(9, 19, r()); o.punch = Math.min(lerp(1.9, 2.9, r()), o.max / o.ftp * .85); o.keen = lerp(.97, 1.10, r()); o.floor = lerp(.12, .5, r()); if (S.go > .25 && f > .6 && r() < .3) { o.keen += lerp(.03, .08, r()); o.floor = .05; o.kick += 4; } /* all or nothing */ o.stat.goes++; if (this.near(o)) this.say('attack', o); this.surge(o); }
       // the bell for a prime
       const pr = this.prime; if (pr && !pr.by && o.state === 'sit' && o.g === 0 && f > .6 && !(o.at > 5) && pr.lap * this.L - o.s < 260 * o.will && pr.want.has(o.i)) { o.state = 'attack'; o.quiet = true; o.since = this.t; o.kick = 16; o.punch = o.max / o.ftp * .8; o.keen = .7; o.floor = .6; }
     }
@@ -183,10 +192,10 @@ export class Race {
   // somebody goes: everybody near enough makes up their mind once, and not all at the same moment
   surge(who) {
     const r = this.rnd; this.moves.push({ who, t: this.clock, s: who.s }); this.moods = null; let gone = 0; for (const o of this.sorted) { if (o === who || o.me || o.done || o.blown || o.state === 'attack' || o.state === 'sprint' || who.s - o.s > 45 || o.s - who.s > 25) continue; if (o.team && o.team === who.team) continue;
-      const S = o.S, up = this.hill(o.s), p = S.follow * o.will * clamp((o.f - (this.gone > .9 ? .15 : S.sprint > 3.8 ? .5 : .3)) * 2.2, 0, 1) * (up && S.hill < .6 ? .55 : 1) * (gone ? .62 : 1) * lerp(.8, 1.25, this.gone) * (.7 + .5 * this.day.nerves); if (r() < p) { gone++; o.state = 'follow'; o.goal = who; o.until = this.t + lerp(14, 28, r()); o.dig = lerp(1.9, 3.1, r()) * lerp(.8, 1.1, o.f); o.past = null; if (this.near(o) && gone === 1) this.say('goes', o, { with: who }); } }
+      const S = o.S, up = this.hill(o.s), p = S.follow * o.will * clamp((o.f - (this.gone > .9 ? .15 : S.sprint > 3.8 ? .5 : .3)) * 2.2, 0, 1) * (up && S.hill < .6 ? .55 : 1) * this.day.company ** gone * lerp(.8, 1.25, this.gone) * (.7 + .5 * this.day.nerves); if (r() < p) { gone++; o.state = 'follow'; o.goal = who; o.until = this.t + lerp(14, 28, r()); o.dig = lerp(1.9, 3.1, r()) * lerp(.8, 1.1, o.f); o.past = null; if (this.near(o) && gone === 1) this.say('goes', o, { with: who }); } }
   }
   // how much a group cares about those up the road, made up anew each time somebody goes: some days nobody will chase
-  mind(g) { const m = this.moods ||= {}; if (m[g] === undefined) m[g] = { k: this.day.chase * lerp(.35, 1.4, this.rnd()), from: this.t + lerp(3, 32, this.rnd() ** 1.6) }; return this.t < m[g].from ? .12 : m[g].k * (.8 + Math.min(1.1, (this.t - m[g].from) / 260)); }
+  mind(g) { const m = this.moods ||= {}; if (m[g] === undefined) m[g] = { k: this.day.chase * lerp(.35, 1.4, this.rnd()) * (this.rnd() < this.day.shrug ? .3 : 1), from: this.t + lerp(3, 32, this.rnd() ** 1.6) }; return this.t < m[g].from ? .12 : m[g].k * (.8 + Math.min(1.1, (this.t - m[g].from) / 260)); }
   after(s) { const m = ((s % this.L) + this.L) % this.L; return this.hills.some(h => m > h[1] - 20 && m < h[1] + 120); } // over the top, when everybody wants to breathe
 
   // where on the road: behind the wheel, out beside it to come past, and back
