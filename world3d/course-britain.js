@@ -2,6 +2,7 @@
 // across the side roads, the arch over the line, straw bales, marshals and bunting. It also says where the crowd stands,
 // for crit.js. Every business on the boards is made up; the club and the app are not.
 import * as THREE from './lib/three.module.min.js';
+import { LOCAL, paint } from './adverts-britain.js';
 import { mat, COMMON, SHADOW, GROUND, LIGHT } from './glsl.js';
 
 // where, in metres from the line, on which side (1 is the right, the outside of every bend): barriers; and people, how many
@@ -13,7 +14,7 @@ const BUNTING = [[-290, 590], [1250, 1590]], WIDE = 2.35, HIGH = 1.1, EDGE = .14
 
 // ---- the boards
 const INK = '#14181d', FONT = '"Overpass", "Arial Narrow", Arial, sans-serif', HEAVY = 'Oswald, "Arial Narrow", Arial, sans-serif';
-export const ADS = [ // name, line under it, board, letters, second colour
+const OWN = [ // name, line under it, board, letters, second colour
   ['PUNCTURE & SONS', 'Inner tubes since last Tuesday', '#f2c230', INK, '#b3131b'],
   ['THE SOGGY CHAMOIS', 'Launderette. We’ve smelt worse', '#0e7c86', '#fff', '#ffd84d'],
   ['HUNGER KNOCK BAKERY', 'Eat before you’re hungry', '#f6ead2', '#6b2f14', '#c8791c'],
@@ -26,14 +27,16 @@ export const ADS = [ // name, line under it, board, letters, second colour
   ['THE BONK BISTRO', 'All you can eat, five miles too late', '#e4572e', '#fff', '#ffe08a'],
   ['TOWN HILL OXYGEN CO.', 'You’ll want us by lap ten', '#e9f4fb', '#0b4f8a', '#d3212c'],
 ];
+export const ADS = [...OWN, ...LOCAL];
+const TALL = Math.ceil((ADS.length + 2) / 2) * 194 + 870;
 function sheet(small) {
-  const c = document.createElement('canvas'), S = c.width = c.height = small ? 1024 : 2048, x = c.getContext('2d'), k = S / 2048, cells = {}; x.scale(k, k); x.textBaseline = 'middle'; x.textAlign = 'center';
-  const cell = (n, X, Y, w, h, draw) => { x.save(); x.beginPath(); x.rect(X, Y, w, h); x.clip(); x.translate(X, Y); draw(w, h); x.restore(); const e = 1.5; cells[n] = { u0: (X + e) / 2048, u1: (X + w - e) / 2048, v0: (Y + e) / 2048, v1: (Y + h - e) / 2048 }; };
+  const c = document.createElement('canvas'), S = c.width = small ? 1024 : 2048, x = c.getContext('2d'), k = S / 2048, cells = {}; c.height = S * TALL / 2048; x.scale(k, k); x.textBaseline = 'middle'; x.textAlign = 'center';
+  const cell = (n, X, Y, w, h, draw) => { x.save(); x.beginPath(); x.rect(X, Y, w, h); x.clip(); x.translate(X, Y); draw(w, h); x.restore(); const e = 1.5; cells[n] = { u0: (X + e) / 2048, u1: (X + w - e) / 2048, v0: (Y + e) / TALL, v1: (Y + h - e) / TALL }; };
   const fit = (t, px, w, f) => { do { x.font = f.replace('$', px); px -= 2; } while (x.measureText(t).width > w && px > 10); }, say = (t, X, Y, px, w, col, f = `700 $px ${HEAVY}`) => { fit(t, px, w, f); x.fillStyle = col; x.fillText(t, X, Y); };
   const band = [[1, 0, 2, 3]], W = 1020, H = 190;
   const logo = (w, h) => { x.fillStyle = '#0b1220'; x.fillRect(0, 0, w, h); x.fillStyle = '#ff5a1f'; x.beginPath(); x.moveTo(0, 0); x.lineTo(120, 0); x.lineTo(60, h); x.lineTo(0, h); x.fill(); say('TRAINERCYCLE', w / 2 + 40, h / 2 + 6, 124, w - 260, '#fff'); };
   const club = (w, h) => { x.fillStyle = '#f7f8f8'; x.fillRect(0, 0, w, h); x.fillStyle = '#0b8794'; x.fillRect(0, h - 44, w, 44); x.fillStyle = INK; x.fillRect(0, h - 58, w, 14); say('BROUGHTON WHEELERS', w / 2, 72, 104, w - 60, INK); say('Come and ride with us on Sunday', w / 2, h - 20, 34, w - 60, '#fff', `700 $px ${FONT}`); };
-  const all = [...ADS.map((a, i) => ['ad' + i, (w, h) => { const [n, t, bg, fg, two] = a; x.fillStyle = bg; x.fillRect(0, 0, w, h); x.fillStyle = two; if (i % 3 === 0) x.fillRect(0, h - 14, w, 14); else if (i % 3 === 1) { x.fillRect(0, 0, 18, h); x.fillRect(w - 18, 0, 18, h); } else { x.lineWidth = 8; x.strokeStyle = two; x.strokeRect(12, 12, w - 24, h - 24); } say(n, w / 2, 76, 100, w - 90, fg); say(t, w / 2, 148, 48, w - 90, two === bg ? fg : fg, `600 $px ${FONT}`); }]), ['logo', logo], ['club', club]];
+  const all = [...ADS.map((a, i) => ['ad' + i, (w, h) => paint(x, a, i, w, h)]), ['logo', logo], ['club', club]];
   all.forEach(([n, d], i) => cell(n, (i & 1) * 1026, (i >> 1) * 194, W, H, d)); let Y = Math.ceil(all.length / 2) * 194;
   const chequer = (X, Y, w, h, q) => { for (let j = 0; j * q < h; j++) for (let i = 0; i * q < w; i++) { x.fillStyle = i + j & 1 ? '#fff' : '#111'; x.fillRect(X + i * q, Y + j * q, q, q); } };
   cell('finish', 0, Y, 2048, 260, (w, h) => { x.fillStyle = '#0b1220'; x.fillRect(0, 0, w, h); chequer(0, 0, 260, h, 65); chequer(w - 260, 0, 260, h, 65); say('BROUGHTON CRIT', w / 2, 104, 190, 1440, '#fff'); say('START  ·  FINISH', w / 2, 222, 54, 1000, '#ff8a4c'); }); Y += 264;

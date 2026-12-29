@@ -40,7 +40,7 @@ export function mouth(j, a) {
 }
 
 export function makeJunctions(world, kit, drive) {
-  const { route, stream, land } = world, H = (x, z) => land.height(x, z), white = [4, .05, 1, 1], tar = [5, .6, 1, 1], kerb = [5, .9, 1, 1], slab = [5, .3, 1, 1], near = new Map();
+  const { route, stream, land } = world, H = (x, z) => land.height(x, z), white = [4, .05, 1, 1], tar = [5, .6, 1, 1], kerb = [5, .9, 1, 1], slab = [5, .6, 1, 1], near = new Map();
   for (let i = 0; i < route.n; i += 3) for (const j of around(route.p[i][0], route.p[i][2])) { const d = Math.hypot(route.p[i][0] - j.x, route.p[i][2] - j.z); if (d < 9 && (!near.has(j) || d < near.get(j)[0] - (route.again(i * route.step) ? 99 : 0))) near.set(j, [d, i]); } // where a road is ridden twice, the first time counts
   for (const [j, [, i0]] of near) { if (world.had.has(j)) continue; world.had.add(j); const C = [j.x, j.z], K = j.a.length, R0 = route;
     stream.add({ x: j.x, z: j.z, r: 520, ground: 1, into: kit.solid, *make() {

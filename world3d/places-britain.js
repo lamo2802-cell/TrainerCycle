@@ -9,6 +9,8 @@ import { car } from './cars.js';
 import { shape } from './road-britain.js';
 import { makeLandmarks } from './landmarks-britain.js';
 import { clearVillage, makeVillage, corner, built } from './broughton-village.js';
+import { clearStreet, makeStreet, front } from './highstreet-britain.js';
+import { makeAdverts } from './adverts-britain.js';
 import { byLot } from './lots-britain.js';
 import { makeJunctions } from './junctions-britain.js';
 
@@ -48,7 +50,7 @@ void main(){ vec3 n=normalize(vN),v=normalize(uCam-vP); if(dot(n,v)<0.) n=-n; fl
     a*=mix(1.,.70+.6*tn,near*.8); a=mix(a,vec3(.16,.155,.09),smoothstep(.52,.78,fbm2(vP.xz*.5+sd*9.))*.45); a=mix(a,vec3(.05),smoothstep(.6,.8,fbm2(vP.xz*.21+3.))*.25); float s1=ty<.68?mix(.45,1.1,sin(f*PI)):1.-.4*smoothstep(.06,.0,min(f,1.-f)); c=a*mix(.88,s1*(1.-.45*smoothstep(.86,1.,fract(ro))),near);
     if(ty<.68){ vec3 s=normalize(cross(n,up)+1e-5); N=normalize(n+s*cos(f*PI)*.6*near); } r=.86;
   } else if(k<3.5){ c=vec3(.10,.10,.105)*(.75+.5*fbm2(vP.xz*.5)); }
-  else if(k<4.5){ c=sd<.1?vec3(.76,.76,.74):sd<.2?vec3(.72,.42,.015):sd<.3?vec3(.52,.012,.012):sd<.4?vec3(.035,.037,.04):sd<.5?vec3(.015,.05,.13):sd<.6?vec3(.02,.12,.055):sd<.7?vec3(.32,.31,.29):sd<.8?vec3(.15,.095,.055):vec3(.34,.35,.355); r=sd>.6?.85:.45; }
+  else if(k<4.5){ c=sd<.1?vec3(.76,.76,.74):sd<.2?vec3(.72,.42,.015):sd<.3?vec3(.52,.012,.012):sd<.4?vec3(.035,.037,.04):sd<.5?vec3(.012,.026,.062):sd<.6?vec3(.02,.12,.055):sd<.7?vec3(.32,.31,.29):sd<.8?vec3(.15,.095,.055):vec3(.34,.35,.355); r=sd>.6?.85:.45; }
   else if(k<5.5){ vec2 q=u/vec2(.9,.62); if(sd<.5){ q.x+=.5*mod(floor(q.y),2.); } vec2 f=abs(fract(q)-.5); float j=smoothstep(.47,.495,max(f.x,f.y))*(1.-smoothstep(10.,40.,d)); c=sd>.8?vec3(.30,.295,.28)*(.85+.3*fbm2(vP.xz)):sd<.5?vec3(.25,.24,.225)*(.78+.4*fbm2(vP.xz*.6))*(.88+.24*hash12(floor(q)))*(1.-.5*j):vec3(.095,.093,.092)*(.8+.5*fbm2(vP.xz*.8)); }
   else if(k<6.5){ float q=abs(fract(u.x/.2)-.5)*2.,near=1.-smoothstep(25.,90.,d); float ty=fract(sd*6.1); vec3 a=ty<.35?vec3(.11,.145,.105):ty<.6?vec3(.30,.31,.31):ty<.8?vec3(.19,.24,.27):vec3(.27,.255,.22); c=a*(1.-.35*smoothstep(.55,.75,q)*near); if(H>0.&&u.y<1.3&&sd<.7) c=vec3(.33,.32,.30)*(.7+.5*fbm2(u*.7)); c*=1.-.35*smoothstep(.45,.75,vnoise(vec2(u.x*1.9,u.y*.2)))*.6; c=mix(c,vec3(.16,.075,.035),smoothstep(.66,.8,fbm2(u*vec2(.8,.25)+sd*7.))*.5); r=.6;
     if(W>9.&&H>3.2){ float g=box(u,vec2(W*.5,min(H-.6,4.2)*.5),vec2(2.3,min(H-.6,4.2)*.5),w); c=mix(c,vec3(.018),g*step(.35,sd)); } }
@@ -94,17 +96,17 @@ export class Wires { // lines from a to b with a thickness, all in one mesh
 const at = (R, u, v, y) => [R.X + R.x * u - R.z * v, y, R.Z + R.z * u + R.x * v];
 // four walls of a rectangle; kind of the long and the short sides
 function walls(M, R, y0, y1, base, sd, kl, ks) { const a = R.l / 2, b = R.w / 2, c = [[-a, -b], [a, -b], [a, b], [-a, b]]; for (let i = 0; i < 4; i++) { const p = c[i], q = c[(i + 1) % 4], L = i & 1 ? R.w : R.l; M.quad(at(R, ...p, y0), at(R, ...q, y0), at(R, ...q, y1), at(R, ...p, y1), [0, y0 - base], [L, y0 - base], [L, y1 - base], [0, y1 - base], [i & 1 ? ks : kl, sd, y1 - base, L]); } }
-function roof(M, R, y, t, o, sd, kr, kg, hip = 0) { // ridge along the length
+function roof(M, R, y, t, o, sd, kr, kg, hip = 0, gs = sd) { // ridge along the length
   const a = R.l / 2 + (hip ? o : o * .5), b = R.w / 2, rise = b * t, dn = o * t, sl = Math.hypot(1, t), hp = hip * (b + o), e = [kr, sd, 0, 0], top = y + rise + .05;
   for (const s of [-1, 1]) { const A = at(R, -a * s, s * (b + o), y - dn + .05), B = at(R, a * s, s * (b + o), y - dn + .05), C = at(R, (a - hp) * s, 0, top), D = at(R, (hp - a) * s, 0, top), v = (b + o) * sl; M.quad(A, B, C, D, [0, v], [2 * a, v], [2 * a - hp, 0], [hp, 0], e); M.quad(A, B, [B[0], B[1] - .17, B[2]], [A[0], A[1] - .17, A[2]], [0, 0], [1, 0], [1, .1], [0, .1], [4, kr === 2 ? .05 : .85, 1, 1]);
-    if (hip) M.tri(at(R, s * a, -b - o, y - dn + .05), at(R, s * a, b + o, y - dn + .05), at(R, s * (a - hp), 0, top), [0, v], [2 * (b + o), v], [b + o, 0], e); else M.tri(at(R, s * R.l / 2, -b, y - .02), at(R, s * R.l / 2, b, y - .02), at(R, s * R.l / 2, 0, y + rise), [0, 99], [R.w, 99], [b, 99 + rise], [kg, sd, 0, 0]); }
+    if (hip) M.tri(at(R, s * a, -b - o, y - dn + .05), at(R, s * a, b + o, y - dn + .05), at(R, s * (a - hp), 0, top), [0, v], [2 * (b + o), v], [b + o, 0], e); else M.tri(at(R, s * R.l / 2, -b, y - .02), at(R, s * R.l / 2, b, y - .02), at(R, s * R.l / 2, 0, y + rise), [0, 99], [R.w, 99], [b, 99 + rise], [kg, gs, 0, 0]); }
   return y + rise;
 }
 const rect = q => ({ X: q[0], Z: q[1], x: Math.cos(q[2]), z: Math.sin(q[2]), l: q[3], w: q[4] });
 const bx = (M, R, u0, u1, v0, v1, y0, y1, e) => box(M, { x: R.x, z: R.z }, R.X * R.x + R.Z * R.z + u0, R.X * R.x + R.Z * R.z + u1, -R.X * R.z + R.Z * R.x + v0, -R.X * R.z + R.Z * R.x + v1, y0, y1, e);
 
-function building(M, land, [kind, h, solar, rs, name, shop], street) { // street: beside the ride, where a blank end wall would show
-  const Rs = []; for (let i = 0; i < rs.length; i += 5) Rs.push(rect(rs.slice(i, i + 5))); const A = Rs[0], sd = rnd(A.X, A.Z), old = sd < .45;
+function building(M, land, [kind, h, solar, rs, name, shop, look], street) { // street: beside the ride, where a blank end wall would show
+  const Rs = []; for (let i = 0; i < rs.length; i += 5) Rs.push(rect(rs.slice(i, i + 5))); const A = Rs[0], sd = look?.sd ?? rnd(A.X, A.Z), rf = look?.rf ?? sd, old = sd < .45;
   const ground = R => { let lo = 1e9, hi = -1e9; for (const [u, v] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { const p = at(R, u * R.l / 2, v * R.w / 2, 0), y = land.height(p[0], p[2]); lo = Math.min(lo, y); hi = Math.max(hi, y); } return [lo, hi]; };
   if (kind === 2) return church(M, land, Rs, sd, name, ground);
   if (kind === 7) { const [lo] = ground(A), r = Math.max(1.4, A.w / 2), H = h > 4 ? h : r * 2.2, n = 18; for (let i = 0; i < n; i++) { const a = i / n * 6.2832, b = (i + 1) / n * 6.2832, p = (t, q, y) => [A.X + Math.cos(t) * q, y, A.Z + Math.sin(t) * q]; M.quad(p(a, r, lo - .5), p(b, r, lo - .5), p(b, r, lo + H), p(a, r, lo + H), [0, 5], [1, 5], [1, 5 + H], [0, 5 + H], [6, .75, 0, 1]); M.tri(p(a, r, lo + H), p(b, r, lo + H), [A.X, lo + H + r * .45, A.Z], [0, 9], [1, 9], [.5, 9], [6, .75, 0, 1]); } return; }
@@ -118,7 +120,7 @@ function building(M, land, [kind, h, solar, rs, name, shop], street) { // street
     // houses: bungalows and two storeys, a lower wing where the plan has one
     const big = kind === 9, two = h > 0 ? h > 4.1 : sd < .62, H = i && area < 26 ? 2.35 : big ? Math.max(3.4, Math.min(12, h * .95)) : two ? 4.9 + rnd(A.Z, 1) * .35 : 2.45; walls(M, R, y0, base + H, base, sd, 0, R.w > 7 && sd > .3 || shop || street && R.w > 3.4 ? 0 : 1);
     if (i && area < 26 && sd > .4 || big && R.w > 14) { bx(M, R, -R.l / 2 - .12, R.l / 2 + .12, -R.w / 2 - .12, R.w / 2 + .12, base + H, base + H + .2, [3, .2, 0, 0]); return; }
-    const t = R.w > 11 ? .5 : .74 + rnd(A.X, 2) * .2, hip = !old && !i && !big && rnd(A.X, 5) < .28 ? .8 : 0, top = roof(M, R, base + H, t, .28, sd, 2, 1, hip);
+    const t = R.w > 11 ? .5 : .74 + rnd(A.X, 2) * .2, hip = !old && !i && !big && rnd(A.X, 5) < .28 ? .8 : 0, top = roof(M, R, base + H, t, .28, rf, 2, 1, hip, sd);
     if (i || big) return;
     const n = R.l > 11 ? [-1, 1] : [rnd(A.Z, 7) < .5 ? -1 : 1]; if (rnd(A.X, 8) < .82) for (const s of n) { const u = s * (R.l / 2 - (hip ? R.l * .28 : .45)); bx(M, R, u - .32, u + .32, -.5, .5, top - 1, top + .95, [1, sd, 0, 0]); for (const v of [-.24, .24]) bx(M, R, u - .11, u + .11, v - .11, v + .11, top + .95, top + 1.28, [4, .72, 1, 1]); }
     // porch or bay
@@ -140,7 +142,7 @@ function church(M, land, Rs, sd, name, ground) {
 
 export const makePlaces = (...a) => drain(steps(...a));
 export function* steps(world, data, stone, street, makeSigns) {
-  const made = clearVillage(data), { scene, stream, land, route, tex } = world, hm = brickMat(tex), sm = laneMat(tex), wm = wireMat(); shape(route, street, world.paved); yield;
+  const made = clearVillage(data), high = clearStreet(data, world.had.has('street')), { scene, stream, land, route, tex } = world, hm = brickMat(tex), sm = laneMat(tex), wm = wireMat(); shape(route, street, world.paved); yield;
   const solid = new THREE.Group(), flat = new THREE.Group(), thin = new THREE.Group(); solid.userData.cast = true; scene.add(solid, flat, thin); const live = [];
   const tiles = new Map(), tile = (x, z) => { const i = Math.floor(x / TILE), j = Math.floor(z / TILE), k = i + '_' + j; let t = tiles.get(k); if (!t) tiles.set(k, t = { x: (i + .5) * TILE, z: (j + .5) * TILE, b: [], r: [], f: [], p: [], far: [] }); return t; };
   { const sh = data.sh || []; let n = 0; for (const b of data.b) { if (++n % 300 === 0) yield; const R = b[3], r = Math.hypot(R[3], R[4]) / 2 + .3; if (sh.some(s => Math.abs(s[0] - R[0]) < r && Math.abs(s[1] - R[1]) < r && Math.hypot(s[0] - R[0], s[1] - R[1]) < r)) b[5] = 1; } }
@@ -193,7 +195,7 @@ export function* steps(world, data, stone, street, makeSigns) {
   const walks = world.walks ||= new Map(), step = (l, half, x, y, z) => { const L = l[l.length - 1]; if (L?.open) L.push([x, y, z]); else l.push(Object.assign([[x, y, z]], { open: 1, half })); }, stop = l => { if (l.length) l[l.length - 1].open = 0; };
   // kerb and pavement along both sides of the side streets that have houses on them
   for (const t of tiles.values()) if (t.b.length >= 8 && t.r.some(r => r[0] > 2 && r[0] < 6)) stream.add(redo({ x: t.x, z: t.z, r: 520, ground: 1, into: solid, *make() {
-    const M = new Mesher(4), on = [], kerb = [5, .9, 1, 1]; let n = 0; for (const [cl, hw, id, br, c] of t.r) { if (cl < 3 || cl > 5) continue; const slab = [5, rnd(id, 5) < .4 ? .3 : .6, 1, 1], w = 1.45, pts = [...walk(c, 3)], gone = ridden(pts); for (const sd of [-1, 1]) { let a = null; stop(on); for (const [q, [x, z, fx, fz, s]] of pts.entries()) { if (gone[q] || corner(x, z) || deck(br, x, z) > -99 || [hw + .1, hw + w].some(o => inside(x - fz * o * sd, z + fx * o * sd))) { a = null; stop(on); continue; } const h = clear(x, z, id) && home(x - fz * 14 * sd, z + fx * 14 * sd) ? .12 : 0; const P = (o, y) => { const X = x - fz * o * sd, Z = z + fx * o * sd; return [X, land.height(X, Z) + y, Z]; }, b = { h, s, k: P(hw, -.1), t: P(hw, h ? .13 : .04), e: P(hw + w, h ? .15 : .04), f: P(hw + w, -.25) };
+    const M = new Mesher(4), on = [], kerb = [5, .9, 1, 1]; let n = 0; for (const [cl, hw, id, br, c] of t.r) { if (cl < 3 || cl > 5) continue; const slab = [5, rnd(id, 5) < .1 ? .3 : .6, 1, 1], w = 1.45, pts = [...walk(c, 3)], gone = ridden(pts); for (const sd of [-1, 1]) { let a = null; stop(on); for (const [q, [x, z, fx, fz, s]] of pts.entries()) { if (gone[q] || corner(x, z) || deck(br, x, z) > -99 || [hw + .1, hw + w].some(o => inside(x - fz * o * sd, z + fx * o * sd))) { a = null; stop(on); continue; } const h = clear(x, z, id) && home(x - fz * 14 * sd, z + fx * 14 * sd) ? .12 : 0; const P = (o, y) => { const X = x - fz * o * sd, Z = z + fx * o * sd; return [X, land.height(X, Z) + y, Z]; }, b = { h, s, k: P(hw, -.1), t: P(hw, h ? .13 : .04), e: P(hw + w, h ? .15 : .04), f: P(hw + w, -.25) };
       if (a && (h || a.h)) { M.quad(a.k, b.k, b.t, a.t, [a.s, 0], [s, 0], [s, .2], [a.s, .2], kerb); M.quad(a.t, b.t, b.e, a.e, [a.s, 0], [s, 0], [s, w], [a.s, w], slab); M.quad(a.f, b.f, b.e, a.e, [a.s, 0], [s, 0], [s, .2], [a.s, .2], kerb); } if (h) step(on, w / 2, (b.t[0] + b.e[0]) / 2, (b.t[1] + b.e[1]) / 2, (b.t[2] + b.e[2]) / 2); else stop(on); a = b; if (++n % 50 === 0) yield; } } }
     walks.set('s' + t.x + ',' + t.z, on); return M.empty ? null : new THREE.Mesh(M.geo(), hm); } }, t.r));
 
@@ -205,7 +207,7 @@ export function* steps(world, data, stone, street, makeSigns) {
   const self = (i, sd) => { const p = pt(i, sd * (route.hw[i] + 1.6), 0); return !route.self(p[0], p[2], i); }, mid = i => corner(route.p[i][0], route.p[i][2], 13.4), over = (i, sd) => { const p = pt(i, sd * (route.hw[i] + .9), 0); return !roads.has(bk(p[0], p[2])) && !inside(p[0], p[2]); }, paved = (i, sd) => i >= 0 && i < route.n - 1 && !mid(i) && !mid(i + 1) && K(i) && K(i + 1) && over(i, sd) && over(i + 1, sd) && self(i, sd) && self(i + 1, sd), wide = (i, sd) => (rnd(Math.floor(i / 300), 3) < .5 ? 1 : -1) === sd ? 1.75 : 1.35;
   const PLOT = 7, plots = [new Map(), new Map()]; data.g = data.g ? [...data.g] : [];
   for (let k = 0; k * PLOT < route.n - PLOT; k++) for (const sd of [-1, 1]) {
-    if (sd < 0 && k % 60 === 0) yield; const i = k * PLOT, m = pt(i + 3, sd * (route.hw[i + 3] + 13), 0); if (!K(i + 3) || route.again((i + 3) * route.step) || !home(m[0], m[2])) continue; const r = rnd(m[0], m[2]), w = route.hw[i + 3] + wide(i, sd), o = { r, kind: r < .42 ? 1 : r < .72 ? 2 : r < .79 ? 3 : 0, drive: rnd(m[2], 4) < .72 }; plots[sd < 0 ? 0 : 1].set(k, o);
+    if (sd < 0 && k % 60 === 0) yield; const i = k * PLOT, m = pt(i + 3, sd * (route.hw[i + 3] + 13), 0); if (!K(i + 3) || route.again((i + 3) * route.step) || !home(m[0], m[2])) continue; const r = rnd(m[0], m[2]), w = route.hw[i + 3] + wide(i, sd), o = { r, kind: r < .42 ? 1 : r < .72 ? 2 : r < .79 ? 3 : 0, drive: rnd(m[2], 4) < .72 }, f = front(m[0], m[2]); if (f !== null) { o.kind = f; o.drive = f > 0 && o.drive; if (!f) continue; } plots[sd < 0 ? 0 : 1].set(k, o);
     if (o.kind === 2) { const c = []; for (let j = o.drive ? 2 : 0; j <= PLOT; j++) if (paved(i + j, sd)) { const q = pt(i + j, sd * (route.hw[i + j] + wide(i, sd) + .55), 0); if (!near(q[0], q[2])) c.push(q[0], q[2]); } if (c.length > 2) data.h.push([0, .8 + r * 1.1, 0, c]); }
     for (let n = 0; n < 5; n++) { const j = 2 + Math.floor(rnd(m[0], n) * 5), q = pt(i + j, sd * (w + 1.3 + rnd(m[2], n + 9) * 6), 0); if (rnd(n, m[0]) < .62 && !world.bare(q[0], q[2]) && !near(q[0], q[2])) data.g.push([q[0], q[2], .45 + rnd(m[2] + n, 3) * .75]); }
   }
@@ -222,7 +224,7 @@ export function* steps(world, data, stone, street, makeSigns) {
   route.speeds = far;
   makeJunctions(world, { solid, hm, post, bx }, (x, z) => drives.has(sk(x, z))); yield;
   for (let a = 0; a < route.n - 1; a += 46) { if (a % 1840 === 0) yield; if (!route.kerb.subarray(a, a + 46).some((v, j) => v && !route.again((a + j) * route.step))) continue; const c = route.p[Math.min(route.n - 1, a + 23)]; stream.add({ x: c[0], z: c[2], r: 560, ground: 1, into: solid, *make() {
-    const M = new Mesher(4), on = [], slab = [5, rnd(c[0], 1) < .4 ? .3 : .6, 1, 1], kerb = [5, .9, 1, 1], Y = (g, y) => [g[0], y, g[2]];
+    const M = new Mesher(4), on = [], slab = [5, .6, 1, 1], kerb = [5, .9, 1, 1], Y = (g, y) => [g[0], y, g[2]];
     for (const sd of [-1, 1]) for (let i = a; i < Math.min(route.n - 1, a + 46); i++) { if (i === a) stop(on); if (route.again((i + .5) * route.step) || !paved(i, sd)) { stop(on); continue; }
       const wd = wide(i, sd), k0 = sd * (route.hw[i] + .02), k1 = sd * (route.hw[i + 1] + .02), g = sd * .13, w0 = k0 + sd * wd, w1 = k1 + sd * wd, s = i * 2, k = Math.floor(i / PLOT), plot = plots[sd < 0 ? 0 : 1].get(k), j = i - k * PLOT, drive = plot?.drive && j < 2, low0 = cross(i, sd), low1 = cross(i + 1, sd), h0 = low0 ? .03 : !paved(i - 1, sd) && !mid(i) && !(i && mid(i - 1)) || drive && j < 1 ? .02 : drive ? .03 : .135, h1 = low1 ? .03 : !paved(i + 1, sd) && !(i < route.n - 2 && mid(i + 2)) || drive && j < 1 ? .03 : j === PLOT - 1 && plots[sd < 0 ? 0 : 1].get(k + 1)?.drive ? .02 : .135; // the kerb drops at the ends and across each drive
       M.quad(pt(i, k0, -.1), pt(i + 1, k1, -.1), pt(i + 1, k1, h1), pt(i, k0, h0), [s, 0], [s + 2, 0], [s + 2, .2], [s, .2], kerb); M.quad(pt(i, k0, h0), pt(i + 1, k1, h1), pt(i + 1, k1 + g, h1), pt(i, k0 + g, h0), [s, 0], [s + 2, 0], [s + 2, .2], [s, .2], kerb); M.quad(pt(i, k0 + g, h0), pt(i + 1, k1 + g, h1), pt(i + 1, w1, h1 + .03), pt(i, w0, h0 + .03), [s, 0], [s + 2, 0], [s + 2, wd], [s, wd], slab); M.quad(pt(i, w0, -.6), pt(i + 1, w1, -.6), pt(i + 1, w1, h1 + .03), pt(i, w0, h0 + .03), [s, 0], [s + 2, 0], [s + 2, .2], [s, .2], kerb);
@@ -249,6 +251,6 @@ export function* steps(world, data, stone, street, makeSigns) {
       if (K(i)) { let n = 0; for (const t of [tile(P[0], P[2])]) for (const h of t.b) { if (h[0] || n > 3) continue; const R = h[3], d = Math.hypot(R[0] - P[0], R[1] - P[2]); if (d > 9 && d < 34 && rnd(R[0], 5) < .6) { W.sag(top, [R[0], land.height(R[0], R[1]) + 5, R[1]], .5, .012, 5); n++; } } } yield; const g = new THREE.Group(), w = W.mesh(wm); if (w) g.add(w); g.add(new THREE.Mesh(M.geo(), hm)); return g; } }); } }
 
   const kit = { solid, flat, thin, hm, sm, wm, box, post, car, bx, rect, rnd, near, pt, live, Wires, Mesher, walls, roof, boardMat: t => { const m = boardMat(); m.uniforms.uT.value = t; return m; } };
-  if (later) world.later.push(data); else world.later = []; world.things = data; yield; makeVillage(world, kit, made); yield; if (makeSigns) yield* makeSigns(world, kit, street); yield; yield* makeLandmarks(world, kit, data, street); if (route.circuit) yield* makeCourse(world, kit, street);
+  if (later) world.later.push(data); else world.later = []; world.things = data; yield; makeVillage(world, kit, made); yield; makeStreet(world, kit, high); yield; if (makeSigns) yield* makeSigns(world, kit, street); yield; makeAdverts(world, kit); yield; yield* makeLandmarks(world, kit, data, street); if (route.circuit) yield* makeCourse(world, kit, street);
   return { solid, flat, live };
 }
