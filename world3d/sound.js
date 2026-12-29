@@ -1,12 +1,12 @@
 // What you hear, all of it made here: the click of the freewheel, chain, tyres, wind, birds, cicadas, sea and the riders
 // near you. The bike comes first: the wind stays under it at any speed.
-const TEETH = 54, WHEEL = 2.11, STEP = 1.1; // clicks in a turn of the wheel, metres in a turn, from one loop's speed to the next
+const HUB = .10, WHEEL = 2.11; // how loud the freewheel is, metres in a turn of the wheel
 const rng = seed => () => (seed = seed * 16807 % 2147483647) / 2147483647;
 const buffer = (A, n, f) => { const b = A.createBuffer(1, Math.max(1, Math.round(n)), A.sampleRate); f(b.getChannelData(0), A.sampleRate); return b; };
 const add = (d, at, x) => { at = Math.round(at); for (let i = 0; i < x.length; i++) d[(at + i) % d.length] += x[i]; };
 const norm = (d, to) => { let m = 0; for (let i = 0; i < d.length; i++) m = Math.max(m, Math.abs(d[i])); if (m) for (let i = 0; i < d.length; i++) d[i] *= to / m; };
 
-// one click of a good hub: a fine toothed ring drops home all at once, so it is short, clean and high, a tick and no clack, with
+// the ring biting when you pedal again: one short tick, with
 // only a breath of the hollow rim behind it
 const click = (sr, r, f = 1) => { const n = Math.round(sr * .011), o = new Float32Array(n); for (const [q, a, t] of [[1240, .10, .0030], [2950, .50, .0021], [4650, 1, .0016], [6900, .62, .0011], [9400, .26, .0007]]) { const w = q * f * 2 * Math.PI / sr, p = r() * 6; for (let i = 0; i < n; i++) o[i] += a * Math.sin(w * i + p) * Math.exp(-i / sr / t); } for (let i = 0; i < sr * .0004; i++) o[i] += (r() * 2 - 1) * .7 * (1 - i / sr / .0004); return o; };
 
@@ -49,22 +49,13 @@ export class Sound {
     // the sound of an engine, and it revs with the legs. Eight turns of the cranks long at 90 a minute, so nothing seems to repeat
     const turn = 60 / 90, chain = buffer(A, sr * turn * 8, d => { for (let i = 0; i < d.length; i++) d[i] = (r() * 2 - 1) * (.8 + .2 * Math.sin(i / sr / turn * 4 * Math.PI)); norm(d, .7); });
     this.chain = loop(chain, ['bandpass', 3100, .8], ['lowpass', 5200, .4]);
-    // the freewheel: a loop for each speed, so that no click ever comes late; one plays, and gives way softly to the next
-    this.loops = this.wheel(r); const hub = f => { const h = { g: A.createGain(), f, k: -1, on: null }; h.pan = this.pan(h.g); return h; }; this.mine = hub(1); this.theirs = hub(.87);
+    // the freewheel, yours and that of a rider beside you: see freewheel.js
+    this.ready = A.audioWorklet ? A.audioWorklet.addModule(new URL('./freewheel.js', import.meta.url).href).then(() => { if (A.state === 'closed') return; const hub = (tone, seed) => { const node = new AudioWorkletNode(A, 'freewheel', { numberOfInputs: 0, outputChannelCount: [1], processorOptions: { tone, seed } }); return { node, turns: node.parameters.get('turns'), g: node.parameters.get('gain'), pan: this.pan(node) }; }; this.mine = hub(1, 4711); this.theirs = hub(.9, 815); }).catch(() => {}) : Promise.resolve();
     if (british) this.cic = null; else { this.cic = loop(buffer(A, sr * 2, d => { for (let i = 0; i < d.length; i++) { const t = i / sr; d[i] = (r() * 2 - 1) * (.6 + .25 * Math.sin(2 * Math.PI * 6 * t) + .15 * Math.sin(2 * Math.PI * .5 * t)); /* a shimmer: a faster, even beat would drone */ } }), ['bandpass', 5100, 5]); }
     this.air = PLACES[british ? 'britain' : 'south']; this.made = {}; this.sing = 2; this.gust = 0; this.free = 0; this.was = 1; this.click = buffer(A, sr * .05, d => { add(d, 0, click(sr, r, .7)); norm(d, .8); });
   }
-  wheel(r) {
-    // nearly even, tooth after tooth: that is what a well made ring sounds like. The hair of difference keeps it from being a note
-    const o = [], A = this.a, sr = A.sampleRate; for (let i = 0; i < 39; i++) { const rate = 17 * STEP ** i, tips = Array.from({ length: TEETH }, () => [.84 + .16 * r(), .03 * (r() - .5)]), len = Math.max(1, Math.round(rate * .8 / TEETH)) * TEETH, a = rate ** -.30;
-      const b = buffer(A, sr * len / rate, d => { const c = [0, 1, 2].map(() => click(sr, r, .99 + .02 * r())); for (let k = 0; k < len; k++) { const [v, off] = tips[k % TEETH]; add(d, (k + off + 1) * d.length / len, c[k % 3].map(q => q * v * a)); } }); o.push({ rate, b }); } return o;
-  }
-  // rate: clicks a second, gain: 0 for silent
-  spin(h, rate, gain, n) {
-    const A = this.a, off = () => { if (!h.on) return; const { s, g } = h.on; g.gain.setTargetAtTime(0, n, .018); s.stop(n + .15); s.onended = () => g.disconnect(); h.on = null; h.k = -1; }; if (gain <= 0) return off();
-    const x = Math.log(Math.max(rate / h.f, 5) / this.loops[0].rate) / Math.log(STEP), k = Math.max(0, Math.min(this.loops.length - 1, Math.round(x))); if (!h.on || k !== h.k && Math.abs(x - h.k) > .6) { off(); const s = A.createBufferSource(), g = A.createGain(); s.buffer = this.loops[k].b; s.loop = true; g.gain.value = 0; g.gain.setTargetAtTime(gain, n, .018); s.playbackRate.value = rate / this.loops[k].rate; s.connect(g); g.connect(h.g); s.start(n, this.r() * s.buffer.duration); h.on = { s, g }; h.k = k; return; }
-    h.on.g.gain.setTargetAtTime(gain, n, .04); h.on.s.playbackRate.setTargetAtTime(Math.max(.3, Math.min(1.7, rate / this.loops[h.k].rate)), n, .05);
-  }
+  // v: metres a second, gain: 0 for silent. The wheel is heavy: it never changes speed at once
+  spin(h, v, gain) { if (!h) return; const n = this.a.currentTime; if (gain > 0) { if (!h.on) h.turns.setValueAtTime(v / WHEEL, n); else h.turns.setTargetAtTime(v / WHEEL, n, .09); } h.on = gain > 0; h.g.setTargetAtTime(gain, n, .02); }
   bird(n, trees) {
     const l = trees > .3 || this.r() < .2 ? this.air.trees : this.air.open, name = l[Math.floor(this.r() * l.length)], set = this.made[name] ||= []; if (set.length < 3) set.push(BIRDS[name](this.a, this.r)); const A = this.a, s = A.createBufferSource(), f = A.createBiquadFilter(), g = A.createGain(), far = .25 + .75 * this.r(); s.buffer = set[Math.floor(this.r() * set.length)]; s.playbackRate.value = (name === 'pigeon' || name === 'hoopoe' || name === 'rook' ? .95 : .72) + .08 * this.r(); /* the small birds sing lower than real ones: high notes are piercing from a phone */ f.type = 'lowpass'; f.frequency.value = 1500 + 2300 * far; g.gain.value = (name === 'pigeon' ? .10 : name === 'hoopoe' ? .06 : name === 'lark' ? .035 : .06) * far; s.connect(f); f.connect(g); g.connect(this.out); this.pan(g, this.r() * 1.7 - .85); s.start(n); s.onended = () => g.disconnect();
   }
@@ -75,9 +66,9 @@ export class Sound {
     to(this.wind.g, Math.min(.13, .010 + .050 * k ** 1.6) * push * (1 - .4 * (o.shelter || 0)), .5); to(this.wind.f[1].frequency, 210 + 190 * Math.min(2, k), .5);
     to(this.tyre.g, Math.min(.035, .024 * Math.min(1, v / 2) * (.35 + .65 * k)), .2); to(this.tyre.f[0].frequency, 420 + 240 * k, .3); to(this.sea.g, (o.sea || 0) * (.10 + .05 * Math.sin((this.t = (this.t || 0) + dt) * .8)), .6); if (this.cic) to(this.cic.g, (o.trees || 0) * .03, .8);
     // pedalling: the chain. Not pedalling: the freewheel, at once
-    const on = cad > 14, hub = v / WHEEL * TEETH; to(this.chain.g, on ? (.009 + .005 * Math.min(1, (o.watts || 0) / 320)) * Math.min(1, cad / 45) : 0, on ? .12 : .03); if (on) to(this.chain.s.playbackRate, Math.max(.35, Math.min(1.5, cad / 90)), .1);
-    const coast = !on && v > .7 ? 1 : 0; this.spin(this.mine, hub, coast * (.10 + .05 * Math.max(0, 1 - this.free / 6)), n); if (this.free > .5 && on && v > .7) { const s = this.a.createBufferSource(), g = this.a.createGain(); s.buffer = this.click; g.gain.value = .16; s.connect(g); g.connect(this.out); s.start(n); } this.free = coast ? this.free + dt : 0; // the pawls bite when you pedal again
-    const e = o.near; this.spin(this.theirs, e ? e.v / WHEEL * TEETH * .9 : 5, e ? e.coast * .07 : 0, n); if (e && this.theirs.pan) to(this.theirs.pan.pan, e.pan, .3);
+    const on = cad > 14; to(this.chain.g, on ? (.009 + .005 * Math.min(1, (o.watts || 0) / 320)) * Math.min(1, cad / 45) : 0, on ? .12 : .03); if (on) to(this.chain.s.playbackRate, Math.max(.35, Math.min(1.5, cad / 90)), .1);
+    const coast = !on && v > .7 ? 1 : 0; this.spin(this.mine, v, coast * HUB); if (this.free > .5 && on && v > .7) { const s = this.a.createBufferSource(), g = this.a.createGain(); s.buffer = this.click; g.gain.value = .11; s.connect(g); g.connect(this.out); s.start(n); } this.free = coast ? this.free + dt : 0; // the pawls bite when you pedal again
+    const e = o.near; this.spin(this.theirs, e?.v, e ? e.coast * HUB * .4 : 0); if (e && this.theirs?.pan) to(this.theirs.pan.pan, e.pan, .3);
     if (o.crowd) { // only at a race: swells and fades with how near they are, and never drowns the bike
       if (!this.fans) { const near = (b, ...f) => { const l = this.loop(b, ...f); return { ...l, pan: this.pan(l.node) }; }; this.fans = near(crowd(this.a, this.r), ['lowpass', 3200, .4]); this.steel = near(barriers(this.a, this.r), ['lowpass', 2600, .4]); }
       const c = o.crowd; to(this.fans.g, .085 * c.gain ** 1.3, .35); to(this.fans.f[0].frequency, 700 + 2600 * c.gain, .5); to(this.steel.g, .062 * c.bang ** 1.3, .35); if (this.fans.pan) { to(this.fans.pan.pan, c.pan, .4); to(this.steel.pan.pan, c.pan * .6, .4); }
