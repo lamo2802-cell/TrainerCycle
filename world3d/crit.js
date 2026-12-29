@@ -3,7 +3,7 @@
 import { People, read } from './life.js';
 import { KITS } from './rider.js';
 import { stepSpeed } from './pace.js';
-import { Allez } from './allez.js';
+import { Cheers } from './cheers.js';
 import { Placards, firstName, CARDS, SHEETS } from './placards.js';
 
 const JERSEYS = [[.72, .50, .06], [.62, .06, .05], [.045, .20, .46], [.70, .70, .68], [.06, .34, .38], [.45, .10, .32], [.75, .26, .04], [.02, .02, .025]], FRAMES = [[.02, .02, .022], [.50, .03, .03], [.70, .71, .70], [.03, .10, .30], [.55, .42, .06]];
@@ -13,7 +13,7 @@ const BUNCHES = { basic: [2], low: [2, 1], medium: [3, 2], high: [3, 2, 2], ultr
 
 export class Crit {
   static async load(ride, { sex, others, name, race }) {
-    const c = new Crit(); c.t = 0; c.r = ride; c.w = ride.w; c.field = []; c.packs = []; c.heard = { gain: 0, bang: 0, pan: 0 }; c.allez = new Allez(); c.steep = 0;
+    const c = new Crit(); c.t = 0; c.r = ride; c.w = ride.w; c.field = []; c.packs = []; c.heard = { gain: 0, bang: 0, pan: 0 }; c.cheers = new Cheers();
     c.tail = 0; if (race) { // everybody in it, in the colours of their club; how they ride is race.js
       c.race = race; ride.lat = race.me.lat; for (const o of race.riders) { if (o.me) continue; const m = await ride.w.addRider(o.sex, { jersey: o.jersey, accent: o.accent, no: o.no, plain: 1, bibs: [.012, .013, .016], sock: pick([[.78, .78, .77], [.02, .02, .02], o.jersey]), shoe: pick([[.8, .8, .79], [.03, .03, .03]]), helmet: pick([[.8, .8, .8], [.03, .03, .035], o.jersey]), frame: FRAMES[o.i % FRAMES.length] });
         Object.assign(m, { on: true, o, ph: o.i * 1.7, dist: 0, roll: 0, v: 0, spin: 0, cad: 86 + o.i * 5 % 13, stand: 0, i: o.i, s: 0, lat: o.lat }); m.detail(1); c.field.push(m); }
@@ -75,8 +75,7 @@ export class Crit {
   listen(dt) {
     const r = this.r, R = this.w.route, L = R.length, s = R.lap(r.s), h = this.heard; let gain = 0, bang = 0, left = 0, right = 0; for (const z of this.w.course?.zones || []) { const off = v => v < z.a ? z.a - v : v > z.b ? v - z.b : 0, d = Math.min(off(s), off(s - L), off(s + L)); const k = z.loud / (1 + (d / 17) ** 2); if (k > gain) gain = k; const q = z.loud * z.hit / (1 + (d / 13) ** 2); if (q > bang) bang = q; if (z.side > 0) right = Math.max(right, k); else left = Math.max(left, k); }
     const keen = r.moving || r.v > 1 ? 1 : .45, e = Math.min(1, dt * 1.6); h.gain += (gain * keen - h.gain) * e; h.bang += (bang * keen - h.bang) * e; h.pan += (clamp((right - left) * 1.1, -.6, .6) - h.pan) * e;
-    // on a climb they shout "Allez!" at whoever is riding: not for somebody who stands still
-    const g = R.at(s + 12, this.g ||= {}).grade; this.steep += (clamp((g - .016) / .014, 0, 1) - this.steep) * Math.min(1, dt * .9); this.allez.update(r.snd, r.v > 1 ? this.steep * h.gain : 0, h.pan, dt);
+    this.cheers.update(r.snd, h.gain, h.pan, dt);
   }
   dispose() { for (const m of this.field) m.root.removeFromParent(); this.field = []; }
 }
