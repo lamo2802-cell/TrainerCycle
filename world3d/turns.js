@@ -32,7 +32,7 @@ const turnOf = (a, b) => Math.atan2(a[0] * b[1] - a[1] * b[0], a[0] * b[0] + a[1
 // The junctions of one place, for the rider: what is coming, what each way is called, and the ride that goes there
 export class Turns {
   static async load(base, place) {
-    const t = new Turns(), ids = [...new Set(RIDES.filter(r => (r.place || 'mallorca') === place).flatMap(r => r.parts.map(p => p[0])))]; t.place = place; t.lines = new Map();
+    const t = new Turns(), ids = [...new Set(RIDES.filter(r => !r.circuit && (r.place || 'mallorca') === place).flatMap(r => r.parts.map(p => p[0])))]; t.place = place; t.lines = new Map();
     for (const [i, P] of (await Promise.all(ids.map(id => Route.line(base, id, PLACES[place])))).entries()) t.lines.set(ids[i], P);
     // where the names are, for calling the ends of a road something
     t.names = ids.flatMap(id => (LINES[id].places || []).map(o => { const p = t.lines.get(id)[lineAt(id, o.s)]; return p && { name: o.name, x: p[0], z: p[2] }; })).filter(Boolean);
@@ -46,7 +46,7 @@ export class Turns {
     const last = this.nameAt(P[end]), next = list[0]?.name || last; return { name: next, end: last, far: list[0] ? Math.abs(list[0].s - s) : at(Math.abs(end - i)) };
   }
   // the junctions along a route, once for each time it comes by
-  along(route) {
+  along(route) { if (route.circuit) return [];
     const p = route.p, out = []; for (const J of this.list) for (let i = 0; i < p.length;) { const f = Math.hypot(p[i][0] - J.x, p[i][2] - J.z); if (f > 30 || Math.abs(p[i][1] - J.y) > 6) { i += Math.max(1, Math.floor((f - 30) / 2.3)); continue; } let b = i, m = f, k = i; for (; k < p.length; k++) { const e = Math.hypot(p[k][0] - J.x, p[k][2] - J.z); if (e > FAR) break; if (e < m) { m = e; b = k; } } out.push({ J, i: b, s: b * route.step }); i = k + 1; }
     return out.sort((a, b) => a.s - b.s);
   }

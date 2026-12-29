@@ -54,7 +54,7 @@ export class Hud {
   toast(title, note = ''){ const t = this.$('hToast'); t.innerHTML = '<b></b><span></span>'; t.firstChild.textContent = title; t.lastChild.textContent = note; t.classList.add('on'); clearTimeout(this._t); this._t = setTimeout(() => t.classList.remove('on'), 6500); }
   // d: { watts, cadence, hr, elapsed, paused }
   update(ride, d, now){
-    if (now < this.next) return; this.next = now + 180; if (ride.laps && ride.laps !== this.laps){ this.laps = ride.laps; this.toast('Once round', 'Carry on for another lap, or end the ride from the menu'); }
+    if (now < this.next) return; this.next = now + 180; const ring = this.r.circuit; if (!ring && ride.laps && ride.laps !== this.laps){ this.laps = ride.laps; this.toast('Once round', 'Carry on for another lap, or end the ride from the menu'); }
     if (ride.dir !== this.dir){ this.layout(ride.dir); this.was = null; const end = ride.dir > 0 ? ride.s < 400 : ride.s > this.r.length - 400; this.toast(end ? 'You made it to '+this.r.ends[ride.dir > 0 ? 0 : 1] : 'Turned round', end ? 'The end of the road. Ride back, or end the ride from the menu' : this.r.ride.loop ? 'Going round the other way' : 'Now riding to '+this.r.ends[ride.dir > 0 ? 1 : 0]); }
     const w = Math.round(d.watts), g = ride.grade * 100;
     this.text('hW', w); this.text('hK', this.kg ? (w / this.kg).toFixed(1)+' W/kg' : ''); this.text('hC', d.cadence == null ? '–' : Math.round(d.cadence)); this.text('hH', d.hr || '–'); this.text('hS', (ride.v * 3.6).toFixed(1));
@@ -62,7 +62,7 @@ export class Hud {
     const gc = slopeColour(this.g); if (gc !== this.gc){ this.gc = gc; this.$('hG').parentElement.style.setProperty('--c', gc); }
     const z = w > 0 && this.ftp ? zoneOf(w / this.ftp * 100) : -1; if (z !== this.zone){ this.zone = z; [...this.$('hZ').children].forEach((e, i) => e.classList.toggle('on', i === z)); this.$('hW').style.color = z < 0 ? '' : ZONES[z].c === '#7A8798' ? '' : `color-mix(in srgb, ${ZONES[z].c} 72%, #fff)`; }
     // where we are on the whole route
-    const L = this.r.length, y = this.r.at(ride.s, {}).y; this.dot('hRd', ride.progress, this.ry(y)); this.text('hRn', 'To '+this.r.ends[ride.dir > 0 ? 1 : 0]); this.text('hRi', km(Math.max(0, ride.toGo))+' km to go');
+    const L = this.r.length, y = this.r.at(ride.s, {}).y; this.dot('hRd', ride.progress, this.ry(y)); this.text('hRn', ring ? 'Lap '+((ride.laps || 0) + 1)+' · '+clock(ride.lapT) : 'To '+this.r.ends[ride.dir > 0 ? 1 : 0]); this.text('hRi', ring ? (ride.toGo < 995 ? Math.max(0, Math.round(ride.toGo / 10) * 10)+' m' : km(ride.toGo)+' km')+' to the line' : km(Math.max(0, ride.toGo))+' km to go');
     const c = this.r.climbAt(ride.s, ride.dir), n = !c && this.r.nextClimb(ride.s, ride.dir), show = c || n && Math.abs(n.a - ride.s) < 1500 && n; this.$('hCl').classList.toggle('on', !!show);
     if (show){
       this.climb(show); const len = Math.abs(show.b - show.a), done = c ? Math.abs(ride.s - c.a) : 0, top = this.r.at(show.b, {}).y; this.text('hCn', show.name); this.$('hCd').style.display = c ? '' : 'none';
@@ -85,6 +85,8 @@ export class Hud {
     if (!before.length) return this.toast(climb.name+' in '+t, 'Your first time up'+w); if (attempt.t < best) return this.toast('New PB: '+t, climb.name+', '+span(Math.max(1, best - attempt.t))+' faster'+w);
     const place = before.filter(a => a.t < attempt.t).length + 1; this.toast(climb.name+' in '+t, span(attempt.t - best)+' off your PB · '+['', 'best', '2nd', '3rd'][place]+(place > 3 ? place+'th' : '')+' of '+(before.length + 1)+w);
   }
+  // over the line on a circuit. best: your best before this lap, null the first time
+  lap({ n, t, best }){ const f = s => { const q = Math.round(s * 10); return clock(Math.floor(q / 10))+'.'+q % 10; }, d = best == null ? 0 : t - best; this.toast('Lap '+n+' in '+f(t), best == null ? 'Your first time round. That is the one to beat' : d < 0 ? 'Your best lap, '+Math.max(.1, -d).toFixed(1)+' s faster' : d.toFixed(1)+' s off your best, '+f(best)); }
   dot(id, x, y){ const e = this.$(id), p = e.parentElement; e.style.transform = `translate(${(x * p.clientWidth).toFixed(1)}px,${(y * p.clientHeight).toFixed(1)}px)`; }
   announce(ride){
     const s = ride.s, was = this.was; this.was = s; if (was == null || Math.abs(s - was) > 400 || s === was) return; const past = x => (x - was) * ride.dir > 0 && (s - x) * ride.dir >= 0;

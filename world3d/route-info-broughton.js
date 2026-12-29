@@ -6,7 +6,7 @@ export const PLACES = {
     name: 'Broughton', land: 'land-broughton/', utm: [662000, 5935000], zone: 30, kit: 'club', left: true, river: true, walls: false, goats: false, margin: 14, minis: [[-138.8, -2988.1, 1.25]],
     lead: 'Broughton Wheelers club rides on the real roads round Broughton and Brigg. Pick a ride, and your trainer follows every slope.',
     map: { file: 'data/map-broughton.webp', x: -31667, z: -17498, size: 59792, w: 1080, h: 667, names: [['Broughton', -300, -2700, 'start'], ['Brigg', 4275, -1609, 'end'], ['Scunthorpe', -6785, -5241, 'start'], ['Kirton in Lindsey', -2398, 6972, 'start'], ['Humber', 3200, -14300, 'mid']] },
-    modules: { plants: () => import('./plants-britain.js'), signs: () => import('./signs-britain.js'), places: () => import('./places-britain.js'), ground: () => import('./ground-britain.js'), road: () => import('./road-britain.js'), group: () => import('./group.js'), tandem: () => import('./tandem.js') },
+    modules: { plants: () => import('./plants-britain.js'), signs: () => import('./signs-britain.js'), places: () => import('./places-britain.js'), ground: () => import('./ground-britain.js'), road: () => import('./road-britain.js'), group: () => import('./group.js'), tandem: () => import('./tandem.js'), circuit: () => import('./crit.js') },
   },
 };
 const HOME = 'The Co-op by the Dog and Rat';
@@ -73,6 +73,8 @@ export const LINES = {
       { s: 28890, name: 'Shawbriggs Farm Shop', note: 'The café stop. The ride keeps rolling' }, { s: 32790, name: 'Thornton Curtis' }, { s: 34972, name: 'Wootton' }, { s: 42604, name: 'Elsham', note: 'At the bottom of Elsham Hill' }, { s: 46620, name: 'Wrawby' }, { s: 49470, name: 'Brigg' }, { s: 53380, name: 'Wressle' }, { s: 55120, name: 'Broughton', note: HOME },
     ],
   },
+  // one lap of the town: it ends where it begins, on the finish line by the church
+  crit: { file: 'road-crit.bin', streetFile: 'street-crit.json', placesFile: 'places-crit.json' },
 };
 const ends = ['Broughton', 'Broughton'], place = 'broughton', loop = ['As the club rides it', 'The other way round'];
 export const RIDES = [
@@ -81,4 +83,6 @@ export const RIDES = [
   { id: 'kelseys', name: 'Brandy Wharf and the Kelseys', place, loop, ends, parts: [['kelseys', 1]], text: 'The flat one: over the Ancholme at Brandy Wharf, round the Kelseys and through Brigg market place.' },
   { id: 'trent-side', name: 'Trent side', place, loop, ends, parts: [['trent', 1]], text: 'Along the bank of the Trent, up to Burton Stather and Alkborough, and home through Winterton.' },
   { id: 'shawbriggs', name: 'Shawbriggs Farm Shop', place, loop, ends, parts: [['shaw', 1]], text: 'Over the Wolds from Worlaby to the farm shop between Barrow and Goxhill, and home through Thornton Curtis, Wootton and down Elsham Hill.' },
+  // circuit: laps without end, one way round. crit.js closes the roads for the race and brings the crowd
+  { id: 'crit', name: 'Broughton crit', place, circuit: true, names: [['High Street', 330, -3075, 'end'], ['Town Hill', 560, -3560, 'end'], ['South View', 20, -3560, 'below'], ['Appleby Lane', -250, -3170, 'start'], ['St Mary’s', 156, -2965, 'below']], ends: ['the finish line', 'the finish line'], parts: [['crit', 1]], text: 'Laps of a closed circuit in the town, all left turns: up the High Street, down Town Hill, along South View and back by the Co-op, with the finish by the church. It never ends, so it fits a workout of any length.' },
 ];

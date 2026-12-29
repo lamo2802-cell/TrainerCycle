@@ -15,7 +15,7 @@ export class Route {
   static async load(base, id) { const ride = RIDES.find(r => r.id === id) || RIDES[0]; return new Route(ride, await Promise.all(ride.parts.map(p => line(base, p[0], placeOf(ride))))); }
   // paved: the roads already in the world, when this route is laid on from a junction (see turns.js and Paved below)
   constructor(ride, parts, paved = null) {
-    this.src = parts; this.place = placeOf(ride); this.hand = this.place.left ? -1 : 1; this.id = ride.id; this.ride = ride; this.ends = ride.ends; const p = this.p = [], join = []; this.parts = [];
+    this.src = parts; this.place = placeOf(ride); this.hand = this.place.left ? -1 : 1; this.id = ride.id; this.ride = ride; this.circuit = !!ride.circuit; /* laps without end: the last point is the first, and any distance along it is a place on it */ this.ends = ride.ends; const p = this.p = [], join = []; this.parts = [];
     // a part is [road, direction] or, for a stretch of a road, [road, direction, from, to] in the road's own metres
     ride.parts.forEach(([id, d, from, to], k) => { const off = LINES[id].off || 0, k0 = from === undefined ? 0 : Math.round((from - off) / 2), k1 = to === undefined ? parts[k].length - 1 : Math.round((to - off) / 2), cut = k0 > 0 || k1 < parts[k].length - 1, w = parts[k].slice(k0, k1 + 1), q = d < 0 ? w.reverse() : w; if (k) { join.push(p.length - 1); p.push(...q.slice(1)); } else p.push(...q); this.parts.push({ id, d, i0: p.length - q.length, i1: p.length - 1, k0, k1, cut }); });
     // where two roads meet at a corner, ride round it
@@ -59,6 +59,7 @@ export class Route {
     this.g = this.p.map((_, i) => { const a = this.p[Math.max(0, i - 3)], b = this.p[Math.min(n - 1, i + 3)]; return (b[1] - a[1]) / ((Math.min(n - 1, i + 3) - Math.max(0, i - 3)) * this.step); });
     // the arms of each roundabout that no ride has used yet
     const arms = [...paved?.arms || []]; for (const o of this.rounds) if (o.c) o.arms = [o.a, o.b].map(s => { const q = this.at(s, {}), had = arms.some(e => Math.hypot(e.x - q.x, e.z - q.z) < 9); arms.push(q); return !had; });
+    if (this.circuit) { const a = this.p[1], b = this.p[n - 2], x = a[0] - b[0], z = a[2] - b[2], l = Math.hypot(x, z); this.f[0] = this.f[n - 1] = [x / l, z / l]; for (let i = -3; i < 4; i++) { const k = (i + n - 1) % (n - 1), h = j => this.p[(k + j + n - 1) % (n - 1)][1]; this.g[k] = (h(3) - h(-3)) / (6 * this.step); if (!k) this.g[n - 1] = this.g[0]; } } // no seam at the line
     for (const c of this.climbs) c.gain = this.at(c.b, {}).y - this.at(c.a, {}).y;
   }
   // which points lie on a road that is already there. Just beyond, the new road starts a little lower, so that its edge
@@ -66,11 +67,13 @@ export class Route {
   meet(paved) { const p = this.p, out = new Uint8Array(this.n); for (let i = 0; i < this.n; i++) { const d = paved.near(p[i], 8); if (d < 3.5) out[i] = d < 1.2 ? 2 : 1; if (d > .3 && d < 7.5) p[i] = [p[i][0], p[i][1] - .06 * Math.min(1, d / 1.2, (7.5 - d) / 4), p[i][2]]; } return out; }
   // position, heading and gradient at distance s along the ride
   at(s, out = {}) {
-    const u = Math.min(this.n - 1.001, Math.max(0, s / this.step)), i = Math.floor(u), t = u - i, p = this.p, m = (k, c) => p[Math.min(this.n - 1, Math.max(0, k))][c];
+    if (this.circuit) s = this.lap(s); const u = Math.min(this.n - 1.001, Math.max(0, s / this.step)), i = Math.floor(u), t = u - i, p = this.p, m = this.circuit ? (k, c) => p[k < 0 ? this.n - 2 : k > this.n - 1 ? 1 : k][c] : (k, c) => p[Math.min(this.n - 1, Math.max(0, k))][c];
     const cr = c => { const a = m(i - 1, c), b = m(i, c), d = m(i + 1, c), e = m(i + 2, c); return b + .5 * t * (d - a + t * (2 * a - 5 * b + 4 * d - e + t * (3 * (b - d) + e - a))); };
     out.x = cr(0); out.y = cr(1); out.z = cr(2); const a = this.f[i], b = this.f[Math.min(this.n - 1, i + 1)]; let fx = a[0] * (1 - t) + b[0] * t, fz = a[1] * (1 - t) + b[1] * t; const l = Math.hypot(fx, fz) || 1; out.fx = fx / l; out.fz = fz / l;
     out.grade = this.g[i] * (1 - t) + this.g[Math.min(this.n - 1, i + 1)] * t; return out;
   }
+
+  lap(s) { const L = this.length; return s >= 0 && s < L ? s : (s % L + L) % L; } // metres since the line, however many laps ago it was
 
   // Roundabouts are ridden round, not through: out of the straight on a gentle arc, round the island on the lane, and back.
   round(s, more = 0) { return this.rounds.find(o => s > o.a - more && s < o.b + more) || null; }
@@ -84,7 +87,7 @@ export class Route {
   // the lane a rider going in direction dir follows, before moving to its right (or left, where people drive on the left).
   // The heading is given along the ride, as at() does; k is how much longer the lane is than the ride here
   lane(s, dir, out = {}) {
-    this.at(s, out); out.k = 1; { const o = this.round(s); if (o?.c) return this.roundabout(o, s, dir, out); } { const c = this.close.get(Math.floor(s / this.step)); if (c) out.k = c; } const [y, g] = this.swing(s, dir); if (!y) return out; const h = this.hand, x = out.fx, z = out.fz, k = out.k = Math.hypot(1, g); out.x -= z * y * dir * h; out.z += x * y * dir * h;
+    if (this.circuit) s = this.lap(s); this.at(s, out); out.k = 1; { const o = this.round(s); if (o?.c) return this.roundabout(o, s, dir, out); } { const c = this.close.get(Math.floor(s / this.step)); if (c) out.k = c; } const [y, g] = this.swing(s, dir); if (!y) return out; const h = this.hand, x = out.fx, z = out.fz, k = out.k = Math.hypot(1, g); out.x -= z * y * dir * h; out.z += x * y * dir * h;
     out.fx = (x - z * g * h) / k; out.fz = (z + x * g * h) / k; return out;
   }
 
