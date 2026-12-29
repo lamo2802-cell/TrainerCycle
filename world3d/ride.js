@@ -22,6 +22,7 @@ export const LEVELS = ['basic', 'low', 'medium', 'high', 'ultra'];
 export function pickQuality() { // a starting point; the frame rate then fine-tunes the resolution
   try {
     const g = document.createElement('canvas').getContext('webgl2'); if (!g) return null; const e = g.getExtension('WEBGL_debug_renderer_info'), n = String(e ? g.getParameter(e.UNMASKED_RENDERER_WEBGL) : g.getParameter(g.RENDERER)); g.getExtension('WEBGL_lose_context')?.loseContext();
+    if (/Intel.*UHD Graphics(?! 60\d)|PowerVR.*DXT/i.test(n)) return 'high'; // ridden on both: a laptop with UHD 620 and a Pixel 10 keep up, at a lower resolution when they have to
     if (/swiftshader|llvmpipe|software|Intel.*HD Graphics|Mali-(T|G3|G5[12])|Adreno.*([345]\d\d|6[01]\d)\b|PowerVR Rogue/i.test(n)) return 'basic'; if (/RTX|Radeon (RX|Pro)|GTX 1[0-9]|Apple M\d/i.test(n)) return 'high'; if (/Adreno.*(6[0-4]\d|5\d\d|[34]\d\d)|Mali-(T|G[1-6]\d\b)|PowerVR/i.test(n)) return 'low'; if (/Adreno|Mali|Apple GPU|Xclipse/i.test(n)) return 'medium'; if (/Iris|Arc|Radeon|GeForce/i.test(n)) return 'medium'; return /Android|iPhone|iPad/i.test(navigator.userAgent) ? 'low' : 'medium';
   } catch (_) { return 'low'; }
 }
