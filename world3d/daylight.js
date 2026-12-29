@@ -3,14 +3,9 @@
 // Everything here ends up in the shared numbers of glsl.js; without it the world keeps its bright summer day.
 import * as THREE from './lib/three.module.min.js';
 import { U, mode, plainDay } from './glsl.js';
-import { festival } from './festive-britain.js';
+import { sunAt, festival } from './almanac.js';
 
 const RAD = Math.PI / 180, DAY = 864e5, clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x)), mix = (a, b, t) => a + (b - a) * t, step = (a, b, x) => { const t = clamp((x - a) / (b - a)); return t * t * (3 - 2 * t); };
-// where the sun is: degrees above the horizon and clockwise from north
-export function sunAt(ms, lat, lon) {
-  const d = ms / DAY + 2440587.5 - 2451545, g = (357.529 + .98560028 * d) * RAD, q = 280.459 + .98564736 * d, L = (q + 1.915 * Math.sin(g) + .02 * Math.sin(2 * g)) * RAD, e = 23.439 * RAD, dec = Math.asin(Math.sin(e) * Math.sin(L)), ra = Math.atan2(Math.cos(e) * Math.sin(L), Math.cos(L));
-  const h = (((18.697374558 + 24.06570982441908 * d) * 15 + lon) * RAD - ra), f = lat * RAD, el = Math.asin(Math.sin(f) * Math.sin(dec) + Math.cos(f) * Math.cos(dec) * Math.cos(h)), az = Math.atan2(-Math.sin(h), Math.tan(dec) * Math.cos(f) - Math.sin(f) * Math.cos(h)); return { el: el / RAD, az: (az / RAD + 360) % 360 };
-}
 // a moment of today: 'now', or a part of the day as it is in this season
 export function moment(time, lat, lon, now = Date.now()) {
   if (time === 'day') return [0, 1.5].every(h => sunAt(now + h * 36e5, lat, lon).el > 8) ? now : moment('midday', lat, lon, now); // daylight for the next hour and a half: the real hour, or else midday
@@ -89,4 +84,4 @@ export class Daylight {
   }
   dispose() { this.maps.forEach(t => t.dispose()); this.lo.dispose(); this.draw.dispose(); this.look.dispose(); this.tri.geometry.dispose(); }
 }
-export { mode, plainDay };
+export { mode, plainDay, sunAt };

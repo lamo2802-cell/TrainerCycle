@@ -16,6 +16,7 @@ import { goalProgress, progressBarHtml } from './goal-progress.js?v=1';
 import { runGoalStatus, rideGoalStatus, goalsCardHtml, goalLabel } from './goals.js?v=5';
 import { liftSummary, fmtLoad } from './strength-kit.js?v=7';
 import { PB_DURS, pbLabel } from './motion.js?v=1';
+import { racesIn, raceCard, RACE_HREF } from './races.js?v=1';
 
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;' }[c]));
 const dayOf = r => isoDate(new Date(r.started_at));
@@ -229,7 +230,7 @@ function goalsPart(ctx, today){
 
 // ---- The page ----
 // ctx: loadHistory()'s { acts, planned, library, ftp, runPace, goals, details } plus rides (the whole history, for
-// records), byRide (computeLevels), feel, restDay, hasSession and lifts (strength history, once loaded).
+// records), byRide (computeLevels), feel, restDay, hasSession, lifts (strength history) and raceFacts (levels and laps of crit races), both once loaded.
 export function renderMyFitness(el, ctx, today){
   const { acts } = ctx;
   if (!acts.length){
@@ -245,6 +246,7 @@ export function renderMyFitness(el, ctx, today){
   const g = goalsPart(ctx, today), all = latestBests(ctx.rides, ctx.lifts), bests = all.slice(0, 4);
   const fresh = all.filter(x => x.date > addDays(today, -28)).length;
   const est = estimateFtp(acts), detected = ftp && ctx.ftp && shouldSuggest(est, ctx.ftp) ? 'Your rides suggest ' + est.ftp + ' W' : '';
+  const race = raceCard(racesIn(ctx.rides), ctx.raceFacts);
   const card = (cls, view, q, title, body) => '<section class="panel mf-card ' + cls + '"><div class="mf-q">' + q + '</div><h2><a data-view="' + view.split('#')[0] + '" href="?view=' + view + '">' + esc(title) + '</a></h2>' + body + '</section>';
   el.innerHTML = '<div class="mf">'
     + card('mf-fit k-' + v1.key, 'fitness', 'Am I getting fitter?', v1.title, '<p>' + esc(v1.text) + '</p><div class="mf-trends">'
@@ -261,6 +263,7 @@ export function renderMyFitness(el, ctx, today){
     + card('mf-pbs', 'records', 'Latest personal bests', fresh ? fresh + ' new in the last 4 weeks' : bests.length ? 'None in the last 4 weeks' : 'None yet',
       bests.length ? '<div class="mf-bests">' + bests.map(x => '<button type="button" class="mf-best" data-ride="' + esc(x.ride) + '"><span>' + esc(x.label) + '<small>' + shortDay(x.date) + '</small></span><span><b>' + esc(x.value) + '</b>' + (x.gain ? '<small>' + esc(x.gain) + '</small>' : '') + '</span></button>').join('') + '</div>'
         : '<p>Beat an earlier best for power, a run distance or a lift and it shows here.</p>')
+    + (acts.some(r => sportOf(r) === 'ride') ? '<section class="panel mf-card mf-race"><div class="mf-q">Crit racing</div><h2><a href="' + RACE_HREF + '">' + race.title + '</a></h2>' + race.html + '</section>' : '')
     + '</div></div>';
 }
 
@@ -308,6 +311,7 @@ export const MY_FITNESS_CSS = `
   .mf-key{ display:flex; flex-wrap:wrap; gap:4px 14px; margin-top:12px; font-size:12px; color:var(--text-dim); } .mf-key span{ display:flex; align-items:center; gap:6px; } .mf-key i{ width:9px; height:9px; border-radius:3px; } .mf-key u{ width:2px; height:12px; background:var(--text); }
   .mf-card > .mf-mix{ margin-top:10px; font-size:13px; } .mf-mix b{ color:var(--text); font-weight:600; }
   .mf-goals .goal-rows{ margin-top:12px; } .mf-goals .goal-body p{ display:none; } .mf-goals .goal-row{ cursor:inherit; } .mf-goals .goal-prog{ grid-column:1 / -1; }
+  .rc-nums{ flex-wrap:wrap; gap:14px 30px; } .rc-nums small{ display:block; font-size:12px; } .rc-go{ position:relative; z-index:1; margin-top:12px; }
   .mf-goal-text{ margin:6px 0 0; font-size:13px; color:var(--text-dim); } .mf-goals .goal-add, .mf-goals .goal-plan{ position:relative; z-index:1; } .mf-goals .goal-empty{ margin-top:6px; } .mf-goals .goal-add .link-btn{ margin:0; min-height:32px; }
   .mf-bests{ margin-top:10px; }
   .mf-best{ position:relative; z-index:1; display:flex; justify-content:space-between; align-items:center; gap:12px; width:100%; margin:0; padding:9px 0; border:0; border-top:1px solid var(--line); border-radius:0; background:none; color:var(--text); font:inherit; font-size:14px; text-align:left; cursor:pointer; }

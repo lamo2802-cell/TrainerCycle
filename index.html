@@ -17,7 +17,7 @@
 <script>if(window.matchMedia('(display-mode: standalone)').matches||window.matchMedia('(display-mode: fullscreen)').matches||window.navigator.standalone===true)document.documentElement.classList.add('standalone');</script>
 <link rel="icon" type="image/svg+xml" href="logo.svg">
 <link rel="manifest" href="manifest.json">
-<link rel="stylesheet" href="app-nav.css?v=6">
+<link rel="stylesheet" href="app-nav.css?v=7">
 <script>try{if(!/\/(index\.html)?$/.test(location.pathname)||Object.keys(localStorage).some(function(k){return /^sb-.+-auth-token$/.test(k)}))document.documentElement.classList.add('has-appnav');}catch(e){}</script>
 <meta name="theme-color" content="#10141A">
 <link rel="apple-touch-icon" href="icon-192.png">
@@ -471,7 +471,7 @@
 </div>
 
 <script type="module">
-import { createSupabaseClient, renderSidebarUserBadge, showSubscribeNudge, requireAuth, checkBluetoothSupport } from './auth.js?v=22';
+import { createSupabaseClient, renderSidebarUserBadge, showSubscribeNudge, requireAuth, checkBluetoothSupport } from './auth.js?v=23';
 import './ride-where.js?v=1'; // "Ride it" asks: Live Ride or TrainerCycle World
 import { isoDate, parseIso, addDays, daysBetween, todayIso, planSessions, nextSession, loadFollowState, loadDoneDays, plannedTss, planStart, saveMoves, moveEntry, isSkipped, skipEntry, saveSkips } from './plan-schedule.js?v=6';
 import { loadSeries, formLabel } from './training-load.js?v=3';
@@ -487,7 +487,7 @@ import { sessionInfo, SPORT_COLOR } from './plan-kit.js?v=4';
 import { openSwimLog, setSwimCss, SWIM_CSS_KEY, fmtSwimPace, fmtMetres } from './swim.js?v=2';
 import { openWelcome } from './welcome.js?v=3';
 import { sendWhenOnline } from './pending-saves.js?v=1';
-import { WHATS_NEW_KEY, shouldShowWhatsNew, openWhatsNew } from './whatsnew.js?v=4';
+import { WHATS_NEW_KEY, shouldShowWhatsNew, openWhatsNew } from './whatsnew.js?v=5';
 import { feedEvents, syncCalendarFeed } from './calfeed.js?v=5';
 import { loadDiary, saveDiary, diarySessions, diaryHref, openRideLog } from './diary.js?v=2';
 import { applySwaps, findAdaptations, acceptAdaptation, dismissAdaptation, undoSwap, DISMISSED_KEY } from './adapt.js?v=5';
@@ -499,6 +499,7 @@ import { suggestRide, suggestRun, rideZone, isNewRunner, readiness, trainingStat
 import { computeRunLevels, runZoneInfo } from './run-levels.js?v=1';
 import { hasRoute, mountRouteMap, ROUTE_CSS } from './route-map.js?v=3';
 import { linkOutdoorRides } from './plan-link.js?v=1';
+import { mountWorldCard } from './world-card.js?v=1';
 const supabase = createSupabaseClient();
 
 (async function(){
@@ -944,6 +945,9 @@ const supabase = createSupabaseClient();
         + '<div class="hero-actions"><a class="t-btn primary" href="builder.html">Find a workout</a><a class="t-btn" href="plans.html">Pick a plan</a></div></div>';
     }
 
+    // One picture that leads into TrainerCycle World (world-card.js), below whatever today's training is.
+    if (!isNew) html += '<div id="worldCard" hidden></div>';
+
     // This week and the last activity side by side, under one line of how you're doing.
     const mon = addDays(today, -((parseIso(today).getDay()+6)%7));
     const SPORT_SHORT = s => s.isStrength ? 'Lift' : s.isRun ? 'Run' : s.isSwim ? 'Swim' : s.isBrick ? 'Brick' : s.isRace ? 'Race' : 'Ride';
@@ -1087,6 +1091,7 @@ const supabase = createSupabaseClient();
 
     el.innerHTML = html;
     if (sgMode) mountSuggest();
+    mountWorldCard(document.getElementById('worldCard'), { rides, today, rest: restAdvised });
     // The last outdoor activity's route, on screens with room for it (loaded on its own: polylines are big).
     if (last && (last.source === 'strava' || last.source === 'garmin') && window.matchMedia('(min-width:761px)').matches){
       supabase.from('completed_rides').select('route_polyline').eq('id', last.id).maybeSingle().then(({ data }) => {

@@ -2,7 +2,7 @@
 // Desktop and tablet: links in the top bar (Today, Calendar, Training ▾, Progress), a Ride button and an
 // account menu under your avatar. Phone: a bottom tab bar with a raised Start button in the middle; Training,
 // Start and the account menu open as sheets from the bottom. Start names today's session (saved by Today in
-// localStorage tc_today_session) and has the Log ride / run / swim buttons. Mounted from renderSidebarUserBadge in auth.js,
+// localStorage tc_today_session), shows the three ways to ride as pictures, and has the Log ride / run / swim buttons. Mounted from renderSidebarUserBadge in auth.js,
 // which every signed-in page already calls. The ride screens get a back button instead.
 import { ask } from './sheet.js?v=3';
 
@@ -16,7 +16,6 @@ const ICONS = {
   bike:'<circle cx="6" cy="17" r="3.5"/><circle cx="18" cy="17" r="3.5"/><path d="M6 17l4-8h5l3 8M10 9l-1.5-3H6M15 9l-2-3h3"/>',
   plans:'<path d="M8 6h12M8 12h12M8 18h12"/><circle cx="4" cy="6" r=".6"/><circle cx="4" cy="12" r=".6"/><circle cx="4" cy="18" r=".6"/>',
   workouts:'<path d="M3 20V14h3v6M9 20V9h3v11M15 20V4h3v16"/>',
-  world:'<path d="M2.5 19l6-10 3.5 5.5L15 10l6.5 9z"/><circle cx="17" cy="5.5" r="1.8"/>',
   run:'<circle cx="14" cy="4.5" r="2"/><path d="M8 21l3-6 3 2v4M6.5 11.5l3.5-3 4 1 2.5 3"/>',
   strength:'<path d="M4 10v4M20 10v4M7 7v10M17 7v10M7 12h10"/>',
   swim:'<circle cx="16" cy="6" r="2"/><path d="M3 18c1.5 1 3 1 4.5 0s3-1 4.5 0 3 1 4.5 0 3-1 4.5 0M6 14l4-5 3 2 2-2"/>',
@@ -63,12 +62,18 @@ function startItems(){
   const t = todaySession(), has = t && !t.none;
   const items = [];
   if (has) items.push({ href:t.href, icon:KIND_ICON[t.kind] || 'bike', label:t.name, text: t.kind === 'run' || t.kind === 'swim' ? 'Today\'s session · log it when you\'re done' : 'Today\'s session', today:true });
-  items.push({ href:'live.html', icon:'bike', label:'Live Ride', text: has && t.kind === 'ride' ? 'Or ride something else on your trainer' : t ? 'Ride on your smart trainer' : 'Today\'s plan session is lined up for you' });
-  items.push({ href:'world.html', icon:'world', label:'TrainerCycle World', text:'Ride Mallorca or the lanes round Broughton in 3D' });
   items.push({ href:'builder.html', icon:'workouts', label:'Pick a workout', text:'Find a ride that fits the time you have' });
   items.push({ href:'trainerstrength.html', icon:'strength', label:'Strength session', text:'TrainerStrength' });
   return items;
 }
+
+// The three ways to ride, as pictures, between today's session and the rest of the Start sheet.
+const RIDES = [
+  { href:'live.html', img:'cards/tile-workout.webp', label:'Workout', text:'On Live Ride' },
+  { href:'world.html?race=0', img:'cards/tile-world.webp', label:'Explore the world', text:'Mallorca or Broughton' },
+  { href:'world.html?ride=crit&amp;race=1', img:'cards/tile-race.webp', label:'Race', text:'The Broughton crit' },
+];
+const rideTiles = () => '<div class="nm-rides">'+RIDES.map(r => '<a role="menuitem" href="'+r.href+'"><img src="'+r.img+'" width="360" height="270" alt=""><b>'+r.label+'</b><small>'+r.text+'</small></a>').join('')+'</div>';
 
 // TrainerStrength's front page (html.ts-home) gets the full nav; its player is a ride screen
 export function isRideScreen(){ return /\/live(\.html)?$/.test(location.pathname) || (/\/trainerstrength(\.html)?$/.test(location.pathname) && !document.documentElement.classList.contains('ts-home')); }
@@ -166,19 +171,21 @@ export function mountAppNav({ supabase, user } = {}){
     let h = '';
     if (key === 'account') h += '<div class="nm-who"><span class="nm-avatar">'+avatarHtml(u)+'</span><span><b>'+esc(u.name)+'</b>'+(u.email && u.email !== u.name ? '<small>'+esc(u.email)+'</small>' : '')+'</span></div>';
     else if (m.title) h += '<div class="nm-title">'+m.title+'</div>';
-    h += (key === 'ride' ? startItems() : m.items).map(it => {
+    const rows = list => list.map(it => {
       const here = it.href && new RegExp('/'+it.href.replace('.', '\\.')+'$').test(path);
       const inner = '<span class="nm-ico">'+svg(ICONS[it.icon])+'</span><span class="nm-txt"><b>'+it.label+'</b>'+(it.text ? '<small>'+it.text+'</small>' : '')+'</span>';
       return it.href
         ? '<a role="menuitem" href="'+it.href+'"'+(here || it.today ? ' class="'+(it.today ? 'nm-today' : 'here')+'"' : '')+(here ? ' aria-current="page"' : '')+'>'+inner+'</a>'
         : '<button type="button" role="menuitem" data-action="'+it.action+'">'+inner+'</button>';
     }).join('');
+    if (key === 'ride'){ const items = startItems(); h += rows(items.filter(it => it.today)) + rideTiles() + rows(items.filter(it => !it.today)); }
+    else h += rows(m.items);
     if (key === 'ride') h += '<div class="nm-log"><span>Log</span><button type="button" data-action="log-ride">Ride</button><button type="button" data-action="log-run">Run</button><button type="button" data-action="log-swim">Swim</button></div>';
     menu.innerHTML = h;
     menu.dataset.kind = key;
     if (!phone()){
       const r = btn.getBoundingClientRect();
-      const w = key === 'account' ? 260 : 320;
+      const w = key === 'account' ? 260 : key === 'ride' ? 420 : 320;
       const left = Math.max(12, Math.min(window.innerWidth - w - 12, key === 'training' ? r.left : r.right - w));
       menu.style.cssText = 'top:'+(r.bottom + 8)+'px; left:'+left+'px; width:'+w+'px;';
     } else {
