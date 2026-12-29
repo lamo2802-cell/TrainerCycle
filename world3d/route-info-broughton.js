@@ -60,6 +60,19 @@ export const LINES = {
       { s: 29848, name: 'Flixborough' }, { s: 32846, name: 'Burton upon Stather', note: 'High over the Trent' }, { s: 37772, name: 'Alkborough', note: 'Julian’s Bower, the turf maze, looks out over Trent Falls' }, { s: 40322, name: 'West Halton' }, { s: 44628, name: 'Winterton' }, { s: 49534, name: 'Appleby' }, { s: 55787, name: 'Broughton', note: HOME },
     ],
   },
+  shaw: {
+    file: 'road-shaw.bin', streetFile: 'street-shaw.json', placesFile: 'places-shaw.json', again: [[0, 37], [32446, 32866], [43152, 55134]],
+    rounds: [[5862, 12.9, 'lawn', 3867.8, -1834.4], [6584, 13.3, 'lawn', 4522.3, -1603.7], [48548, 13.3, 'lawn', 4522.3, -1603.7], [49270, 12.9, 'lawn', 3867.8, -1834.4]],
+    climbs: [
+      { id: 'worlaby-hill', name: 'Worlaby Hill', sign: 'Worlaby', a: 14050, b: 15360 }, { id: 'broughton-home', name: 'Broughton bank', a: 53160, b: 54640 },
+      { id: 'elsham-hill', name: 'Elsham Hill', sign: 'Elsham', a: 43050, b: 41440 }, { id: 'broughton-back', name: 'Broughton bank', a: 1980, b: 500 },
+    ],
+    places: [
+      { s: 0, name: 'Broughton', note: HOME }, { s: 1762, name: 'Wressle' }, { s: 3446, name: 'Castlethorpe' }, { s: 5666, name: 'Brigg', note: 'Over the old River Ancholme' }, { s: 8514, name: 'Wrawby', note: 'The post mill is up on the left' },
+      { s: 14250, name: 'Worlaby', note: 'Off the low road here and straight up onto the Wolds' }, { s: 15380, name: 'The top of the Wolds' }, { s: 20082, name: 'Burnham' }, { s: 23300, name: 'Thornton Curtis' }, { s: 26946, name: 'Barrow upon Humber' },
+      { s: 28890, name: 'Shawbriggs Farm Shop', note: 'The café stop. The ride keeps rolling' }, { s: 32790, name: 'Thornton Curtis' }, { s: 34972, name: 'Wootton' }, { s: 42604, name: 'Elsham', note: 'At the bottom of Elsham Hill' }, { s: 46620, name: 'Wrawby' }, { s: 49470, name: 'Brigg' }, { s: 53380, name: 'Wressle' }, { s: 55120, name: 'Broughton', note: HOME },
+    ],
+  },
 };
 const ends = ['Broughton', 'Broughton'], place = 'broughton', loop = ['As the club rides it', 'The other way round'];
 export const RIDES = [
@@ -67,4 +80,5 @@ export const RIDES = [
   { id: 'cliff-villages', name: 'The Cliff', place, loop, ends, parts: [['cliff', 1]], text: 'South to Waddingham, up onto the Lincoln Edge and back through the villages below it to Kirton in Lindsey.' },
   { id: 'kelseys', name: 'Brandy Wharf and the Kelseys', place, loop, ends, parts: [['kelseys', 1]], text: 'The flat one: over the Ancholme at Brandy Wharf, round the Kelseys and through Brigg market place.' },
   { id: 'trent-side', name: 'Trent side', place, loop, ends, parts: [['trent', 1]], text: 'Along the bank of the Trent, up to Burton Stather and Alkborough, and home through Winterton.' },
+  { id: 'shawbriggs', name: 'Shawbriggs Farm Shop', place, loop, ends, parts: [['shaw', 1]], text: 'Over the Wolds from Worlaby to the farm shop between Barrow and Goxhill, and home through Thornton Curtis, Wootton and down Elsham Hill.' },
 ];
