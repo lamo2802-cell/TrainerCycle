@@ -4,7 +4,7 @@
 import * as THREE from './lib/three.module.min.js';
 import { mat, COMMON, SHADOW, LIGHT } from './glsl.js';
 import { People, VS, FS, DV } from './life.js';
-import { clock } from './people-britain.js';
+import { clock, coat } from './people-britain.js';
 
 const GHOST = 1, WITCH = 2, PUMPKIN = 3, BONES = 4, DEVIL = 5, WIZARD = 6, HEAD = 1.34;
 const ROBE = 1, HAT = 2, BALL = 4, HORNS = 8, HOOD = 16, LAMP = 32; // what a costume is made of
@@ -27,8 +27,8 @@ function gear() {
   lathe(ROBE, [[.31, .14], [.27, .34], [.215, .60], [.195, .78], [.20, .90], [.13, .97], [.06, 1.0]], 20, (i, j) => j > 2 ? 1 : 1 + .10 * Math.cos(i / 20 * 6.28319 * 5) * (1 - j * .33));
   lathe(HAT, [[.215, .050], [.205, .062], [.105, .070], [.075, .17], [.045, .27], [.025, .33], [.001, .36]], 16);
   lathe(BALL, [[.10, .46], [.25, .50], [.33, .62], [.33, .74], [.25, .86], [.10, .91]], 20, i => i % 2 ? 1 : .93);
-  for (const s of [-1, 1]) lathe(HORNS, [[.022, .085], [.018, .12], [.010, .15], [.001, .175]], 6, null, [s * .06, 0]);
-  lathe(HOOD, [[.17, -.17], [.135, -.09], [.122, .02], [.105, .09], [.06, .135], [.001, .145]], 16);
+  for (const s of [-1, 1]) lathe(HORNS, [[.024, .04], [.020, .10], [.011, .14], [.001, .17]], 6, null, [s * .06, 0]);
+  lathe(HOOD, [[.205, -.18], [.172, -.09], [.158, .02], [.135, .10], [.08, .15], [.001, .165]], 16);
   // a lantern like a pumpkin, by the hand
   lathe(LAMP, [[.03, .30], [.075, .315], [.09, .365], [.075, .415], [.03, .43]], 12, i => i % 2 ? 1 : .92, [.27, -.05]); lathe(LAMP, [[.004, .43], [.004, .52]], 4, null, [.27, -.05]);
   const g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('part', new THREE.Float32BufferAttribute(K, 1)); g.setIndex(I); g.computeVertexNormals(); return g;
@@ -55,7 +55,7 @@ void main(){ vec3 n=normalize(vN),v=normalize(uCam-vP),c=vC.rgb,g=vec3(0.); if(d
   shaders() { return [grow(VS), paint(), grow(DV)]; }
   // from when it gets dark until half past nine
   get out() { const d = this.w.day; if (!d || d.el > 6) return false; if (d.hold) return true; const h = clock(d); return h > 15 && h < 21.5; }
-  grown(m) { this.dress(m); if (m.who === 1) m.who = 0; m.hat = false; return m; }
+  grown(m) { this.dress(m); coat(m); if (m.who === 1) m.who = 0; m.hat = false; return m; }
   child(m) { const o = this.dress(m), k = 1 + Math.floor(Math.random() * 6), d = DRESS[k]; Object.assign(o, { who: pick([0, 2, 3]), hat: false, bag: false, size: .60 + Math.random() * .17, kid: k, top: d.top, low: d.low, col: d.col, gear: d.gear | (Math.random() < .7 ? LAMP : 0), pace: .95, look: Math.random() < .8 }); o.hair = o.hair % 4 + 8 * k; return o; }
   add(p, first, ride) {
     const o = {}, near = q => { const d = Math.hypot(q.x - p.x, q.z - p.z); return d < this.reach && (first || d > this.reach * .5 && (q.x - p.x) * ride.fx + (q.z - p.z) * ride.fz > 0); }, n = 2 + Math.floor(Math.random() * 2.6);
