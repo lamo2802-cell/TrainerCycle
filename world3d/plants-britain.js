@@ -78,7 +78,7 @@ export class Plants extends Base {
     // winter: twigs keep their own colour, the wheat has only just come up, the grass is short and dull, and what flowers or stings has died down
     const of = n => list.find(L => L.name === n), dull = { oak: 1, ash: 1, 'standard oak': 1, 'standard ash': 1 }; for (const L of list) if (dull[L.name]) Object.assign(L, { tint: [1, 1, 1], trans: 0, edge_: .30 });
     Object.assign(of('hedge'), { models: [hedgeBit(5, 0, 1), hedgeBit(23, 0, 1), hedgeBit(41, 1, 1)], tint: [1.02, .92, .74], trans: .1 }); Object.assign(of('understorey'), { models: [hedgeBit(61, 1, 1)], tint: [1, .92, .78], trans: .1 }); of('garden shrub').tint = [.80, .90, .64];
-    Object.assign(of('crop'), { size: r => .26 + r * .10 }); Object.assign(of('verge'), { tint: [.74, .92, .60], size: r => .34 + r * .48 }); return list.filter(L => L.name !== 'cow parsley' && L.name !== 'nettles');
+    Object.assign(of('crop'), { size: r => .26 + r * .10 }); Object.assign(of('verge'), { tint: [.62, .74, .50], size: r => .34 + r * .48 }); return list.filter(L => L.name !== 'cow parsley' && L.name !== 'nettles');
   }
   // another road was laid from a junction: take in the hedges and trees that came with it
   *steps(x, z, grown) {
