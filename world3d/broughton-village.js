@@ -22,7 +22,8 @@ const PUB = { X: -135.88, Z: -3002.97, x: Math.cos(.8805), z: Math.sin(.8805), m
 const CHURCH = { X: 156.1, Z: -2964.75, x: Math.cos(-.034), z: Math.sin(-.034) }, COTTAGE = { X: 193.2, Z: -2982.5, x: Math.cos(-.317), z: Math.sin(-.317) };
 const FULL = [PLAN.map(p => from(PUB, ...p))];
 
-const dist = (p, q) => Math.hypot(p[0] - q[0], p[1] - q[1]);
+export { from };
+export const dist = (p, q) => Math.hypot(p[0] - q[0], p[1] - q[1]);
 
 // before the houses are built: leave out what is made here
 export function clearVillage(data) {
@@ -57,6 +58,15 @@ function sheet() {
   };
   const tex = new THREE.CanvasTexture(c); tex.flipY = false; tex.anisotropy = 4; return { tex, cells };
 }
+
+// F is a frame, u along and v across, heights above its floor
+export const maker = (bx, M, F, base) => { const white = [4, .05, 1, 1]; const at = (u, v, y) => { const p = from(F, u, v); return [p[0], base + y, p[1]]; }; return { at,
+    wall: (a, b, y0, y1, e) => { const l = dist(a, b); M.quad(at(...a, y0), at(...b, y0), at(...b, y1), at(...a, y1), [0, y0], [l, y0], [l, y1], [0, y1], [...e.slice(0, 2), 0, 0]); },
+    face: (pts, e, O, U, V) => { const uv = p => [(p[0] - O[0]) * U[0] + (p[1] - O[1]) * U[1], (p[0] - O[0]) * V[0] + (p[1] - O[1]) * V[1] + (p[2] - O[2]) * (V[2] || 0)]; for (let i = 1; i < pts.length - 1; i++) M.tri(at(...pts[0]), at(...pts[i]), at(...pts[i + 1]), uv(pts[0]), uv(pts[i]), uv(pts[i + 1]), e); }, // flat, any outline
+    block: (u0, u1, v0, v1, y0, y1, e) => F.m ? bx(M, F, u0, u1, -v1, -v0, base + y0, base + y1, e) : bx(M, F, u0, u1, v0, v1, base + y0, base + y1, e),
+    // a casement window in a wall from a to b (seen from the left of a -> b is outside): t along it, w wide, panes across and up
+    sash: (a, b, t, w, y0, y1, nx = 2, ny = 3, white = [4, .05, 1, 1]) => { const l = dist(a, b), d = [(b[0] - a[0]) / l, (b[1] - a[1]) / l], o = [d[1], -d[0]], p = (s, k, y) => at(a[0] + d[0] * (t + s) + o[0] * k, a[1] + d[1] * (t + s) + o[1] * k, y), q = (s0, s1, y0, y1, k, e) => M.quad(p(s0, k, y0), p(s1, k, y0), p(s1, k, y1), p(s0, k, y1), [0, 0], [1, 0], [1, 1], [0, 1], e); const h = w / 2; q(-h, h, y0, y1, .03, white); const bw = .035, W = (w - .1) / nx, Y = (y1 - y0 - .1) / ny; for (let i = 0; i < nx; i++) for (let j = 0; j < ny; j++) q(-h + .05 + W * i + bw / 2, -h + .05 + W * (i + 1) - bw / 2, y0 + .05 + Y * j + bw / 2, y0 + .05 + Y * (j + 1) - bw / 2, .045, [9, 0, 0, 0]); q(-h - .08, h + .08, y0 - .07, y0, .07, white); },
+  }; };
 
 export function makeVillage(world, kit, made) {
   const { shop, pub, church, cottage } = made;
@@ -143,19 +153,11 @@ export function makeVillage(world, kit, made) {
       G.add(new THREE.Mesh(M.geo(), kit.hm)); return G; } });
   }
 
-  // ---- shared by the pub, the church and the cottage: F is a frame, u along and v across, heights above its floor
-  const maker = (M, F, base) => { const at = (u, v, y) => { const p = from(F, u, v); return [p[0], base + y, p[1]]; }; return { at,
-    wall: (a, b, y0, y1, e) => { const l = dist(a, b); M.quad(at(...a, y0), at(...b, y0), at(...b, y1), at(...a, y1), [0, y0], [l, y0], [l, y1], [0, y1], [...e.slice(0, 2), 0, 0]); },
-    face: (pts, e, O, U, V) => { const uv = p => [(p[0] - O[0]) * U[0] + (p[1] - O[1]) * U[1], (p[0] - O[0]) * V[0] + (p[1] - O[1]) * V[1] + (p[2] - O[2]) * (V[2] || 0)]; for (let i = 1; i < pts.length - 1; i++) M.tri(at(...pts[0]), at(...pts[i]), at(...pts[i + 1]), uv(pts[0]), uv(pts[i]), uv(pts[i + 1]), e); }, // flat, any outline
-    block: (u0, u1, v0, v1, y0, y1, e) => F.m ? bx(M, F, u0, u1, -v1, -v0, base + y0, base + y1, e) : bx(M, F, u0, u1, v0, v1, base + y0, base + y1, e),
-    // a casement window in a wall from a to b (seen from the left of a -> b is outside): t along it, w wide, panes across and up
-    sash: (a, b, t, w, y0, y1, nx = 2, ny = 3) => { const l = dist(a, b), d = [(b[0] - a[0]) / l, (b[1] - a[1]) / l], o = [d[1], -d[0]], p = (s, k, y) => at(a[0] + d[0] * (t + s) + o[0] * k, a[1] + d[1] * (t + s) + o[1] * k, y), q = (s0, s1, y0, y1, k, e) => M.quad(p(s0, k, y0), p(s1, k, y0), p(s1, k, y1), p(s0, k, y1), [0, 0], [1, 0], [1, 1], [0, 1], e); const h = w / 2; q(-h, h, y0, y1, .03, white); const bw = .035, W = (w - .1) / nx, Y = (y1 - y0 - .1) / ny; for (let i = 0; i < nx; i++) for (let j = 0; j < ny; j++) q(-h + .05 + W * i + bw / 2, -h + .05 + W * (i + 1) - bw / 2, y0 + .05 + Y * j + bw / 2, y0 + .05 + Y * (j + 1) - bw / 2, .045, [9, 0, 0, 0]); q(-h - .08, h + .08, y0 - .07, y0, .07, white); },
-  }; };
   const cream = [1, .2546], brickE = [1, 2.05], red = [1, .07, 0, 0], tile = [2, 2.06, 0, 0], blk = [4, .35, 1, 1];
 
   // ---- the Dog and Rat: cream at the Appleby Lane end, brick in the middle under a wide cream gable, all under one big dark hipped roof
   if (pub) stream.add({ x: -126, z: -3000, r: 1500, ground: 1, into: kit.solid, *make() {
-    const M = new Mesher(4), B = new Mesher(4), base = H(...from(PUB, 18, -1)) + .12, { at, wall, face, block, sash } = maker(M, PUB, base), E = 2.75, low = -2.6;
+    const M = new Mesher(4), B = new Mesher(4), base = H(...from(PUB, 18, -1)) + .12, { at, wall, face, block, sash } = maker(bx, M, PUB, base), E = 2.75, low = -2.6;
     for (let i = 0; i < PLAN.length; i++) { const a = PLAN[i], b = PLAN[(i + 1) % PLAN.length], back = i === 5, side = i === 4; wall(a, b, low, -.35, brickE); wall(a, b, -.35, E, back || side ? brickE : cream); }
     // the roof, over the eaves
     { const o = .45, S = .77, ev = [[-6.15, 14.4], [-6.15, 6.15], [-4.5, 1.45], [-.1, -o], [23.05, -o], [23.05, 14.4]], y = E - .1, L = [1.4, 7, y + 7.45 * S], Q = [15.6, 7, y + 7.45 * S], e = i => [...ev[i], y];
@@ -197,7 +199,7 @@ export function makeVillage(world, kit, made) {
 
   // ---- St Mary's: a square tower with the round Saxon stair against its west face, nave, chancel and lean-to aisles
   if (church) stream.add({ x: 156, z: -2965, r: 4200, ground: 0, into: kit.solid, *make() {
-    const M = new Mesher(4), F = CHURCH, base = H(156, -2959) + .15, { at, wall, face, block } = maker(M, F, base), st = [7, .3, 0, 0], low = -2.5, lead = [2, .0828, 0, 0];
+    const M = new Mesher(4), F = CHURCH, base = H(156, -2959) + .15, { at, wall, face, block } = maker(bx, M, F, base), st = [7, .3, 0, 0], low = -2.5, lead = [2, .0828, 0, 0];
     // tower: 6.4 m square, 16.4 m to the parapet, drawn in at the string course
     const tw = -11.9 - 3.2 + 1.2, a = 3.2, T = 15.6; const T0 = { ...F }; const tb = (h, y0, y1, e = st) => block(tw - h, tw + h, -h, h, y0, y1, e); tb(a + .28, low, .9); tb(a + .06, .9, 10.1); tb(a + .13, 10.1, 10.32, [4, .65, 1, 1]); tb(a, 10.32, T); tb(a + .16, T, T + .24, [4, .65, 1, 1]);
     for (const [s, c] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) { // on each face: a pointed belfry window with louvres, and the battlements
@@ -219,8 +221,8 @@ export function makeVillage(world, kit, made) {
     const edge = []; for (let x = 128; x <= 180; x += 4) { const t = (x - 105.5) / (185 - 105.5); edge.push([x + 1.5, -2974.48 - t * 22.4 + 5.6]); } wallTo(edge, .85); yield;
     // headstones among the grass, on both sides of the church and to the east of it
     for (let i = 0; i < 70; i++) { const x = 132 + rnd(i, 1) * 52, z = -2991 + rnd(i, 2) * 46; if (Math.abs(z + 2964.6) < 9.5 && x > 134 && x < 171 || !inside([[140, -2976], [181, -2988], [188, -2950], [192, -2932], [152, -2926], [146, -2944]], x, z) || dist([x, z], [COTTAGE.X, COTTAGE.Z]) < 16) continue; const y = H(x, z), w = .28 + rnd(i, 3) * .12, h = .65 + rnd(i, 4) * .5; bx(M, { X: x, Z: z, x: Math.cos(1.53 + rnd(i, 5) * .12), z: Math.sin(1.53 + rnd(i, 5) * .12) }, -w, w, -.06, .06, y - .2, y + h, [4, i % 3 ? .65 : .75, 1, 1]); }
-    // the clock on its stone pillar, at the corner of Estate Avenue in front of the hedge
-    { const X = 122.6, Z = -2971.6, y = H(X, Z), d = [Math.cos(-2.967), Math.sin(-2.967)], L = { X, Z, x: -d[1], z: d[0] }, b = (r, y0, y1, e) => bx(M, L, -r, r, -r, r, y + y0, y + y1, e); b(.62, -.4, .18, red); b(.42, .18, 3.0, [1, .2228, 0, 0]); b(.56, 3.0, 4.15, [4, .65, 1, 1]); b(.64, 4.15, 4.27, [4, .75, 1, 1]); for (const [nx, nz] of [d, [-d[0], -d[1]], [L.x, L.z], [-L.x, -L.z]]) plate(B, cells.clock, X + nx * .575, Z + nz * .575, nx, nz, .98, .98, y + 3.08); }
+    // the clock on its stone pillar, by the library across Estate Avenue
+    { const X = 95.4, Z = -2964.5, y = H(X, Z), d = [Math.cos(-2.967), Math.sin(-2.967)], L = { X, Z, x: -d[1], z: d[0] }, b = (r, y0, y1, e) => bx(M, L, -r, r, -r, r, y + y0, y + y1, e); b(.62, -.4, .18, red); b(.42, .18, 3.0, [1, .2228, 0, 0]); b(.56, 3.0, 4.15, [4, .65, 1, 1]); b(.64, 4.15, 4.27, [4, .75, 1, 1]); for (const [nx, nz] of [d, [-d[0], -d[1]], [L.x, L.z], [-L.x, -L.z]]) plate(B, cells.clock, X + nx * .575, Z + nz * .575, nx, nz, .98, .98, y + 3.08); }
     // lychgate: stone cheeks, oak posts and a steep tiled roof over the path
     { const X = 183.6, Z = -2988.6, y = H(X, Z), R = { X, Z, x: Math.cos(1.29), z: Math.sin(1.29), l: 3.2, w: 3.0 }; for (const s of [-1, 1]) { bx(M, R, -1.5, 1.5, s * 1.25 - .2, s * 1.25 + .2, y - .4, y + .95, [1, .2228, 0, 0]); for (const u of [-1.35, 0, 1.35]) bx(M, R, u - .08, u + .08, s * 1.25 - .08, s * 1.25 + .08, y + .95, y + 2.25, [11, .1, 0, 0]); } roof(M, R, y + 2.25, 1.05, .3, 2.06, 2, 11); }
     const G = new THREE.Group(); G.add(new THREE.Mesh(M.geo(), kit.hm)); G.add(new THREE.Mesh(B.geo(), signs)); return G;
@@ -228,7 +230,7 @@ export function makeVillage(world, kit, made) {
 
   // ---- the long white cottage by the lychgate
   if (cottage) stream.add({ x: COTTAGE.X, z: COTTAGE.Z, r: 1300, ground: 1, into: kit.solid, *make() {
-    const M = new Mesher(4), F = COTTAGE, l = 18.4, w = 5.6, base = Math.max(...[[-9, -3], [9, -3], [0, -3]].map(p => H(...from(F, ...p)))) + .05, { wall, block, sash } = maker(M, F, base), lime = [1, .2414], a = l / 2, b = w / 2, h = 4.5;
+    const M = new Mesher(4), F = COTTAGE, l = 18.4, w = 5.6, base = Math.max(...[[-9, -3], [9, -3], [0, -3]].map(p => H(...from(F, ...p)))) + .05, { wall, block, sash } = maker(bx, M, F, base), lime = [1, .2414], a = l / 2, b = w / 2, h = 4.5;
     for (const [p, q] of [[[-a, -b], [a, -b]], [[a, -b], [a, b]], [[a, b], [-a, b]], [[-a, b], [-a, -b]]]) wall(p, q, -1.5, h, lime); roof(M, { ...F, l, w }, base + h, .82, .2, .02, 2, 4);
     for (const t of [2.2, 6.4, 11.6, 16.2]) { sash([-a, -b], [a, -b], t, 1.0, 2.95, 3.95, 3, 3); if (t !== 11.6) sash([-a, -b], [a, -b], t, 1.1, .8, 2.0, 3, 3); sash([a, b], [-a, b], t, 1.0, .9, 2.0, 3, 3); } for (const u of [.1, 2.6]) block(u - .45, u + .45, -b - .05, -b, .02, 2.0, [4, .05, 1, 1]);
     for (const u of [-a + .5, .6, a - .5]) { block(u - .3, u + .3, -.42, .42, h + 1.6, h + 3.25, [...lime, 0, 0]); block(u - .11, u + .11, -.14, .14, h + 3.25, h + 3.55, [4, .72, 1, 1]); } yield;
