@@ -6,7 +6,7 @@ import { Hud, section, drawProfile, km, clock, ago } from './world-hud.js?v=5';
 import { Climbs, Attempt } from './world-climbs.js?v=3';
 import { TurnPanel } from './world-turn.js?v=1';
 import { createDevices } from './world-trainer.js?v=2';
-import { Workout, WorkoutPanel, blocks, stepName, stepLine, total, wakeSound, beep, sayNext } from './world-workout.js?v=1';
+import { Workout, WorkoutPanel, pctOf, blocks, stepName, stepLine, total, wakeSound, beep, sayNext } from './world-workout.js?v=1';
 import { rideTime } from './world3d/pace.js';
 import { notify, ask, showSheet } from './sheet.js?v=3';
 
@@ -16,6 +16,11 @@ let user = null, supabase = null, app = null, rides = [], ftp = 200, weight = nu
 let routes = [], route = null, dir = pref.get('dir') === '-1' ? -1 : 1, from = 0, ride = null, hud = null, devices = null, busy = false, climbs = null, attempt = null, fork = null, turned = false;
 let choices = null, picker = null, chosen = null, wk = null, panel = null, idle = 0; // the workout: what can be picked, the one picked, and the one being ridden
 
+// opened from a workout ("Ride it", ride-where.js): ?load=<workout>, and &plan=&day= when it is a plan session. The page then only asks where
+const query = new URLSearchParams(location.search); let asked = preview ? null : query.get('load');
+const askedLink = query.get('plan') && !isNaN(parseInt(query.get('day'), 10)) ? { planId:query.get('plan'), dayIndex:parseInt(query.get('day'), 10) } : null;
+if (asked){ $('title').textContent = 'Where do you want to ride?'; $('title').after($('lead'), $('workout')); $('workout').hidden = false; $('wkText').textContent = 'Loading your workout…'; $('wkPick').hidden = true; }
+
 // ---- the start page ----
 for (const [id, key] of [['oSex', 'sex'], ['oKit', 'kit'], ['oHill', 'hill'], ['oOthers', 'others'], ['oGroup', 'group'], ['oQ', 'quality'], ['oSnd', 'sound']]){
   const v = pref.get(key, null), el = $(id); if (v !== null && [...el.options].some(o => o.value === v)) el.value = v;
@@ -24,7 +29,7 @@ for (const [id, key] of [['oSex', 'sex'], ['oKit', 'kit'], ['oHill', 'hill'], ['
 // each place has its own usual jersey, and remembers the one you picked there
 const kitKey = () => route && route.place !== PLACES.mallorca ? 'kit_'+route.place.kit : 'kit';
 // how long a ride takes at a steady effort, to the nearest five minutes
-const steady = () => Math.max(90, Math.round(ftp * .7 / 5) * 5), mass = () => (weight || 73) + 9;
+const steady = () => { const f = chosen && picker.facts(chosen, ftp); return Math.max(60, Math.round((f ? f.steps.reduce((a, s) => a + (pctOf(s, ftp) ?? 65) * s.duration, 0) / total(f.steps) / 100 : .7) * ftp / 5) * 5); }, mass = () => (weight || 73) + 9;
 const about = s => { const m = Math.max(5, Math.round(s / 300) * 5), h = Math.floor(m / 60); return h ? h+' h'+(m % 60 ? ' '+String(m % 60).padStart(2, '0') : '') : m+' min'; };
 let L = 0; const along = s => dir > 0 ? s : L - s; // distance along the way we're going <-> distance along the road
 function drawSetup(){
@@ -38,7 +43,7 @@ function setFrom(v, keep){
   from = Math.max(0, Math.min(L - 1000, v)); const x = from / L * 100; $('pin').style.left = $('gone').style.width = x+'%'; if (+$('from').value !== from) $('from').value = from; if (!keep) $('place').value = [...$('place').options].some(o => o.value !== '' && +o.value === from) ? String(from) : '';
   const a = along(from), b = along(L), next = route.climbAt(a, dir) || route.climbsFor(dir).find(c => (c.a - a) * dir >= 0); const up = Math.round(route.gain(a, b) / 10) * 10;
   $('sum').innerHTML = '<b>'+km(L - from)+' km</b> '+(route.ride.loop ? (from ? 'back to ' : 'round to ') : 'to ')+route.ends[dir > 0 ? 1 : 0]+', <b>'+up+' m</b> of climbing. <span>'+(next ? (route.climbAt(a, dir) ? 'You start on ' : 'First climb: ')+next.name+'.' : route.ride.loop ? 'No more climbs from here.' : 'No big climbs left on this side.')+'</span>'; $('from').setAttribute('aria-valuetext', km(from)+' kilometres in');
-  const long = about(rideTime(route, a, b, steady(), mass())); $('sum').insertAdjacentHTML('beforeend', ' About <b>'+long+'</b> at a steady '+steady()+' W.'); $('what').innerHTML = '<b></b><span></span>'; $('what').firstChild.textContent = route.ride.name; $('what').lastChild.textContent = ' · '+km(L - from, 0)+' km · about '+long;
+  const secs = rideTime(route, a, b, steady(), mass()), long = about(secs), need = chosen ? total(picker.facts(chosen, ftp).steps) : 0; $('sum').insertAdjacentHTML('beforeend', ' About <b>'+long+'</b> at '+(chosen ? 'your workout\'s average of ' : 'a steady ')+steady()+' W.'+(need > secs * 1.05 ? ' Your workout is longer than this: '+(route.ride.loop ? 'carry on for another lap to finish it.' : 'at the end you turn round and ride back.') : '')); $('what').innerHTML = '<b></b><span></span>'; $('what').firstChild.textContent = route.ride.name; $('what').lastChild.textContent = ' · '+km(L - from, 0)+' km · about '+long;
   showTimes(); const p = route.at(a, {}), [mx, my] = onMap(p.x, p.z); $('at').setAttribute('cx', mx); $('at').setAttribute('cy', my);
 }
 // your times on the climbs still ahead
@@ -61,17 +66,19 @@ function drawMap(){
   const line = (r, cls) => '<path class="'+cls+'" d="M'+r.p.filter((_, i) => i % 14 === 0 || i === r.n - 1).map(p => onMap(p[0], p[2]).map(v => v.toFixed(1)).join(' ')).join('L')+'"/>', ends = [0, route.length].map(s => { const p = route.at(s, {}), [x, y] = onMap(p.x, p.z); return '<circle cx="'+x.toFixed(1)+'" cy="'+y.toFixed(1)+'" r="9"/>'; }).join('');
   $('map').innerHTML = '<image href="'+src+'" x="'+ix.toFixed(1)+'" y="'+iy.toFixed(1)+'" width="'+iw.toFixed(1)+'" height="'+ih.toFixed(1)+'" preserveAspectRatio="none"/>'+routes.filter(r => r !== route && r.place === route.place && (r.parts.filter(q => q.i1 - q.i0 > 200).length < 2 || r.ride.loop)).map(r => line(r, 'other')).join('')+line(route, 'edge')+line(route, 'mine')+ends+m.names.filter(([, x, z, , near]) => { const [a, b] = onMap(x, z); return a > 40 && a < VIEW_W - 40 && b > 30 && b < VIEW_H - 20 && (!near || close(x, z)); }).map(([n, x, z, k]) => { const [a, b] = onMap(x, z), side = { end:[22, 36, 'start'], start:[-18, -22, 'end'], cape:[62, -32, 'end'], below:[0, 46, 'middle'], mid:[0, 0, 'middle'] }[k], wide = n.length * 15, over = k === 'end' ? a + 22 + wide > VIEW_W : k === 'start' && a - 18 < wide, [dx, dy, t] = over ? [Math.max(wide / 2 + 12 - a, Math.min(VIEW_W - 12 - wide / 2 - a, 0)), -30, 'middle'] : side; return '<text x="'+(a + dx).toFixed(0)+'" y="'+(b + dy).toFixed(0)+'" text-anchor="'+t+'">'+n+'</text>'; }).join('')+'<circle id="at" r="14"/>';
 }
+const lead = () => { $('lead').textContent = asked || chosen ? 'Pick the road for your workout. Your trainer holds each target, whatever the slope.' : route.place.lead; };
 function setRide(id){
   const was = route?.place; route = routes.find(r => r.id === id) || routes[0]; L = route.length; pref.set('ride', route.id); pref.set('ride_'+route.place.kit, route.id); if (route.place !== was) listRides(route.place); for (const b of $('places').children) b.setAttribute('aria-checked', String(b.place === route.place)); for (const b of $('rides').children){ const on = b.dataset.ride === route.id; b.setAttribute('aria-checked', String(on)); b.tabIndex = on ? 0 : -1; }
-  $('about').textContent = route.ride.text; $('oKit').value = pref.get(kitKey(), '') || route.place.kit; $('oGroup').parentElement.hidden = !route.place.modules?.group; $('lead').textContent = route.place.lead;
+  $('about').textContent = route.ride.text; $('oKit').value = pref.get(kitKey(), '') || route.place.kit; $('oGroup').parentElement.hidden = !route.place.modules?.group; lead();
   for (const b of document.querySelectorAll('[data-dir]')) b.textContent = route.ride.loop ? route.ride.loop[+b.dataset.dir > 0 ? 0 : 1] : 'To '+route.ends[+b.dataset.dir > 0 ? 1 : 0]; drawMap(); setDir(dir);
 }
 // one button for each place, then the rides of the place that is picked
 function listPlaces(){
   for (const p of new Set(routes.map(r => r.place))){ const b = document.createElement('button'); b.type = 'button'; b.setAttribute('role', 'radio'); b.textContent = p.name; b.place = p; b.addEventListener('click', () => { if (route.place !== p) setRide(pref.get('ride_'+p.kit, '') || routes.find(r => r.place === p).id); }); $('places').append(b); }
 }
+const rideFacts = r => km(r.length, 0)+' km, '+Math.round(r.gain(0, r.length) / 10) * 10+' m up, '+about(rideTime(r, 0, r.length, steady(), mass()));
 function listRides(place){
-  $('rides').innerHTML = ''; for (const r of routes.filter(r => r.place === place)){ const b = document.createElement('button'); b.type = 'button'; b.setAttribute('role', 'radio'); b.dataset.ride = r.id; b.innerHTML = '<b></b><span></span>'; b.firstChild.textContent = r.ride.name; b.lastChild.textContent = km(r.length, 0)+' km, '+Math.round(r.gain(0, r.length) / 10) * 10+' m up, '+about(rideTime(r, 0, r.length, steady(), mass())); b.addEventListener('click', () => { const open = !$('rides').classList.contains('shut'); setRide(r.id); if (open) fold(true); }); $('rides').append(b); } fold(true);
+  $('rides').innerHTML = ''; for (const r of routes.filter(r => r.place === place)){ const b = document.createElement('button'); b.type = 'button'; b.setAttribute('role', 'radio'); b.dataset.ride = r.id; b.innerHTML = '<b></b><span></span>'; b.firstChild.textContent = r.ride.name; b.lastChild.textContent = rideFacts(r); b.addEventListener('click', () => { const open = !$('rides').classList.contains('shut'); setRide(r.id); if (open) fold(true); }); $('rides').append(b); } fold(!asked);
 }
 // a long list shows only the ride that is picked, until you ask for the others
 function fold(shut){
@@ -87,11 +94,16 @@ $('place').addEventListener('change', () => { if ($('place').value !== ''){ setF
 addEventListener('resize', () => { clearTimeout(drawSetup.t); drawSetup.t = setTimeout(() => { if (ride) hud?.layout(ride.dir); else if (route){ drawSetup(); setFrom(from); } }, 150); });
 
 // ---- the workout ----
+function choose(w){ chosen = w; lead(); showWorkout(); for (const b of $('rides').children) b.lastChild.textContent = rideFacts(routes.find(r => r.id === b.dataset.ride)); setFrom(from, true); }
+function chooseAsked(){
+  const w = choices?.library.find(w => w.id === asked), id = asked; asked = null; $('wkPick').hidden = false; if (w){ const of = choices.linkOf; if (askedLink) choices.linkOf = x => x === id ? askedLink : of(x); choose(w); }
+  else { lead(); showWorkout(); $('msg').textContent = 'That workout couldn\'t be opened here. '+(choices?.library.length ? 'Choose another, or just ride.' : 'Check your connection and reload the page.'); } ready();
+}
 function showWorkout(){
   $('workout').hidden = !choices || !choices.library.length; $('wkPick').textContent = chosen ? 'Change' : 'Choose'; $('wkShow').hidden = !chosen; $('wkText').textContent = chosen ? chosen.name : choices?.today.length ? choices.today[0].why+': '+choices.today[0].w.name : 'None, just ride';
-  if (chosen){ const f = picker.facts(chosen, ftp); $('wkShow').innerHTML = blocks(f.steps, ftp)+'<p></p>'; $('wkShow').lastChild.textContent = f.text+'. Your trainer holds each target (ERG), so the hills change your speed, not your effort.'; }
+  if (chosen){ const f = picker.facts(chosen, ftp); $('wkShow').innerHTML = blocks(f.steps, ftp)+'<p></p>'; $('wkShow').lastChild.textContent = f.text+'. The trainer is in ERG, so the hills change your speed, not your effort.'; }
 }
-$('wkPick').addEventListener('click', async () => { const w = await picker.pickWorkout(choices, ftp, chosen); if (w !== undefined && !ride){ chosen = w; showWorkout(); } });
+$('wkPick').addEventListener('click', async () => { const w = await picker.pickWorkout(choices, ftp, chosen); if (w !== undefined && !ride) choose(w); });
 function beginWorkout(w){ wk = new Workout(w, ftp, choices.linkOf(w.id)); panel = new WorkoutPanel($('hud'), wk, doWorkout); idle = 0; wakeSound(); follow(); }
 const loud = () => !!ride?.snd;
 // without a trainer the power slider does what the trainer would: it goes to the target
@@ -115,7 +127,7 @@ devices.setStrength(+$('oHill').value);
 for (const [id, link] of [['dTrainer', devices.trainer], ['dHr', devices.hr]]){ if (link.name && !preview) $(id).querySelector('button').textContent = 'Connect '+link.name; $(id).querySelector('button').addEventListener('click', () => link.connect(link.connected)); }
 const power = (sec = smoothing) => { const now = performance.now(); while (recent.length && now - recent[0][0] > 10000) recent.shift(); if (now - raw.at > 3500) return 0; const r = recent.filter(x => now - x[0] <= Math.max(.3, sec) * 1000); return r.length ? r.reduce((a, x) => a + x[1], 0) / r.length : raw.watts; };
 function ready(){
-  if (!route || busy || ride) return; const go = $('go'), on = devices.trainer.connected; go.disabled = false; go.textContent = preview ? 'Start riding' : on ? 'Ride' : 'Connect your trainer'; $('look').hidden = preview || on;
+  if (!route || busy || ride) return; const go = $('go'), on = devices.trainer.connected; if (asked){ go.textContent = 'Loading your workout…'; return; } go.disabled = false; go.textContent = preview ? 'Start riding' : on ? 'Ride' : 'Connect your trainer'; $('look').hidden = preview || on;
 }
 
 // ---- riding ----
@@ -225,7 +237,7 @@ async function end(){
   if (c === 'save') return save(); if (c === 'drop' && await ask('This can\'t be undone.', { title:'Discard this ride?', ok:'Discard', danger:true })){ clearAuto(); return leave(); }
   if (was === 'riding') resume(); else pause(was === 'ready' ? 'auto' : was);
 }
-async function leave(){ state = 'saved'; clearInterval(timer); if (real) await Promise.race([devices.flat(), new Promise(r => setTimeout(r, 800))]); if (preview) location.reload(); else location.href = 'world.html'; }
+async function leave(){ state = 'saved'; clearInterval(timer); if (real) await Promise.race([devices.flat(), new Promise(r => setTimeout(r, 800))]); if (preview) location.reload(); else location.href = 'world.html'+location.search; }
 
 // ---- saving ----
 const autoKey = () => 'tc_unsaved_world_'+user.id;
@@ -280,6 +292,6 @@ async function signIn(){
 (async () => {
   try {
     const loading = Promise.all(RIDES.map(r => Route.load(BASE, r.id))); if (!preview) await signIn(); climbs = new Climbs(preview ? 'tc_world_tries' : 'tc_climbs_'+user.id); routes = await loading; listPlaces(); setRide(pref.get('ride', '')); ready(); if (preview){ document.querySelectorAll('.dev').forEach(e => e.closest('section').hidden = true); $('back').hidden = true; return; }
-    devices.auto(); recover(); import('./world-picker.js?v=1').then(async m => { picker = m; choices = await m.loadChoices(supabase, user, ftp); showWorkout(); }).catch(e => console.warn('workouts', e)); climbs.read(supabase, user.id, everyClimb(), Object.values(PLACES).map(p => p.name), showTimes).catch(() => {});
+    devices.auto(); recover(); import('./world-picker.js?v=1').then(async m => { picker = m; choices = await m.loadChoices(supabase, user, ftp); if (asked) chooseAsked(); else showWorkout(); }).catch(e => { console.warn('workouts', e); if (asked) chooseAsked(); }); climbs.read(supabase, user.id, everyClimb(), Object.values(PLACES).map(p => p.name), showTimes).catch(() => {});
   } catch(e){ console.error(e); $('msg').textContent = 'The route couldn\'t load. Check your connection and reload the page.'; $('go').textContent = 'Not ready'; }
 })();

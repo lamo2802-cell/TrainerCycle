@@ -436,7 +436,7 @@
     <svg id="previewChart" viewBox="0 0 100 40" preserveAspectRatio="none" class="preview-chart-svg"></svg>
     <div class="preview-steps" id="previewSteps"></div>
     <div class="preview-actions">
-      <button class="primary" id="previewLoadLiveBtn">Load to Live Ride</button>
+      <button class="primary" id="previewLoadLiveBtn">Ride it</button>
       <button id="previewExportBtn">Download file</button>
     </div>
   </div>
@@ -444,6 +444,7 @@
 
 <script type="module">
 import { createSupabaseClient, requireAuth, renderSidebarUserBadge, requireSubscription } from './auth.js?v=22';
+import { rideWorkout } from './ride-where.js?v=1';
 import { notify, ask } from './sheet.js?v=3';
 import { computeLevels, workoutLevel, difficultyLabel, zoneInfo, fmtLevel, LEVEL_ZONES } from './levels.js?v=1';
 import { suggestRide, suggestRun, rideZone, RUN_TRY_KEY, loadFeel } from './suggest.js?v=12';
@@ -791,7 +792,7 @@ const supabase = createSupabaseClient();
       return;
     }
     const ride = e.target.closest('[data-ride]');
-    if (ride){ window.location.href = 'live.html?load=' + encodeURIComponent(ride.dataset.ride); return; }
+    if (ride){ rideWorkout(ride.dataset.ride); return; }
     const card = e.target.closest('[data-preview]');
     if (card) showWorkoutPreview(card.dataset.preview);
   }
@@ -829,7 +830,7 @@ const supabase = createSupabaseClient();
   }
   document.getElementById('bestFits').addEventListener('click', e=>{
     const ride = e.target.closest('[data-ride]');
-    if (ride){ window.location.href = 'live.html?load=' + encodeURIComponent(ride.dataset.ride); return; }
+    if (ride){ rideWorkout(ride.dataset.ride); return; }
     const card = e.target.closest('[data-preview]');
     if (card) showWorkoutPreview(card.dataset.preview);
   });
@@ -1161,10 +1162,8 @@ const supabase = createSupabaseClient();
         + '</div>';
     }).join('');
 
-    document.getElementById('previewLoadLiveBtn').textContent = 'Load to Live Ride';
-    document.getElementById('previewLoadLiveBtn').onclick = ()=>{
-      window.location.href = 'live.html?load=' + encodeURIComponent(w.id);
-    };
+    document.getElementById('previewLoadLiveBtn').textContent = 'Ride it';
+    document.getElementById('previewLoadLiveBtn').onclick = ()=> rideWorkout(w.id);
     document.getElementById('previewExportBtn').onclick = ()=> openExportSheet({ kind:'bike', workout:w, ftp });
     document.getElementById('previewOverlay').style.display = 'flex';
   }
