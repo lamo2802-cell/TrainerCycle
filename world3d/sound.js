@@ -24,23 +24,24 @@ const BIRDS = {
   hoopoe: A => song(A, 1, [[0, .15, 560, 545, 1, 0, 0, .1], [.24, .15, 560, 545, 1, 0, 0, .1], [.48, .16, 560, 540, 1, 0, 0, .1]], { air: .04, echo: .25 }),
 };
 // who sings where: in trees and gardens, or over open fields
-const PLACES = { britain: { trees: ['blackbird', 'tit', 'pigeon', 'sparrow', 'tit', 'pigeon'], open: ['lark', 'rook', 'lark', 'sparrow'], gap: 5 }, south: { trees: ['finch', 'tit', 'hoopoe', 'blackbird'], open: ['finch', 'sparrow', 'lark'], gap: 9 } };
+const PLACES = { britain: { trees: ['blackbird', 'tit', 'pigeon', 'sparrow', 'tit', 'pigeon'], open: ['lark', 'rook', 'lark', 'sparrow'], gap: 8 }, south: { trees: ['finch', 'tit', 'hoopoe', 'blackbird'], open: ['finch', 'sparrow', 'lark'], gap: 12 } };
 
 export class Sound {
   constructor({ british = false, context } = {}) {
     const A = this.a = context || new (window.AudioContext || window.webkitAudioContext)(), sr = A.sampleRate, r = this.r = rng(7919); A.resume?.().catch?.(() => {});
-    this.out = A.createGain(); this.out.gain.value = 1.9; const lim = A.createDynamicsCompressor(); lim.threshold.value = -14; lim.ratio.value = 4; lim.attack.value = .004; lim.release.value = .16; this.out.connect(lim); lim.connect(A.destination);
+    this.out = A.createGain(); this.out.gain.value = 1.2; const lim = A.createDynamicsCompressor(); lim.threshold.value = -14; lim.ratio.value = 4; lim.attack.value = .004; lim.release.value = .16; this.out.connect(lim); lim.connect(A.destination);
     // noise, white and brown: brown falls off towards the top as moving air does
     const white = buffer(A, sr * 4, d => { for (let i = 0; i < d.length; i++) d[i] = r() * 2 - 1; }), brown = buffer(A, sr * 5, d => { let v = 0; for (let i = 0; i < d.length; i++) { v = v * .985 + (r() * 2 - 1) * .13; d[i] = v; } for (let i = 0; i < sr / 4; i++) { const t = i / (sr / 4), j = d.length - 1 - i; d[j] = d[j] * t + d[Math.round(sr / 4) - i] * (1 - t); } norm(d, .8); });
     const loop = (buf, ...fs) => { const s = A.createBufferSource(); s.buffer = buf; s.loop = true; let n = s; const f = fs.map(([type, hz, q, db]) => { const b = A.createBiquadFilter(); b.type = type; b.frequency.value = hz; b.Q.value = q; if (db) b.gain.value = db; n.connect(b); n = b; return b; }); const g = A.createGain(); g.gain.value = 0; n.connect(g); g.connect(this.out); s.start(0, r() * buf.duration); return { s, f, g: g.gain, node: g }; };
-    this.wind = loop(brown, ['highpass', 90, .4], ['lowpass', 300, .3]); this.tyre = loop(white, ['bandpass', 620, .55], ['lowpass', 2100, .4]); this.sea = loop(brown, ['lowpass', 620, .3]); this.swish = loop(white, ['bandpass', 1500, .7]);
+    this.wind = loop(brown, ['highpass', 170, .5], ['lowpass', 300, .3]); this.tyre = loop(white, ['bandpass', 620, .55], ['lowpass', 2100, .4]); this.sea = loop(brown, ['lowpass', 620, .3]); this.swish = loop(white, ['bandpass', 1500, .7]);
     this.pan = (n, x = 0) => { if (!A.createStereoPanner) { n.connect(this.out); return null; } const p = A.createStereoPanner(); p.pan.value = x; try { n.disconnect(); } catch (_) {} n.connect(p); p.connect(this.out); return p; }; this.side = this.pan(this.swish.node);
-    // the chain over the teeth, one turn of the cranks long at 90 a minute, with a push from each leg
-    const turn = 60 / 90, chain = buffer(A, sr * turn, d => { for (let i = 0; i < 50; i++) { const n = Math.round(sr * .010), a = (.55 + .45 * Math.abs(Math.sin((i / 50) * 2 * Math.PI))) * (.8 + .4 * r()), x = new Float32Array(n), w = (1150 + r() * 260) * 2 * Math.PI / sr; for (let k = 0; k < n; k++) x[k] = a * (Math.sin(w * k) * .6 + (r() * 2 - 1) * .5) * Math.exp(-k / sr / .0021); add(d, i / 50 * d.length + (r() - .5) * 40, x); } norm(d, .7); });
-    this.chain = loop(chain, ['lowpass', 3400, .3]);
+    // the chain: a soft whirr that swells a little with each leg. Never a click for every tooth: 70 even clicks a second are
+    // the sound of an engine, and it revs with the legs. Eight turns of the cranks long at 90 a minute, so nothing seems to repeat
+    const turn = 60 / 90, chain = buffer(A, sr * turn * 8, d => { for (let i = 0; i < d.length; i++) d[i] = (r() * 2 - 1) * (.8 + .2 * Math.sin(i / sr / turn * 4 * Math.PI)); norm(d, .7); });
+    this.chain = loop(chain, ['bandpass', 3100, .8], ['lowpass', 5200, .4]);
     // the freewheel: a loop for each speed, so that no click ever comes late; one plays, and gives way softly to the next
     this.loops = this.wheel(r); const hub = f => { const h = { g: A.createGain(), f, k: -1, on: null }; h.pan = this.pan(h.g); return h; }; this.mine = hub(1); this.theirs = hub(.87);
-    if (british) this.cic = null; else { this.cic = loop(buffer(A, sr * 2, d => { for (let i = 0; i < d.length; i++) { const t = i / sr, b = Math.max(0, Math.sin(2 * Math.PI * 38 * t)) ** 2; d[i] = (r() * 2 - 1) * b * (.7 + .3 * Math.sin(2 * Math.PI * .5 * t)); } }), ['bandpass', 5100, 5]); }
+    if (british) this.cic = null; else { this.cic = loop(buffer(A, sr * 2, d => { for (let i = 0; i < d.length; i++) { const t = i / sr; d[i] = (r() * 2 - 1) * (.6 + .25 * Math.sin(2 * Math.PI * 6 * t) + .15 * Math.sin(2 * Math.PI * .5 * t)); /* a shimmer: a faster, even beat would drone */ } }), ['bandpass', 5100, 5]); }
     this.air = PLACES[british ? 'britain' : 'south']; this.made = {}; this.sing = 2; this.gust = 0; this.free = 0; this.was = 1; this.click = buffer(A, sr * .05, d => { const c = click(sr, r, .62); add(d, 0, c); add(d, sr * .011, c.map(x => x * .5)); norm(d, .8); });
   }
   wheel(r) {
@@ -54,17 +55,17 @@ export class Sound {
     h.on.g.gain.setTargetAtTime(gain, n, .04); h.on.s.playbackRate.setTargetAtTime(Math.max(.3, Math.min(1.7, rate / this.loops[h.k].rate)), n, .05);
   }
   bird(n, trees) {
-    const l = trees > .3 || this.r() < .2 ? this.air.trees : this.air.open, name = l[Math.floor(this.r() * l.length)], set = this.made[name] ||= []; if (set.length < 3) set.push(BIRDS[name](this.a, this.r)); const A = this.a, s = A.createBufferSource(), f = A.createBiquadFilter(), g = A.createGain(), far = .25 + .75 * this.r(); s.buffer = set[Math.floor(this.r() * set.length)]; s.playbackRate.value = .95 + .1 * this.r(); f.type = 'lowpass'; f.frequency.value = 2200 + 7000 * far; g.gain.value = (name === 'pigeon' ? .16 : name === 'lark' ? .05 : .10) * far; s.connect(f); f.connect(g); g.connect(this.out); this.pan(g, this.r() * 1.7 - .85); s.start(n); s.onended = () => g.disconnect();
+    const l = trees > .3 || this.r() < .2 ? this.air.trees : this.air.open, name = l[Math.floor(this.r() * l.length)], set = this.made[name] ||= []; if (set.length < 3) set.push(BIRDS[name](this.a, this.r)); const A = this.a, s = A.createBufferSource(), f = A.createBiquadFilter(), g = A.createGain(), far = .25 + .75 * this.r(); s.buffer = set[Math.floor(this.r() * set.length)]; s.playbackRate.value = (name === 'pigeon' || name === 'hoopoe' || name === 'rook' ? .95 : .72) + .08 * this.r(); /* the small birds sing lower than real ones: high notes are piercing from a phone */ f.type = 'lowpass'; f.frequency.value = 1500 + 2300 * far; g.gain.value = (name === 'pigeon' ? .10 : name === 'hoopoe' ? .06 : name === 'lark' ? .035 : .06) * far; s.connect(f); f.connect(g); g.connect(this.out); this.pan(g, this.r() * 1.7 - .85); s.start(n); s.onended = () => g.disconnect();
   }
   // o: v: metres a second, cad, watts, trees and sea: how near, 0 to 1, moving, shelter: 0 to 1, near: { v, coast, pan } riders beside you, pass: { gain, pan } somebody coming by
   update(o, dt) {
     const n = this.a.currentTime, to = (p, x, t = .25) => p.setTargetAtTime(x, n, t), { v, cad = 0 } = o, k = v / 10; if ((this.stale = (this.stale ?? 0) - dt) > 0) return; this.stale = .045; dt = .045;
     this.gust += ((this.r() - .5) * .9 - this.gust * .35) * dt; const push = 1 + Math.max(-.35, Math.min(.35, this.gust * 1.6));
     to(this.wind.g, Math.min(.16, .012 + .062 * k ** 1.6) * push * (1 - .4 * (o.shelter || 0)), .5); to(this.wind.f[1].frequency, 210 + 190 * Math.min(2, k), .5);
-    to(this.tyre.g, Math.min(.05, .034 * Math.min(1, v / 2) * (.35 + .65 * k)), .2); to(this.tyre.f[0].frequency, 420 + 240 * k, .3); to(this.sea.g, (o.sea || 0) * (.10 + .05 * Math.sin((this.t = (this.t || 0) + dt) * .8)), .6); if (this.cic) to(this.cic.g, (o.trees || 0) * .05, .8);
+    to(this.tyre.g, Math.min(.05, .034 * Math.min(1, v / 2) * (.35 + .65 * k)), .2); to(this.tyre.f[0].frequency, 420 + 240 * k, .3); to(this.sea.g, (o.sea || 0) * (.10 + .05 * Math.sin((this.t = (this.t || 0) + dt) * .8)), .6); if (this.cic) to(this.cic.g, (o.trees || 0) * .03, .8);
     // pedalling: the chain. Not pedalling: the freewheel, at once
-    const on = cad > 14, hub = v / WHEEL * TEETH; to(this.chain.g, on ? (.045 + .075 * Math.min(1, (o.watts || 0) / 320)) * Math.min(1, cad / 45) : 0, on ? .12 : .03); if (on) to(this.chain.s.playbackRate, Math.max(.35, Math.min(1.5, cad / 90)), .1);
-    const coast = !on && v > .7 ? 1 : 0; this.spin(this.mine, hub, coast * (.13 + .07 * Math.max(0, 1 - this.free / 6)), n); if (this.free > .5 && on && v > .7) { const s = this.a.createBufferSource(), g = this.a.createGain(); s.buffer = this.click; g.gain.value = .22; s.connect(g); g.connect(this.out); s.start(n); } this.free = coast ? this.free + dt : 0; // the pawls bite when you pedal again
+    const on = cad > 14, hub = v / WHEEL * TEETH; to(this.chain.g, on ? (.013 + .008 * Math.min(1, (o.watts || 0) / 320)) * Math.min(1, cad / 45) : 0, on ? .12 : .03); if (on) to(this.chain.s.playbackRate, Math.max(.35, Math.min(1.5, cad / 90)), .1);
+    const coast = !on && v > .7 ? 1 : 0; this.spin(this.mine, hub, coast * (.10 + .05 * Math.max(0, 1 - this.free / 6)), n); if (this.free > .5 && on && v > .7) { const s = this.a.createBufferSource(), g = this.a.createGain(); s.buffer = this.click; g.gain.value = .22; s.connect(g); g.connect(this.out); s.start(n); } this.free = coast ? this.free + dt : 0; // the pawls bite when you pedal again
     const e = o.near; this.spin(this.theirs, e ? e.v / WHEEL * TEETH * .9 : 5, e ? e.coast * .07 : 0, n); if (e && this.theirs.pan) to(this.theirs.pan.pan, e.pan, .3);
     const p = o.pass; to(this.swish.g, p ? p.gain * .10 : 0, .08); if (p && this.side) to(this.side.pan, p.pan, .1);
     if (o.moving !== false && (this.sing -= dt) < 0) { this.sing = this.air.gap * (.4 + 1.3 * this.r()); this.bird(n + .05, o.trees || 0); }

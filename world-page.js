@@ -184,7 +184,7 @@ function tick(){
   // rolling downhill without pedalling is riding; standing still is not
   if (state === 'riding' && real){ still = !pedalling && ride.v < .7 ? still + gap : 0; if (still > 3000) pause('auto'); }
   const on = state === 'riding'; if (wk?.active){ idle = pedalling ? 0 : idle + Math.min(gap, 1000); wk.waiting = idle > 3000; } // coasting stops the workout's clock, not the ride
-  ride.set({ watts:real ? power(1.5) : w, cadence:real && raw.watts < 6 ? 0 : c ?? (w > 15 ? 80 : 0), moving:on });
+  ride.set({ watts:real ? power(1.5) : w, cadence:real && raw.watts < 6 ? 0 : c || (w > 15 ? 80 : 0), turning:(c || 0) > 30, moving:on }); // some trainers send a cadence of 0 when they cannot tell
   if (on){
     if (document.hidden || lostPicture){ for (let t = gap / 1000; t > 0; t -= .1) ride.advance(Math.min(.1, t)); ride.last = 0; } // no picture is being drawn, so move the ride along here
     carry += gap; while (carry >= 1000){ carry -= 1000; second(fresh ? Math.max(0, raw.watts) : real ? 0 : w, c); }
