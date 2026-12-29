@@ -30,6 +30,7 @@ export const LOCAL = [ // name, line under it, board, letters, second colour, th
   ['WINTERTON IS COMING', 'Big coats. Bigger coats', '#dfe9f0', '#1d2f52', '#0b8794', 'Winterton'],
   ['ELSHAM ELSEWHERE', 'Travel agent. Anywhere but uphill', '#ffd84d', '#0b4f8a', '#d3212c', 'Elsham'],
   ['WHAT A LOAD OF WOOTTON', 'Logs. Split while you wait', '#5a3a1e', '#f7dfc0', '#e08a3a', 'Wootton'],
+  ['HORKSTOW LAGER', 'Brewed uphill. Goes down easily', '#0f3d2a', '#f3d27a', '#d9a441', 'Horkstow'],
   ['BURNHAM TOAST', 'Breakfasts. Well done', '#f4f4f2', '#7a2b0c', '#e4572e', 'Burnham'],
 ];
 // one board, w by h, on a canvas
