@@ -30,17 +30,17 @@ vec3 person(out vec3 n,out vec3 rest,out int part){
   float h=smoothstep(uNeck[who].y,uNeck[who].y+.09,rest.y+.9*max(0.,uNeck[who].z-rest.z))*step(abs(rest.x),.3); if(part==7) h=0.; if(h>0.){ float t=iTurn.z*h,c=cos(t),s=sin(t); vec2 o=vec2(0.,uNeck[who].z); mat2 r=mat2(c,-s,s,c); p.xz=r*(p.xz-o)+o; n.xz=r*n.xz; }
   // a figure looks along -z; turn that to its heading
   mat2 q=mat2(-iTurn.y,iTurn.x,-iTurn.x,-iTurn.y); n.xz=q*n.xz; p.xz=q*p.xz; return iPos.xyz+p*iPos.w; }`;
-const VS = POINTS + `out vec3 vP; out vec3 vN; out vec3 vR; flat out int vK; flat out vec4 vT; flat out vec4 vL; flat out float vD; flat out vec3 vE; flat out float vH;
+export const VS = POINTS + `out vec3 vP; out vec3 vN; out vec3 vR; flat out int vK; flat out vec4 vT; flat out vec4 vL; flat out float vD; flat out vec3 vE; flat out float vH;
 void main(){ vH=uNeck[int(iAnim.w+.5)&3].z-.085; vP=person(vN,vR,vK); vT=iTop; vL=iLow; vD=iTurn.w; vE=vec3(uNeck[int(iAnim.w+.5)&3].x,uNeck[int(iAnim.w+.5)&3].w,float(int(iAnim.w+.5)&3)); gl_Position=projectionMatrix*toEye(vP); }`;
-const DV = POINTS + 'void main(){ vec3 n,r; int k; gl_Position=projectionMatrix*toEye(person(n,r,k)); }';
-const FS = COMMON + SHADOW + LIGHT + /* glsl */`in vec3 vP; in vec3 vN; in vec3 vR; flat in int vK; flat in vec4 vT; flat in vec4 vL; flat in float vD; flat in vec3 vE; flat in float vH; uniform vec3 uSkin[5]; uniform vec3 uHair[5];
-void main(){ vec3 n=normalize(vN),v=normalize(uCam-vP),c; if(dot(n,v)<0.) n=-n; float r=.85,ao=mix(.55,1.,smoothstep(0.,.9,vR.y)); vec3 skin=uSkin[int(vT.w)],hair=uHair[int(vL.w)]; float px=length(fwidth(vR));
-  bool cold=false;
-#ifdef WINTER
+export const DV = POINTS + 'void main(){ vec3 n,r; int k; gl_Position=projectionMatrix*toEye(person(n,r,k)); }';
+export const FS = COMMON + SHADOW + LIGHT + /* glsl */`in vec3 vP; in vec3 vN; in vec3 vR; flat in int vK; flat in vec4 vT; flat in vec4 vL; flat in float vD; flat in vec3 vE; flat in float vH; uniform vec3 uSkin[5]; uniform vec3 uHair[5];
+void main(){ vec3 n=normalize(vN),v=normalize(uCam-vP),c; if(dot(n,v)<0.) n=-n; float r=.85,ao=mix(.55,1.,smoothstep(0.,.9,vR.y)); vec3 skin=uSkin[int(vT.w)],hair=uHair[int(vL.w)%8]; float px=length(fwidth(vR));
+  bool cold=false; int kind=int(vL.w)/8; // 7: on a run
+#ifdef COLD
   cold=vK==0&&vR.y<vE.y-.13&&!(abs(vR.x)>.2&&vR.y<vE.y*.60+.06); // long sleeves and trousers over bare arms and legs; the hands stay bare
   if(vK==0&&vR.y<vE.y*.45) cold=true;
 #endif
-  vec3 coat=mix(vec3(dot(vT.rgb,vec3(.3,.6,.1))),vT.rgb,.75)*.42; if(cold){ c=vR.y>vE.y*.5?coat:vL.rgb*.6; r=.85; } else if(vK==0){ c=skin; r=.55; float up=vR.y-vE.y,x=abs(vR.x); // eyes, brows and mouth, drawn where they sit on the head
+  vec3 coat=kind==7?vT.rgb*.85:mix(vec3(dot(vT.rgb,vec3(.3,.6,.1))),vT.rgb,.75)*.42; if(cold){ c=vR.y>vE.y*.5?coat:vL.rgb*.6; r=.85; } else if(vK==0){ c=skin; r=.55; float up=vR.y-vE.y,x=abs(vR.x); // eyes, brows and mouth, drawn where they sit on the head
     if(vR.z<-.05&&up>-.16){ float s=px+.0015; c*=mix(1.,.80,smoothstep(.03+s,.0,length(vec2((x-vE.x)/1.3,up-.002)))); c=mix(c,vec3(.02,.014,.01),.85*(1.-smoothstep(.75,1.25+px*60.,length(vec2((x-vE.x)/.0135,(up+.001)/.0052))))); c=mix(c,hair*.8,.75*(1.-smoothstep(.7,1.2+px*50.,length(vec2((x-vE.x-.002)/.019,(up-.0225+max(0.,x-vE.x)*.25)/.0040))))); c=mix(c,vec3(.32,.09,.07),.55*(1.-smoothstep(.7,1.2+px*50.,length(vec2(vR.x/.024,(up+.066)/.0062))))); }
     { float f=(vR.z-vH)/.12,line=(vE.z==1.?.100:.078)-.05*clamp((x-.045)/.03,0.,1.)-clamp((f-.55)/.35,0.,1.)*.115,h=smoothstep(-.004-px,.006+px,up-line)*step(-.16,up)*step(x,.13); c=mix(c,hair*(.8+.4*vnoise(vec2(atan(vR.x,vR.z)*30.,vR.y*9.))),h); } }
   else if(vK==1) c=vec3(.5);
@@ -50,7 +50,8 @@ void main(){ vec3 n=normalize(vN),v=normalize(uCam-vP),c; if(dot(n,v)<0.) n=-n; 
   else if(vK==5){ c=hair*(.75+.5*vnoise(vec2(atan(vR.x,vR.z)*24.,vR.y*7.))); r=.5; }
   else if(vK==6){ c=vD<.6?vec3(.46,.36,.20):vec3(.5,.48,.44); c*=.86+.14*sin(vR.y*420.)*smoothstep(.006,.002,px); float b=vR.y-vE.y; if(b>.062&&b<.088&&length(vR.xz)<.17) c=vec3(.03,.03,.035); }
   else { c=vD<.5?vec3(.24,.13,.06):vec3(.42,.33,.20); r=.6; }
-#ifdef WINTER
+#ifdef COLD
+  if(vK==6) c=vec3(.035,.035,.042)*(.8+.4*vnoise(vR.xy*90.)); // wool
   if(vK==2) c=coat; else if(vK==3) c=vE.z==2.&&vD<.55?coat:vL.rgb*.6;
 #endif
   // folds in the cloth
@@ -70,19 +71,21 @@ export async function read(file) { // one file: a header, then for each degree o
 }
 
 export class People {
-  static async load(world) {
-    const p = new People(); p.w = world; p.all = []; p.max = HOWMUCH(world.q)[1]; const low = world.q.level === 0; p.reach = low ? 70 : 150; const [far, fine] = await Promise.all([read('folk.bin'), low ? null : read('folk-fine.bin')]); p.who = far.who;
+  static async load(world, files) {
+    const p = new this(); p.w = world; p.all = []; p.max = HOWMUCH(world.q)[1]; const low = world.q.level === 0; p.reach = low ? 70 : 150; const [far, fine] = files || await Promise.all([read('folk.bin'), low ? null : read('folk-fine.bin')]); p.who = far.who;
     p.sets = (low ? [far.lod[0], far.lod[1]] : [fine.lod[0], far.lod[0], far.lod[1]]).map((l, i) => p.set(l, (low ? [4, p.max] : [8, 24, p.max])[i])); p.step = low ? [25, 1e9] : [13, 45, 1e9]; p.tris = far.lod[1].t; return p;
   }
+  shaders() { return [VS, FS, DV]; }
   set(l, MAX) {
+    const [vs, fs, dv] = this.shaders();
     const g = new THREE.InstancedBufferGeometry(), neck = this.who.map(w => new THREE.Vector4(Math.abs(w.eye[0]), w.eye[1] - .115, w.eye[2] + .085, w.eye[1])); for (const k of ['iPos', 'iTurn', 'iAnim', 'iTop', 'iLow']) { const q = new THREE.InstancedBufferAttribute(new Float32Array(MAX * 4), 4); q.setUsage(THREE.DynamicDrawUsage); g.setAttribute(k, q); } g.setDrawRange(0, l.t * 3); g.instanceCount = 0;
     const uniforms = { uFolk: { value: l.points }, uTris: { value: l.tris }, uN: { value: new THREE.Vector4(l.v, l.f, l.t * 3, 0) }, uNeck: { value: neck }, uSkin: { value: SKIN.map(c => new THREE.Vector3(...c)) }, uHair: { value: HAIR.map(c => new THREE.Vector3(...c)) } };
-    const o = new THREE.Mesh(g, mat({ side: THREE.DoubleSide, uniforms, vertexShader: VS, fragmentShader: FS })); o.userData.depth = mat({ side: THREE.DoubleSide, uniforms, vertexShader: DV, fragmentShader: 'void main(){ outColor=vec4(1.); }' }); o.userData.cast = this.w.q.level > 0; o.userData.castMax = 1; o.frustumCulled = false; o.visible = false; this.w.scene.add(o); return { o, g, MAX };
+    const o = new THREE.Mesh(g, mat({ side: THREE.DoubleSide, uniforms, vertexShader: vs, fragmentShader: fs })); o.userData.depth = mat({ side: THREE.DoubleSide, uniforms, vertexShader: dv, fragmentShader: 'void main(){ outColor=vec4(1.); }' }); o.userData.cast = this.w.q.level > 0; o.userData.castMax = 1; o.frustumCulled = false; o.visible = false; this.w.scene.add(o); return { o, g, MAX };
   }
   // the pavements close enough to be seen, measured once a second
   near(p) { const out = []; let sum = 0, pull = 0; for (const lines of this.w.walks?.values() || []) for (const L of lines) { if (L.length < 2) continue; const m = L[L.length >> 1]; if (Math.hypot(m[0] - p.x, m[2] - p.z) > this.reach + 90) continue; if (!L.way) { let s = 0; L.way = L.map((q, i) => i ? s += Math.hypot(q[0] - L[i - 1][0], q[2] - L[i - 1][2]) : 0); L.len = s; } if (L.len < 8) continue; L.pull = L.len * (lines.main ? 6 : 1); out.push(L); sum += L.len; pull += L.pull; } this.lines = out; this.sum = sum; this.pull = pull; return out; }
   on(L, s, o = {}) { let i = 0, j = L.length - 1; while (j - i > 1) { const m = (i + j) >> 1; if (L.way[m] <= s) i = m; else j = m; } const a = L[i], b = L[j], l = L.way[j] - L.way[i] || 1, t = clamp((s - L.way[i]) / l, 0, 1); o.x = a[0] + (b[0] - a[0]) * t; o.y = a[1] + (b[1] - a[1]) * t; o.z = a[2] + (b[2] - a[2]) * t; o.fx = (b[0] - a[0]) / l; o.fz = (b[2] - a[2]) / l; return o; }
-  dress(m) { const who = pick([0, 0, 1, 2, 2, 3, 3]), old = who === 1; return Object.assign(m, { who, hat: !mode.winter && Math.random() < (old ? .4 : .16), bag: who > 1 ? Math.random() < .55 : Math.random() < .12, size: .95 + Math.random() * .09, d: Math.random(), top: pick(TOPS), low: pick(LOWS), skin: Math.random() < .8 ? Math.floor(Math.random() * 3) : 3 + Math.floor(Math.random() * 2), hair: old ? 4 : Math.floor(Math.random() * 4), pace: (old ? .95 : 1.22) + Math.random() * .22, ph: Math.random(), yaw: 0, look: Math.random() < .6 }); }
+  dress(m) { const who = pick([0, 0, 1, 2, 2, 3, 3]), old = who === 1; return Object.assign(m, { who, hat: !mode.cold && Math.random() < (old ? .4 : .16), bag: who > 1 ? Math.random() < .55 : Math.random() < .12, size: .95 + Math.random() * .09, d: Math.random(), top: pick(TOPS), low: pick(LOWS), skin: Math.random() < .8 ? Math.floor(Math.random() * 3) : 3 + Math.floor(Math.random() * 2), hair: old ? 4 : Math.floor(Math.random() * 4), pace: (old ? .95 : 1.22) + Math.random() * .22, ph: Math.random(), yaw: 0, look: Math.random() < .6 }); }
   add(p, first, ride) {
     const o = {}, seats = []; if (Math.random() < .3) for (const l of this.w.seats?.values() || []) for (const b of l) { const d = Math.hypot(b[0] - p.x, b[2] - p.z); if (d < this.reach && (first || d > this.reach * .6) && !this.all.some(m => m.seat === b)) seats.push(b); }
     if (seats.length) { const b = pick(seats); this.all.push(this.dress({ seat: b, kind: 3, x: b[0], y: b[1], z: b[2], fx: b[3], fz: b[4] })); return; }
@@ -96,14 +99,19 @@ export class People {
     }
   }
   walk(m, dt) {
-    m.s += m.pace * dt * m.way; m.ph = (m.ph + m.pace * dt / (this.who[m.who].stride * m.size)) % 1; const L = m.L, q = m.q ||= {};
+    m.s += m.pace * dt * m.way; m.ph = (m.ph + m.pace * dt / ((m.stride || this.who[m.who].stride) * m.size)) % 1; const L = m.L, q = m.q ||= {};
     if (m.s < .3 && m.way < 0 || m.s > L.len - .3 && m.way > 0) { // the end: on along the next pavement if there is one, or back
       const e = L[m.way > 0 ? L.length - 1 : 0]; let to = null; for (const K of this.lines) if (K !== L) for (const [i, w] of [[0, 1], [K.length - 1, -1]]) if (Math.hypot(K[i][0] - e[0], K[i][2] - e[2]) < 2.5 && Math.abs(K[i][1] - e[1]) < .5) to = [K, w]; if (to) { m.L = to[0]; m.way = to[1]; m.s = m.way > 0 ? .3 : m.L.len - .3; } else m.way *= -1; }
     this.on(m.L, clamp(m.s, 0, m.L.len), q); const side = Math.min(m.side, (m.L.half ?? 9) - .3), x = q.x - q.fz * side * m.way, z = q.z + q.fx * side * m.way, k = dt ? 1 - Math.exp(-dt * 3) : 1, f = [q.fx * m.way, q.fz * m.way]; m.x = m.x === undefined || !dt ? x : m.x + (x - m.x) * Math.min(1, dt * 4); m.z = m.z === undefined || !dt ? z : m.z + (z - m.z) * Math.min(1, dt * 4); m.y = q.y;
     if (!dt) [m.fx, m.fz] = f; else { const a = Math.atan2(m.fx * f[1] - m.fz * f[0], m.fx * f[0] + m.fz * f[1]) * k, c = Math.cos(a), s = Math.sin(a); [m.fx, m.fz] = [m.fx * c - m.fz * s, m.fz * c + m.fx * s]; }
   }
+  get busy() { return 1; }
+  frame(m) { // two poses and how far it is from one to the other
+    if (m.kind === 0) { const f = m.ph * WALK, a = Math.floor(f) % WALK; return [a, (a + 1) % WALK, f - Math.floor(f)]; }
+    let a = WALK + (m.kind === 3 ? 6 : (m.kind - 1) * 2 % 6); if (m.kind === 1 && m.d > .55) a = WALK + 2; if (m.kind === 2) a = m.phone ? WALK + 4 : WALK + 2; return [a, a + 1, .5 + .5 * Math.sin(this.t * (.5 + m.d * .5) + m.d * 40)];
+  }
   update(dt, ride) {
-    const p = this.w.focus, me = ride; this.t = (this.t || 0) + dt; if ((this.scan = (this.scan ?? 0) - dt) <= 0 || !this.lines) { this.scan = 1; this.near(p); } const want = Math.min(this.max, Math.round(this.sum / 26));
+    const p = this.w.focus, me = ride; this.t = (this.t || 0) + dt; if ((this.scan = (this.scan ?? 0) - dt) <= 0 || !this.lines) { this.scan = 1; this.near(p); } const want = Math.min(this.max, Math.round(this.sum / 26 * this.busy));
     if (!this.begun && this.sum) { this.begun = true; for (let k = 0; k < want * 2 && this.all.length < want; k++) this.add(p, true, me); } else if (this.all.length < want && (this.gap = (this.gap || 0) - dt) < 0) { this.gap = .35; this.add(p, false, me); }
     let left = this.w.q.level ? 1e9 : 6000 - (this.w.cars.movers?.length || 0) * 900; const at = this.sets.map(() => 0), show = [];
     for (let i = this.all.length; i--;) { const m = this.all[i]; if (!m.seat && !this.lines.includes(m.L)) { this.all.splice(i, 1); continue; } if (m.kind === 0) this.walk(m, dt); const dx = m.x - p.x, dz = m.z - p.z, d = Math.hypot(dx, dz); if (d > this.reach + 25 || d > 30 && dx * me.fx + dz * me.fz < -12) { this.all.splice(i, 1); continue; } show.push([d, m, dx, dz]); }
@@ -111,7 +119,7 @@ export class People {
       if ((left -= this.tris) < 0) break; let k = this.step.findIndex(v => d < v || v === 0); if (k < 0) k = this.sets.length - 1; while (k < this.sets.length - 1 && at[k] >= this.sets[k].MAX) k++; const S = this.sets[k], i = at[k]; if (i >= S.MAX) continue; at[k]++;
       // some turn their head to the cyclists going by
       let yaw = 0; if (m.look && d < 22) { yaw = Math.atan2(m.fx * -dz - m.fz * -dx, m.fx * -dx + m.fz * -dz); yaw = Math.abs(yaw) > 1.9 ? 0 : clamp(yaw, -1.1, 1.1); } else if (m.chat) yaw = .15 * Math.sin(this.t * .7 + m.d * 9); m.yaw += (yaw - m.yaw) * Math.min(1, dt * 3);
-      let a, b, t; if (m.kind === 0) { const f = m.ph * WALK; a = Math.floor(f) % WALK; b = (a + 1) % WALK; t = f - Math.floor(f); } else { a = WALK + (m.kind === 3 ? 6 : (m.kind - 1) * 2 % 6); if (m.kind === 1 && m.d > .55) a = WALK + 2; if (m.kind === 2) a = m.phone ? WALK + 4 : WALK + 2; b = a + 1; t = .5 + .5 * Math.sin(this.t * (.5 + m.d * .5) + m.d * 40); }
+      const [a, b, t] = this.frame(m);
       const A = S.g.attributes; A.iPos.setXYZW(i, m.x, m.y, m.z, m.size); A.iTurn.setXYZW(i, m.fx, m.fz, m.yaw, m.d); A.iAnim.setXYZW(i, a, b, t, m.who + (m.hat ? 4 : 0) + (m.bag ? 8 : 0)); A.iTop.setXYZW(i, ...m.top, m.skin); A.iLow.setXYZW(i, ...m.low, m.hair);
     }
     this.sets.forEach((S, k) => { S.o.visible = at[k] > 0; S.o.userData.vis = undefined; if (at[k] || S.g.instanceCount) { S.g.instanceCount = at[k]; for (const n in S.g.attributes) S.g.attributes[n].needsUpdate = true; } });
@@ -119,7 +127,7 @@ export class People {
 }
 
 export class Life {
-  static async load(ride) { const l = new Life(); l.r = ride; l.traffic = ride.w.route.place.traffic === false ? null : new Traffic(ride); l.people = await People.load(ride.w); return l; }
-  update(dt) { const r = this.r; this.traffic?.update(dt); const a = r.w.route.at(r.s, this.a ||= {}), f = this.f ||= {}; f.fx = a.fx * r.dir; f.fz = a.fz * r.dir; this.people.update(dt, f); }
+  static async load(ride) { const l = new Life(); l.r = ride; l.traffic = ride.w.route.place.traffic === false ? null : new Traffic(ride); l.people = await (ride.w.day ? (await import('./people-britain.js')).Villagers : People).load(ride.w); if (mode.fest === 'halloween') l.kids = await (await import('./children-britain.js')).Kids.load(ride.w, l.people.files); return l; }
+  update(dt) { const r = this.r; this.traffic?.update(dt); const a = r.w.route.at(r.s, this.a ||= {}), f = this.f ||= {}; f.fx = a.fx * r.dir; f.fz = a.fz * r.dir; this.people.update(dt, f); this.kids?.update(dt, f); }
   follow(was, to, dir) { this.traffic?.follow(was, to, dir); }
 }

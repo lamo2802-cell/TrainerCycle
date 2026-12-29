@@ -168,7 +168,7 @@ let lite = false;
 export const setLite = on => { lite = !!on; };
 
 // night: street lamps, bike lights and lit windows are in the shaders, for everything made from now on; winter: grass and trees without leaves
-export const mode = { night: false, winter: false, fest: '' }; // fest: christmas or halloween, while people have their houses decorated
+export const mode = { night: false, winter: false, cold: false, fest: '' }; // fest: christmas or halloween, while people have their houses decorated
 // The light of the lamps that are near: every shader that asks for the light of the sky gets it along with that.
 const LAMPS = lite => /* glsl */`
 #ifdef NIGHT
@@ -192,7 +192,7 @@ export function mat(o) {
     // The island is wide and shader numbers have about seven digits, so positions are taken from the camera in two
     // steps: toEye() for the picture, near_() for anything that needs millimetres between neighbouring pixels.
     vertexShader: 'precision highp float; precision highp sampler2D;\n' + (lite ? '#define LITEV 1\n' : '') + 'uniform vec3 uEyeA,uEyeB; vec4 toEye(vec3 p){ return vec4(mat3(viewMatrix)*((p-uEyeA)-uEyeB),1.); } vec3 near_(vec3 p){ return p-uEyeA; }\n' + o.vertexShader,
-    fragmentShader: 'precision highp float; precision highp sampler2D;\nlayout(location=0) out vec4 outColor;\n#define FRAG 1\n' + (lite ? '#define LITE 1\n' : '') + (night ? '#define NIGHT 1\n' : '') + (mode.winter ? '#define WINTER 1\n' : '') + o.fragmentShader + (night ? LAMPS(lite) : ''),
+    fragmentShader: 'precision highp float; precision highp sampler2D;\nlayout(location=0) out vec4 outColor;\n#define FRAG 1\n' + (lite ? '#define LITE 1\n' : '') + (night ? '#define NIGHT 1\n' : '') + (mode.winter ? '#define WINTER 1\n' : '') + (mode.cold ? '#define COLD 1\n' : '') + o.fragmentShader + (night ? LAMPS(lite) : ''),
   });
 }
 

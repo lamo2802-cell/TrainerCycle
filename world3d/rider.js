@@ -133,6 +133,9 @@ void main(){ int m=vM; vec3 n=normalize(vN),v=normalize(uCam-vP); if(dot(n,v)<0.
   if(m==0){ vec3 t=texture(uSkin,vUv).rgb; c=pow(t,vec3(2.2))*vec3(.56,.49,.44); float l=dot(t,vec3(.4,.5,.1)); if(near>0.) n=bump(n,(l-.6)*.010*near+(vnoise(vUv*150.)*.0010+vnoise(vUv*900.)*.00014)*near);
     float st=vnoise(vec2(atan(vR.x,vR.z)*60.,vR.y*30.)); c=mix(c,vec3(.030,.020,.014)*(.6+.9*st),vDk*.92); r=mix(.46,.55,vDk);
     float ge=max(fwidth(vGl),.002); float gk=smoothstep(.5-ge,.5+ge,vGl); if(gk>.5){ m=8; q=uPal[8]; c=q.rgb; r=q.a; } else c*=1.-.5*smoothstep(.40,.5,vGl); }
+#ifdef COLD
+  bool arm_=m==0&&ax>uH*.115&&vR.y<uH*.80,leg_=m==0&&vR.y<uH*.45; if(vM==1&&vR.y<uH*.45&&vR.y>uH*.2) discard; if(m==3&&vR.y<uH*.066){ c=uPal[4].rgb; r=.5; } else if(leg_||m==3){ m=2; q=uPal[2]; c=q.rgb; r=q.a; } else if(arm_){ vec2 E_=uSleeve.zw; m=distance(vec2(ax,vR.y),E_)>uH*.128&&ax>E_.x?8:1; q=uPal[m]; c=q.rgb; r=q.a; } // long sleeves, leggings and whole gloves
+#endif
   if(m==8&&near>0.) n=bump(n,(vnoise(vR.xz*170.)*.0005+vnoise(vR.xy*60.)*.0012)*near);
   if(m==1){ float hem=uH*.545; float band=smoothstep(.004,.0,abs(vR.y-uH*.735)-.012); float sl=smoothstep(uH*.158,uH*.160,ax); float yoke=smoothstep(uH*.752,uH*.754,vR.y-ax*.12); vec3 j=c; c=mix(c,c*.42,yoke); c=mix(c,uAcc,band*(1.-sl)); if(uClub>.5) c=clubJersey(j,vR,vS); 
      if(uClub<.5&&vR.y<uH*.735+.036&&vR.y>uH*.735-.12&&ax<.17){ vec2 lu=vec2(vR.x*(vR.z>0.?1.:-1.)/.30+.5,(vR.y-(uH*.735-.062))/.075+.5); if(lu.x>0.&&lu.x<1.&&lu.y>0.&&lu.y<1.) c=mix(c,uAcc,texture(uLogo,lu).r); }
@@ -146,7 +149,11 @@ void main(){ int m=vM; vec3 n=normalize(vN),v=normalize(uCam-vP); if(dot(n,v)<0.
      h+=.0018*(fbm2(vR.xy*14.+vR.z*9.)-.5); h-=.0006*fine*smoothstep(.004,.0,abs(vR.y-hem-.010)); if(fr>.5) h+=.0005*fine*smoothstep(.0045,.0025,ax);
      n=bump(n,h*2.3*(1.-smoothstep(12.,45.,far))); c*=.74+.46*smoothstep(-.0018,.0035,h); c*=1.-.10*weave*step(.5,fract((vR.x+vR.y)*330.))*step(.5,fract((vR.x-vR.y)*330.)); r=.78; }
   if(m==2){ if(vR.y>uH*.572+.012) discard; // tucked under the jersey
-     float g=smoothstep(.0,.004,uH*.335-vR.y); c=mix(c,uAcc*.55,g*.0); float th=a.y; float h=.0045*(vnoise(vec2(ax*16.+vR.z*10.,vR.y*46.))-.5)*smoothstep(.45,.50,th)*smoothstep(.02,-.05,vR.z)+.0024*(vnoise(vec2(vR.y*34.+ax*9.,vR.z*13.+sign(vR.x)*5.))-.5)*smoothstep(.31,.36,th); h-=.0005*fine*smoothstep(.003,.0,abs(vR.z+.02)); n=bump(n,h*2.*(1.-smoothstep(12.,45.,far))); c*=1.+.25*weave*step(.5,fract((vR.y+vR.z)*300.)); float hm=uH*.316; c=mix(c,uPal[1].rgb*.9,smoothstep(.030,.028,vR.y-hm)); }
+     float g=smoothstep(.0,.004,uH*.335-vR.y); c=mix(c,uAcc*.55,g*.0); float th=a.y; float h=.0045*(vnoise(vec2(ax*16.+vR.z*10.,vR.y*46.))-.5)*smoothstep(.45,.50,th)*smoothstep(.02,-.05,vR.z)+.0024*(vnoise(vec2(vR.y*34.+ax*9.,vR.z*13.+sign(vR.x)*5.))-.5)*smoothstep(.31,.36,th); h-=.0005*fine*smoothstep(.003,.0,abs(vR.z+.02)); n=bump(n,h*2.*(1.-smoothstep(12.,45.,far))); c*=1.+.25*weave*step(.5,fract((vR.y+vR.z)*300.)); float hm=uH*.316; 
+#ifndef COLD
+     c=mix(c,uPal[1].rgb*.9,smoothstep(.030,.028,vR.y-hm));
+#endif
+  }
   if(m==16){ float st=vnoise(vec2(atan(vR.x,vR.z-.1)*26.,vR.y*6.)); c=mix(vec3(.045,.024,.013),vec3(.17,.095,.05),st*st); r=.42; n=bump(n,st*.0016); }
   if(m==3){ c=mix(c,uPal[1].rgb,smoothstep(.0,.003,vR.y-uH*.083)*.9); c*=.92+.12*step(.5,fract(vR.y*420.)); }
   if(m==4){ // shoe: heel cup, dial, lace guard and toe vents
