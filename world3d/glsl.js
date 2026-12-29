@@ -20,18 +20,18 @@ export const U = {
   uShadowOn: { value: 1 }, uSoft: { value: 1 }, // uSoft: how much wider than normal the edges of the shadows are
   // what the hour and the weather change (daylight.js): how thick and what colour the air is, whether the sun map of the
   // land counts, how bright the lamps are, how wet it is, and whether the sun itself can be seen
-  uAir: { value: new THREE.Vector4() }, uBake: { value: 1 }, uNight: { value: 0 }, uWet: { value: 0 }, uGlare: { value: 1 },
+  uAir: { value: new THREE.Vector4() }, uBake: { value: 1 }, uNight: { value: 0 }, uWet: { value: 0 }, uGlare: { value: 1 }, uBoard: { value: .55 },
   uLamp: { value: Array.from({ length: 8 }, () => new THREE.Vector4(0, -1e4, 0, 0)) }, uBeam: { value: Array.from({ length: 3 }, () => new THREE.Vector4(0, -1e4, 0, 0)) }, uBeamTo: { value: Array.from({ length: 3 }, () => new THREE.Vector4(1, 0, 0, 0)) }, uTail: { value: new THREE.Vector4(0, -1e4, 0, 0) },
 };
 const SH0 = U.uSH.value.map(v => v.clone());
 // the bright summer day that everything was made for
-export function plainDay() { U.uSunCol.value.set(17.2, 14.9, 11.5); U.uSH.value.forEach((v, i) => v.copy(SH0[i])); U.uAir.value.set(.527, .646, .8075, 26e-6); U.uShadowOn.value = U.uSoft.value = U.uBake.value = U.uGlare.value = 1; U.uNight.value = U.uWet.value = 0; for (const v of [...U.uLamp.value, ...U.uBeam.value, U.uTail.value]) v.set(0, -1e4, 0, 0); }
+export function plainDay() { U.uSunCol.value.set(17.2, 14.9, 11.5); U.uSH.value.forEach((v, i) => v.copy(SH0[i])); U.uAir.value.set(.527, .646, .8075, 26e-6); U.uShadowOn.value = U.uSoft.value = U.uBake.value = U.uGlare.value = 1; U.uBoard.value = .55; U.uNight.value = U.uWet.value = 0; for (const v of [...U.uLamp.value, ...U.uBeam.value, U.uTail.value]) v.set(0, -1e4, 0, 0); }
 plainDay();
 
 export const COMMON = /* glsl */`
 #define PI 3.14159265
 uniform vec3 uSun; uniform vec3 uSunCol; uniform vec3 uSH[9]; uniform sampler2D uSky; uniform float uTime; uniform vec3 uCam;
-uniform vec4 uTunA,uTunB,uAir; uniform float uNight,uWet;
+uniform vec4 uTunA,uTunB,uAir; uniform float uNight,uWet,uBoard; // uBoard: how much signs shine by themselves, so that they can be read in the shade
 // how far along the nearest tunnel (0..length), how far from its middle line and how high above its floor
 vec3 tunnel(vec3 p){ if(uTunA.w<1.) return vec3(-99.); vec2 q=p.xz-uTunA.xz; float a=dot(q,uTunB.xy),t=a/uTunA.w; return vec3(a,dot(q,vec2(-uTunB.y,uTunB.x))-uTunB.w*4.*t*(1.-t),p.y-uTunA.y-uTunB.z*t); }
 bool inTunnel(vec3 t,float side,float top){ return t.x>0.&&t.x<uTunA.w&&abs(t.y)<side&&t.z>-1.5&&t.z<top; }
@@ -53,9 +53,10 @@ vec2 skyUV(vec3 d){ float el=asin(clamp(d.y,0.,1.)); return vec2(atan(d.x,-d.z)/
 vec3 skyDecode(vec3 e){ e*=e; return e*2./max(1.-e,.004); }
 vec3 skyLod(vec3 d,float lod){ vec2 u=skyUV(d); return skyDecode(textureLod(uSky,vec2(u.x,min(u.y,.997)),lod).rgb); }
 #ifdef NIGHT
-vec3 lampIrr(vec3 n); float gShade=1.; // defined at the very end by mat(), where the place of the pixel is known
+vec3 lampIrr(vec3 n); vec3 signShine(float lit,vec3 v); float gShade=1.; // defined at the very end by mat(), where the place of the pixel is known
 #else
 #define lampIrr(n) 0.
+#define signShine(l,v) 0.
 #endif
 vec3 skyIrr(vec3 n){ return lampIrr(n)+1.7*vec3(1.06,1.,.93)*max(vec3(0.),uSH[0]*.282095+uSH[1]*.488603*n.y+uSH[2]*.488603*n.z+uSH[3]*.488603*n.x+uSH[4]*1.092548*n.x*n.y+uSH[5]*1.092548*n.y*n.z+uSH[6]*.315392*(3.*n.z*n.z-1.)+uSH[7]*1.092548*n.x*n.z+uSH[8]*.546274*(n.x*n.x-n.y*n.y)); }
 // Aerial perspective: distant hills lose contrast and pick up the colour of the sky behind them.
@@ -178,6 +179,8 @@ vec3 lampIrr(vec3 n){ if(uNight<=0.) return vec3(0.); vec3 o=vec3(0.),q; float d
   for(int i=0;i<${lite ? 2 : 3};i++) if(uBeam[i].w>0.){ q=uBeam[i].xyz-vP; d2=dot(q,q); if(d2>4900.) continue; float l=sqrt(d2); vec3 e=-q/l; float a=dot(e,uBeamTo[i].xyz); o+=vec3(.92,.97,1.)*uBeam[i].w*(pow(smoothstep(.86,.998,a),1.6)+.30*smoothstep(.35,1.,a))*(max(dot(n,-e),0.)*.75+.25)*(1.-d2/4900.)/(d2+16.); }
   if(uTail.w>0.){ q=uTail.xyz-vP; d2=dot(q,q); o+=vec3(1.,.03,.015)*uTail.w*(max(dot(n,q)/sqrt(d2),0.)*.8+.2)/(d2+.12)*(1.-smoothstep(6.,16.,d2)); }
   return o*uNight; }
+// signs after dark: lit from inside or by a small lamp of their own, or else thrown back at whoever shines a light on them
+vec3 signShine(float lit,vec3 v){ if(uNight<=0.) return vec3(0.); vec3 q=uBeam[0].xyz-vP; float d2=dot(q,q); vec3 e=-q/sqrt(d2); return uNight*(vec3(1.,.95,.86)*lit*.17+vec3(.95,.98,1.)*.20*smoothstep(.72,.99,dot(e,uBeamTo[0].xyz))/(1.+d2/3600.)); }
 vec3 lampShine(vec3 n,vec3 v,float r){ if(uNight*uWet<=0.) return vec3(0.); vec3 o=vec3(0.),q,R=reflect(-v,n); float a=mix(500.,22.,min(r*1.6,1.)),F=.03+.97*pow(1.-max(dot(n,v),0.),5.); for(int i=0;i<${lite ? 4 : 8};i++) if(uLamp[i].w>0.){ q=normalize(uLamp[i].xyz-vP); vec3 s=normalize(vec3(R.x,R.y*.55+q.y*.45,R.z)); o+=vec3(1.,.80,.56)*uLamp[i].w*pow(max(dot(s,q),0.),a); } return o*F*a*.00004*uNight*uWet; }
 #endif
 `;

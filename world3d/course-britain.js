@@ -57,12 +57,12 @@ float bars(vec2 u,vec2 w){ float a=max(max(tube(u.x-.03,.019,w.x),tube(u.x-${(WI
 const lit = 'vec3 n=normalize(vN),v=normalize(uCam-vP); bool back=dot(n,v)<0.; if(back) n=-n; vec3 L=groundL(vP.xz,1.); float s=L.x*castShadow(vP,n);';
 const things = bang => mat({ uniforms: { uBang: bang }, side: THREE.DoubleSide, vertexShader: VS, fragmentShader: COMMON + SHADOW + GROUND + LIGHT + `in vec3 vP; in vec3 vN; in vec2 vU; flat in float vK; in vec3 vC;
 void main(){ ${lit} vec3 c=vC; float r=.6; if(vK>2.5){ float q=vnoise(vec2(vU.x*9.,vU.y*160.)),e=vnoise(vU*vec2(60.,24.)); c*=.55+.5*q+.35*e; r=.95; } // straw
-  outColor=vec4(haze(shade(c,n,v,r,0.,s,L.y)+(vK>1.5&&vK<2.5?c*.8*(back?1.2:.6):vec3(0.)),vP),1.); }` });
+  outColor=vec4(haze(shade(c,n,v,r,0.,s,L.y)+(vK>1.5&&vK<2.5?c*1.45*uBoard*(back?1.2:.6):vec3(0.)),vP),1.); }` });
 const steel = bang => { const V = { uniforms: { uBang: bang }, side: THREE.DoubleSide, vertexShader: VS }, m = mat({ ...V, transparent: true, depthWrite: false, fragmentShader: COMMON + SHADOW + GROUND + LIGHT + BARS + `in vec3 vP; in vec3 vN; in vec2 vU;
 void main(){ vec2 w=max(fwidth(vU),1e-4); float a=bars(vU,w); if(a<.01) discard; ${lit} outColor=vec4(haze(shade(vec3(.42,.43,.44),normalize(n+vec3(0.,.5,0.)),v,.42,.55,s,L.y),vP),a); }` });
   const d = mat({ ...V, fragmentShader: BARS + 'in vec2 vU; void main(){ if(bars(vU,max(fwidth(vU),1e-4))<.4) discard; outColor=vec4(1.); }' }); return [m, d]; };
 const board = (bang, tex) => mat({ uniforms: { uBang: bang, uT: { value: tex } }, side: THREE.DoubleSide, vertexShader: VS, fragmentShader: COMMON + SHADOW + GROUND + LIGHT + `in vec3 vP; in vec3 vN; in vec2 vU; flat in float vK; uniform sampler2D uT;
-void main(){ vec3 t=texture(uT,vU).rgb; ${lit} if(back&&vK<.5) t=vec3(.72); vec3 c=t*t*.8; outColor=vec4(haze(shade(c,n,v,.5,0.,s,L.y)+c*.35,vP),1.); }` });
+void main(){ vec3 t=texture(uT,vU).rgb; ${lit} if(back&&vK<.5) t=vec3(.72); vec3 c=t*t*.8; outColor=vec4(haze(shade(c,n,v,.5,0.,s,L.y)+c*.64*uBoard,vP),1.); }` });
 
 class Build { // corners with everything the shaders above want
   constructor() { this.P = []; this.N = []; this.T = []; this.I = []; this.E = []; this.C = []; }

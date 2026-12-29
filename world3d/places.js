@@ -93,8 +93,8 @@ void main(){ vec2 p=vP.xz; vec3 n=normalize(vN); if(n.y<0.) n=-n; float d=distan
 export function boardMat() {
   return mat({
     uniforms: { uT: { value: null } }, side: THREE.DoubleSide, vertexShader: VS,
-    fragmentShader: COMMON + SHADOW + GROUND + LIGHT + /* glsl */`in vec3 vP; in vec3 vN; in vec2 vU; uniform sampler2D uT;
-void main(){ vec4 t=texture(uT,vU); if(t.a<.5) discard; t.rgb/=t.a; vec3 n=normalize(vN),v=normalize(uCam-vP); bool back=dot(n,v)<0.; if(back){ n=-n; t.rgb=vec3(.60); } vec3 L=groundL(vP.xz,1.); vec3 c=t.rgb*t.rgb*.85; outColor=vec4(haze(shade(c,n,v,.55,0.,L.x*castShadow(vP,n),L.y)+c*(back?0.:.55),vP),1.); }`,
+    fragmentShader: COMMON + SHADOW + GROUND + LIGHT + /* glsl */`in vec3 vP; in vec3 vN; in vec2 vU; flat in vec4 vI; uniform sampler2D uT;
+void main(){ vec4 t=texture(uT,vU); if(t.a<.5) discard; t.rgb/=t.a; vec3 n=normalize(vN),v=normalize(uCam-vP); bool back=dot(n,v)<0.; if(back){ n=-n; t.rgb=vec3(.60); } vec3 L=groundL(vP.xz,1.); vec3 c=t.rgb*t.rgb*.85; outColor=vec4(haze(shade(c,n,v,.55,0.,L.x*castShadow(vP,n),L.y)+c*(back?0.:1.)*(uBoard+signShine(vI.x,v)),vP),1.); }`,
   });
 }
 

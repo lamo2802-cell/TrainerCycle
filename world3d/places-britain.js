@@ -109,6 +109,8 @@ function roof(M, R, y, t, o, sd, kr, kg, hip = 0, gs = sd) { // ridge along the 
 const rect = q => ({ X: q[0], Z: q[1], x: Math.cos(q[2]), z: Math.sin(q[2]), l: q[3], w: q[4] });
 const bx = (M, R, u0, u1, v0, v1, y0, y1, e) => box(M, { x: R.x, z: R.z }, R.X * R.x + R.Z * R.z + u0, R.X * R.x + R.Z * R.z + u1, -R.X * R.z + R.Z * R.x + v0, -R.X * R.z + R.Z * R.x + v1, y0, y1, e);
 
+const facing = world => { const P = [], far = p => { let b = 1e9; for (const [u, v] of P) b = Math.min(b, (u - p[0]) ** 2 + (v - p[2]) ** 2); return b; }; for (const q of world.routes) for (let i = 0; i < q.n; i += 8) P.push([q.p[i][0], q.p[i][2]]); return R => far(at(R, 0, 6, 0)) < far(at(R, 0, -6, 0)) ? 1 : -1; };
+let glows = new Map(), ahead = () => 1; // small lamps by the doors and in the gardens, for lights.js
 function building(M, land, [kind, h, solar, rs, name, shop, look], street) { // street: beside the ride, where a blank end wall would show
   const Rs = []; for (let i = 0; i < rs.length; i += 5) Rs.push(rect(rs.slice(i, i + 5))); const A = Rs[0], sd = look?.sd ?? rnd(A.X, A.Z), rf = look?.rf ?? sd, old = sd < .45;
   const ground = R => { let lo = 1e9, hi = -1e9; for (const [u, v] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { const p = at(R, u * R.l / 2, v * R.w / 2, 0), y = land.height(p[0], p[2]); lo = Math.min(lo, y); hi = Math.max(hi, y); } return [lo, hi]; };
@@ -127,8 +129,10 @@ function building(M, land, [kind, h, solar, rs, name, shop, look], street) { // 
     const t = R.w > 11 ? .5 : .74 + rnd(A.X, 2) * .2, hip = !old && !i && !big && rnd(A.X, 5) < .28 ? .8 : 0, top = roof(M, R, base + H, t, .28, rf, 2, 1, hip, sd);
     if (i || big) return;
     const n = R.l > 11 ? [-1, 1] : [rnd(A.Z, 7) < .5 ? -1 : 1]; if (rnd(A.X, 8) < .82) for (const s of n) { const u = s * (R.l / 2 - (hip ? R.l * .28 : .45)); bx(M, R, u - .32, u + .32, -.5, .5, top - 1, top + .95, [1, sd, 0, 0]); for (const v of [-.24, .24]) bx(M, R, u - .11, u + .11, v - .11, v + .11, top + .95, top + 1.28, [4, .72, 1, 1]); }
+    // after dark: a lamp beside some front doors, and here and there a few low ones along a garden bed
+    if (!shop) { const q = rnd(A.X, 11), key = 'h' + Math.round(A.X * 9) + '_' + Math.round(A.Z * 9); if (q < .42 && !glows.has(key)) { const n = Math.max(1, Math.floor(R.l / 2.9 + .2)), k = Math.floor(n * (sd * 13 % 1)), s = ahead(R), u = -s * ((k + .5) * R.l / n + .74 - R.l / 2), p = at(R, u, s * (R.w / 2 + .14), base + 1.95); glows.set(key, [...p, .24, 'warm', .9, 1.5]); if (q < .13) for (let i = 0; i < 3; i++) { const g = at(R, s * (R.l * (.12 + i * .16)), s * (R.w / 2 + 1.3), 0); glows.set(key + i, [g[0], land.height(g[0], g[2]) + .34, g[2], .15, 'warm', .5, .35]); bx(M, { ...R, X: g[0], Z: g[2] }, -.03, .03, -.03, .03, land.height(g[0], g[2]) - .1, land.height(g[0], g[2]) + .36, [4, .35, 1, 1]); } } }
     // porch or bay
-    if (two && !shop && rnd(A.Z, 4) < .4) { const s = rnd(A.Z, 6) < .5 ? -1 : 1, u = (rnd(A.X, 6) - .5) * R.l * .4; bx(M, R, u - 1, u + 1, s > 0 ? R.w / 2 : -R.w / 2 - .7, s > 0 ? R.w / 2 + .7 : -R.w / 2, y0, base + 2.4, [1, sd, 0, 0]); bx(M, R, u - .85, u + .85, s > 0 ? R.w / 2 + .1 : -R.w / 2 - .72, s > 0 ? R.w / 2 + .72 : -R.w / 2 - .1, base + .8, base + 2.05, [9, 0, 0, 0]); bx(M, R, u - 1.1, u + 1.1, s > 0 ? R.w / 2 : -R.w / 2 - .85, s > 0 ? R.w / 2 + .85 : -R.w / 2, base + 2.4, base + 2.58, [4, .05, 1, 1]); }
+    if (two && !shop && rnd(A.Z, 4) < .4) { const s = rnd(A.Z, 6) < .5 ? -1 : 1, u = (rnd(A.X, 6) - .5) * R.l * .4; bx(M, R, u - 1, u + 1, s > 0 ? R.w / 2 : -R.w / 2 - .7, s > 0 ? R.w / 2 + .7 : -R.w / 2, y0, base + 2.4, [1, sd, 0, 0]); bx(M, R, u - .85, u + .85, s > 0 ? R.w / 2 + .1 : -R.w / 2 - .72, s > 0 ? R.w / 2 + .72 : -R.w / 2 - .1, base + .8, base + 2.05, [9, rnd(A.X, 13) < .45 ? .8 : 0, 0, 0]); bx(M, R, u - 1.1, u + 1.1, s > 0 ? R.w / 2 : -R.w / 2 - .85, s > 0 ? R.w / 2 + .85 : -R.w / 2, base + 2.4, base + 2.58, [4, .05, 1, 1]); }
     if (solar && !hip) { const s = R.x > 0 ? 1 : -1, w = R.w / 2, f = (u, k) => at(R, u, s * w * k, base + H + w * t * (1 - k) + .13), a = Math.min(R.l * .36, 4.2), sl = Math.hypot(1, t) * w; M.quad(f(-a, .82), f(a, .82), f(a, .18), f(-a, .18), [0, 0], [2 * a, 0], [2 * a, sl * .64], [0, sl * .64], [10, 0, 0, 0]); }
   });
 }
@@ -146,6 +150,7 @@ function church(M, land, Rs, sd, name, ground) {
 
 export const makePlaces = (...a) => drain(steps(...a));
 export function* steps(world, data, stone, street, makeSigns) {
+  glows = world.glows; ahead = facing(world); // which long side of a house looks at the road
   const made = clearVillage(data), high = clearStreet(data, world.had.has('street')), { scene, stream, land, route, tex } = world, hm = brickMat(tex), sm = laneMat(tex), wm = wireMat(); shape(route, street, world.paved); yield;
   const solid = new THREE.Group(), flat = new THREE.Group(), thin = new THREE.Group(); solid.userData.cast = true; scene.add(solid, flat, thin); const live = [];
   const tiles = new Map(), tile = (x, z) => { const i = Math.floor(x / TILE), j = Math.floor(z / TILE), k = i + '_' + j; let t = tiles.get(k); if (!t) tiles.set(k, t = { x: (i + .5) * TILE, z: (j + .5) * TILE, b: [], r: [], f: [], p: [], far: [] }); return t; };

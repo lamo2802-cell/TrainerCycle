@@ -76,7 +76,7 @@ export class Daylight {
     const A = [Math.PI, 2.0944, 2.0944, 2.0944, .7854, .7854, .7854, .7854, .7854], tot = up.map((v, c) => v + (real ? sun[c] * Math.sin(Math.max(el, 2) * RAD) : 0)), gr = [.13, .14, .09]; U.uSH.value.forEach((v, b) => { const q = [0, 1, 2].map(c => { const G = gr[c] * tot[c] / Math.PI, low = b === 0 ? G * 2 * Math.PI * .282095 : b === 1 ? -G * Math.PI * .488603 : 0; return (S[b][c] * (1 - share) + low) * A[b] * 1.12 / 1.7 / [1.06, 1, .93][c]; }); v.set(...q); });
     U.uSoft.value = real ? 1 + w.cover * 1.5 : 7; U.uShadowOn.value = 1; U.uBake.value = 0; U.uGlare.value = real ? 1 : 0;
     const E = Eu + (real ? sun[1] * Math.max(Math.sin(el * RAD), .3) * .8 : 0); this.E = E; this.ex = clamp(.70 * Math.pow(9.5 / Math.max(E, 1e-3), .74), .5, 9);
-    this.dark = mode.night ? 1 - step(.12, .55, E) : 0; U.uNight.value = this.dark; const m = Math.max(24e-6 + 60e-6 * w.cover, 28e-5 * w.rain ** .5, w.fog > .01 ? 1 / mix(1800, 130, w.fog) : 0); U.uAir.value.set(.9, .95, 1, m); U.uWet.value = Math.max(step(.02, .2, w.rain) * (w.snow ? .4 : 1), w.fog * .45); this.moved = true;
+    U.uBoard.value = Math.min(.55, .33 / this.ex); this.dark = mode.night ? 1 - step(.12, .55, E) : 0; U.uNight.value = this.dark; const m = Math.max(24e-6 + 60e-6 * w.cover, 28e-5 * w.rain ** .5, w.fog > .01 ? 1 / mix(1800, 130, w.fog) : 0); U.uAir.value.set(.9, .95, 1, m); U.uWet.value = Math.max(step(.02, .2, w.rain) * (w.snow ? .4 : 1), w.fog * .45); this.moved = true;
   }
   update() { // once for every picture
     if (this.strip >= 0) { this.paint(); if (this.strip < 0) this.use(); return; }
