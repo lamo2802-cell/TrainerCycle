@@ -8,6 +8,8 @@ const BROLLY = 24, STAND = 32, RUN = 33, RUNS = 12, STRIDE = 2.05; // where the 
 const pick = a => a[Math.floor(Math.random() * a.length)];
 const VESTS = [[.55, .72, .03], [.62, .20, .02], [.02, .22, .52], [.50, .03, .16], [.03, .34, .30], [.60, .60, .58]];
 const CLOTH = [[.018, .018, .022], [.018, .018, .022], [.018, .018, .022], [.015, .025, .075], [.015, .025, .075], [.24, .015, .02], [.03, .10, .07], [.16, .04, .16], [.42, .10, .02]];
+// a pinkish brown top is fine in summer, but as a coat it looks like bare skin
+export const coat = m => { if (mode.cold && m.top[0] === .50 && m.top[1] === .24) m.top = [.36, .04, .05]; };
 // how many are out, by the hour, from midnight on
 const ABOUT = [.02, 0, 0, 0, 0, .02, .10, .28, .62, .9, 1, 1, 1, 1, 1, 1, 1, .85, .65, .45, .32, .22, .13, .06];
 export const clock = day => { const p = new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/London', hour: 'numeric', minute: 'numeric', hourCycle: 'h23' }).formatToParts(new Date(day.time)), n = t => +p.find(q => q.type === t).value; return n('hour') + n('minute') / 60; };
@@ -34,7 +36,7 @@ void main(){ vec3 n=normalize(vN),v=normalize(uCam-vP),c=vC.rgb; if(n.y<0.) n=-n
   // how many of the people that could be about are: by the hour, and fewer in the wet
   get busy() { const d = this.w.day, t = Math.floor(performance.now() / 6e4); if (t !== this.at || this.wet !== this.rain) { this.at = t; this.wet = this.rain; const h = clock(d), i = Math.floor(h); this.hour = h; this.out = (ABOUT[i] + (ABOUT[(i + 1) % 24] - ABOUT[i]) * (h - i)) * (1 - .45 * Math.min(1, this.rain * 1.4)); } return this.out; }
   dress(m) {
-    super.dress(m); if (mode.cold) m.hat = m.who === 1; m.shade = m.kind < 3 && !m.phone && Math.random() < .62; m.cloth = pick(CLOTH); m.gay = Math.random() < .22 ? 1 : 0; if (m.kind !== 0) return m;
+    super.dress(m); coat(m); if (mode.cold) m.hat = m.who === 1; m.shade = m.kind < 3 && !m.phone && Math.random() < .62; m.cloth = pick(CLOTH); m.gay = Math.random() < .22 ? 1 : 0; if (m.kind !== 0) return m;
     const early = this.busy < .5; if (Math.random() < (early ? .30 : .07) && (this.hour > 5.5 && this.hour < 22)) Object.assign(m, { runs: true, who: pick([0, 0, 3, 3]), hat: false, bag: false, d: .5, top: pick(VESTS), low: [.022, .022, .028], hair: Math.floor(Math.random() * 4) + 56, pace: 2.6 + Math.random() * .8, side: .5, shade: false });
     return m;
   }
