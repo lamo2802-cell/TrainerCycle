@@ -1,6 +1,7 @@
 /* TrainerCycle World: the start page and the display over the 3D ride. */
 :root{ --bg:#10141A; --glass:rgba(13,17,23,.74); --line:rgba(231,236,242,.15); --text:#F1F4F8; --dim:#B4BFCC; --accent:#45D6C4; --danger:#FF8A8E; --sans:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
-  --st:env(safe-area-inset-top,0px); --sr:env(safe-area-inset-right,0px); --sb:env(safe-area-inset-bottom,0px); --sl:env(safe-area-inset-left,0px); --u:clamp(12px, .65vw + 1vh, 30px); }
+  --st:env(safe-area-inset-top,0px); --sr:env(safe-area-inset-right,0px); --sb:env(safe-area-inset-bottom,0px); --sl:env(safe-area-inset-left,0px); --k:1; --u:calc(clamp(12px, .65vw + 1vh, 30px)*var(--k)); }
+:root.far{ --k:1.35; } /* larger numbers, for a TV seen from the bike */
 *{ box-sizing:border-box; } html,body{ margin:0; height:100%; background:var(--bg); color:var(--text); font:15px/1.45 var(--sans); overflow:hidden; -webkit-tap-highlight-color:transparent; }
 button,select,input{ font:inherit; color:inherit; } button{ cursor:pointer; } [hidden]{ display:none !important; }
 :focus-visible{ outline:2px solid var(--accent); outline-offset:2px; }
@@ -57,6 +58,7 @@ select{ height:44px; border-radius:10px; background:#1D242D; border:1px solid va
 .hd-dot{ position:absolute; left:calc(var(--u)*-.42); top:calc(var(--u)*-.42); width:calc(var(--u)*.84); height:calc(var(--u)*.84); border-radius:50%; background:#fff; border:calc(var(--u)*.2) solid #10141A; box-shadow:0 0 0 1.5px #fff; will-change:transform; }
 .hd-gh{ background:#F4C95D; opacity:.9; box-shadow:none; } .hd-pb{ display:none; align-items:baseline; gap:calc(var(--u)*.6); margin-top:calc(var(--u)*.45); } .hd-pb.on{ display:flex; } .hd-pb b{ font-size:calc(var(--u)*1.35); } .hd-pb i{ font-style:normal; font-weight:600; font-size:calc(var(--u)*.95); white-space:nowrap; } .hd-pb i.up{ color:#5FE0A0; } .hd-pb i.down{ color:#FFB27A; } .hd-pb span{ margin-left:auto; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
 .hd-toast{ position:absolute; left:50%; top:calc(var(--u)*6.8 + var(--st)); transform:translate(-50%,-10px); opacity:0; transition:opacity .5s, transform .5s; text-align:center; background:var(--glass); padding:calc(var(--u)*.6) calc(var(--u)*1.4); border-radius:calc(var(--u)*.85); max-width:86vw; } .hd-toast.on{ opacity:1; transform:translate(-50%,0); } .hd-toast b{ display:block; font-size:calc(var(--u)*1.35); line-height:1.25; }
+.far .hud span{ font-size:calc(var(--u)*.88); color:#D5DCE5; } .far .hd-w span{ font-size:calc(var(--u)*.95); }
 .hud.simple .hd-z,.hud.simple .hd-3,.hud.simple .hd-bot,.hud.simple .hd-w span{ display:none; }
 .hud.none .hd-top,.hud.none .hd-bot{ display:none; }
 
@@ -77,7 +79,7 @@ select{ height:44px; border-radius:10px; background:#1D242D; border:1px solid va
 .hud.asking .hd-toast{ top:calc(var(--u)*14.4 + var(--st)); }
 
 @media (orientation:portrait) and (max-width:820px){
-  :root{ --u:clamp(12.5px, 3.5vw, 22px); }
+  :root{ --k:1; --u:calc(clamp(12.5px, 3.5vw, 22px)*var(--k)); } :root.far{ --k:1.1; }
   .setup{ background:linear-gradient(180deg, rgba(13,17,23,.55) 0, rgba(13,17,23,.94) 46%), url(world3d/data/hero.jpg) 76% top/auto 62vh no-repeat, var(--bg); } .su-in{ padding-left:calc(16px + var(--sl)); padding-right:calc(16px + var(--sr)); max-width:none; }
   .go{ flex:1 1 auto; padding:0 18px; } .su-what{ order:-1; flex-basis:100%; } .su-go{ margin:0 calc(-16px - var(--sr)) 0 calc(-16px - var(--sl)); padding-inline:calc(16px + var(--sl)) calc(16px + var(--sr)); }
   .ctl{ top:calc(10px + var(--st)); right:calc(10px + var(--sr)); } .hud{ padding:calc(62px + var(--st)) 10px calc(10px + var(--sb)); }
@@ -87,7 +89,7 @@ select{ height:44px; border-radius:10px; background:#1D242D; border:1px solid va
   .fork{ left:10px; right:10px; top:auto; bottom:calc(10px + var(--sb)); transform:translateY(10px); } .hud.asking .hd-bot{ visibility:hidden; } .hud.asking .hd-cl{ visibility:hidden; } .fork.on{ transform:none; } .fork div{ grid-template-columns:repeat(var(--n), minmax(0, 1fr)); } .fork button{ grid-template-columns:1fr; justify-items:center; text-align:center; row-gap:2px; padding:8px 6px; } .fork i{ grid-row:auto; } .fork button span{ grid-column:1; } .hud.asking .hd-toast{ top:auto; }
   .watts{ position:fixed; bottom:auto; top:calc(50vh); width:min(330px, 86vw); }
 }
-@media (orientation:landscape) and (max-height:500px){ :root{ --u:clamp(10.5px, 2.9vh, 14px); } .hd-toast,.fork{ top:calc(var(--u)*5.6 + var(--st)); } .hud.asking .hd-toast{ top:calc(var(--u)*5.6 + 96px + var(--st)); } .hd-cl,.hd-rt{ width:min(calc(var(--u)*23), 38vw); } .watts{ width:20vw; padding:6px 10px 0; } }
+@media (orientation:landscape) and (max-height:500px){ :root{ --u:calc(clamp(10.5px, 2.9vh, 14px)*var(--k)); } .hd-toast,.fork{ top:calc(var(--u)*5.6 + var(--st)); } .hud.asking .hd-toast{ top:calc(var(--u)*5.6 + 96px + var(--st)); } .hd-cl,.hd-rt{ width:min(calc(var(--u)*23), 38vw); } .watts{ width:20vw; padding:6px 10px 0; } }
 @media (prefers-reduced-motion:reduce){ .hd-toast,.hd-cl,.setup,.fork,.fork.on{ transition:none; } }
 .su-places{ margin-bottom:12px; } .su-places + .su-map{ margin-top:0; border-radius:12px; }
 .fin-go{ min-height:54px; padding:0 30px; border:0; border-radius:13px; background:var(--accent); color:#07211E; font-weight:700; font-size:17px; } /* the button on the finish page (finish.js) */
@@ -109,3 +111,10 @@ select{ height:44px; border-radius:10px; background:#1D242D; border:1px solid va
   .wk-on .hd-cl.on + .hd-rt{ display:none; } .wk-on .watts{ top:64vh; }
 }
 @media (orientation:landscape) and (max-height:500px){ .wk-p{ display:none; } .wk-b{ margin:calc(var(--u)*.2) 0; } .hd-wk{ margin-top:calc(var(--u)*-.5); padding-block:calc(var(--u)*.5); } .wk-on .hd-cl{ margin-left:auto; } .wk-on .hd-cl.on + .hd-rt,.wk-on .hd-cl:not(.on){ display:none; } .wk-on .hd-rt{ margin-left:auto; } .wk-on .hd-bot{ position:absolute; right:calc(var(--u)*1 + var(--sr)); bottom:calc(var(--u)*.9 + var(--sb)); } }
+/* large numbers leave no room for both cards under a workout, so the climb takes the place of the route */
+@media (orientation:landscape){ .far .wk-on .hd-cl{ margin-left:auto; } .far .wk-on .hd-cl.on + .hd-rt,.far .wk-on .hd-cl:not(.on){ display:none; } .far .wk-on .hd-bot{ position:absolute; right:calc(var(--u)*1 + var(--sr)); bottom:calc(var(--u)*.9 + var(--sb)); } }
+@media (orientation:landscape){ .far .fork{ left:calc(50% + var(--u)*3.5); } .far .fork div{ grid-template-columns:repeat(var(--n), minmax(0, calc(var(--u)*9.8))); } } /* clear of the power card */
+@media (orientation:landscape) and (max-height:500px){ .far .fork{ left:auto; right:calc(var(--u) + var(--sr)); transform:translateY(-10px); } .far .fork.on{ transform:none; } .far .fork div{ grid-template-columns:repeat(var(--n), minmax(0, calc(var(--u)*11.5))); } .far .hud.asking .hd-toast{ top:calc(var(--u)*5.6 + 150px + var(--st)); } }
+/* the whole ride menu has to fit on a phone held sideways */
+.menu{ max-height:calc(100dvh - 74px - var(--st) - var(--sb)); overflow-y:auto; }
+@media (orientation:landscape) and (max-height:620px){ .menu:not([hidden]){ display:grid; grid-template-columns:1fr 1fr; width:440px; } .menu small{ grid-column:1 / -1; } }
