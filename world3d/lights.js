@@ -3,7 +3,7 @@
 import * as THREE from './lib/three.module.min.js';
 import { U, mat, mode, COMMON } from './glsl.js';
 
-const MAX = 700, WARM = [1, .78, .52], WHITE = [.90, .96, 1], RED = [1, .035, .02], TINT = { warm: WARM, red: RED, green: [.05, 1, .45] };
+const MAX = 700, WARM = [1, .78, .52], WHITE = [.90, .96, 1], RED = [1, .035, .02], TINT = { warm: WARM, red: RED, green: [.05, 1, .45], orange: [1, .34, .05], cold: [.6, .75, 1] };
 export class Lights {
   constructor(world) {
     this.w = world; this.on = mode.night; if (!this.on) return; const g = this.g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0], 3)); g.setIndex([0, 1, 2, 0, 2, 3]);

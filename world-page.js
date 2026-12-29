@@ -22,7 +22,7 @@ const askedLink = query.get('plan') && !isNaN(parseInt(query.get('day'), 10)) ? 
 if (asked){ $('title').textContent = 'Where do you want to ride?'; $('title').after($('lead'), $('workout')); $('workout').hidden = false; $('wkText').textContent = 'Loading your workout…'; $('wkPick').hidden = true; }
 
 // ---- the start page ----
-for (const [id, key] of [['oSex', 'sex'], ['oKit', 'kit'], ['oHill', 'hill'], ['oOthers', 'others'], ['oGroup', 'group'], ['oQ', 'quality'], ['oSnd', 'sound'], ['oSize', 'size'], ['oTime', 'time'], ['oSky', 'sky'], ['oSeason', 'season']]){
+for (const [id, key] of [['oSex', 'sex'], ['oKit', 'kit'], ['oHill', 'hill'], ['oOthers', 'others'], ['oGroup', 'group'], ['oQ', 'quality'], ['oSnd', 'sound'], ['oSize', 'size'], ['oTime', 'time'], ['oSky', 'sky'], ['oSeason', 'season'], ['oFest', 'fest']]){
   const v = pref.get(key, null), el = $(id); if (v !== null && [...el.options].some(o => o.value === v)) el.value = v;
   el.addEventListener('change', () => { pref.set(id === 'oKit' ? kitKey() : key, el.value); if (id === 'oHill') devices?.setStrength(+el.value); if (id === 'oSize') showSize(); });
 }
@@ -79,7 +79,7 @@ function drawMap(){
 const lead = () => { $('lead').textContent = asked || chosen ? 'Pick the road for your workout. Your trainer holds each target, whatever the slope.' : route.place.lead; };
 function setRide(id){
   const was = route?.place; route = routes.find(r => r.id === id) || routes[0]; L = route.length; pref.set('ride', route.id); pref.set('ride_'+route.place.kit, route.id); if (route.place !== was) listRides(route.place); for (const b of $('places').children) b.setAttribute('aria-checked', String(b.place === route.place)); for (const b of $('rides').children){ const on = b.dataset.ride === route.id; b.setAttribute('aria-checked', String(on)); b.tabIndex = on ? 0 : -1; }
-  $('about').textContent = route.ride.text; $('oKit').value = pref.get(kitKey(), '') || route.place.kit; $('oGroup').parentElement.hidden = !route.place.modules?.group; for (const id of ['oTime', 'oSky', 'oSeason']) $(id).parentElement.hidden = !route.place.live; lead();
+  $('about').textContent = route.ride.text; $('oKit').value = pref.get(kitKey(), '') || route.place.kit; $('oGroup').parentElement.hidden = !route.place.modules?.group; for (const id of ['oTime', 'oSky', 'oSeason', 'oFest']) $(id).parentElement.hidden = !route.place.live; lead();
   for (const b of document.querySelectorAll('[data-dir]')) b.textContent = route.ride.loop ? route.ride.loop[+b.dataset.dir > 0 ? 0 : 1] : 'To '+route.ends[+b.dataset.dir > 0 ? 1 : 0]; drawMap(); for (const e of [document.querySelector('[data-dir]').parentElement, $('place').parentElement, $('from'), $('pin')]) e.hidden = route.circuit; setDir(route.circuit ? 1 : pref.get('dir') === '-1' ? -1 : 1);
 }
 // one button for each place, then the rides of the place that is picked
@@ -160,7 +160,7 @@ async function start(withTrainer){
   busy = false; if (!ride) ready();
 }
 let cameras = [], lostPicture = false, engine = null, changing = false, slow = 0;
-const looks = quality => ({ quality, sex:$('oSex').value, kit:$('oKit').value, others:$('oOthers').value === '1', group:route.place.modules?.group && +$('oGroup').value ? { n:+$('oGroup').value } : null, when:route.place.live ? { time:$('oTime').value, weather:$('oSky').value, season:$('oSeason').value } : null, ftp, mass:mass(), name:(user && user.user_metadata && (user.user_metadata.full_name || user.user_metadata.name)) || '' }); // the name: for the signs the crowd holds up, on this screen only
+const looks = quality => ({ quality, sex:$('oSex').value, kit:$('oKit').value, others:$('oOthers').value === '1', group:route.place.modules?.group && +$('oGroup').value ? { n:+$('oGroup').value } : null, when:route.place.live ? { time:$('oTime').value, weather:$('oSky').value, season:$('oSeason').value, fest:$('oFest').value } : null, ftp, mass:mass(), name:(user && user.user_metadata && (user.user_metadata.full_name || user.user_metadata.name)) || '' }); // the name: for the signs the crowd holds up, on this screen only
 // a lap done: the display says how it went, and the best one is remembered on this device
 function onLaps(){ if (route.circuit) ride.onLap = l => { hud.lap(l); if (real || preview) pref.set('best_'+route.id, Math.min(l.t, l.best ?? 1e9).toFixed(1)); }; }
 function watch(){ window.__ride = ride; lostPicture = false; ride.onLost = () => { banner('The picture stopped', 'Your ride is still being recorded. Menu, then Picture, brings it back.'); lostPicture = true; }; }

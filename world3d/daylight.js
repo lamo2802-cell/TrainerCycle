@@ -3,6 +3,7 @@
 // Everything here ends up in the shared numbers of glsl.js; without it the world keeps its bright summer day.
 import * as THREE from './lib/three.module.min.js';
 import { U, mode, plainDay } from './glsl.js';
+import { festival } from './festive-britain.js';
 
 const RAD = Math.PI / 180, DAY = 864e5, clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x)), mix = (a, b, t) => a + (b - a) * t, step = (a, b, x) => { const t = clamp((x - a) / (b - a)); return t * t * (3 - 2 * t); };
 // where the sun is: degrees above the horizon and clockwise from north
@@ -41,10 +42,11 @@ const DRAW = /* glsl */`void main(){ float e=1.-vU.y; e=e*e*1.5708; float a=vU.x
 const LOOK = /* glsl */`void main(){ float y=vU.y,a=vU.x*6.28319; vec2 u=vec2(vU.x,1.-sqrt(asin(y)/1.5708)); vec3 e=textureLod(uSky,u,5.).rgb; e*=e; vec3 c=e*2./max(1.-e,.004); o=vec4(sqrt(clamp(c*uK,0.,1.)),1.); }`;
 
 export class Daylight {
-  // when: { time: now | morning | midday | evening | night, weather: a Weather, season: now | summer | winter }
+  // when: { time: now | morning | midday | evening | night, weather: a Weather, season: now | summer | winter, fest: now | christmas | halloween | none }
   constructor(renderer, place, when, small) {
     this.r = renderer; this.lat = place.live[0]; this.lon = place.live[1]; const now = Date.now(); this.skip = moment(when.time, this.lat, this.lon, now) - now; this.hold = when.time === 'night'; this.wx = when.weather; this.seen = { ...this.wx.now }; this.W = small ? 1024 : 2048; this.H = small ? 256 : 512;
     const m = new Date(now + this.skip).getMonth(); this.winter = mode.winter = when.season === 'winter' || when.season !== 'summer' && (m > 9 || m < 3);
+    mode.fest = ['christmas', 'halloween'].includes(when.fest) ? when.fest : when.fest === 'none' ? '' : festival(now);
     // lamps are put into the shaders when they will be needed: it is dark, or will be before a long ride is over
     let low = 90; for (let h = 0; h < 4; h += .25) low = Math.min(low, sunAt(this.time + (this.hold ? 0 : h * 36e5), this.lat, this.lon).el); mode.night = low < 3 || this.seen.cover > .5 && low < 6;
     const T = () => { const t = new THREE.WebGLRenderTarget(this.W, this.H, { type: THREE.HalfFloatType, depthBuffer: false, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter, wrapS: THREE.RepeatWrapping, wrapT: THREE.ClampToEdgeWrapping }); return t; };
