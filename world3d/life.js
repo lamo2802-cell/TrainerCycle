@@ -64,7 +64,7 @@ export async function read(file) { // one file: a header, then for each degree o
 export class People {
   static async load(world) {
     const p = new People(); p.w = world; p.all = []; p.max = HOWMUCH(world.q)[1]; const low = world.q.level === 0; p.reach = low ? 70 : 150; const [far, fine] = await Promise.all([read('folk.bin'), low ? null : read('folk-fine.bin')]); p.who = far.who;
-    p.sets = (low ? [far.lod[1]] : [fine.lod[0], far.lod[0], far.lod[1]]).map(l => p.set(l, low ? p.max : [8, 24, p.max][[fine?.lod[0], far.lod[0], far.lod[1]].indexOf(l)])); p.step = low ? [0] : [13, 45, 1e9]; p.tris = far.lod[1].t; return p;
+    p.sets = (low ? [far.lod[0], far.lod[1]] : [fine.lod[0], far.lod[0], far.lod[1]]).map((l, i) => p.set(l, (low ? [4, p.max] : [8, 24, p.max])[i])); p.step = low ? [25, 1e9] : [13, 45, 1e9]; p.tris = far.lod[1].t; return p;
   }
   set(l, MAX) {
     const g = new THREE.InstancedBufferGeometry(), neck = this.who.map(w => new THREE.Vector4(Math.abs(w.eye[0]), w.eye[1] - .115, w.eye[2] + .085, w.eye[1])); for (const k of ['iPos', 'iTurn', 'iAnim', 'iTop', 'iLow']) { const q = new THREE.InstancedBufferAttribute(new Float32Array(MAX * 4), 4); q.setUsage(THREE.DynamicDrawUsage); g.setAttribute(k, q); } g.setDrawRange(0, l.t * 3); g.instanceCount = 0;
