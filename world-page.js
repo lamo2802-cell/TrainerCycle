@@ -274,11 +274,12 @@ async function leave(){ state = 'saved'; clearInterval(timer); if (real) await P
 // ---- saving ----
 const autoKey = () => 'tc_unsaved_world_'+user.id;
 const clearAuto = () => { try { localStorage.removeItem(autoKey()); } catch(_){} };
-function autosave(){ if (!real || !began || !log.length || state === 'saved') return; try { localStorage.setItem(autoKey(), JSON.stringify({ began, climbed:ride.climbed, rows:log.map(r => [r.elapsed, r.stepIdx, r.power, r.cadence, r.hr, r.dist, r.lat, r.lng, r.ele, r.lap || '', r.target]), workout:workoutDone(), race:raceTitle() })); } catch(_){} }
+function autosave(){ if (!real || !began || !log.length || state === 'saved') return; try { localStorage.setItem(autoKey(), JSON.stringify({ began, climbed:ride.climbed, rows:log.map(r => [r.elapsed, r.stepIdx, r.power, r.cadence, r.hr, r.dist, r.lat, r.lng, r.ele, r.lap || '', r.target]), workout:workoutDone(), race:raceDone() })); } catch(_){} }
 setInterval(autosave, 15000); addEventListener('pagehide', () => { autosave(); devices.close(); });
 addEventListener('beforeunload', e => { if (real && log.length > 60 && state !== 'saved') e.preventDefault(); });
 // the workout as it goes into the saved ride. Given up within the first minute, it is just a ride
-const raceTitle = () => raced?.title || (ride?.race ? 'Crit race, not finished' : '');
+// title: the name of the saved ride. The rest goes into its first sample, where Progress reads it (races.js)
+const raceDone = () => ride?.race ? { title:raced?.title || 'Crit race, not finished', level:race?.level || null, minutes:ride.race.minutes, lap:ride.times.length ? Math.round(Math.min(...ride.times) * 10) / 10 : null, laps:ride.times.length } : null;
 const workoutDone = () => wk && (wk.ridden >= 60 || wk.state === 'done') ? { id:wk.id, name:wk.name, category:wk.category, link:wk.link, done:wk.state === 'done' } : null;
 const near = s => { const p = { lat:s.lat, lng:s.lng }; let best = null, d = 1e9; for (const r of routes) for (const q of r.places){ const a = r.at(q.s, {}), [la, lo] = r.lonlat(a.x, a.z), x = Math.hypot((la - p.lat) * 111000, (lo - p.lng) * 85300); if (x < d){ d = x; best = { name:q.name, place:r.place.name }; } } return best; };
 // Google's encoded polyline, for the map in history: only the points needed to stay within 4 m of the line
@@ -288,19 +289,20 @@ export function polyline(pts){
   let out = '', la = 0, lo = 0; const put = v => { v = v < 0 ? ~(v << 1) : v << 1; while (v >= 32){ out += String.fromCharCode((32 | v & 31) + 63); v >>= 5; } out += String.fromCharCode(v + 63); };
   pts.forEach((p, i) => { if (!keep[i]) return; const a = Math.round(p[0] * 1e5), b = Math.round(p[1] * 1e5); put(a - la); put(b - lo); la = a; lo = b; }); return out;
 }
-function record(rows, start, up, workout, title){
+function record(rows, start, up, workout, race){
+  const { title, ...facts } = typeof race === 'string' ? { title:race } : race || {}; // a string: kept by an earlier version
   const nums = k => rows.map(r => r[k]).filter(v => v !== '' && v != null).map(Number), avg = a => a.length ? a.reduce((x, y) => x + y, 0) / a.length : null, watts = nums('power'), hrs = nums('hr'), cad = nums('cadence').filter(x => x > 0), n = rows.length;
   const np = watts.length ? Math.round((watts.reduce((a, p) => a + p ** 4, 0) / watts.length) ** .25) : null, a = near(rows[0]), b = near(rows[n - 1]), round = v => v == null ? null : Math.round(v);
   return { id:'ride_'+Date.now().toString(36)+'_'+Math.random().toString(36).slice(2, 8), workout_name:a.place+': '+(title || (workout ? workout.name : route.circuit || route.ride.loop && !turned && a.name === b.name ? route.ride.name : a.name === b.name ? a.name : a.name+' to '+b.name)), category:workout?.category || null, workout_id:workout?.id || null, plan_id:workout?.link?.planId || null, plan_day_index:workout?.link?.dayIndex ?? null, started_at:new Date(start).toISOString(), duration_sec:n,
     avg_power:round(avg(watts)), np, intensity_factor:np && ftp ? Math.round(np / ftp * 100) / 100 : null, tss:np && ftp ? Math.round(n * (np / ftp) ** 2 / 36) : null, avg_hr:round(avg(hrs)), max_hr:hrs.length ? Math.max(...hrs) : null, avg_cadence:round(avg(cad)),
-    distance_m:Math.round(rows[n - 1].dist) || null, elevation_m:up || null, completed:!workout || workout.done, samples:rows, power_bests:app.powerBests(rows), route_polyline:polyline(rows.map(r => [r.lat, r.lng])), user_id:user.id };
+    distance_m:Math.round(rows[n - 1].dist) || null, elevation_m:up || null, completed:!workout || workout.done, samples:facts.laps === undefined ? rows : [{ ...rows[0], race:facts }, ...rows.slice(1)], power_bests:app.powerBests(rows), route_polyline:polyline(rows.map(r => [r.lat, r.lng])), user_id:user.id };
 }
 async function store(rec){
   const how = await app.save(rec); if (how === 'failed'){ await notify('Check your connection. The ride is kept on this device, and next time you open TrainerCycle World you can save it again.', 'Your ride couldn\'t be saved yet'); return false; }
   clearAuto(); if (how === 'kept'){ await notify('There\'s no connection right now. The ride is safe on this device and goes into your history by itself when you\'re back online.', 'Saved on this device'); return false; } return true;
 }
 async function save(){
-  saving = true; autosave(); state = 'saved'; clearInterval(timer); ride.set({ watts:0, cadence:0, moving:false }); devices.flat(); banner('Saving your ride…'); const up = Math.round(ride.climbed), rec = record(log, began, up, workoutDone(), raceTitle()), ok = await store(rec); banner(''); wake(false);
+  saving = true; autosave(); state = 'saved'; clearInterval(timer); ride.set({ watts:0, cadence:0, moving:false }); devices.flat(); banner('Saving your ride…'); const up = Math.round(ride.climbed), rec = record(log, began, up, workoutDone(), raceDone()), ok = await store(rec); banner(''); wake(false);
   if (!ok){ location.href = 'index.html'; return; }
   await app.finish(rec, up); location.href = 'rides.html?summary='+encodeURIComponent(rec.id);
 }
@@ -311,9 +313,18 @@ async function recover(){
   if (c === 'save'){ const rec = record(rows, s.began, Math.round(s.climbed || 0), s.workout, s.race); if (await store(rec)) location.href = 'rides.html?summary='+encodeURIComponent(rec.id); } else if (c === 'drop') clearAuto();
 }
 
+// ---- opened from a card or the Start menu ----
+// ?ride=<id> picks the ride, &race=1 or 0 a race or laps on the circuit, &now=1 the hour and weather as they are there.
+// The link is used once and then taken out of the address, so what you pick yourself afterwards stays picked
+function fromLink(){
+  const id = query.get('ride'), r = query.get('race'), url = new URL(location.href); if (routes.some(x => x.id === id)) pref.set('ride', id); if (r !== null && !asked) pref.set('race', r === '1' ? '1' : '');
+  for (const k of ['ride', 'race', 'now']) url.searchParams.delete(k); if (url.href !== location.href) history.replaceState(history.state, '', url); return query.get('now') === '1';
+}
+function asItIs(){ for (const id of ['oTime', 'oSky', 'oSeason', 'oFest']) $(id).value = 'now'; } // for this visit only: your own settings are kept
+
 // ---- account ----
 async function signIn(){
-  const [auth, pending, fin, est, lv] = await Promise.all([import('./auth.js?v=22'), import('./pending-saves.js?v=1'), import('./finish.js?v=2'), import('./ftp-estimate.js?v=1'), import('./levels.js?v=1')]);
+  const [auth, pending, fin, est, lv] = await Promise.all([import('./auth.js?v=23'), import('./pending-saves.js?v=1'), import('./finish.js?v=2'), import('./ftp-estimate.js?v=1'), import('./levels.js?v=1')]);
   supabase = auth.createSupabaseClient(); user = await auth.requireAuth(supabase); await auth.requireSubscription(supabase, user, { free:true });
   const setting = async (key, cache) => { try { const { data } = await supabase.from('settings').select('value').eq('key', key).eq('user_id', user.id).maybeSingle(); if (data && data.value && typeof data.value.v === 'number') return data.value.v; } catch(_){} try { return cache ? parseFloat(localStorage.getItem(cache+user.id)) || null : null; } catch(_){ return null; } };
   const [f, w, s] = await Promise.all([setting('ftp', 'tc_ftp_'), setting('weight_kg', 'tc_weight_'), setting('power_smoothing_sec')]); ftp = f || 100; weight = w; if (s != null) smoothing = s;
@@ -326,7 +337,7 @@ async function signIn(){
 }
 (async () => {
   try {
-    const loading = Promise.all(RIDES.map(r => Route.load(BASE, r.id))); if (!preview) await signIn(); climbs = new Climbs(preview ? 'tc_world_tries' : 'tc_climbs_'+user.id); routes = await loading; listPlaces(); setRide(pref.get('ride', '')); ready(); if (preview){ document.querySelectorAll('.dev').forEach(e => e.closest('section').hidden = true); $('back').hidden = true; return; }
+    const loading = Promise.all(RIDES.map(r => Route.load(BASE, r.id))); if (!preview) await signIn(); climbs = new Climbs(preview ? 'tc_world_tries' : 'tc_climbs_'+user.id); routes = await loading; listPlaces(); const now = fromLink(); setRide(pref.get('ride', '')); if (now) asItIs(); ready(); if (preview){ document.querySelectorAll('.dev').forEach(e => e.closest('section').hidden = true); $('back').hidden = true; return; }
     devices.auto(); recover(); import('./world-picker.js?v=2').then(async m => { picker = m; choices = await m.loadChoices(supabase, user, ftp); if (asked) chooseAsked(); else showWorkout(); }).catch(e => { console.warn('workouts', e); if (asked) chooseAsked(); }); climbs.read(supabase, user.id, everyClimb(), Object.values(PLACES).map(p => p.name), showTimes).catch(() => {});
   } catch(e){ console.error(e); $('msg').textContent = 'The route couldn\'t load. Check your connection and reload the page.'; $('go').textContent = 'Not ready'; }
 })();

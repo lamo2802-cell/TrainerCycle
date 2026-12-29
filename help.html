@@ -10,7 +10,7 @@
 <script>if(window.matchMedia('(display-mode: standalone)').matches||window.matchMedia('(display-mode: fullscreen)').matches||window.navigator.standalone===true)document.documentElement.classList.add('standalone');</script>
 <link rel="icon" type="image/svg+xml" href="logo.svg">
 <link rel="manifest" href="manifest.json">
-<link rel="stylesheet" href="app-nav.css?v=6">
+<link rel="stylesheet" href="app-nav.css?v=7">
 <script>try{if(!/\/(index\.html)?$/.test(location.pathname)||Object.keys(localStorage).some(function(k){return /^sb-.+-auth-token$/.test(k)}))document.documentElement.classList.add('has-appnav');}catch(e){}</script>
 <meta name="theme-color" content="#10141A">
 <link rel="apple-touch-icon" href="icon-192.png">
@@ -213,7 +213,7 @@
     <p>A structured warm-up followed by 1-minute steps rising in intensity until you can't hold on any more — stop it whenever you need to. It works out your best minute of power from the actual data and suggests a new FTP, clearly marked as an increase or decrease (with the percentage change) versus your current number, with a popup to accept or keep what you've got.</p>
 
     <h2 id="world">TrainerCycle World</h2>
-    <p>Tap <b>Start</b>, then <a href="world.html">TrainerCycle World</a>, to ride real roads in 3D. Choose <b>Broughton</b> or <b>Mallorca</b> at the top, then pick a ride.</p>
+    <p>Tap <b>Start</b>, then <a href="world.html">Explore the world</a>, to ride real roads in 3D. Choose <b>Broughton</b> or <b>Mallorca</b> at the top, then pick a ride.</p>
     <p><b>Broughton</b> has four Broughton Wheelers club rides of 41 to 56 km through the villages of North Lincolnshire, each starting and finishing in Broughton. Club riders come along with you: two, four or a full group, or choose to ride alone.</p>
     <p><b>Mallorca</b> has 48 km from Port de Pollença over Coll de Femenia and past Lluc to the harbour at Sa Calobra, 19 km out to the lighthouse at Cap de Formentor, both in one go (67 km), a flat 58 km loop round the bay and the plain, a longer flat loop (92 km) to Petra and Sineu, the 14 km climb from Inca to Coll de sa Batalla, a 63 km loop over Lluc and home by Caimari and Campanet, the 14 km climb of Puig Major from Port de Sóller, the 60 km mountain road from Port de Pollença over Lluc and Puig Major to Port de Sóller, the 23 km coast road from Port de Sóller through Deià to Valldemossa, the 78 km from Port de Pollença to Valldemossa, the 41 km on from Valldemossa through Banyalbufar and Estellencs to Andratx, or the whole coast from Port de Pollença to Andratx (116 km). Ride in either direction and start wherever you like by dragging along the profile or picking a climb.</p>
     <ul>
@@ -225,6 +225,8 @@
       <li>The camera button changes the view. The menu has the sound, a simpler display, turning round and ending the ride.</li>
       <li>When you save, the ride goes into Progress with its route map, and to Strava as a virtual ride on the real road if Strava is connected.</li>
     </ul>
+    <h3>Racing the Broughton crit</h3>
+    <p>Tap <b>Start</b>, then <a href="world.html?ride=crit&amp;race=1">Race</a>. You ride laps of a closed circuit against 10 to 15 computer riders matched to your FTP, and you can make them easier or tougher. Sitting on a wheel saves energy, and your tank shows how much you have left for hard efforts. Races are always in daylight. Your wins, best finish and best lap are on <a href="rides.html">My Fitness</a>, under Progress, once you save the ride.</p>
     <p>It needs a fairly recent phone, tablet or computer. If it isn't smooth, choose <b>Light</b> under Picture before you start.</p>
 
     <h2 id="strength">Strength sessions</h2>
@@ -291,7 +293,7 @@
 </div>
 
 <script type="module">
-import { createSupabaseClient, requireAuth, renderSidebarUserBadge, showSubscribeNudge } from './auth.js?v=22';
+import { createSupabaseClient, requireAuth, renderSidebarUserBadge, showSubscribeNudge } from './auth.js?v=23';
 const supabase = createSupabaseClient();
 
 (async function(){

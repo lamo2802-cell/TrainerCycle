@@ -4,31 +4,31 @@
 import { showSheet } from './sheet.js?v=3';
 
 export const WHATS_NEW_KEY = 'whats_new_seen';
-export const WHATS_NEW_ID = '2026-12-28';
+export const WHATS_NEW_ID = '2026-12-29';
 // Accounts made after this already started on the new app.
-const RELEASED_AT = '2026-12-28T16:00:00Z';
+const RELEASED_AT = '2026-12-29T22:00:00Z';
 
 const ICON = {
   live:     '<path d="M12 7v5l3 2"/><circle cx="12" cy="12" r="8"/><path d="M9 2h6"/>',
-  hill:     '<path d="M2.5 19l6-10 3.5 5.5L15 10l6.5 9z"/>',
-  route:    '<circle cx="6" cy="18" r="2"/><circle cx="18" cy="6" r="2"/><path d="M8 18h6a3 3 0 0 0 0-6h-4a3 3 0 0 1 0-6h6"/>',
+  start:    '<circle cx="12" cy="12" r="9"/><path d="M10 8.5v7l5.5-3.5z"/>',
+  cup:      '<path d="M8 4h8v5a4 4 0 0 1-8 0zM8 5H4.5c0 3 1.3 4.6 3.6 5M16 5h3.5c0 3-1.3 4.6-3.6 5M12 13v4M8.5 20h7M10 17h4"/>',
 };
 
-// The headline: a picture for each place, which opens TrainerCycle World on that ride.
+// The headline: two pictures, each opening TrainerCycle World on what it shows (links: fromLink in world-page.js).
 const PLACES = [
-  { name:'Mallorca', ride:'cap-de-formentor', img:'whatsnew-mallorca.webp', alt:'A rider on the cliff road to the Formentor lighthouse, with the sea behind',
-    text:'Sa Calobra, Formentor and the coast to Andratx' },
-  { name:'Broughton', ride:'low-villages', img:'whatsnew-broughton.webp', alt:'A group of club riders passing the Red Lion Inn in Broughton',
-    text:'Four club rides, with other riders for company' },
+  { name:'Race the Broughton crit', href:'world.html?ride=crit&amp;race=1', img:'cards/race.webp', alt:'A line of racers on the way up a street in Broughton',
+    text:'You against 10 to 15 riders matched to your FTP. They attack, sit on wheels and get tired, just like you.' },
+  { name:'Broughton as it is right now', href:'world.html?ride=low-villages&amp;now=1', img:'cards/christmas.webp', alt:'Club riders passing the Red Lion Inn at night, with Christmas lights on the houses',
+    text:'The real time of day and weather. After dark the street lights, bike lights and Christmas lights come on.' },
 ];
 
 const ITEMS = [
-  { icon:'hill', title:'Your trainer follows the road',
-    text:'Climbs feel as steep as the real ones, or make the hills easier.' },
-  { icon:'route', title:'Choose your way',
-    text:'Start anywhere, ride either direction, and pick your road where routes meet.' },
-  { icon:'live', title:'Race your own best',
-    text:'See your time against your best on every climb.' },
+  { icon:'live', title:'Workouts on the crit',
+    text:'Ride any workout as laps of the circuit, for as long as it lasts.' },
+  { icon:'start', title:'Quicker to get to',
+    text:'Workout, Explore the world and Race are now pictures under Start.' },
+  { icon:'cup', title:'Your race results',
+    text:'Wins, best finish and best lap are on My Fitness, under Progress.' },
 ];
 
 const CSS = '<style>'
@@ -73,10 +73,8 @@ export async function openWhatsNew({ supabase, user }){
   supabase.from('settings').upsert(whatsNewRow(user), { onConflict:'user_id,key' }).then(()=>{}, ()=>{});
   const box = document.createElement('div');
   box.className = 'tc-new';
-  box.innerHTML = CSS + '<p class="n-sub">TrainerCycle World puts you on real roads in 3D. Tap a picture to ride there, or find it any time under Start.</p>'
-    + PLACES.map(p => '<a class="n-pic" href="world.html" data-ride="'+p.ride+'"><img src="'+p.img+'" width="840" height="378" alt="'+p.alt+'"><div><b>'+p.name+'</b><span>'+p.text+'</span></div></a>').join('')
+  box.innerHTML = CSS + '<p class="n-sub">Two new reasons to ride in TrainerCycle World. Tap a picture to go there.</p>'
+    + PLACES.map(p => '<a class="n-pic" href="'+p.href+'"><img src="'+p.img+'" width="1120" height="504" alt="'+p.alt+'"><div><b>'+p.name+'</b><span>'+p.text+'</span></div></a>').join('')
     + '<div class="n-list">' + ITEMS.map(it => '<div class="n-item"><i class="n-ic"><svg viewBox="0 0 24 24" aria-hidden="true">'+ICON[it.icon]+'</svg></i><div><b>'+it.title+'</b><span>'+it.text+'</span></div></div>').join('') + '</div>';
-  // World opens on the ride it was last left on, so set that to the one in the picture (see pref in world-page.js).
-  box.querySelectorAll('[data-ride]').forEach(a => a.addEventListener('click', () => { try { localStorage.setItem('tc_world_ride', a.dataset.ride); } catch(_){} }));
-  await showSheet({ title:'New: ride Mallorca and Broughton in 3D', content:box, buttons:[{ label:'Got it', value:true, kind:'primary' }], dismissValue:true });
+  await showSheet({ title:'New: race the Broughton crit', content:box, buttons:[{ label:'Got it', value:true, kind:'primary' }], dismissValue:true });
 }

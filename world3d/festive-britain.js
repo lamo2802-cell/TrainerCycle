@@ -92,9 +92,3 @@ export class Festive {
       else if (q(12) < .75) for (let j = 0; j < 1 + q(13) * 2.4; j++) { const g = G(x0 + e * (1.8 + j * 1.1), 2.3 + j * .4); this.ghost(B, [g[0], g[1] + .12, g[2]], 1.15 + rnd(j, X) * .4, f); if (!j) B.glows.set('g' + Math.round(g[0] * 9) + Math.round(g[2] * 9), [g[0] + f[0] * .6, g[1] + .5, g[2] + f[1] * .6, .01, 'cold', .01, 1]); } }
   }
 }
-
-// which it is on a day in England: Christmas from 1 December to the end of the first weekend in January, Halloween from two weeks before to the day after
-export function festival(ms) {
-  const [y, m, d] = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/London', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(ms)).split('-').map(Number);
-  if (m === 12) return 'christmas'; if (m === 1) { const sat = 1 + (6 - new Date(Date.UTC(y, 0, 1)).getUTCDay() + 7) % 7; return d <= sat + 1 ? 'christmas' : ''; } return m === 10 && d > 16 || m === 11 && d === 1 ? 'halloween' : '';
-}

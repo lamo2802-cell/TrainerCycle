@@ -102,6 +102,12 @@ html.has-appnav .tn-avatar:hover, html.has-appnav .tn-avatar.on, html.has-appnav
 .navmenu .nm-avatar img{ width:100%; height:100%; object-fit:cover; }
 .navmenu a.nm-today{ background:rgba(69,214,196,.1); box-shadow:inset 0 0 0 1px rgba(69,214,196,.45); margin-bottom:4px; }
 .navmenu a.nm-today .nm-ico{ background:#45D6C4; color:#08211E; }
+.navmenu .nm-rides{ display:grid; grid-template-columns:repeat(3, minmax(0,1fr)); gap:8px; padding:4px 4px 8px; }
+.navmenu .nm-rides a{ display:block; min-height:0; padding:0 0 9px; overflow:hidden; background:#141A21; border:1px solid #2A323D; border-radius:12px; }
+.navmenu .nm-rides a:hover, .navmenu .nm-rides a:focus-visible{ background:#252D38; border-color:#45D6C4; }
+.navmenu .nm-rides img{ display:block; width:100%; height:auto; aspect-ratio:4/3; object-fit:cover; background:#1D242D; }
+.navmenu .nm-rides b{ display:block; margin:8px 9px 0; font-size:13.5px; font-weight:600; line-height:1.25; }
+.navmenu .nm-rides small{ display:block; margin:2px 9px 0; font-size:12px; line-height:1.3; color:#8C97A6; }
 .navmenu .nm-log{ display:flex; align-items:center; gap:6px; padding:10px 10px 4px; margin-top:4px; border-top:1px solid #2A323D; }
 .navmenu .nm-log span{ font-size:11px; font-weight:700; letter-spacing:.08em; text-transform:uppercase; color:#8C97A6; margin-right:4px; }
 .navmenu .nm-log button{ flex:1; min-height:38px; justify-content:center; padding:8px 10px; border:1px solid #2A323D; border-radius:9px; font-size:13.5px; font-weight:600; }
