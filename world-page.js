@@ -5,6 +5,7 @@ import { Route, RIDES, PLACES } from './world3d/route.js';
 import { Hud, section, drawProfile, km, clock, ago } from './world-hud.js?v=6';
 import { Climbs, Attempt } from './world-climbs.js?v=3';
 import { TurnPanel } from './world-turn.js?v=1';
+import { RideMap, MAPS, MAPNAME } from './world-map.js?v=1';
 import { createDevices } from './world-trainer.js?v=2';
 import { Workout, WorkoutPanel, pctOf, blocks, stepName, stepLine, total, wakeSound, beep, sayNext } from './world-workout.js?v=2';
 import { RacePanel, results, ring, LEVELS, nth } from './world-race.js?v=2';
@@ -14,7 +15,7 @@ import { notify, ask, showSheet } from './sheet.js?v=3';
 const $ = id => document.getElementById(id), preview = !!window.TC_PREVIEW, BASE = new URL('./world3d/', import.meta.url).href;
 const pref = { get(k, d){ try { return localStorage.getItem('tc_world_'+k) ?? d; } catch(_){ return d; } }, set(k, v){ try { localStorage.setItem('tc_world_'+k, v); } catch(_){} } };
 let user = null, supabase = null, app = null, rides = [], ftp = 200, weight = null, smoothing = 3;
-let routes = [], route = null, dir = pref.get('dir') === '-1' ? -1 : 1, from = 0, ride = null, hud = null, devices = null, busy = false, climbs = null, attempt = null, fork = null, turned = false;
+let routes = [], route = null, dir = pref.get('dir') === '-1' ? -1 : 1, from = 0, ride = null, hud = null, devices = null, busy = false, climbs = null, attempt = null, fork = null, map = null, turned = false;
 let race = null, raced = null, fullTank = 0; // the crit race: the panel over the ride, how it ended, and what is known of your own tank, in joules
 let choices = null, picker = null, chosen = null, wk = null, panel = null, idle = 0; // the workout: what can be picked, the one picked, and the one being ridden
 
@@ -164,12 +165,15 @@ async function start(withTrainer){
     watch();
     if ($('oSnd').value === '1') ride.setSound(true); const v = pref.get('camera', 'chase'); if (cameras.some(c => c[0] === v)) ride.setView(v);
     hud = new Hud($('hud'), { route:ride.w.route, ftp, weight }); attempt = new Attempt(climbs, 'now', real || preview); hud.layout(ride.dir); $('hud').className = 'hud on '+pref.get('hud', ''); $('ctl').hidden = false; $('watts').hidden = real;
-    fork = new TurnPanel($('fork')); turned = false; if (route.circuit){ ride.best = +pref.get('best_'+route.id, 0) || undefined; onLaps(); } ride.onRoad = (way, road) => { turned = true; attempt.onto(road, ride.s, ride.dir); hud.onto(road, way, ride); };
+    map = new RideMap($('hud').querySelector('.hd-top'), BASE, () => setMap(mapNow() === 'near' ? 'all' : 'near')); map.show(mapNow()); fork = new TurnPanel($('fork')); turned = false; if (route.circuit){ ride.best = +pref.get('best_'+route.id, 0) || undefined; onLaps(); } ride.onRoad = (way, road) => { turned = true; attempt.onto(road, ride.s, ride.dir); hud.onto(road, way, ride); };
     began = 0; elapsed = 0; log = []; recent = []; wk = null; raced = null; if (ride.race){ race = new RacePanel($('hud'), ride.race, hud); race.level = $('oLevel').value; } else if (chosen) beginWorkout(chosen); lap = 0; lapName = ''; still = 0; state = 'ready'; if (!real) resume(); else banner('Start pedalling', ride.race ? 'You are number '+ride.race.me.no+'. The race rolls out when you do' : 'The clock starts when you do');
     ride.start(); { const x = ride.w.day?.wx; if (x?.real) hud.toast('The weather in '+route.place.name+' now', x.now.text[0].toUpperCase()+x.now.text.slice(1)+(x.now.temp !== undefined ? ', '+Math.round(x.now.temp)+' °C' : '')); } $('setup').classList.add('gone'); setTimeout(() => { $('setup').hidden = true; }, 750); lastTick = performance.now(); timer = setInterval(tick, 200); wake(true);
   } catch(e){ console.error(e); ride?.dispose?.(); ride = null; msg.textContent = /WebGL|context/i.test(e.message) ? 'This browser can\'t show 3D graphics. Try Chrome on a newer phone, tablet or computer.' : 'The world couldn\'t load. Check your connection and try again.'; }
   busy = false; if (!ride) ready();
 }
+// the small map: a circuit starts with the whole lap, a road with what is around you, and each remembers what you pick
+const mapKey = () => route.circuit ? 'map_lap' : 'map', mapNow = () => { const v = pref.get(mapKey(), ''); return MAPS.includes(v) ? v : route.circuit ? 'all' : 'near'; };
+function setMap(v){ pref.set(mapKey(), v); map?.show(v); }
 let cameras = [], lostPicture = false, engine = null, changing = false, slow = 0;
 const looks = quality => ({ quality, sex:$('oSex').value, kit:$('oKit').value, others:$('oOthers').value === '1', group:route.place.modules?.group && +$('oGroup').value ? { n:+$('oGroup').value } : null, when:route.place.live ? { time:$('oTime').value, weather:$('oSky').value, season:$('oSeason').value, fest:$('oFest').value } : null, ftp, mass:mass(), name:(user && user.user_metadata && (user.user_metadata.full_name || user.user_metadata.name)) || '' }); // the name: for the signs the crowd holds up, on this screen only
 // a lap done: the display says how it went, and the best one is remembered on this device
@@ -218,7 +222,7 @@ function tick(){
   checkPace(gap);
   if (real && on && !devices.trainer.connected) banner('Trainer lost', 'Reconnecting by itself'); else if (on && $('banner').textContent.startsWith('Trainer lost')) banner('');
   const done = attempt.update(ride, elapsed + carry / 1000, on ? w : null, Date.now()); if (done) hud.finished(done);
-  hud.update(ride, { watts:w, cadence:c, hr:bpm, elapsed, attempt }, now); panel?.update(w, on || state === 'ready', now); if (race) raceTick(now); $('hud').classList.toggle('asking', fork.update(ride));
+  hud.update(ride, { watts:w, cadence:c, hr:bpm, elapsed, attempt }, now); panel?.update(w, on || state === 'ready', now); map.update(ride); if (race) raceTick(now); $('hud').classList.toggle('asking', fork.update(ride));
 }
 // the race: what is called out, and the results a few seconds after you cross the line
 function raceTick(now){
@@ -240,15 +244,16 @@ $('w').addEventListener('input', () => { $('wv').textContent = $('w').value; });
 $('bPause').addEventListener('click', () => { if (state === 'riding' || auto() || state === 'ready') pause('manual'); else if (state === 'manual') resume(); });
 $('bCam').addEventListener('click', () => { const i = cameras.findIndex(c => c[0] === ride.view), n = cameras[(i + 1) % cameras.length]; ride.setView(n[0]); pref.set('camera', n[0]); hud.toast(n[1]); });
 const VIEWS = ['', 'simple', 'none'], VNAME = { '':'Numbers: all', simple:'Numbers: just the basics', none:'Numbers: hidden' }, HNAME = { 1:'as steep as the road', .75:'three quarters', .5:'half as steep' };
-function menuText(){ const m = $('menu'), q = d => m.querySelector('[data-do='+d+']'); q('turn').hidden = route.circuit; q('workout').hidden = !!ride.race || !choices?.library.length || !!wk && !wk.active; q('workout').textContent = wk ? 'End workout' : 'Start a workout'; q('erg').hidden = !real || !wk?.active; q('erg').textContent = wk?.erg ? 'Trainer: holds the target' : 'Trainer: follows the road'; q('view').textContent = VNAME[pref.get('hud', '')] || VNAME['']; q('size').textContent = 'Size: '+($('oSize').value ? 'large, for a TV' : 'normal'); q('hills').textContent = 'Hills: '+HNAME[+$('oHill').value]; q('hills').hidden = !real || !!wk?.active && wk.erg; q('pic').textContent = 'Picture: '+PICS[ride.quality]; q('sound').textContent = 'Sound: '+(ride.snd ? 'on' : 'off'); q('full').textContent = document.fullscreenElement ? 'Leave full screen' : 'Full screen'; q('full').hidden = !document.documentElement.requestFullscreen; $('gfx').textContent = 'Ground '+(ride.w.ground ?? '-')+', '+(ride.w.terrain.chip || '').replace(/^ANGLE \(|\)$/g, '').slice(0, 60); q('end').textContent = real ? 'End ride' : 'Leave'; }
+function menuText(){ const m = $('menu'), q = d => m.querySelector('[data-do='+d+']'); q('turn').hidden = route.circuit; q('workout').hidden = !!ride.race || !choices?.library.length || !!wk && !wk.active; q('workout').textContent = wk ? 'End workout' : 'Start a workout'; q('erg').hidden = !real || !wk?.active; q('erg').textContent = wk?.erg ? 'Trainer: holds the target' : 'Trainer: follows the road'; q('view').textContent = VNAME[pref.get('hud', '')] || VNAME['']; q('size').textContent = 'Size: '+($('oSize').value ? 'large, for a TV' : 'normal'); q('map').textContent = 'Map: '+MAPNAME[mapNow()]; q('hills').textContent = 'Hills: '+HNAME[+$('oHill').value]; q('hills').hidden = !real || !!wk?.active && wk.erg; q('pic').textContent = 'Picture: '+PICS[ride.quality]; q('sound').textContent = 'Sound: '+(ride.snd ? 'on' : 'off'); q('full').textContent = document.fullscreenElement ? 'Leave full screen' : 'Full screen'; q('full').hidden = !document.documentElement.requestFullscreen; $('gfx').textContent = 'Ground '+(ride.w.ground ?? '-')+', '+(ride.w.terrain.chip || '').replace(/^ANGLE \(|\)$/g, '').slice(0, 60); q('end').textContent = real ? 'End ride' : 'Leave'; }
 function openMenu(on){ $('menu').hidden = !on; $('bMore').setAttribute('aria-expanded', String(on)); if (on) menuText(); }
 $('bMore').addEventListener('click', e => { e.stopPropagation(); openMenu($('menu').hidden); });
 document.addEventListener('click', e => { if (!$('menu').hidden && !$('menu').contains(e.target)) openMenu(false); });
-document.addEventListener('keydown', e => { if (!ride || /INPUT|SELECT/.test(e.target.tagName)) return; if (e.key === 'Escape') openMenu(false); else if (e.key === ' ' && e.target.tagName !== 'BUTTON'){ e.preventDefault(); $('bPause').click(); } else if (e.key === 'c') $('bCam').click(); else if ($('menu').hidden && fork?.key(e.key, ride)) e.preventDefault(); else if (wk?.active && (e.key === '+' || e.key === '=' || e.key === '-')) doWorkout(e.key === '-' ? 'less' : 'more'); });
+document.addEventListener('keydown', e => { if (!ride || /INPUT|SELECT/.test(e.target.tagName)) return; if (e.key === 'Escape') openMenu(false); else if (e.key === ' ' && e.target.tagName !== 'BUTTON'){ e.preventDefault(); $('bPause').click(); } else if (e.key === 'c') $('bCam').click(); else if (e.key === 'm') setMap(mapNow() === 'near' ? 'all' : 'near'); else if ($('menu').hidden && fork?.key(e.key, ride)) e.preventDefault(); else if (wk?.active && (e.key === '+' || e.key === '=' || e.key === '-')) doWorkout(e.key === '-' ? 'less' : 'more'); });
 $('menu').addEventListener('click', async e => {
   const d = e.target.dataset.do; if (!d) return;
   if (d === 'view'){ const v = VIEWS[(VIEWS.indexOf(pref.get('hud', '')) + 1) % 3]; pref.set('hud', v); $('hud').className = 'hud on '+v; menuText(); }
   else if (d === 'size'){ $('oSize').value = $('oSize').value ? '' : 'far'; pref.set('size', $('oSize').value); showSize(); menuText(); }
+  else if (d === 'map'){ setMap(MAPS[(MAPS.indexOf(mapNow()) + 1) % 3]); menuText(); }
   else if (d === 'workout'){ openMenu(false); toggleWorkout(); }
   else if (d === 'erg'){ wk.erg = !wk.erg; menuText(); }
   else if (d === 'hills'){ const o = [1, .75, .5], v = o[(o.indexOf(+$('oHill').value) + 1) % 3]; $('oHill').value = String(v).replace(/^0/, ''); pref.set('hill', $('oHill').value); devices.setStrength(v); menuText(); }

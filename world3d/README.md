@@ -2,7 +2,7 @@
 
 A real-time WebGL2 world of the roads from Port de Pollença to Sa Calobra (47.6 km: Ma-2200, Ma-10 and Ma-2141), to Cap de Formentor
 (19.4 km: Ma-2210) and round the bay of Alcúdia and the plain (57.6 km: Alcúdia, Can Picafort, Muro, Sa Pobla), used by `world.html`. There is no build step: the browser loads these modules directly. The page itself is `world-page.js`, the numbers over the
-picture are `world-hud.js` and the trainer and heart rate strap are `world-trainer.js`.
+picture are `world-hud.js` and the trainer and heart rate strap are `world-trainer.js`. The small map over the ride is `world-map.js`: side streets come from the places files (`World.streets`), our own roads from `turns.js`.
 
 | File | What it does |
 | --- | --- |
