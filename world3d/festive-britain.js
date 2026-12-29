@@ -7,7 +7,7 @@ import { Mesher } from './stream.js';
 import { rnd } from './places.js';
 
 const WHITE = [.80, .88, 1], WARM = [1, .66, .30], RED = [1, .03, .015], GREEN = [.03, .85, .10], BLUE = [.05, .16, 1], GOLD = [1, .42, .04], PINK = [1, .06, .42], ORANGE = [1, .25, .01], PURPLE = [.45, .04, 1], LIME = [.22, 1, .05];
-const MANY = [RED, GREEN, GOLD, BLUE, PINK], SPOOK = [ORANGE, PURPLE, ORANGE, LIME];
+export const MANY = [RED, GREEN, GOLD, BLUE, PINK], SPOOK = [ORANGE, PURPLE, ORANGE, LIME];
 const ring = (x, y, r, a = 0, b = 6.2832, n = 18, k = 1) => Array.from({ length: n + 1 }, (_, i) => { const t = a + (b - a) * i / n; return [x + Math.cos(t) * r, y + Math.sin(t) * r * k]; });
 // pictures made of lights: lines in a square one wide and one high, each with its colour
 const SHAPES = {
@@ -27,7 +27,7 @@ const dots = (name, h, sp) => { const o = []; for (const [c, P] of SHAPES[name])
 
 export class Festive {
   constructor(world, hm) {
-    this.w = world; this.kind = mode.fest; this.doors = new Map(); /* where children call at Halloween */ this.hm = hm; this.thin = world.q.lite ? 2 : 1; const q = this.quad = new THREE.BufferGeometry(); q.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0], 3)); q.setIndex([0, 1, 2, 0, 2, 3]);
+    this.w = world; this.kind = mode.fest; this.trees = new Map(); this.doors = new Map(); /* where children call at Halloween */ this.hm = hm; this.thin = world.q.lite ? 2 : 1; const q = this.quad = new THREE.BufferGeometry(); q.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0], 3)); q.setIndex([0, 1, 2, 0, 2, 3]);
     this.time = { value: 0 }; if (mode.night) this.m = mat({ transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendEquation: THREE.AddEquation, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor, uniforms: { uT: this.time },
       // iCol.w: a light's own beat: below 0 it stays on, up to 1 it twinkles, from 1 to 2 it runs along the string
       vertexShader: `${COMMON} in vec4 iPos,iCol; uniform float uT; out vec2 vU; out vec3 vC; void main(){ vec3 to=uCam-iPos.xyz; float d=length(to); to/=d; float s=iPos.w*1.9,k=max(s,d*.0030); vec3 r=normalize(cross(vec3(0,1,0),to)+1e-5),u=cross(to,r); vU=position.xy; float b=iCol.w<0.?1.:iCol.w<1.?.25+.95*smoothstep(-.35,.5,sin(uT*2.1+iCol.w*62.8)):.18+1.1*smoothstep(.1,.7,sin(uT*2.6-(iCol.w-1.)*62.8)); vC=iCol.rgb*b*pow(s/k,1.25)*exp(-uAir.w*d*.6)*uNight*(1.-smoothstep(380.,470.,d)); gl_Position=projectionMatrix*toEye(iPos.xyz+to*.05+(r*position.x+u*position.y)*k); }`,
@@ -68,11 +68,11 @@ export class Festive {
   front(B, a, b) { const q = rnd(Math.round(a[0]), Math.round(b[2])); if (this.kind === 'christmas') this.string(B, a, b, q < .4 ? [WARM] : q < .7 ? MANY : [WHITE], q < .5 ? { hang: .7, sp: .2, beat: q < .25 ? 1 : 0 } : { sp: .26, beat: q > .8 ? 2 : 1 }); else if (q < .7) this.string(B, a, b, SPOOK, { sp: .28 }); }
   // the houses of one square of the map; from: at(R, u, v, y) of places-britain.js
   house(B, at, o) {
-    const { R, D, base, H, t, hip, top, i, s, door, X, Z, bay, win, porch } = o, L = B.land, q = k => rnd(X + k * 3.7, Z - k * 1.3), v = D.w / 2, P = (u, d, y) => at(D, u, s * (v + d), y), G = (u, d) => { const p = P(u, d, 0); p[1] = L.height(p[0], p[2]); return p; }, f = [-D.z * s, D.x * s], ux = [D.x, D.z], xmas = this.kind === 'christmas', keen = q(1) ** .72; // keen: nobody below a half does anything big, the last few do it all
+    const { R, D, base, H, t, hip, top, i, s, door, X, Z, bay, win, porch } = o, L = B.land, q = k => rnd(X + k * 3.7, Z - k * 1.3), v = D.w / 2, P = (u, d, y) => at(D, u, s * (v + d), y), G = (u, d) => { const p = P(u, d, 0); p[1] = L.height(p[0], p[2]); return p; }, f = [-D.z * s, D.x * s], ux = [D.x, D.z], xmas = this.kind === 'christmas', keen = o.shop ? .6 + .3 * q(1) : q(1) ** .72; // keen: nobody below a half does anything big, the last few do it all
     const E = base + H - .28 * t - .06, a = R.l / 2 + (hip ? .28 : .14), gut = D === R, eave = (cols, w) => { if (gut) this.string(B, at(R, -a, s * (R.w / 2 + .40), E), at(R, a, s * (R.w / 2 + .40), E), cols, w); else if (!hip) for (const e of [-1, 1]) this.string(B, at(D, e * (D.l / 2 + .28), s * (v + .2), E), at(D, 0, s * (v + .2), top + .02), cols, w); };
     if (xmas) {
       if (keen < .34) return; const all = keen > .9, c = q(2), cols = c < .34 ? [WARM] : c < .56 ? [WHITE] : c < .86 ? MANY : [BLUE, WHITE], beat = q(3) < .35 ? 1 : q(3) < .45 ? 2 : 0;
-      if (keen > .5) eave(cols, q(4) < .5 ? { hang: .75, sp: .2, beat } : { beat, sp: .26 }); if (i) return;
+      if (keen > .5) eave(cols, q(4) < .5 ? { hang: .75, sp: .2, beat } : { beat, sp: .26 }); if (i || o.shop) return;
       if (door !== null && !porch) { if (q(5) < .55) { const y = base + 1.5, r = .2; for (let j = 0; j < 14; j++) { const w = j / 14 * 6.2832, g = P(door + Math.cos(w) * r, .06, y + Math.sin(w) * r); this.lathe(B.M, [g[0], g[1] - .05, g[2]], [[.001, 0], [.055, .05], [.001, .1]], [4, 4, 0, 0], 5); } const g = P(door, .10, y - r); this.lathe(B.M, [g[0], g[1] - .05, g[2]], [[.001, 0], [.07, .05], [.001, .1]], [4, .25, 0, 0], 5); }
         if (q(6) < .5) for (const [m, n] of [[[-.56, -0], [-.56, 2.15]], [[-.56, 2.15], [.56, 2.15]], [[.56, 2.15], [.56, 0]]]) this.string(B, P(door + m[0], .06, base + m[1]), P(door + n[0], .06, base + n[1]), cols, { sp: .16, beat, sag: 0 }); }
       if (win !== null && q(7) < .62) { const d = bay ? .68 : .05, w = q(8) < .7 ? MANY : [WARM]; for (let j = 0; j < 46 / this.thin; j++) { const k = Math.sqrt(rnd(j, X)), x = (rnd(j, Z) - .5) * .66 * k; B.light(P(win + x, d, base + 1.98 - k * .98), w[j % w.length], j * .37 % 1 * .99, .045); } B.light(P(win, d, base + 2.02), GOLD, -1, .1); }
@@ -81,8 +81,8 @@ export class Festive {
       if (keen > .5) { const p = P(0, 1.1, E - .8); B.glows.set('x' + Math.round(X * 9) + Math.round(Z * 9), [...p, .01, cols === MANY || cols.length < 2 && cols[0] === WARM ? 'warm' : 'cold', .01, 1.6]); }
       return;
     }
-    if (!i && door !== null && keen > .3) { const p = G(door, porch ? 2.1 : 1.25); this.doors.set(Math.round(X * 9) + '_' + Math.round(Z * 9), { x: p[0], z: p[2], fx: f[0], fz: f[1] }); }
-    if (keen < .36) return; if (keen > .72) eave(SPOOK, { sp: .28, beat: q(3) < .5 ? 1 : 0 }); if (i) return; const x0 = door ?? 0; { const street = !o.space(x0, 2), n = street ? 2 : 1 + Math.floor(q(4) * 3.4), d0 = street ? .24 : porch ? 1.5 : .5; for (let j = 0; j < n; j++) { const e = j % 2 ? -1 : 1, g = G(x0 + e * (.72 + (j >> 1) * .48), d0 + (j >> 1) * .3); g[1] -= .02; this.pumpkin(B, g, .15 + rnd(j, X) * .12, f); } }
+    if (!i && !o.shop && door !== null && keen > .3) { const p = G(door, porch ? 2.1 : 1.25); this.doors.set(Math.round(X * 9) + '_' + Math.round(Z * 9), { x: p[0], z: p[2], fx: f[0], fz: f[1] }); }
+    if (keen < .36) return; if (keen > .72) eave(SPOOK, { sp: .28, beat: q(3) < .5 ? 1 : 0 }); if (i || o.shop) return; const x0 = door ?? 0; { const street = !o.space(x0, 2), n = street ? 2 : 1 + Math.floor(q(4) * 3.4), d0 = street ? .24 : porch ? 1.5 : .5; for (let j = 0; j < n; j++) { const e = j % 2 ? -1 : 1, g = G(x0 + e * (.72 + (j >> 1) * .48), d0 + (j >> 1) * .3); g[1] -= .02; this.pumpkin(B, g, .15 + rnd(j, X) * .12, f); } }
     const wall = o.two ? base + 2.35 : base + 1.0; if (keen > .6 && q(5) < .5) this.picture(B, ['ghost', 'pumpkin', 'bat'][Math.floor(q(6) * 3)], P((q(11) - .5) * D.l * .3, .07, wall), ux, o.two ? 1.2 : .8, .065, q(6) < .4 ? .2 : -1);
     if (q(7) < .4) { // a web across a corner of the house, and who made it
       const M = B.M, u0 = (q(8) < .5 ? -1 : 1) * (D.l / 2 - .1), w = -Math.sign(u0), y0 = base + H - .35, A = j => j / 4 * 1.5, pt = (j, r) => [u0 + w * Math.sin(A(j)) * r, y0 - Math.cos(A(j)) * r], line = (a, b, k = .011) => { const l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, n = [-(b[1] - a[1]) / l * k, (b[0] - a[0]) / l * k]; M.quad(P(a[0] - n[0], .05, a[1] - n[1]), P(b[0] - n[0], .05, b[1] - n[1]), P(b[0] + n[0], .05, b[1] + n[1]), P(a[0] + n[0], .05, a[1] + n[1]), [0, 0], [1, 0], [1, 1], [0, 1], [4, 3, 0, 0]); }; for (let j = 0; j < 5; j++) line(pt(j, 0), pt(j, 1.9 - .25 * (j % 2))); for (let r = .35; r < 1.7; r += .3) for (let j = 0; j < 4; j++) { const m = pt(j + .5, r * .9); line(pt(j, r), m); line(m, pt(j + 1, r)); }
