@@ -13,7 +13,7 @@ import { clearStreet, makeStreet, front } from './highstreet-britain.js';
 import { makeAdverts } from './adverts-britain.js';
 import { byLot } from './lots-britain.js';
 import { makeJunctions } from './junctions-britain.js';
-import { Festive } from './festive-britain.js';
+import { Festive, MANY } from './festive-britain.js';
 
 const TILE = 576, VS = `in vec4 info; out vec3 vP; out vec3 vQ; out vec3 vN; out vec2 vU; flat out vec4 vI; void main(){ vP=position; vQ=near_(vP); vN=normal; vU=uv; vI=info; gl_Position=projectionMatrix*toEye(vP); }`;
 
@@ -162,7 +162,7 @@ function building(M, land, [kind, h, solar, rs, name, shop, look], street, near)
     const off = (D, s) => { const p = at(D, 0, s * D.w / 2, 0); return ahead.far(p[0], p[2]); }, E = { X: R.X, Z: R.Z, x: -R.z, z: R.x, l: R.w, w: R.l }, D = ends && !i && off(E, ahead.side(E)) + 1 < off(R, ahead.side(R)) ? E : R; // the side with the front door: a long one, or the end when that is nearer to the road
     const pots = [], n0 = Math.max(1, Math.floor(D.l / 2.9 + .2)), k0 = Math.floor(n0 * (sd * 13 % 1)), face = ahead.side(D), spot = j => -face * ((j + .5) * D.l / n0 - D.l / 2), room = (u, d) => { const p = at(D, u, face * (D.w / 2 + d), 0); return ahead.far(p[0], p[2]) > 6.8; };
     const bays = !shop && !i && n0 > 1 && rnd(A.Z, 4) < (two ? .45 : .3), win = n0 > 1 ? spot(k0 + 1 < n0 ? k0 + 1 : k0 - 1) : null, isBay = bays && room(win, .8);
-    const put = () => { if (near?.fest) { if (!big && !shop) near.fest.house(near.B, at, { R, D, base, H, t, hip, top, i, s: face, door: D.l > 2.4 ? spot(k0) : null, X: A.X, Z: A.Z, win, bay: isBay, two, porch: rnd(A.X, 21) >= .54 && rnd(A.X, 21) < .68 && rnd(A.X, 11) >= .42 && room(spot(k0), 1.3), space: (u, d) => room(u, d + 1.2) }); } else if (near && !big && !shop) fittings(near, R, { D, base, y0, H, t, hip, top, sd, rf, i, s: face, door: D.l > 2.4 ? spot(k0) : null, room: room(spot(k0), 1.3), dark: rnd(A.X, 11) >= .42, pots, X: A.X, Z: A.Z, two }); };
+    const put = () => { if (near?.fest) { if (!big) near.fest.house(near.B, at, { shop, R, D, base, H, t, hip, top, i, s: face, door: D.l > 2.4 ? spot(k0) : null, X: A.X, Z: A.Z, win, bay: isBay, two, porch: rnd(A.X, 21) >= .54 && rnd(A.X, 21) < .68 && rnd(A.X, 11) >= .42 && room(spot(k0), 1.3), space: (u, d) => room(u, d + 1.2) }); } else if (near && !big && !shop) fittings(near, R, { D, base, y0, H, t, hip, top, sd, rf, i, s: face, door: D.l > 2.4 ? spot(k0) : null, room: room(spot(k0), 1.3), dark: rnd(A.X, 11) >= .42, pots, X: A.X, Z: A.Z, two }); };
     if (i || big) return put();
     const n = R.l > 11 ? [-1, 1] : [rnd(A.Z, 7) < .5 ? -1 : 1]; if (rnd(A.X, 8) < .82) for (const s of n) { const u = s * (R.l / 2 - (hip ? R.l * .28 : .45)); pots.push(u); bx(M, R, u - .32, u + .32, -.5, .5, top - 1, top + .95, [1, sd, 0, 0]); for (const v of [-.24, .24]) tube(M, at(R, u, v, 0), .15, .115, top + .95, top + 1.34, [4, .98, 1, 1]); }
     put();
@@ -218,6 +218,11 @@ export function* steps(world, data, stone, street, makeSigns) {
   // the height of a bridge at a point of its road, or -99 where the road lies on the ground
   const deck = (br, x, z) => { let y = -99; for (let i = 0; i < (br ? br.length : 0); i += 4) { const dx = br[i + 2] - br[i], dz = br[i + 3] - br[i + 1], t = ((x - br[i]) * dx + (z - br[i + 1]) * dz) / (dx * dx + dz * dz || 1); if (t >= 0 && t <= 1 && Math.abs((x - br[i]) * dz - (z - br[i + 1]) * dx) / Math.hypot(dx, dz) < 12) { const a = land.height(br[i], br[i + 1]); y = Math.max(y, a + (land.height(br[i + 2], br[i + 3]) - a) * t); } } return y; };
   world.bare = before ? (x, z) => before(x, z) || bare.has(bk(x, z)) : (x, z) => bare.has(bk(x, z)) || built(x, z);
+
+  // over Christmas a lit tree by the church of every village: on the grass, as near to the ride as it will go
+  if (fest?.kind === 'christmas') for (const b of data.b) { if (b[0] !== 2 || /Methodist|Chapel|Hall|Baptist|Kingdom/.test(b[4] || '')) continue; const R = rect(b[3].slice(0, 5)), id = Math.round(R.X) + '_' + Math.round(R.Z); if (R.l * R.w < 90 || fest.trees.has(id) || ahead.far(R.X, R.Z) > 130) continue; let best = null, F = 1e9;
+    for (let r = 12; r < 62; r += 4) for (let k = 0; k < 24; k++) { const x = R.X + Math.cos(k * .2618) * r, z = R.Z + Math.sin(k * .2618) * r, f = ahead.far(x, z), score = Math.max(f, 11) + r * .35; if (f < 9.5 || score >= F) continue; let free = true; for (let i = 0; free && i < 9; i++) { const X = x + (i ? Math.cos(i * .785) * 3.4 : 0), Z = z + (i ? Math.sin(i * .785) * 3.4 : 0); free = !inside(X, Z, -.6) && !world.bare(X, Z); } if (free) { best = [x, z]; F = score; } }
+    if (best) { fest.trees.set(id, best); const [x, z] = best, h = 5.6 + rnd(x, z) * 1.8; stream.add({ x, z, r: 480, ground: 1, into: world.festive, *make() { const B = fest.pack(); fest.fir(B, [x, land.height(x, z), z], h, rnd(z, x) < .6 ? MANY : [[1, .66, .30]], 1, .34); return fest.done(B); } }); } yield; }
 
   const beside = R => { const x = Math.floor(R[0] / 4), z = Math.floor(R[1] / 4); for (let v = -5; v <= 5; v++) for (let u = -5; u <= 5; u++) if (rg.has((x + u) * 65536 + z + v)) return true; return false; };
   for (const t of tiles.values()) {
