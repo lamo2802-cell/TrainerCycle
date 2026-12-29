@@ -86,7 +86,7 @@ export function makeJunctions(world, kit, drive) {
         if (minor && a.c < 5 && F.length - g > 7) { const t = [G.at(6, a.w / 2), G.at(2.25, a.w / 2 - .62), G.at(2.25, a.w / 2 + .62)]; for (let k = 0; k < 3; k++) paint(t[k], t[(k + 1) % 3], .15); }
         if (a.c < 5 && a.w > 2.7 && !a.o) dashes(F, g + 1, on, off); });
       // traffic lights: a pole at the left of each road that comes in, with its lamps
-      if (j.s) arms.forEach(a => { const G = mouth({ ...j, a: arms }, a), p = G.at(2, a.w + .6), y = high(...p), d = G.d, go = !!a.y, B = { X: p[0], Z: p[1], x: d[0], z: d[1] }; kit.post(M, [p[0], 0, p[1]], y - .3, y + 3.3, .055, [4, .35, 1, 1]); kit.bx(M, B, -.02, .2, -.17, .17, y + 2.25, y + 3.3, [4, .35, 1, 1]); for (const [k, e] of [[0, [4, go ? .35 : .25, 1, 1]], [1, [4, .35, 1, 1]], [2, [4, go ? .45 : .35, 1, 1]]]) kit.bx(M, B, .2, .22, -.1, .1, y + 2.97 - k * .32, y + 3.17 - k * .32, e); });
+      if (j.s) arms.forEach(a => { const G = mouth({ ...j, a: arms }, a), p = G.at(2, a.w + .6), y = high(...p), d = G.d, go = !!a.y; world.glows.set('j' + p[0], [p[0] + d[0] * .26, y + (go ? 2.43 : 3.07), p[1] + d[1] * .26, .28, go ? 'green' : 'red', 1.1, 0, d[0], d[1]]); const B = { X: p[0], Z: p[1], x: d[0], z: d[1] }; kit.post(M, [p[0], 0, p[1]], y - .3, y + 3.3, .055, [4, .35, 1, 1]); kit.bx(M, B, -.02, .2, -.17, .17, y + 2.25, y + 3.3, [4, .35, 1, 1]); for (const [k, e] of [[0, [4, go ? .35 : .25, 1, 1]], [1, [4, .35, 1, 1]], [2, [4, go ? .45 : .35, 1, 1]]]) kit.bx(M, B, .2, .22, -.1, .1, y + 2.97 - k * .32, y + 3.17 - k * .32, e); });
       yield; const O = new THREE.Group(); O.add(top); if (!M.empty) O.add(new THREE.Mesh(M.geo(), kit.hm)); return O; } });
   }
 

@@ -72,7 +72,7 @@ export async function createWorld({ canvas, quality = 'high', ride, start = 0, w
   const sea = makeSea(T.wave, q, place.river); if (place.sea !== false) scene.add(sea); scene.add(makeBackdrop(back)); scene.add(makeSky(mode.night));
   const post = new Post(renderer, q), shadows = new Shadows(renderer, q);
   const depthMat = new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, side: THREE.DoubleSide, vertexShader: 'void main(){ gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }', fragmentShader: 'out vec4 o; void main(){ o=vec4(1.); }' });
-  const world = { scene, camera, renderer, terrain, land, stream, route, tunnels, q, tex: T, day, riders: [], plants: null, routes: [route], paved: new Paved(), had: new Set() }, old = [places]; world.paved.add(route); places = { ...places };
+  const world = { scene, camera, renderer, terrain, land, stream, route, tunnels, q, tex: T, day, glows: new Map(), riders: [], plants: null, routes: [route], paved: new Paved(), had: new Set() }, old = [places]; world.paved.add(route); places = { ...places };
   const lights = day ? new Lights(world) : null, rain = day ? new Rain(world) : null; world.cars = new Cars(world); world.places = placesFile.makePlaces(world, places, stone, street, signsFile?.makeSigns);
 
   land.arrive.length = 0; world.plants = new plantsFile.Plants(world); stream.fill(s0.x, s0.z);

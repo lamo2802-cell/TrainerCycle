@@ -3,7 +3,7 @@
 import * as THREE from './lib/three.module.min.js';
 import { U, mat, mode, COMMON } from './glsl.js';
 
-const MAX = 420, WARM = [1, .78, .52], WHITE = [.90, .96, 1], RED = [1, .035, .02];
+const MAX = 700, WARM = [1, .78, .52], WHITE = [.90, .96, 1], RED = [1, .035, .02], TINT = { warm: WARM, red: RED, green: [.05, 1, .45] };
 export class Lights {
   constructor(world) {
     this.w = world; this.on = mode.night; if (!this.on) return; const g = this.g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0], 3)); g.setIndex([0, 1, 2, 0, 2, 3]);
@@ -21,7 +21,10 @@ export class Lights {
   update(f, fwd) {
     if (!this.on) return; const w = this.w, lit = U.uNight.value > 0; this.o.visible = lit; if (!lit) return; this.n = 0; const all = []; const X = f.x + fwd.x * 26, Z = f.z + fwd.z * 26;
     for (const r of w.routes) for (const l of r.lamps || []) { const d = Math.hypot(l[5] - f.x, l[7] - f.z); if (d > 1100) continue; this.put(l[5], l[6] - .1, l[7], .85, WARM, 1.5); if (d < 190) all.push([Math.hypot(l[5] - X, l[7] - Z), l]); }
-    all.sort((a, b) => a[0] - b[0]); const L = U.uLamp.value, slots = w.q.lite ? 4 : 8, edge = all.length > slots ? all[slots][0] : 1e9; for (let i = 0; i < 8; i++) { const q = all[i]; if (i < slots && q) L[i].set(q[1][5], q[1][6] - .1, q[1][7], 32 * Math.max(0, Math.min(1, (edge - q[0]) / 14))); else L[i].w = 0; }
+    // by the doors, in the gardens and on the signs; on the better settings the two nearest light the wall beside them
+    const by = []; if (this.n < MAX) for (const [x, y, z, s, c, k, power, fx, fz] of w.glows.values()) { const d = Math.hypot(x - f.x, z - f.z); if (d > 260) continue; this.put(x, y, z, s * 1.7, TINT[c], k * 2.2, fx, fz); if (power && d < 60) by.push([Math.hypot(x - X, z - Z), [0, 0, 0, 0, 0, x, y, z, power]]); }
+    all.sort((a, b) => a[0] - b[0]); by.sort((a, b) => a[0] - b[0]); const L = U.uLamp.value, own = w.q.lite ? 0 : 2, slots = w.q.lite ? 4 : 6; for (let i = 0; i < own; i++) { const q = by[i], e = by[own]?.[0] ?? 1e9; if (q) L[6 + i].set(q[1][5], q[1][6] - .1, q[1][7], q[1][8] * Math.max(0, Math.min(1, (e - q[0]) / 3)) * Math.min(1, Math.max(0, (60 - q[0]) / 20))); else L[6 + i].w = 0; }
+    const edge = all.length > slots ? all[slots][0] : 1e9; for (let i = 0; i < 8 - own; i++) { const q = all[i]; if (i < slots && q) L[i].set(q[1][5], q[1][6] - .1, q[1][7], 32 * Math.max(0, Math.min(1, (edge - q[0]) / 14))); else L[i].w = 0; }
     // bikes: the first rider is the one who is riding
     const B = U.uBeam.value, T = U.uBeamTo.value; w.riders.forEach((r, i) => { if (!r.root.visible) return; const e = r.root.matrix.elements, fx = -e[8], fy = -e[9], fz = -e[10], at = (a, h) => [e[12] + fx * a + e[4] * h, e[13] + fy * a + e[5] * h, e[14] + fz * a + e[6] * h]; const p = at(.62, .92), q = at(-.42, .72);
       if (!i) { B[0].set(...p, 95); T[0].set(fx, fy - .085, fz, 0).normalize(); U.uTail.value.set(...q, .05); } this.put(...p, .42, WHITE, i ? 2.2 : .5, fx, fz); this.put(...q, .26, RED, 1.4, -fx, -fz); });
