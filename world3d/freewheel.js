@@ -1,29 +1,25 @@
-// The freewheel, made click by click on the sound card's own thread. Every tooth is timed from the wheel itself, so it slows as
-// smoothly as the wheel does and each click keeps its own colour at any speed. (Loops of clicks, played faster and slower, are
-// what a gear box sounds like: the colour slides down with the speed and jumps back up at the next loop.)
+// The freewheel, tooth by tooth on the sound card's own thread. Each click is a real one, cut from a recording of a freewheel
+// (data/freewheel.bin: freesound.org/people/stib/sounds/494328, free of rights), and is always played at its own speed. Only the
+// time between them follows the wheel, so it slows as smoothly as the wheel does. (Never play a loop of clicks faster and slower:
+// its colour slides with the speed and jumps back at the next loop, and that is what a gear box sounds like.)
 const TEETH = 36;
-// how the pawls and the shell ring: Hz, how strong, how long (s). Short and high: a tick, not a clack
-const RING = [[1720, .14, .0024], [3150, .55, .0019], [4480, 1, .0016], [5900, .7, .0012], [8100, .42, .0008]];
 
 registerProcessor('freewheel', class extends AudioWorkletProcessor {
   static get parameterDescriptors() { return [{ name: 'turns', defaultValue: 0, minValue: 0, maxValue: 40, automationRate: 'k-rate' }, { name: 'gain', defaultValue: 0, minValue: 0, maxValue: 2, automationRate: 'k-rate' }]; }
   constructor(o) {
-    super(); const f = o.processorOptions?.tone || 1; this.seed = o.processorOptions?.seed || 4711; this.g = 0; this.hit = 0; this.edge = 0; this.n = 0;
-    this.m = RING.map(([hz, a, t]) => { const w = 2 * Math.PI * hz * f / sampleRate, R = Math.exp(-1 / sampleRate / t); return { c: 2 * R * Math.cos(w), q: R * R, a: a * Math.sin(w), x: 0, y: 0 }; });
-    // no two teeth are cut quite alike: how hard each lands, and how early or late
-    this.teeth = Array.from({ length: TEETH }, () => [.7 + .3 * this.r(), .10 * (this.r() - .5)]); this.at = this.r(); this.wait = 1;
+    super(); const { clicks, tone = 1, seed = 4711 } = o.processorOptions, [n, len] = clicks; this.seed = seed; this.g = 0; this.n = 0; this.on = [];
+    // to this sound card's rate, once; tone below 1 is a deeper hub
+    const step = 44100 / sampleRate * tone, size = Math.floor((len - 1) / step); this.clicks = Array.from({ length: n }, (_, k) => Float32Array.from({ length: size }, (_, i) => { const x = i * step, j = Math.floor(x), a = 2 + k * len + j; return (clicks[a] + (clicks[a + 1] - clicks[a]) * (x - j)) / 32768; }));
+    // no two teeth are cut quite alike: which click each has, how hard it lands, how early or late
+    this.teeth = Array.from({ length: TEETH }, () => [Math.floor(this.r() * n), .75 + .25 * this.r(), .12 * (this.r() - .5)]); this.wait = this.r();
   }
   r() { return (this.seed = this.seed * 16807 % 2147483647) / 2147483647; }
   process(_, [[out]], p) {
-    const gain = p.gain[0], turns = p.turns[0]; if (gain < 1e-4 && this.g < 1e-4) { this.g = 0; return true; }
-    const step = turns * TEETH / sampleRate, m = this.m, soft = 1 / (1 + turns * TEETH / 260) ** .5, up = (gain - this.g) / out.length;
-    for (let i = 0; i < out.length; i++) {
-      let hit = 0; if ((this.wait -= step) <= 0) { const k = this.n = (this.n + 1) % TEETH, [v, late] = this.teeth[k], next = this.teeth[(k + 1) % TEETH][1]; hit = v * (.75 + .25 * this.r()) * soft; this.wait += 1 + next - late + .10 * (this.r() - .5); this.edge = hit; }
-      let y = 0; for (let j = 0; j < m.length; j++) { const o = m[j], v = o.c * o.x - o.q * o.y + (hit ? hit * o.a * (.6 + .8 * this.r()) : 0); o.y = o.x; o.x = v; y += v; }
-      // the steel edge of each click: a breath of noise, half a thousandth of a second
-      if (this.edge > .001) { const w = this.r() * 2 - 1; y += (w - this.hit) * .32 * this.edge; this.hit = w; this.edge *= .955; }
-      this.g += up; out[i] = y * this.g * .3;
-    }
+    const gain = p.gain[0], turns = p.turns[0]; if (gain < 1e-4 && this.g < 1e-4) { this.g = 0; this.on.length = 0; return true; }
+    const step = turns * TEETH / sampleRate, soft = 1 / (1 + turns * TEETH / 260) ** .5, up = (gain - this.g) / out.length;
+    for (let i = 0; i < out.length; i++) if ((this.wait -= step) <= 0) { const k = this.n = (this.n + 1) % TEETH, [c, v, late] = this.teeth[k]; this.on.push({ c: this.clicks[c], i: -i, v: v * (.85 + .15 * this.r()) * soft }); this.wait += Math.max(.5, 1 + this.teeth[(k + 1) % TEETH][2] - late + .12 * (this.r() - .5)); }
+    for (const h of this.on) { const { c, v } = h; for (let i = Math.max(0, -h.i), e = Math.min(out.length, c.length - h.i); i < e; i++) out[i] += c[h.i + i] * v; h.i += out.length; }
+    this.on = this.on.filter(h => h.i < h.c.length); for (let i = 0; i < out.length; i++) out[i] *= this.g += up;
     return true;
   }
 });

@@ -1,6 +1,6 @@
 // What you hear, all of it made here: the click of the freewheel, chain, tyres, wind, birds, cicadas, sea and the riders
 // near you. The bike comes first: the wind stays under it at any speed.
-const HUB = .10, WHEEL = 2.11; // how loud the freewheel is, metres in a turn of the wheel
+const HUB = .08, WHEEL = 2.11; // how loud the freewheel is, metres in a turn of the wheel
 const rng = seed => () => (seed = seed * 16807 % 2147483647) / 2147483647;
 const buffer = (A, n, f) => { const b = A.createBuffer(1, Math.max(1, Math.round(n)), A.sampleRate); f(b.getChannelData(0), A.sampleRate); return b; };
 const add = (d, at, x) => { at = Math.round(at); for (let i = 0; i < x.length; i++) d[(at + i) % d.length] += x[i]; };
@@ -44,7 +44,7 @@ export class Sound {
     const turn = 60 / 90, chain = buffer(A, sr * turn * 8, d => { for (let i = 0; i < d.length; i++) d[i] = (r() * 2 - 1) * (.8 + .2 * Math.sin(i / sr / turn * 4 * Math.PI)); norm(d, .7); });
     this.chain = loop(chain, ['bandpass', 3100, .8], ['lowpass', 5200, .4]);
     // the freewheel, yours and that of a rider beside you: see freewheel.js
-    this.ready = A.audioWorklet ? A.audioWorklet.addModule(new URL('./freewheel.js', import.meta.url).href).then(() => { if (A.state === 'closed') return; const hub = (tone, seed) => { const node = new AudioWorkletNode(A, 'freewheel', { numberOfInputs: 0, outputChannelCount: [1], processorOptions: { tone, seed } }); return { node, turns: node.parameters.get('turns'), g: node.parameters.get('gain'), pan: this.pan(node) }; }; this.mine = hub(1, 4711); this.theirs = hub(.9, 815); }).catch(() => {}) : Promise.resolve();
+    this.ready = A.audioWorklet ? Promise.all([fetch(new URL('./data/freewheel.bin', import.meta.url)).then(r => r.ok ? r.arrayBuffer() : Promise.reject()), A.audioWorklet.addModule(new URL('./freewheel.js', import.meta.url).href)]).then(([b]) => { const clicks = new Int16Array(b); if (A.state === 'closed') return; const hub = (tone, seed) => { const node = new AudioWorkletNode(A, 'freewheel', { numberOfInputs: 0, outputChannelCount: [1], processorOptions: { clicks, tone, seed } }); return { node, turns: node.parameters.get('turns'), g: node.parameters.get('gain'), pan: this.pan(node) }; }; this.mine = hub(1, 4711); this.theirs = hub(.9, 815); }).catch(() => {}) : Promise.resolve();
     if (british) this.cic = null; else { this.cic = loop(buffer(A, sr * 2, d => { for (let i = 0; i < d.length; i++) { const t = i / sr; d[i] = (r() * 2 - 1) * (.6 + .25 * Math.sin(2 * Math.PI * 6 * t) + .15 * Math.sin(2 * Math.PI * .5 * t)); /* a shimmer: a faster, even beat would drone */ } }), ['bandpass', 5100, 5]); }
     this.air = PLACES[british ? 'britain' : 'south']; this.made = {}; this.sing = 2; this.gust = 0; this.free = 0; this.was = 1; this.click = buffer(A, sr * .05, d => { add(d, 0, click(sr, r, .7)); norm(d, .8); });
   }
