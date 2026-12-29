@@ -52,7 +52,7 @@ The scripts are in the project files under `broughton-world/source/`: dem, net, 
 ## Sources and licences
 
 For Broughton: heights from the Environment Agency's LIDAR, (c) Environment Agency copyright and/or database right, Open Government Licence v3.0, by way of
-[Terrain Tiles](https://registry.opendata.aws/terrain-tiles/) where there is a survey and Copernicus GLO-30 (credit below) where there is none (`dem.py`); ground colour from Copernicus Sentinel-2 (2026); roads, buildings, field edges and names from OpenStreetMap through Overture Maps;
+[Terrain Tiles](https://registry.opendata.aws/terrain-tiles/) where there is a survey and Copernicus GLO-30 (credit below) where there is none (`dem.py`); ground colour from Copernicus Sentinel-2 (2026); roads, buildings, field edges and names from OpenStreetMap through Overture Maps; Broughton also uses the building outlines Microsoft traced from satellite pictures (Google-Microsoft Open Buildings, combined by VIDA, ODbL) for what the map lacks.
 tarmac from Poly Haven asphalt_pit_lane and asphalt_floor (CC0). The club jersey is drawn from the club's own kit. For Mallorca:
 
 - **Heights:** laser-measured bare ground, MDT05 (c) Instituto Geográfico Nacional (scne.es), CC BY 4.0, with a little invented roughness on rock. Under the roads the heights are steadied: on a hillside the 5 m grid blurs the bank into the road, which gave bumps every 30 to 50 m, so points where the ground slopes across the road count for less and the rest is one smooth line (waves shorter than about 130 m go).
