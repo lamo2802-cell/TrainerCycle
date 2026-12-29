@@ -1,7 +1,7 @@
 // TrainerCycle World: the scene. createWorld() loads the land around a starting point and draws into a canvas; ride.js
 // moves the riders and the camera through it.
 import * as THREE from './lib/three.module.min.js';
-import { U, eyeScene, setLite } from './glsl.js';
+import { U, eyeScene, setLite, mode, plainDay } from './glsl.js';
 import { Land } from './land.js';
 import { heights } from './decode.js';
 import { Terrain } from './terrain.js';
@@ -18,6 +18,8 @@ import { Post } from './post.js';
 import * as PlantsHere from './plants.js';
 import { loadRider, forgetBodies, KITS } from './rider.js';
 import { Shadows } from './shadows.js';
+import { Lights } from './lights.js';
+import { Rain } from './rain.js';
 
 export { KITS };
 // lite: shorter shaders, a plainer ground, no glow round bright things and far shadows drawn less often
@@ -39,13 +41,13 @@ function stack(renderer, pics, aniso) {
   st.unbindTexture(); return new THREE.ExternalTexture(id);
 }
 
-export async function createWorld({ canvas, quality = 'high', ride, start = 0, base = new URL('.', import.meta.url).href, onProgress = () => {} }) {
+export async function createWorld({ canvas, quality = 'high', ride, start = 0, when = null, base = new URL('.', import.meta.url).href, onProgress = () => {} }) {
   const q = QUALITY[quality], renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance', stencil: false }); renderer.autoClear = false; setLite(q.lite); renderer.outputColorSpace = THREE.LinearSRGBColorSpace; renderer.shadowMap.enabled = false;
   const aniso = Math.min(q.aniso, renderer.capabilities.getMaxAnisotropy());
   let done = 0; const total = 27; const tick = x => { onProgress(Math.min(1, ++done / total)); return x; };
   const tex = (path, o = {}) => fetch(base + path).then(r => { if (!r.ok) throw new Error(path + ' ' + r.status); return r.blob(); }).then(b => createImageBitmap(b, { premultiplyAlpha: 'none', colorSpaceConversion: 'none', imageOrientation: 'none', ...(o.resize && q.level === 0 ? { resizeWidth: 512, resizeHeight: 512 } : {}) })).then(b => { const t = new THREE.Texture(b); t.flipY = false; t.wrapS = t.wrapT = o.clamp ? THREE.ClampToEdgeWrapping : THREE.RepeatWrapping; t.anisotropy = o.aniso ?? aniso; t.minFilter = THREE.LinearMipmapLinearFilter; t.needsUpdate = true; return tick(t); });
   const names = ['rock', 'ground', 'grass', 'litter', 'asphalt', 'wall', 'bark']; const T = {};
-  const route = tick(ride instanceof Route ? new Route(ride.ride, ride.src) : await Route.load(base, ride)), place = route.place, folder = base + place.land, other = place.modules || {};
+  const route = tick(ride instanceof Route ? new Route(ride.ride, ride.src) : await Route.load(base, ride)), place = route.place, folder = base + place.land, other = place.modules || {}; plainDay(); mode.night = mode.winter = false; let day = null; if (when && place.live && other.daylight) { try { const [{ Daylight }, { Weather }] = await other.daylight(); day = new Daylight(renderer, place, { ...when, weather: await Weather.load(place.live, when.weather) }, q.level < 2); } catch (e) { console.warn(e); plainDay(); mode.night = mode.winter = false; day = null; } }
   const [land, plantsFile, signsFile, placesFile, groundFile, roadFile] = await Promise.all([Land.open(folder, renderer, aniso, q.level === 0).then(tick), other.plants?.() || PlantsHere, other.signs?.(), other.places?.() || PlacesHere, other.ground?.(), other.road?.()]), j = land.info;
   const jobs = []; for (const n of names) for (const k of ['_c', '_n']) jobs.push(tex('tex/' + n + k + '.webp', { resize: 1 }).then(t => { T[n + k] = t; }));
   if (roadFile?.load) jobs.push(roadFile.load(tex, T));
@@ -54,29 +56,29 @@ export async function createWorld({ canvas, quality = 'high', ride, start = 0, b
   const street = Object.assign({}, ...await files('street', route).then(tick)); land.flat = treads(street);
   let places; const gather = all => { const o = {}; for (const f of all) for (const k in f) o[k] = (o[k] || []).concat(f[k]); return o; }; jobs.push(files('places', route).then(all => { places = gather(all); tick(); }));
   const s0 = route.at(start); jobs.push(land.settle(s0.x, s0.z).then(tick));
-  jobs.push(tex('data/sky.webp', { aniso: 1 }).then(t => { t.wrapT = THREE.ClampToEdgeWrapping; U.uSky.value = t; }), tex('tex/wave.webp').then(t => { T.wave = t; }), tex(q.level >= 2 ? 'tex/leaf-hi.webp' : 'tex/leaf.webp', { aniso: 4, clamp: 1 }).then(t => { T.leaf = t; }), tex(q.level >= 2 ? 'tex/leaf-hi_n.webp' : 'tex/leaf_n.webp', { aniso: 2, clamp: 1 }).then(t => { T.leafN = t; }));
+  jobs.push(day ? tick() : tex('data/sky.webp', { aniso: 1 }).then(t => { t.wrapT = THREE.ClampToEdgeWrapping; U.uSky.value = t; }), tex('tex/wave.webp').then(t => { T.wave = t; }), tex(q.level >= 2 ? 'tex/leaf-hi.webp' : 'tex/leaf.webp', { aniso: 4, clamp: 1 }).then(t => { T.leaf = t; }), tex(q.level >= 2 ? 'tex/leaf-hi_n.webp' : 'tex/leaf_n.webp', { aniso: 2, clamp: 1 }).then(t => { T.leafN = t; }));
   await Promise.all(jobs);
 
   // the three kinds of loose ground share one stack of pictures, because some graphics chips allow only 16 pictures at once
   for (const k of ['_c', '_n']) T['soil' + k] = stack(renderer, ['ground', 'grass', 'litter'].map(n => T[n + k].image), aniso);
 
-  const az = j.sun[0] * Math.PI / 180, el = j.sun[1] * Math.PI / 180; U.uSun.value.set(Math.sin(az) * Math.cos(el), Math.sin(el), -Math.cos(az) * Math.cos(el));
+  const az = j.sun[0] * Math.PI / 180, el = j.sun[1] * Math.PI / 180; if (!day) U.uSun.value.set(Math.sin(az) * Math.cos(el), Math.sin(el), -Math.cos(az) * Math.cos(el));
   const scene = eyeScene(); scene.matrixWorldAutoUpdate = true; const camera = new THREE.PerspectiveCamera(52, 1, .3, 60000);
   const terrain = new Terrain(land, T, q, groundFile?.GROUND_FRAGMENT, groundFile?.GROUND_SIMPLE), stream = new Stream(land), stone = stoneMat(T); scene.add(terrain.mesh);
   (roadFile?.makeRoad || makeRoad)(route, T, stream, scene, land, street); const walls = makeWalls(route, land, stone, stream, scene, place.walls === false);
   const knot = (route, walls) => { const s = route.on('calobra', KNOT); if (s === null || route.again(s)) return; const k = route.at(route.on('calobra', KNOT)); stream.add({ x: k.x, z: k.z, r: 1500, ground: 1, into: walls, make: () => makeBridge(route, land, stone) }); }; knot(route, walls);
   const tunnels = route.tunnels.map(t => new Tunnel(route, t, land, T, stream, walls));
   const back = { ...j.back, data: heights(land.back, j.back.n, .1, j.off) }; land.back = null;
-  const sea = makeSea(T.wave, q, place.river); if (place.sea !== false) scene.add(sea); scene.add(makeBackdrop(back)); scene.add(makeSky());
+  const sea = makeSea(T.wave, q, place.river); if (place.sea !== false) scene.add(sea); scene.add(makeBackdrop(back)); scene.add(makeSky(mode.night));
   const post = new Post(renderer, q), shadows = new Shadows(renderer, q);
   const depthMat = new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, side: THREE.DoubleSide, vertexShader: 'void main(){ gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }', fragmentShader: 'out vec4 o; void main(){ o=vec4(1.); }' });
-  const world = { scene, camera, renderer, terrain, land, stream, route, tunnels, q, tex: T, plants: null, routes: [route], paved: new Paved(), had: new Set() }, old = [places]; world.paved.add(route); places = { ...places };
-  world.cars = new Cars(world); world.places = placesFile.makePlaces(world, places, stone, street, signsFile?.makeSigns);
+  const world = { scene, camera, renderer, terrain, land, stream, route, tunnels, q, tex: T, day, riders: [], plants: null, routes: [route], paved: new Paved(), had: new Set() }, old = [places]; world.paved.add(route); places = { ...places };
+  const lights = day ? new Lights(world) : null, rain = day ? new Rain(world) : null; world.cars = new Cars(world); world.places = placesFile.makePlaces(world, places, stone, street, signsFile?.makeSigns);
 
   land.arrive.length = 0; world.plants = new plantsFile.Plants(world); stream.fill(s0.x, s0.z);
-  world.dispose = () => { land.close(); forgetBodies(); };
+  world.dispose = () => { day?.dispose(); land.close(); forgetBodies(); };
   const m4 = new THREE.Matrix4(), vx = new THREE.Vector3(), vy = new THREE.Vector3(), vz = new THREE.Vector3(), at = {};
-  world.addRider = async (sex = 'male', kit = 'green', alter) => { const r = await loadRider(base, sex, kit, q.level === 0, alter); scene.add(r.root); r.root.matrixAutoUpdate = false; return r; };
+  world.addRider = async (sex = 'male', kit = 'green', alter) => { const r = await loadRider(base, sex, kit, q.level === 0, alter); scene.add(r.root); r.root.matrixAutoUpdate = false; world.riders.push(r); return r; };
   // put a rider on the road: s along the route, dir +1 towards its far end, side in metres from the centre line
   world.seat = (r, s, dir, side, roll, way = world.route) => { way.lane(s, dir, at); const g = at.grade * dir / at.k; side *= way.hand; vz.set(-at.fx * dir, -g, -at.fz * dir).normalize(); vy.set(0, 1, 0); vx.crossVectors(vy, vz).normalize(); vy.crossVectors(vz, vx); m4.makeBasis(vx, vy, vz); m4.setPosition(at.x + vx.x * side, at.y + .085 - Math.abs(side) * .012 * (at.k > 1 ? 0 : 1), at.z + vx.z * side); r.root.matrix.copy(m4); r.root.matrixWorldNeedsUpdate = true; return at; };
   // Another road, joined to those that are there: a ride planned at a junction (turns.js), of which only the part that is
@@ -115,11 +117,12 @@ export async function createWorld({ canvas, quality = 'high', ride, start = 0, b
   // a jump to another part of the road: load the land there before drawing it
   world.jump = async (s, onStep) => { const p = world.route.at(s); await land.settle(p.x, p.z, onStep); stream.fill(p.x, p.z); world.plants.last = null; world.fresh(); };
   world.draw = (time) => {
+    if (day) { day.update(); if (day.moved) { day.moved = false; shadows.aim(); } }
     const dt = Math.min(.1, Math.max(0, time - clock)); clock = time; land.follow(camera.position.x, camera.position.z, dt); while (land.arrive.length) world.plants.regrow(...land.arrive.shift()); stream.update(camera.position.x, camera.position.z, world.hurry ? 3 : 1.4); if (tunnels.length > 1) { let t = null, d = 1e9; for (const q of tunnels) { const e = Math.hypot(q.mx - camera.position.x, q.mz - camera.position.z) - q.len / 2; if (e < d) { d = e; t = q; } } if (t !== tunnels.on) (tunnels.on = t).use(); }
     for (const f of world.places.live) f(world.focus, dt); world.cars.update(world.focus); camera.updateMatrixWorld(); U.uCam.value.copy(camera.position); U.uTime.value = time; camera.getWorldDirection(fwd); fwd.y = 0; fwd.normalize(); terrain.update(camera); sea.position.set(camera.position.x, 0, camera.position.z); sea.updateMatrixWorld();
     // eyes adjust: open up a little when the road goes into shade
-    { const f = world.focus, L = land.sample(f.x, f.z, cov); if (L) { const o = world.plants.look(f.x, f.z), lit = tunnels.some(t => t.inside(f, 0)) ? 0 : cov.sun / 255 * (1 - .6 * o.t), want = .70 * (1.95 - .95 * Math.min(1, lit * 1.2)) * (1.12 - .12 * cov.sky / 255); world.ex = world.ex === undefined ? want : world.ex + (want - world.ex) * (world.cut && world.cut.distanceToSquared(f) < 900 ? Math.min(1, (time - (world.et ?? time)) * .55) : 1); world.et = time; (world.cut ||= new THREE.Vector3()).copy(f); post.fin.uniforms.ex.value = world.ex; } }
-    if (world.plants) world.plants.update(camera, time); shadows.update(scene, world.focus, fwd, swap);
+    { const f = world.focus, L = land.sample(f.x, f.z, cov); if (L) { const o = world.plants.look(f.x, f.z), lit = tunnels.some(t => t.inside(f, 0)) ? 0 : day ? 1 - .2 * o.t : cov.sun / 255 * (1 - .6 * o.t), want = .70 * (1.95 - .95 * Math.min(1, lit * 1.2)) * (1.12 - .12 * cov.sky / 255) * (day ? day.ex / .70 : 1); world.ex = world.ex === undefined ? want : world.ex + (want - world.ex) * (world.cut && world.cut.distanceToSquared(f) < 900 ? Math.min(1, (time - (world.et ?? time)) * .55) : 1); world.et = time; (world.cut ||= new THREE.Vector3()).copy(f); post.fin.uniforms.ex.value = world.ex; } }
+    lights?.update(world.focus, fwd); rain?.update(tunnels.some(t => t.inside(camera.position, 0))); if (world.plants) world.plants.update(camera, time); shadows.update(scene, world.focus, fwd, swap);
     // the first time: 0 is the full ground, 1 or 2 a simpler one that this graphics chip can draw, below 0 none of them showed
     if (world.ground === undefined) { try { world.ground = terrain.check(renderer, world.focus.x, world.focus.z); } catch (_) { world.ground = -2; } terrain.update(camera); }
     post.render(scene, camera, time);

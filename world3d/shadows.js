@@ -5,7 +5,11 @@ export class Shadows {
   constructor(r, q) {
     this.r = r; this.q = q; this.ext = q.shadowExt; this.maps = this.ext.map((e, i) => { const n = q.shadowSize, d = new THREE.DepthTexture(n, n, THREE.UnsignedIntType); d.compareFunction = THREE.LessEqualCompare; d.minFilter = d.magFilter = THREE.LinearFilter; const t = new THREE.WebGLRenderTarget(n, n, { depthTexture: d, depthBuffer: true }); return t; });
     this.cams = this.ext.map(() => new THREE.OrthographicCamera()); this.frame = 0; U.uShadow.value = this.maps.map(m => m.depthTexture); const t = this.ext.map(e => e * 2 / q.shadowSize); U.uShadowTexel.value.set(...t);
-    const d = U.uSun.value; this.z = d.clone(); this.x = new THREE.Vector3(0, 1, 0).cross(this.z).normalize(); this.y = this.z.clone().cross(this.x); this.bias = new THREE.Matrix4().set(.5, 0, 0, .5, 0, .5, 0, .5, 0, 0, .5, .5, 0, 0, 0, 1);
+    this.bias = new THREE.Matrix4().set(.5, 0, 0, .5, 0, .5, 0, .5, 0, 0, .5, .5, 0, 0, 0, 1); this.aim();
+  }
+  // the sun has moved: everything is drawn again from where it is now
+  aim() {
+    const d = U.uSun.value; this.frame = 0; this.z = d.clone(); this.x = new THREE.Vector3(0, 1, 0).cross(this.z).normalize(); this.y = this.z.clone().cross(this.x);
   }
   update(scene, focus, fwd, swap) {
     const f = this.frame++; swap(true); const r = this.r;
