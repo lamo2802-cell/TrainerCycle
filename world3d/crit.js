@@ -12,12 +12,15 @@ const clamp = (x, a, b) => Math.max(a, Math.min(b, x)), pick = a => a[Math.floor
 const BUNCHES = { basic: [2], low: [2, 1], medium: [3, 2], high: [3, 2, 2], ultra: [4, 3, 2] };
 
 export class Crit {
-  static async load(ride, { sex, others, name }) {
+  static async load(ride, { sex, others, name, race }) {
     const c = new Crit(); c.t = 0; c.r = ride; c.w = ride.w; c.field = []; c.packs = []; c.heard = { gain: 0, bang: 0, pan: 0 }; c.allez = new Allez(); c.steep = 0;
-    if (others) {
-      let i = 0; for (const [k, n] of BUNCHES[ride.quality].entries()) {
+    c.tail = 0; if (race) { // everybody in it, in the colours of their club; how they ride is race.js
+      c.race = race; ride.lat = race.me.lat; for (const o of race.riders) { if (o.me) continue; const m = await ride.w.addRider(o.sex, { jersey: o.jersey, accent: o.accent, no: o.no, plain: 1, bibs: [.012, .013, .016], sock: pick([[.78, .78, .77], [.02, .02, .02], o.jersey]), shoe: pick([[.8, .8, .79], [.03, .03, .03]]), helmet: pick([[.8, .8, .8], [.03, .03, .035], o.jersey]), frame: FRAMES[o.i % FRAMES.length] });
+        Object.assign(m, { on: true, o, ph: o.i * 1.7, dist: 0, roll: 0, v: 0, spin: 0, cad: 86 + o.i * 5 % 13, stand: 0, i: o.i, s: 0, lat: o.lat }); m.detail(1); c.field.push(m); }
+    } else if (others) {
+      const free = Array.from({ length: 88 }, (_, k) => k + 11).filter(k => k !== ride.no).sort(() => Math.random() - .5); let i = 0; for (const [k, n] of BUNCHES[ride.quality].entries()) {
         const p = { rel: [5, -7, 60][k] ?? 0, up: k !== 1, k: [1.05, .97, .92][k], wait: 6 + k * 9, all: [], kick: 0 }; c.packs.push(p);
-        for (let j = 0; j < n; j++, i++) { const jersey = JERSEYS[i % JERSEYS.length], club = i === 3, dark = i % 2, low = ride.w.q.level === 0, m = await ride.w.addRider(!low && i % 3 === 1 ? (sex === 'male' ? 'female' : 'male') : sex, { ...(club ? KITS.club : { jersey, accent: dark ? [.82, .82, .80] : [.03, .03, .04] }), plain: 1, bibs: [.012, .013, .016], sock: pick([[.78, .78, .77], [.02, .02, .02], jersey]), shoe: pick([[.8, .8, .79], [.03, .03, .03]]), helmet: pick([[.8, .8, .8], [.03, .03, .035], jersey]), frame: FRAMES[i % FRAMES.length] });
+        for (let j = 0; j < n; j++, i++) { const jersey = JERSEYS[i % JERSEYS.length], club = i === 3, dark = i % 2, low = ride.w.q.level === 0, m = await ride.w.addRider(!low && i % 3 === 1 ? (sex === 'male' ? 'female' : 'male') : sex, { no: free.pop(), ...(club ? KITS.club : { jersey, accent: dark ? [.82, .82, .80] : [.03, .03, .04] }), plain: 1, bibs: [.012, .013, .016], sock: pick([[.78, .78, .77], [.02, .02, .02], jersey]), shoe: pick([[.8, .8, .79], [.03, .03, .03]]), helmet: pick([[.8, .8, .8], [.03, .03, .035], jersey]), frame: FRAMES[i % FRAMES.length] });
           Object.assign(m, { on: true, off: -j * (j % 2 ? 1.5 : 1.9) - (j > 1 ? 1 : 0), line: j % 2 ? -.95 : -1.75, lat: -1.4, ph: i * 1.7, dist: 0, roll: 0, v: 0, cad: 84 + i * 5 % 13, stand: 0, look: 0, i, s: 0 }); m.detail(1); p.all.push(m); c.field.push(m); }
       }
     }
@@ -26,7 +29,7 @@ export class Crit {
   // Each bunch rides at about your own power, a little more or less, so that it comes past, gets away, tires and comes back
   // to you. Who stands still sees them come round lap after lap
   update(dt) {
-    const r = this.r, R = this.w.route, L = R.length, a = this.a ||= {}, b = this.b ||= {}; this.t = (this.t || 0) + dt; const begun = this.begun ||= r.moving && r.v > .3 || r.dist > 5; this.ref = (this.ref ?? Math.max(110, r.watts || r.ftp * .7)) + (clamp(r.watts, 110, 420) - (this.ref ?? 150)) * Math.min(1, dt * .12);
+    if (this.race) return this.follow(dt); const r = this.r, R = this.w.route, L = R.length, a = this.a ||= {}, b = this.b ||= {}; this.t = (this.t || 0) + dt; const begun = this.begun ||= r.moving && r.v > .3 || r.dist > 5; this.ref = (this.ref ?? Math.max(110, r.watts || r.ftp * .7)) + (clamp(r.watts, 110, 420) - (this.ref ?? 150)) * Math.min(1, dt * .12);
     for (const p of this.packs) {
       if (begun) {
         const me = r.v < 2.2, base = me ? r.ftp * .85 : this.ref; p.wait -= dt; if (p.rel > 75) p.up = false; if (p.rel < -55) p.up = true; if (p.wait < 0) { p.wait = 14 + Math.random() * 25; p.kick = Math.random() < .5 ? .12 : -.06; }
@@ -38,14 +41,34 @@ export class Crit {
     for (const [i, p] of this.packs.entries()) for (const q of this.packs.slice(i + 1)) { const d = q.rel - p.rel, room = 8.5; if (Math.abs(d) < room && p.v) { const push = (room - Math.abs(d)) * .22 * dt * Math.min(1, p.v / 3) * (d < 0 ? -1 : 1); p.rel -= push; q.rel += push; } }
     this.place(dt); this.crowd?.update(dt, r, this); this.listen(dt); this.w.course?.lap((r.laps || 0) + 1, r.times?.length ? stamp(r.times[r.times.length - 1]) : '');
   }
+  // the race: everybody where race.js has them
+  follow(dt) {
+    const r = this.r, q = this.race, L = this.w.route.length; this.t += dt; this.packs = q.groups.filter(g => g.some(o => !o.me)).map(g => ({ rel: g[0].s - q.me.s, v: g[0].v })); this.place(dt); this.crowd?.update(dt, r, this); this.listen(dt); const zero = q.warm ? 1 : 0, n = Math.floor(q.top.s / L);
+    if (q.phase === 'end') this.w.course?.lap('0', 'FINISHED', 'TO GO'); else if (q.final) this.w.course?.lap(Math.max(1, q.final - n), q.final - n <= 1 ? 'LAST LAP' : 'NEARLY THERE', 'TO GO'); else this.w.course?.lap(Math.max(1, n + 1 - zero), q.lapTime ? stamp(q.lapTime) : '');
+  }
+  placeRace(dt) {
+    const r = this.r, R = this.w.route, a = this.a ||= {}, b = this.b ||= {}, low = r.w.q.level === 0, cam = r.w.camera.position, off = this.race.off ?? r.s - this.race.me.s; let tail = 0;
+    for (const m of this.field) {
+      const o = m.o, s = o.s + off, rel = s - r.s, d = Math.abs(rel - R.length * Math.round(rel / R.length)); m.s = s; m.v = this.r.moving ? o.v : 0; m.dist += m.v * dt; m.lat = o.lat; if (rel < -.8 && rel > -8.5 && Math.abs(o.lat - r.lat) < 1.6) tail = 1;
+      m.root.visible = d < (low ? 240 : 400); m.root.userData.vis = undefined; if (!m.root.visible) continue;
+      const p = R.lane(s, 1, a), x = p.fx, z = p.fz, gr = p.grade, f = R.lane(s + 6, 1, b), k = (x * f.fz - z * f.fx) / 6, lean = clamp(-Math.atan(m.v * m.v * k / G), -.62, .62) * .9, hard = o.p / o.ftp, spent = clamp((.32 - o.f) / .25, 0, 1);
+      // what gives them away: out of the saddle when they go, and when the tank runs low the shoulders rock and the pedals turn heavily
+      const easy = o.p < 25 || m.v < .8, cad = easy ? 0 : clamp(m.v * 9.2 + hard * 7 - spent * 14, 56, o.state === 'sprint' ? 122 : m.cad + 12); m.spin += (cad - m.spin) * Math.min(1, dt * 2.5); m.ph += m.spin / 60 * 6.283 * dt; const up = !easy && m.v > 1.5 && (hard > 1.75 || gr > .045 && hard > 1.05 && Math.sin(this.t * .2 + m.i * 2.7) > .1 || spent > .5 && gr > .03 && Math.sin(this.t * .5 + m.i) > .2) ? 1 : 0;
+      m.stand += (up - m.stand) * Math.min(1, dt * 2.4); m.roll += (lean + Math.sin(m.ph) * (.010 + .05 * m.stand + .055 * spent) - m.roll) * Math.min(1, dt * 7 || 1); const es = m.stand * m.stand * (3 - 2 * m.stand);
+      m.root.userData.cast = d < 26; r.w.seat(m, s, 1, m.lat, m.roll); const e = m.root.matrix.elements, near = Math.hypot(e[12] - cam.x, e[14] - cam.z); m.detail(near < (low ? 3.5 : m.l === 0 ? 8 : 7) ? 0 : d < (low ? 0 : 45) ? 1 : 2); if (this.t > 1 && near < 1.25 && cam.y < e[13] + 2.3) { m.root.visible = false; continue; } // never with the camera in somebody's back
+      m.pose(m.ph, m.dist, es, m.roll, [0, .10 * spent, (.004 + .004 * Math.min(1.5, hard)) * Math.sin(this.t * (2.4 + 2.2 * Math.min(1.6, hard)) + m.i)], -1, -1);
+    }
+    this.tail += (tail - this.tail) * Math.min(1, dt * 1.2 || 1);
+  }
   place(dt = 0) {
+    if (this.race) return this.placeRace(dt);
     const r = this.r, R = this.w.route, a = this.a ||= {}, b = this.b ||= {}, low = r.w.q.level === 0;
     for (const p of this.packs) for (const m of p.all) {
       const off = m.off * (1 + clamp((p.v || 0) - 8, 0, 8) * .03) + Math.sin(this.t * .23 + m.i * 2.1) * .35 * (this.begun ? 1 : 0), s = r.s + p.rel + off; m.s = s; m.v = p.v || 0; m.dist += m.v * dt; const d = Math.abs(p.rel + off), q = R.lane(s, 1, a), x = q.fx, z = q.fz, gr = q.grade, f = R.lane(s + 6, 1, b), k = (x * f.fz - z * f.fx) / 6;
       m.root.visible = d < (low ? 240 : 400); m.root.userData.vis = undefined; if (!m.root.visible) continue;
       const want = m.line + Math.sin(this.t * .31 + m.i * 1.9) * .12, lean = clamp(-Math.atan(m.v * m.v * k / G), -.62, .62) * .9, easy = m.v < 1 || gr < -.045 && m.v > 11; m.lat += (want - m.lat) * Math.min(1, dt * .8); if (!dt) m.lat = want; m.spin = (m.spin ?? 0) + ((easy ? 0 : clamp(m.v * 10.5, 58, m.cad + 6)) - (m.spin ?? 0)) * Math.min(1, dt * 2); m.ph += m.spin / 60 * 6.283 * dt;
       const home = R.length - R.lap(s), up = m.v > 1.5 && (gr > .05 && Math.sin(this.t * .2 + m.i * 2.7) > .3 || home < 130 && p.up && m.i % 2 === 0) ? 1 : 0; m.stand += (up - m.stand) * Math.min(1, dt * 1.8); m.roll += (lean + Math.sin(m.ph) * (.012 + .05 * m.stand) - m.roll) * Math.min(1, dt * 4 || 1); const es = m.stand * m.stand * (3 - 2 * m.stand);
-      m.root.userData.cast = d < 26; m.detail(d < (low ? 0 : 45) ? 1 : 2); r.w.seat(m, s, 1, m.lat, m.roll); m.pose(m.ph, m.dist, es, m.roll, [0, 0, .004 * Math.sin((this.t || 0) * 3 + m.i)], -1, -1);
+      m.root.userData.cast = d < 26; m.detail(!low && d < 5 ? 0 : d < (low ? 0 : 45) ? 1 : 2); r.w.seat(m, s, 1, m.lat, m.roll); m.pose(m.ph, m.dist, es, m.roll, [0, 0, .004 * Math.sin((this.t || 0) * 3 + m.i)], -1, -1);
     }
   }
   // how loud the crowd is where you are, and on which side: it swells as you come up to it and fades once you are past

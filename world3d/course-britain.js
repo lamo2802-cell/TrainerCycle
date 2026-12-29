@@ -76,7 +76,7 @@ class Build { // corners with everything the shaders above want
 // the board by the line: which lap it is and how long the last one took
 function lapBoard() {
   const c = document.createElement('canvas'); c.width = 512; c.height = 384; const x = c.getContext('2d'), t = new THREE.CanvasTexture(c); t.flipY = false; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; let was = '';
-  const show = (lap, last) => { if (was === lap + last) return; was = lap + last; x.fillStyle = '#0a0c10'; x.fillRect(0, 0, 512, 384); x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillStyle = '#ffb000'; x.font = `700 76px ${FONT}`; x.fillText('LAP', 256, 62); x.font = `700 ${lap > 99 ? 150 : 190}px ${FONT}`; x.fillText(lap, 256, 192); x.font = `700 62px ${FONT}`; x.fillStyle = '#fff'; x.fillText(last ? 'LAST ' + last : 'GOOD LUCK', 256, 330); t.needsUpdate = true; }; show(1, ''); return { t, show };
+  const show = (lap, last, head = 'LAP') => { if (was === lap + last + head) return; was = lap + last + head; x.fillStyle = '#0a0c10'; x.fillRect(0, 0, 512, 384); x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillStyle = '#ffb000'; x.font = `700 76px ${FONT}`; x.fillText(head, 256, 62); x.font = `700 ${lap > 99 ? 150 : 190}px ${FONT}`; x.fillText(lap, 256, 192); x.font = `700 62px ${FONT}`; x.fillStyle = '#fff'; x.fillText(last ? 'LAST ' + last : 'GOOD LUCK', 256, 330); t.needsUpdate = true; }; show(1, ''); return { t, show };
 }
 
 export function* makeCourse(world, kit, street) {
