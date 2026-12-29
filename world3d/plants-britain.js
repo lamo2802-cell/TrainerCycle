@@ -2,6 +2,7 @@
 // long grass, nettles and cow parsley of a country verge. It draws with the same machinery as plants.js.
 import * as THREE from './lib/three.module.min.js';
 import { drain } from './stream.js';
+import { mode } from './glsl.js';
 import { Plants as Base, V, rng, h2, Build, puff, tuft } from './plants.js';
 
 // a spreading broadleaved tree: a trunk that forks, and clumps of leaf round the outside of a domed crown
@@ -13,10 +14,18 @@ function broad(seed, { H, W, trunk, cells, clumps, leaf, base = .30, open = 0 })
   for (let i = 0; i < clumps; i++) { const y = 1 - 1.72 * (i + .5) / clumps, s = Math.sqrt(Math.max(.05, 1 - y * y)), a = i * 2.4 + R() * .6, k = .70 + R() * .30, c = V(lean.x + Math.cos(a) * s * W * .5 * k, crown.y + y * H * (1 - base) * .50 * k, lean.z + Math.sin(a) * s * W * .5 * k); if (R() < open) continue; puff(B, R, c, W * (.13 + R() * .05), 20, leaf, cells, crown, W * .5, .78); }
   return { geo: B.geo(), h: H * 1.08, r: W * .62 };
 }
+// the same tree in winter: boughs that fork twice, and sprays of twigs all round the outside of the crown
+function bareTree(seed, { H, W, trunk, base = .30 }, few) {
+  const R = rng(seed), B = new Build(), lean = V((R() - .5) * .06 * H, 0, (R() - .5) * .06 * H), fork = V(lean.x * .4, H * base, lean.z * .4), crown = V(lean.x, H * (base + (1 - base) * .42), lean.z), rim = (a, y) => { const s = Math.sqrt(Math.max(.04, 1 - y * y)); return V(crown.x + Math.cos(a) * s * W * .5, crown.y + y * H * (1 - base) * .56, crown.z + Math.sin(a) * s * W * .5); };
+  B.limb([V(0, -.7, 0), V(0, .25, 0), fork.clone().multiplyScalar(.5), fork], trunk * 1.25, trunk * .8, 9); const spray = (p, d, size, k = 1) => { const up = d.clone().add(V((R() - .5) * .5, .18 + R() * .25, (R() - .5) * .5)).normalize(); for (let i = 0; i < k; i++) { const rt = V(R() - .5, R() - .5, R() - .5).cross(up).normalize(), w = size * (.8 + R() * .4); B.card(p.clone().addScaledVector(up, -w * .30), up, rt, w, w, 10, d.clone().add(V(0, .3, 0)).normalize(), .8 + R() * .2, .25); } };
+  const n = 8, kids = few ? 5 : 8, sz = W * (few ? .30 : .235); for (let i = 0; i < n; i++) { const top = i === n - 1, a = i * 2.4 + R() * .6, y = top ? .8 : -.42 + 1.05 * i / n, e = crown.clone().lerp(rim(a, y), top ? .55 : .52), m = fork.clone().lerp(e, .5).add(V((R() - .5) * .5, -H * .015, (R() - .5) * .5)); B.limb([fork, m, e], trunk * (top ? .6 : .48), trunk * .20, 6);
+    for (let k = 0; k < kids; k++) { const b = a + (k / (kids - 1) - .5) * 2.1 + (R() - .5) * .4, z = Math.max(-.62, Math.min(.98, y + (R() - .45) * .95)), from = m.clone().lerp(e, .35 + .65 * R()), q = rim(b, z), o = crown.clone().lerp(q, .74 + R() * .18), j = from.clone().lerp(o, .5).add(V((R() - .5) * .6, H * .02 * R(), (R() - .5) * .6)); B.limb([from, j, o], trunk * .15, trunk * .035, few ? 3 : 4); const d = o.clone().sub(j).normalize(); spray(o, d, sz, 2); spray(j.clone().lerp(o, .4), d.clone().add(V((R() - .5) * 1.4, R() * .6, (R() - .5) * 1.4)).normalize(), sz * .85, 1); } }
+  return { geo: B.geo(), h: H * 1.12, r: W * .64 };
+}
 // two metres of hedge, one metre high before it is scaled: flat on top where the flail has been, ragged below
-function hedgeBit(seed, wild) {
+function hedgeBit(seed, wild, bare) {
   const R = rng(seed), B = new Build(), crown = V(0, .55, 0); for (let i = 0; i < 7; i++) B.limb([V((i - 3) * .32 + (R() - .5) * .2, -.25, (R() - .5) * .2), V((i - 3) * .32 + (R() - .5) * .4, .3, (R() - .5) * .3), V((i - 3) * .32 + (R() - .5) * .5, .7, (R() - .5) * .4)], .022, .008, 4);
-  for (let i = 0; i < 96; i++) { const x = (R() - .5) * 2.3, f = R(), top = f > .62, sd = R() > .5 ? 1 : -1, y = top ? .80 + R() * (wild ? .30 : .10) : .05 + R() * .80, z = top ? (R() - .5) * .75 : sd * (.26 + R() * .16), d = top ? V((R() - .5) * .5, 1, (R() - .5) * .5) : V((R() - .5) * .6, .25 + R() * .5, sd); d.normalize(); const up = d.clone().multiplyScalar(.7).add(V((R() - .5) * .8, .6, (R() - .5) * .5)).normalize(), rt = V(R() - .5, R() - .5, R() - .5).cross(up).normalize(), w = .40 + R() * .20; B.card(V(x, y, z).addScaledVector(up, -w * .55), up, rt, w, w, [2, 3, 4, 5][Math.floor(R() * 4)], d.add(V(0, .2, 0)).normalize(), Math.min(1, .34 + y * .62), .25); }
+  for (let i = 0; i < 96; i++) { const x = (R() - .5) * 2.3, f = R(), top = f > .62, sd = R() > .5 ? 1 : -1, y = top ? .80 + R() * (wild ? .30 : .10) : .05 + R() * .80, z = top ? (R() - .5) * .75 : sd * (.26 + R() * .16), d = top ? V((R() - .5) * .5, 1, (R() - .5) * .5) : V((R() - .5) * .6, .25 + R() * .5, sd); d.normalize(); const up = d.clone().multiplyScalar(.7).add(V((R() - .5) * .8, .6, (R() - .5) * .5)).normalize(), rt = V(R() - .5, R() - .5, R() - .5).cross(up).normalize(), w = .40 + R() * .20; B.card(V(x, y, z).addScaledVector(up, -w * .55), up, rt, w, w, (bare ? [11, 11, 11, 11, 11, 4, 5] : [2, 3, 4, 5])[Math.floor(R() * (bare ? 7 : 4))], d.add(V(0, .2, 0)).normalize(), Math.min(1, .34 + y * .62), .25); }
   return { geo: B.geo(), h: 1.32, r: 1.32 };
 }
 // stems with flat white flower heads, or broad leaves, for the verge
@@ -29,20 +38,30 @@ const field = (near, crop) => /* glsl */` { vec2 q=vP.xz; float w=nearW(q); vec3
       float a=dot(col,vec3(.3,.6,.1)); g*=vec3(1.06,.88,1.2); col=mix(mix(col,g*a/.085,${near.toFixed(2)}),g*mix(1.,a/.085,.35),smoothstep(uFar*.25,uFar*.75,vD)); }`;
 const STEP = 1.55, ASIDE = [0, .3, -.3, .6, -.6, .9, -.9, 1.3, -1.3, 1.8, -1.8];
 // cow parsley and ears of wheat go into the two empty squares of the leaf picture
+// in winter twigs go there: 10 a spray for the ends of the boughs, 11 the thicket of a hedge
+function twigs(world) {
+  const t = world.tex.leaf, n = t.image.width / 4, c = Object.assign(document.createElement('canvas'), { width: n * 2, height: n }), x = c.getContext('2d'), R = rng(77); x.lineCap = 'round';
+  const line = (a, b, e, f, w, tone, on) => { for (const [k, al] of [[2.2, .26], [1, 1]]) { x.strokeStyle = `rgba(${tone},${al})`; x.lineWidth = Math.max(w * k, k); x.beginPath(); x.moveTo(a, b); x.quadraticCurveTo((a + e) / 2 + on * (f - b) * .12, (b + f) / 2 - on * (e - a) * .12, e, f); x.stroke(); } };
+  const grow = (a, b, ang, len, w, deep) => { const e = a + Math.sin(ang) * len, f = b - Math.cos(ang) * len, g = 104 + R() * 44, tone = [g, g * .90, g * .80].map(Math.round).join(); line(a, b, e, f, w, tone, R() - .5); if (!deep) return; const k = deep > 2 ? 5 : 3; for (let i = 0; i < k; i++) { const u = .30 + .70 * (i + R() * .6) / k, s = i % 2 ? 1 : -1; grow(a + (e - a) * u, b + (f - b) * u, ang + s * (.35 + R() * .5), len * (.38 + R() * .22), w * .58, deep - 1); } };
+  x.save(); x.beginPath(); x.rect(2, 2, n - 4, n - 4); x.clip(); grow(n * .5, n * .995, 0, n * .56, n * .011, 3); grow(n * .5, n * .9, -.55, n * .46, n * .007, 2); grow(n * .5, n * .88, .6, n * .46, n * .007, 2); x.restore();
+  x.save(); x.beginPath(); x.rect(n + 2, 2, n - 4, n - 4); x.clip(); for (let i = 0; i < 17; i++) grow(n + n * (.14 + .72 * R()), n * (.72 + .28 * R()), (R() - .5) * 1.3, n * (.30 + R() * .24), n * .010, 2); x.restore();
+  const s = new THREE.CanvasTexture(c); s.flipY = false; s.premultiplyAlpha = false; s.generateMipmaps = false; s.minFilter = THREE.LinearFilter; s.colorSpace = t.colorSpace; world.renderer.initTexture(t); world.renderer.copyTextureToTexture(s, t, null, new THREE.Vector2(n * 2, n * 2)); s.dispose();
+}
 async function herbs(world) {
   const t = world.tex.leaf, n = t.image.width / 4, r = await fetch(new URL('land-broughton/herbs.webp', import.meta.url)); if (!r.ok) return;
   const b = await createImageBitmap(await r.blob(), { premultiplyAlpha: 'none', colorSpaceConversion: 'none', resizeWidth: n * 2, resizeHeight: n }), s = new THREE.Texture(b); s.flipY = false; s.generateMipmaps = false; s.minFilter = THREE.LinearFilter; s.colorSpace = t.colorSpace; s.needsUpdate = true;
   world.renderer.initTexture(t); world.renderer.copyTextureToTexture(s, t, null, new THREE.Vector2(n * 2, n * 2)); s.dispose(); world.herbs = true;
 }
 export class Plants extends Base {
-  constructor(world) { super(world, me => me.kinds()); herbs(world).then(() => { // the flat pictures of the flowers have to be taken again, now that there are flowers
+  constructor(world) { if (mode.winter) twigs(world); super(world, me => me.kinds()); if (!mode.winter) herbs(world).then(() => { // the flat pictures of the flowers have to be taken again, now that there are flowers
     for (const L of this.layers) if (L.edge) { const old = L.atlas; this.photograph(L); L.cardU.uAt.value = L.atlas[0].texture; L.cardU.uAn.value = L.atlas[1].texture; old.forEach(t => t.dispose()); } }).catch(() => {}); }
   kinds() {
     const { q } = this, D = q.plants, tree = q.level >= 2 ? 80 : q.level ? 52 : 32, bush = q.level >= 2 ? 46 : q.level ? 30 : 16, far = [650, 1000, 1500, 1900][q.level], short = c => (1 - c.w) * (1 - c.ar) * (1 - c.u);
-    drain(this.lines(this.w.things)); const wood = c => c.d > 5.6 ? c.w : 0, OAK = [2, 2, 3], ASH = [4, 5, 2];
+    drain(this.lines(this.w.things)); const wood = c => c.d > 5.6 ? c.w : 0, OAK = [2, 2, 3], ASH = [4, 5, 2], cold = mode.winter; if (cold) this.bareLimit = '.32';
     const oak = [broad(3, { H: 11, W: 11.5, trunk: .34, cells: OAK, clumps: 46, leaf: 1.25 }), broad(12, { H: 9.5, W: 9, trunk: .27, cells: OAK, clumps: 38, leaf: 1.15 })], ash = [broad(7, { H: 13, W: 9, trunk: .27, cells: ASH, clumps: 40, leaf: 1.25, base: .34, open: .08 }), broad(19, { H: 11.5, W: 7.5, trunk: .22, cells: ASH, clumps: 34, leaf: 1.15, base: .28 })];
+    if (cold) { const few = !q.level; oak.splice(0, 2, bareTree(3, { H: 11, W: 11.5, trunk: .34 }, few), bareTree(12, { H: 9.5, W: 9, trunk: .27 }, few)); ash.splice(0, 2, bareTree(7, { H: 13, W: 9, trunk: .27, base: .34 }, few), bareTree(19, { H: 11.5, W: 7.5, trunk: .22, base: .28 }, few)); }
     const G = [.98, 1.22, .62], F = [.96, 1.12, .66], open = c => c.u < .4 && c.d > c.hw + .9;
-    return [
+    const list = [
       { name: 'oak', reach: 4.2, models: oak, gap: 7.6, r0: tree, r1: far, cell: 64, tint: G, trans: .75, size: r => .62 + r * .5, want: (c, r) => wood(c) * .92 * (r < .55 ? 1 : 0), cast: 1 },
       { name: 'ash', reach: 3.4, models: ash, gap: 7.6, r0: tree, r1: far, cell: 64, off: 3.8, tint: [1.0, 1.16, .66], trans: .8, size: r => .6 + r * .5, want: (c, r) => wood(c) * .9 * (r > .45 ? 1 : 0), cast: 1 },
       { name: 'standard oak', at: 'oak', models: oak.map(m => ({ ...m })), gap: 9, r0: tree, r1: far, cell: 64, tint: G, trans: .75, cast: 1 },
@@ -55,6 +74,11 @@ export class Plants extends Base {
       { name: 'nettles', models: [sprig(73, [4, 5], 3, .5, .5), sprig(79, [5, 4], 3, .55, .55)], gap: 1.0 / Math.sqrt(D), r0: [12, 22, 34, 46][q.level], r1: 0, cell: 8, off: .3, tint: [.86, 1.14, .60], trans: .9, size: r => .4 + r * .6, want: c => open(c) && c.edge < 1.5 ? .5 : open(c) && c.d < 8 && c.d > c.hw + 2 ? .12 * (1 - c.patch) : 0, cast: 1 },
       { name: 'garden shrub', at: 'shrub', models: [hedgeBit(83, 1), sprig(85, [5, 4, 3], 4, 1.2, 1.1)], gap: 3, r0: bush, r1: [90, 160, 240, 320][q.level], cell: 32, tint: [1.0, 1.16, .74], trans: .6, cast: 1 },
     ];
+    if (!cold) return list;
+    // winter: twigs keep their own colour, the wheat has only just come up, the grass is short and dull, and what flowers or stings has died down
+    const of = n => list.find(L => L.name === n), dull = { oak: 1, ash: 1, 'standard oak': 1, 'standard ash': 1 }; for (const L of list) if (dull[L.name]) Object.assign(L, { tint: [1, 1, 1], trans: 0, edge_: .30 });
+    Object.assign(of('hedge'), { models: [hedgeBit(5, 0, 1), hedgeBit(23, 0, 1), hedgeBit(41, 1, 1)], tint: [1.02, .92, .74], trans: .1 }); Object.assign(of('understorey'), { models: [hedgeBit(61, 1, 1)], tint: [1, .92, .78], trans: .1 }); of('garden shrub').tint = [.80, .90, .64];
+    Object.assign(of('crop'), { size: r => .26 + r * .10 }); Object.assign(of('verge'), { tint: [.74, .92, .60], size: r => .34 + r * .48 }); return list.filter(L => L.name !== 'cow parsley' && L.name !== 'nettles');
   }
   // another road was laid from a junction: take in the hedges and trees that came with it
   *steps(x, z, grown) {

@@ -14,7 +14,10 @@ void main(){
   float sl=max(lum(sat),.004); vec3 hue=sat/sl; float gr=clamp((sat.g-sat.r*.82)/max(sat.r+sat.g,.004)*5.+.1,0.,1.); // how green the field was in late May
   vec3 col=vec3(.1),dn=vec3(0.); float rough=.95,ao=1.;
   // the colour of living grass: fresh, a little blue in the shade, yellow where it has gone to seed
-  vec3 green=mix(vec3(.060,.092,.022),vec3(.096,.118,.034),smoothstep(.3,.7,f2+(f1-.5)*.4)); 
+  vec3 green=mix(vec3(.060,.092,.022),vec3(.096,.118,.034),smoothstep(.3,.7,f2+(f1-.5)*.4));
+#ifdef WINTER
+  green*=vec3(1.02,.84,.92);
+#endif
   if(nd>0.){
     M g=flat_(1.,p/2.1),g2=flat_(1.,p.yx/5.3+.4),s=flat_(0.,p/2.6),l=flat_(2.,p/2.3);
     float gl=lum(g.c)/.11,gm=lum(g2.c)/.11; float blade=mix(gl,gm,.35); blade=clamp(.35+blade*.65,.3,1.8);
@@ -33,6 +36,9 @@ void main(){
     float want=sl*1.05; vec3 th=mix(hue,vec3(1.),.45); vec3 field=col*clamp(want/max(lum(col),.01),.62,1.55)*mix(vec3(1.),th,.55); col=mix(col,field,(1.-urb)*(1.-wood)*(1.-pv)*smoothstep(6.,14.,rd)*.85);
   }
   float br=mix(1.,.76+.34*f1+.18*f2,md); vec3 fc=mix(vec3(sl),sat,1.12)*vec3(.98,1.04,.86)*1.12*br; fc=mix(fc,fc*vec3(.58,.68,.52),smoothstep(.3,.7,sp.g)*.6);
+#ifdef WINTER
+  fc=mix(vec3(dot(fc,vec3(.3,.6,.1))),fc,.80)*vec3(1.,.93,.92);
+#endif
   col=mix(fc,col,nd);
   vec3 N=normalize(n+dn*nd*.9);
   float tr=smoothstep(.3,.7,sp.g); if(nd<1.&&tr>.01){ vec2 q=p*.13; float a=vnoise(q),b=vnoise(q+vec2(.3,0)),c=vnoise(q+vec2(0,.3)); N=normalize(N+vec3(a-b,0,a-c)*1.0*tr*(1.-nd)*md); col*=mix(1.,.5+.95*a,tr*(1.-nd)*md); }

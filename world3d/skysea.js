@@ -2,13 +2,20 @@
 import * as THREE from './lib/three.module.min.js';
 import { mat, COMMON, GROUND, LIGHT } from './glsl.js';
 
-export function makeSky() {
+export function makeSky(stars) {
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 3, -1, 0, -1, 3, 0], 3));
   const m = mat({
-    depthWrite: false, uniforms: { uInv: { value: new THREE.Matrix4() } },
+    depthWrite: false, defines: stars ? { STARS: 1 } : {}, uniforms: { uInv: { value: new THREE.Matrix4() } },
     vertexShader: `uniform mat4 uInv; out vec3 vD; void main(){ vec4 a=uInv*vec4(position.xy,1.,1.); vD=a.xyz/a.w; gl_Position=vec4(position.xy,1.,1.); }`,
-    fragmentShader: COMMON + /* glsl */`in vec3 vD; void main(){ vec3 d=normalize(vD-uCam); vec3 c=skyDecode(textureGrad(uSky,skyUV(d),vec2(.0004,0),vec2(0,.0008)).rgb); float mu=dot(d,uSun);
-      c+=uSunCol*(smoothstep(.99994,.99998,mu)*60.+.55*pow(max(mu,0.),1800.)+.05*pow(max(mu,0.),120.)); outColor=vec4(c,1.); }`,
+    fragmentShader: COMMON + /* glsl */`in vec3 vD; uniform float uGlare;
+#ifdef STARS
+float star(vec3 d){ vec2 q=vec2(atan(d.x,-d.z)*cos(floor(asin(d.y)*60.)/60.),asin(d.y))*60.; q.x*=1.; vec2 i=floor(q),f=fract(q)-.5; float h=hash12(i+3.); vec2 o=(vec2(hash12(i+9.),hash12(i+21.))-.5)*.7; return h>.62?pow((h-.62)/.38,5.)*exp(-dot(f-o,f-o)*260.)*smoothstep(.02,.35,d.y):0.; }
+#endif
+void main(){ vec3 d=normalize(vD-uCam); vec4 k=textureGrad(uSky,skyUV(d),vec2(.0004,0),vec2(0,.0008)); vec3 c=skyDecode(k.rgb); float mu=dot(d,uSun);
+#ifdef STARS
+      c+=vec3(.95,1.,1.1)*star(d)*.55*uNight*(1.-k.a);
+#endif
+      c+=uGlare*uSunCol*(smoothstep(.99994,.99998,mu)*60.+.55*pow(max(mu,0.),1800.)+.05*pow(max(mu,0.),120.)); outColor=vec4(c,1.); }`,
   });
   const o = new THREE.Mesh(g, m); o.frustumCulled = false; o.renderOrder = 50;
   o.onBeforeRender = (r, s, cam) => { m.uniforms.uInv.value.multiplyMatrices(cam.matrixWorld, cam.projectionMatrixInverse); };

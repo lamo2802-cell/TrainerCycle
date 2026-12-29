@@ -1,7 +1,7 @@
 // The roads around Broughton: worn grey tarmac with grass right up to it, dashed white lines down the middle of the wider
 // roads and none on the lanes. Widths and lines come from the road's class, held in the street file as [from, to, width, line].
 import * as THREE from './lib/three.module.min.js';
-import { mat, COMMON, SHADOW, GROUND, LIGHT } from './glsl.js';
+import { mat, COMMON, SHADOW, GROUND, LIGHT, WET } from './glsl.js';
 import { CHUNK } from './road.js';
 import { drain } from './stream.js';
 import { load as junctions, at as junctionAt } from './junctions-britain.js';
@@ -37,7 +37,7 @@ export function makeRoad(route, tex, stream, scene, land, street, paved) {
   const m = mat({
     uniforms: { uAspC: { value: tex.tarmac_c }, uAspN: { value: tex.tarmac_n }, uGndC: { value: tex.grass_c }, uGndN: { value: tex.grass_n } }, side: THREE.DoubleSide,
     vertexShader: COMMON + GROUND + `in vec4 info; in vec4 more; out vec3 vP; out vec3 vQ; out vec3 vN; out vec2 vU; out vec2 vF; out vec4 vM; flat out float vC; flat out float vS0; void main(){ vP=position; vC=info.w; vM=more; float d=distance(vP.xz,uCam.xz); if(d>1100.) vP.y=max(vP.y,groundH(vP.xz)+d*.0007); vQ=near_(vP); vN=normal; vU=uv; vF=info.xy; vS0=info.z; gl_Position=projectionMatrix*toEye(vP); }`,
-    fragmentShader: COMMON + SHADOW + GROUND + LIGHT + /* glsl */`in vec3 vP; in vec3 vQ; in vec3 vN; in vec2 vU; in vec2 vF; in vec4 vM; flat in float vC; flat in float vS0; uniform sampler2D uAspC,uAspN,uGndC,uGndN;
+    fragmentShader: COMMON + SHADOW + GROUND + LIGHT + WET + /* glsl */`in vec3 vP; in vec3 vQ; in vec3 vN; in vec2 vU; in vec2 vF; in vec4 vM; flat in float vC; flat in float vS0; uniform sampler2D uAspC,uAspN,uGndC,uGndN;
 float dash(float s,float on,float gap,float d){ float p=mod(s,on+gap); return mix(smoothstep(-.03,.03,p)*smoothstep(on+.03,on-.03,p),on/(on+gap),smoothstep(60.,220.,d)); }
 void main(){ float C=mod(vC,8.),edge=step(8.,mod(vC,16.)),cyc=step(16.,vC),u=vU.x,sl=vU.y,s=sl+vS0,au=abs(u),hw=vM.x,J=step(1.5,vM.y),kb=step(.5,vM.y-2.*J); // J: the middle of a junction, where it has no edges
   vec2 p=vP.xz; vec3 v=normalize(uCam-vP); vec3 n=normalize(vN); if(n.y<0.) n=-n; float d=distance(uCam,vP),near=1.-smoothstep(25.,90.,d);
@@ -77,8 +77,8 @@ void main(){ float C=mod(vC,8.),edge=step(8.,mod(vC,16.)),cyc=step(16.,vC),u=vU.
   float mid=(1.-step(.5,C))*smoothstep(.40,.05,au)*smoothstep(.55,.72,fbm2(vec2(s*.11,5.)))*step(hw,2.35)*(1.-J); col=mix(col,vec3(.085,.075,.050)*(.7+.6*gc.a),mid*.6);
   float f1=fbm2(p*.21),f2=fbm2(p*.037+4.); vec3 g=mix(vec3(.060,.092,.022),vec3(.096,.118,.034),smoothstep(.3,.7,f2+(f1-.5)*.4))*clamp(.35+dot(gc.rgb*gc.rgb,vec3(.3,.6,.1))/.11*.65,.3,1.8); g=mix(g,vec3(.10,.08,.055),smoothstep(.45,.0,au-ed)*.45); col=mix(col,g,k); rough=mix(rough,.95,k); ao=mix(ao,gn.w,k); nn=mix(nn,(gn.xy*2.-1.),k);
   // damp in the dips beside the edge
-  vec3 N=normalize(n+rt*nn.x*.9+t*nn.y*.9),L=groundL(p,1.); float sh=castShadow(vP,n);
-  outColor=vec4(haze(shade(col,N,v,rough,0.,L.x*sh,ao*mix(1.,L.y,.8)),vP),1.); }`,
+  vec3 N=normalize(n+rt*nn.x*.9+t*nn.y*.9),L=groundL(p,1.); float sh=castShadow(vP,n); if(k<.5) wetten(col,rough,N,n,p,smoothstep(hw-.8,hw-.1,au)+tr*.5-.5);
+  outColor=vec4(haze(shade(col,N,v,rough,0.,L.x*sh,ao*mix(1.,L.y,.8))+lampShine(N,v,rough),vP),1.); }`,
   });
   route.roadMat = m; // the junctions are laid with it too
   // across: skirt, verge lip, edge, crown, and the same again
