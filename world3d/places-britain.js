@@ -4,6 +4,7 @@ import * as THREE from './lib/three.module.min.js';
 import { mat, COMMON, SHADOW, GROUND, LIGHT } from './glsl.js';
 import { Mesher, drain } from './stream.js';
 import { box, post, rnd, boardMat } from './places.js';
+import { makeCourse } from './course-britain.js';
 import { car } from './cars.js';
 import { shape } from './road-britain.js';
 import { makeLandmarks } from './landmarks-britain.js';
@@ -248,6 +249,6 @@ export function* steps(world, data, stone, street, makeSigns) {
       if (K(i)) { let n = 0; for (const t of [tile(P[0], P[2])]) for (const h of t.b) { if (h[0] || n > 3) continue; const R = h[3], d = Math.hypot(R[0] - P[0], R[1] - P[2]); if (d > 9 && d < 34 && rnd(R[0], 5) < .6) { W.sag(top, [R[0], land.height(R[0], R[1]) + 5, R[1]], .5, .012, 5); n++; } } } yield; const g = new THREE.Group(), w = W.mesh(wm); if (w) g.add(w); g.add(new THREE.Mesh(M.geo(), hm)); return g; } }); } }
 
   const kit = { solid, flat, thin, hm, sm, wm, box, post, car, bx, rect, rnd, near, pt, live, Wires, Mesher, walls, roof, boardMat: t => { const m = boardMat(); m.uniforms.uT.value = t; return m; } };
-  if (later) world.later.push(data); else world.later = []; world.things = data; yield; makeVillage(world, kit, made); yield; if (makeSigns) yield* makeSigns(world, kit, street); yield; yield* makeLandmarks(world, kit, data, street);
+  if (later) world.later.push(data); else world.later = []; world.things = data; yield; makeVillage(world, kit, made); yield; if (makeSigns) yield* makeSigns(world, kit, street); yield; yield* makeLandmarks(world, kit, data, street); if (route.circuit) yield* makeCourse(world, kit, street);
   return { solid, flat, live };
 }

@@ -27,7 +27,7 @@ vec3 person(out vec3 n,out vec3 rest,out int part){
   int w=int(iAnim.w+.5),who=w&3,k=who*uN.z+gl_VertexID; int id=int(texelFetch(uTris,ivec2(k&${TW - 1},k>>${Math.log2(TW)}),0).r); ivec4 m=point(who,uN.y-1,id); rest=vec3(m.xyz)/8000.; part=m.w;
   if(part==6&&(w&4)==0||part==7&&(w&8)==0){ n=vec3(0.,1.,0.); return vec3(0.); }
   ivec4 a=point(who,int(iAnim.x),id),b=point(who,int(iAnim.y),id); vec3 p=mix(vec3(a.xyz),vec3(b.xyz),iAnim.z)/8000.; n=normalize(mix(unpackN(a.w),unpackN(b.w),iAnim.z));
-  float h=smoothstep(uNeck[who].y,uNeck[who].y+.09,rest.y)*step(abs(rest.x),.3); if(part==7) h=0.; if(h>0.){ float t=iTurn.z*h,c=cos(t),s=sin(t); vec2 o=vec2(0.,uNeck[who].z); mat2 r=mat2(c,-s,s,c); p.xz=r*(p.xz-o)+o; n.xz=r*n.xz; }
+  float h=smoothstep(uNeck[who].y,uNeck[who].y+.09,rest.y+.9*max(0.,uNeck[who].z-rest.z))*step(abs(rest.x),.3); if(part==7) h=0.; if(h>0.){ float t=iTurn.z*h,c=cos(t),s=sin(t); vec2 o=vec2(0.,uNeck[who].z); mat2 r=mat2(c,-s,s,c); p.xz=r*(p.xz-o)+o; n.xz=r*n.xz; }
   // a figure looks along -z; turn that to its heading
   mat2 q=mat2(-iTurn.y,iTurn.x,-iTurn.x,-iTurn.y); n.xz=q*n.xz; p.xz=q*p.xz; return iPos.xyz+p*iPos.w; }`;
 const VS = POINTS + `out vec3 vP; out vec3 vN; out vec3 vR; flat out int vK; flat out vec4 vT; flat out vec4 vL; flat out float vD; flat out vec3 vE; flat out float vH;
@@ -49,7 +49,7 @@ void main(){ vec3 n=normalize(vN),v=normalize(uCam-vP),c; if(dot(n,v)<0.) n=-n; 
   if(vK==2||vK==3){ float f=vnoise(vec2(vR.x*22.+vD*50.,vR.y*7.))-.5; ao*=1.-.22*f*smoothstep(.03,.008,px); n=normalize(n+vec3(f*.18,0.,f*.10)); }
   float s=castShadow(vP,n); outColor=vec4(haze(shade(c,n,v,r,0.,s,ao),vP),1.); }`;
 
-async function read(file) { // one file: a header, then for each degree of detail the points as differences and the triangles
+export async function read(file) { // one file: a header, then for each degree of detail the points as differences and the triangles
   const res = await fetch(new URL('data/' + file, import.meta.url)); if (!res.ok) throw new Error(file + ' ' + res.status); const b = await gunzip(new Uint8Array(await res.arrayBuffer())), dv = new DataView(b.buffer, b.byteOffset), n = dv.getUint32(0, true), info = JSON.parse(new TextDecoder().decode(b.subarray(4, 4 + n))); let o = 4 + n;
   info.lod.forEach(l => {
     const V = l.v, F = l.f, N = 4 * F * V * 4, lo = b.subarray(o, o + N), hi = b.subarray(o + N, o + 2 * N); o += 2 * N; const H = Math.ceil(4 * F * V / TW), out = new Int16Array(TW * H * 4);
@@ -61,7 +61,7 @@ async function read(file) { // one file: a header, then for each degree of detai
   return info;
 }
 
-class People {
+export class People {
   static async load(world) {
     const p = new People(); p.w = world; p.all = []; p.max = HOWMUCH(world.q)[1]; const low = world.q.level === 0; p.reach = low ? 70 : 150; const [far, fine] = await Promise.all([read('folk.bin'), low ? null : read('folk-fine.bin')]); p.who = far.who;
     p.sets = (low ? [far.lod[1]] : [fine.lod[0], far.lod[0], far.lod[1]]).map(l => p.set(l, low ? p.max : [8, 24, p.max][[fine?.lod[0], far.lod[0], far.lod[1]].indexOf(l)])); p.step = low ? [0] : [13, 45, 1e9]; p.tris = far.lod[1].t; return p;

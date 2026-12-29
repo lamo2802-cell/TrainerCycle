@@ -2,7 +2,7 @@
 // The 3D world is in world3d/, the numbers over it in world-hud.js, Bluetooth in world-trainer.js.
 // window.TC_PREVIEW = true runs it without an account: the power slider only, and nothing is saved.
 import { Route, RIDES, PLACES } from './world3d/route.js';
-import { Hud, section, drawProfile, km, clock, ago } from './world-hud.js?v=5';
+import { Hud, section, drawProfile, km, clock, ago } from './world-hud.js?v=6';
 import { Climbs, Attempt } from './world-climbs.js?v=3';
 import { TurnPanel } from './world-turn.js?v=1';
 import { createDevices } from './world-trainer.js?v=2';
@@ -42,11 +42,19 @@ function drawSetup(){
   pick.innerHTML = '<option value="">Anywhere on the profile</option>'; for (const p of stops) pick.add(new Option(p.name+(p.at ? ' · '+km(p.at, 0)+' km in' : ''), p.at)); $('from').max = Math.floor((L - 1000) / 50) * 50;
 }
 function setFrom(v, keep){
+  if (route.circuit) return aboutLaps();
   from = Math.max(0, Math.min(L - 1000, v)); const x = from / L * 100; $('pin').style.left = $('gone').style.width = x+'%'; if (+$('from').value !== from) $('from').value = from; if (!keep) $('place').value = [...$('place').options].some(o => o.value !== '' && +o.value === from) ? String(from) : '';
   const a = along(from), b = along(L), next = route.climbAt(a, dir) || route.climbsFor(dir).find(c => (c.a - a) * dir >= 0); const up = Math.round(route.gain(a, b) / 10) * 10;
   $('sum').innerHTML = '<b>'+km(L - from)+' km</b> '+(route.ride.loop ? (from ? 'back to ' : 'round to ') : 'to ')+route.ends[dir > 0 ? 1 : 0]+', <b>'+up+' m</b> of climbing. <span>'+(next ? (route.climbAt(a, dir) ? 'You start on ' : 'First climb: ')+next.name+'.' : route.ride.loop ? 'No more climbs from here.' : 'No big climbs left on this side.')+'</span>'; $('from').setAttribute('aria-valuetext', km(from)+' kilometres in');
   const secs = rideTime(route, a, b, steady(), mass()), long = about(secs), need = chosen ? total(picker.facts(chosen, ftp).steps) : 0; $('sum').insertAdjacentHTML('beforeend', ' About <b>'+long+'</b> at '+(chosen ? 'your workout\'s average of ' : 'a steady ')+steady()+' W.'+(need > secs * 1.05 ? ' Your workout is longer than this: '+(route.ride.loop ? 'carry on for another lap to finish it.' : 'at the end you turn round and ride back.') : '')); $('what').innerHTML = '<b></b><span></span>'; $('what').firstChild.textContent = route.ride.name; $('what').lastChild.textContent = ' · '+km(L - from, 0)+' km · about '+long;
   showTimes(); const p = route.at(a, {}), [mx, my] = onMap(p.x, p.z); $('at').setAttribute('cx', mx); $('at').setAttribute('cy', my);
+}
+// a circuit has no start point to choose: how long a lap is, and how many go into the workout
+const lapTime = r => rideTime(r, 0, r.length, steady(), mass());
+function aboutLaps(){
+  from = 0; $('gone').style.width = '0'; $('times').hidden = true; const t = lapTime(route), m = t / 60, need = chosen ? total(picker.facts(chosen, ftp).steps) : 0, best = +pref.get('best_'+route.id, 0), n = Math.max(1, Math.round(need / t)); $('sum').innerHTML = '<b>'+km(L)+' km</b> a lap, <b>'+Math.round(route.gain(0, L))+' m</b> of climbing each time round. <span></span>';
+  $('sum').lastChild.textContent = 'About '+(m < 9.5 ? Math.max(1, Math.round(m)) : about(t).replace(' min', ''))+' min a lap at '+(chosen ? 'your workout\'s average of ' : 'a steady ')+steady()+' W.'+(chosen ? ' Your workout is about '+n+(n > 1 ? ' laps.' : ' lap.') : ' Ride as many as you like.')+(best ? ' Your best lap: '+clock(best)+'.' : '');
+  $('what').innerHTML = '<b></b><span></span>'; $('what').firstChild.textContent = route.ride.name; $('what').lastChild.textContent = ' · laps of '+km(L)+' km'; const p = route.at(0, {}), [mx, my] = onMap(p.x, p.z); $('at').setAttribute('cx', mx); $('at').setAttribute('cy', my);
 }
 // your times on the climbs still ahead
 function showTimes(){
@@ -60,25 +68,25 @@ const VIEW_W = 1080, VIEW_H = 575; let view = null;
 const onMap = (x, z) => [(x - view.x) / view.m, (z - view.z) / view.m];
 function mapView(){ // m: metres to one unit of the drawing
   const map = route.place.map, xs = route.p.map(p => p[0]), zs = route.p.map(p => p[2]), x0 = Math.min(...xs), x1 = Math.max(...xs), z0 = Math.min(...zs), z1 = Math.max(...zs), deep = map.size * map.h / map.w;
-  const m = Math.min(Math.max((x1 - x0) * 1.42 / VIEW_W, (z1 - z0) * 1.32 / VIEW_H, map.size / VIEW_W * .4), map.size / VIEW_W, deep / VIEW_H), fit = (a, b, lo, size, n) => Math.max(lo, Math.min(lo + size - m * n, (a + b - m * n) / 2));
+  const m = Math.min(Math.max((x1 - x0) * 1.42 / VIEW_W, (z1 - z0) * 1.32 / VIEW_H, route.circuit ? 0 : map.size / VIEW_W * .4), map.size / VIEW_W, deep / VIEW_H), fit = (a, b, lo, size, n) => Math.max(lo, Math.min(lo + size - m * n, (a + b - m * n) / 2));
   return { m, x:fit(x0, x1, map.x, map.size, VIEW_W), z:fit(z0, z1, map.z, deep, VIEW_H) };
 }
 function drawMap(){
   const m = route.place.map; view = mapView(); const src = BASE+m.file, [ix, iy] = onMap(m.x, m.z), iw = m.size / view.m, ih = iw * m.h / m.w, close = (x, z) => route.p.some((p, i) => i % 50 === 0 && Math.hypot(p[0] - x, p[2] - z) < 1500);
   const line = (r, cls) => '<path class="'+cls+'" d="M'+r.p.filter((_, i) => i % 14 === 0 || i === r.n - 1).map(p => onMap(p[0], p[2]).map(v => v.toFixed(1)).join(' ')).join('L')+'"/>', ends = [0, route.length].map(s => { const p = route.at(s, {}), [x, y] = onMap(p.x, p.z); return '<circle cx="'+x.toFixed(1)+'" cy="'+y.toFixed(1)+'" r="9"/>'; }).join('');
-  $('map').innerHTML = '<image href="'+src+'" x="'+ix.toFixed(1)+'" y="'+iy.toFixed(1)+'" width="'+iw.toFixed(1)+'" height="'+ih.toFixed(1)+'" preserveAspectRatio="none"/>'+routes.filter(r => r !== route && r.place === route.place && (r.parts.filter(q => q.i1 - q.i0 > 200).length < 2 || r.ride.loop)).map(r => line(r, 'other')).join('')+line(route, 'edge')+line(route, 'mine')+ends+m.names.filter(([, x, z, , near]) => { const [a, b] = onMap(x, z); return a > 40 && a < VIEW_W - 40 && b > 30 && b < VIEW_H - 20 && (!near || close(x, z)); }).map(([n, x, z, k]) => { const [a, b] = onMap(x, z), side = { end:[22, 36, 'start'], start:[-18, -22, 'end'], cape:[62, -32, 'end'], below:[0, 46, 'middle'], mid:[0, 0, 'middle'] }[k], wide = n.length * 15, over = k === 'end' ? a + 22 + wide > VIEW_W : k === 'start' && a - 18 < wide, [dx, dy, t] = over ? [Math.max(wide / 2 + 12 - a, Math.min(VIEW_W - 12 - wide / 2 - a, 0)), -30, 'middle'] : side; return '<text x="'+(a + dx).toFixed(0)+'" y="'+(b + dy).toFixed(0)+'" text-anchor="'+t+'">'+n+'</text>'; }).join('')+'<circle id="at" r="14"/>';
+  $('map').innerHTML = '<image href="'+src+'" x="'+ix.toFixed(1)+'" y="'+iy.toFixed(1)+'" width="'+iw.toFixed(1)+'" height="'+ih.toFixed(1)+'" preserveAspectRatio="none"/>'+routes.filter(r => r !== route && !r.circuit && r.place === route.place && (r.parts.filter(q => q.i1 - q.i0 > 200).length < 2 || r.ride.loop)).map(r => line(r, 'other')).join('')+line(route, 'edge')+line(route, 'mine')+ends+(route.ride.names || m.names).filter(([, x, z, , near]) => { const [a, b] = onMap(x, z); return a > 40 && a < VIEW_W - 40 && b > 30 && b < VIEW_H - 20 && (!near || close(x, z)); }).map(([n, x, z, k]) => { const [a, b] = onMap(x, z), side = { end:[22, 36, 'start'], start:[-18, -22, 'end'], cape:[62, -32, 'end'], below:[0, 46, 'middle'], mid:[0, 0, 'middle'] }[k], wide = n.length * 15, over = k === 'end' ? a + 22 + wide > VIEW_W : k === 'start' && a - 18 < wide, [dx, dy, t] = over ? [Math.max(wide / 2 + 12 - a, Math.min(VIEW_W - 12 - wide / 2 - a, 0)), -30, 'middle'] : side; return '<text x="'+(a + dx).toFixed(0)+'" y="'+(b + dy).toFixed(0)+'" text-anchor="'+t+'">'+n+'</text>'; }).join('')+'<circle id="at" r="14"/>';
 }
 const lead = () => { $('lead').textContent = asked || chosen ? 'Pick the road for your workout. Your trainer holds each target, whatever the slope.' : route.place.lead; };
 function setRide(id){
   const was = route?.place; route = routes.find(r => r.id === id) || routes[0]; L = route.length; pref.set('ride', route.id); pref.set('ride_'+route.place.kit, route.id); if (route.place !== was) listRides(route.place); for (const b of $('places').children) b.setAttribute('aria-checked', String(b.place === route.place)); for (const b of $('rides').children){ const on = b.dataset.ride === route.id; b.setAttribute('aria-checked', String(on)); b.tabIndex = on ? 0 : -1; }
   $('about').textContent = route.ride.text; $('oKit').value = pref.get(kitKey(), '') || route.place.kit; $('oGroup').parentElement.hidden = !route.place.modules?.group; lead();
-  for (const b of document.querySelectorAll('[data-dir]')) b.textContent = route.ride.loop ? route.ride.loop[+b.dataset.dir > 0 ? 0 : 1] : 'To '+route.ends[+b.dataset.dir > 0 ? 1 : 0]; drawMap(); setDir(dir);
+  for (const b of document.querySelectorAll('[data-dir]')) b.textContent = route.ride.loop ? route.ride.loop[+b.dataset.dir > 0 ? 0 : 1] : 'To '+route.ends[+b.dataset.dir > 0 ? 1 : 0]; drawMap(); for (const e of [document.querySelector('[data-dir]').parentElement, $('place').parentElement, $('from'), $('pin')]) e.hidden = route.circuit; setDir(route.circuit ? 1 : pref.get('dir') === '-1' ? -1 : 1);
 }
 // one button for each place, then the rides of the place that is picked
 function listPlaces(){
   for (const p of new Set(routes.map(r => r.place))){ const b = document.createElement('button'); b.type = 'button'; b.setAttribute('role', 'radio'); b.textContent = p.name; b.place = p; b.addEventListener('click', () => { if (route.place !== p) setRide(pref.get('ride_'+p.kit, '') || routes.find(r => r.place === p).id); }); $('places').append(b); }
 }
-const rideFacts = r => km(r.length, 0)+' km, '+Math.round(r.gain(0, r.length) / 10) * 10+' m up, '+about(rideTime(r, 0, r.length, steady(), mass()));
+const rideFacts = r => r.circuit ? 'Laps of '+km(r.length)+' km, '+Math.round(r.gain(0, r.length))+' m up, about '+Math.max(1, Math.round(lapTime(r) / 60))+' min each' : km(r.length, 0)+' km, '+Math.round(r.gain(0, r.length) / 10) * 10+' m up, '+about(rideTime(r, 0, r.length, steady(), mass()));
 function listRides(place){
   $('rides').innerHTML = ''; for (const r of routes.filter(r => r.place === place)){ const b = document.createElement('button'); b.type = 'button'; b.setAttribute('role', 'radio'); b.dataset.ride = r.id; b.innerHTML = '<b></b><span></span>'; b.firstChild.textContent = r.ride.name; b.lastChild.textContent = rideFacts(r); b.addEventListener('click', () => { const open = !$('rides').classList.contains('shut'); setRide(r.id); if (open) fold(true); }); $('rides').append(b); } fold(!asked);
 }
@@ -89,7 +97,7 @@ function fold(shut){
 $('more').addEventListener('click', () => fold(!$('rides').classList.contains('shut')));
 $('rides').addEventListener('keydown', e => { const d = { ArrowDown:1, ArrowRight:1, ArrowUp:-1, ArrowLeft:-1 }[e.key]; if (!d) return; e.preventDefault(); fold(false); const mine = routes.filter(r => r.place === route.place), i = (mine.indexOf(route) + d + mine.length) % mine.length; setRide(mine[i].id); $('rides').children[i].focus(); });
 const fromKey = () => 'from_'+route.id+'_'+dir;
-function setDir(d){ dir = d; pref.set('dir', d); for (const b of document.querySelectorAll('[data-dir]')) b.setAttribute('aria-checked', String(+b.dataset.dir === d)); drawSetup(); setFrom(+pref.get(fromKey(), 0) || 0); }
+function setDir(d){ dir = d; if (!route.circuit) pref.set('dir', d); for (const b of document.querySelectorAll('[data-dir]')) b.setAttribute('aria-checked', String(+b.dataset.dir === d)); drawSetup(); setFrom(+pref.get(fromKey(), 0) || 0); }
 document.querySelectorAll('[data-dir]').forEach(b => b.addEventListener('click', () => route && setDir(+b.dataset.dir)));
 $('from').addEventListener('input', () => { setFrom(+$('from').value); pref.set(fromKey(), from); });
 $('place').addEventListener('change', () => { if ($('place').value !== ''){ setFrom(+$('place').value, true); pref.set(fromKey(), from); } });
@@ -139,13 +147,13 @@ async function start(withTrainer){
   if (busy) return; busy = true; const go = $('go'), msg = $('msg'); go.disabled = true; $('look').hidden = true; msg.textContent = '';
   try {
     if (withTrainer && !(await app.canStart())){ busy = false; ready(); return; }
-    go.textContent = 'Loading 0%'; real = withTrainer; { const end = route.place.margin || 60; startS = Math.max(end, Math.min(L - end, along(from))); }
+    go.textContent = 'Loading 0%'; real = withTrainer; if (route.circuit) startS = 0; else { const end = route.place.margin || 60; startS = Math.max(end, Math.min(L - end, along(from))); }
     engine = await import('./world3d/ride.js'); cameras = engine.CAMERAS; const { RideWorld } = engine;
     ride = await RideWorld.create({ canvas:$('view'), ride:route.id, ...looks($('oQ').value || pref.get('auto', '')), start:startS, dir, onProgress:p => { go.textContent = 'Loading '+Math.round(p * 100)+'%'; } });
     watch();
     if ($('oSnd').value === '1') ride.setSound(true); const v = pref.get('camera', 'chase'); if (cameras.some(c => c[0] === v)) ride.setView(v);
     hud = new Hud($('hud'), { route:ride.w.route, ftp, weight }); attempt = new Attempt(climbs, 'now', real || preview); hud.layout(ride.dir); $('hud').className = 'hud on '+pref.get('hud', ''); $('ctl').hidden = false; $('watts').hidden = real;
-    fork = new TurnPanel($('fork')); turned = false; ride.onRoad = (way, road) => { turned = true; attempt.onto(road, ride.s, ride.dir); hud.onto(road, way, ride); };
+    fork = new TurnPanel($('fork')); turned = false; if (route.circuit){ ride.best = +pref.get('best_'+route.id, 0) || undefined; onLaps(); } ride.onRoad = (way, road) => { turned = true; attempt.onto(road, ride.s, ride.dir); hud.onto(road, way, ride); };
     began = 0; elapsed = 0; log = []; recent = []; wk = null; if (chosen) beginWorkout(chosen); lap = 0; lapName = ''; still = 0; state = 'ready'; if (!real) resume(); else banner('Start pedalling', 'The clock starts when you do');
     ride.start(); $('setup').classList.add('gone'); setTimeout(() => { $('setup').hidden = true; }, 750); lastTick = performance.now(); timer = setInterval(tick, 200); wake(true);
   } catch(e){ console.error(e); ride?.dispose?.(); ride = null; msg.textContent = /WebGL|context/i.test(e.message) ? 'This browser can\'t show 3D graphics. Try Chrome on a newer phone, tablet or computer.' : 'The world couldn\'t load. Check your connection and try again.'; }
@@ -153,6 +161,8 @@ async function start(withTrainer){
 }
 let cameras = [], lostPicture = false, engine = null, changing = false, slow = 0;
 const looks = quality => ({ quality, sex:$('oSex').value, kit:$('oKit').value, others:$('oOthers').value === '1', group:route.place.modules?.group && +$('oGroup').value ? { n:+$('oGroup').value } : null, ftp, mass:mass() });
+// a lap done: the display says how it went, and the best one is remembered on this device
+function onLaps(){ if (route.circuit) ride.onLap = l => { hud.lap(l); if (real || preview) pref.set('best_'+route.id, Math.min(l.t, l.best ?? 1e9).toFixed(1)); }; }
 function watch(){ window.__ride = ride; lostPicture = false; ride.onLost = () => { banner('The picture stopped', 'Your ride is still being recorded. Menu, then Picture, brings it back.'); lostPicture = true; }; }
 // ---- the picture setting, also while riding: the ride goes on and is recorded while the new picture loads
 const PICS = { basic:'Basic', low:'Light', medium:'Medium', high:'High', ultra:'Ultra' };
@@ -167,7 +177,7 @@ async function setPicture(q){
   lostPicture = true; old.halt(); const c = $('view').cloneNode(); $('view').replaceWith(c); const say = t => banner('Changing the picture', t); say('Your ride carries on');
   try {
     const next = await engine.RideWorld.again(old, { canvas:c, ...looks(q), onProgress:p => { if (state !== 'saved') say('Your ride carries on · '+Math.round(p * 100)+'%'); } }); if (state === 'saved'){ next.dispose(); return; }
-    ride = next; watch(); slow = 0; $('oQ').value = q; pref.set('quality', q); ride.start(); banner(''); if (state === 'manual' || auto()) pause(state); else if (state === 'ready') banner('Start pedalling', 'The clock starts when you do'); hud.toast('Picture: '+PICS[q]);
+    ride = next; onLaps(); watch(); slow = 0; $('oQ').value = q; pref.set('quality', q); ride.start(); banner(''); if (state === 'manual' || auto()) pause(state); else if (state === 'ready') banner('Start pedalling', 'The clock starts when you do'); hud.toast('Picture: '+PICS[q]);
   } catch(e){ console.error(e); banner('The picture didn\'t load', 'Your ride is still being recorded. Menu, then Picture, to try another.'); }
   finally { img?.remove(); changing = false; }
 }
@@ -199,7 +209,7 @@ function tick(){
 }
 function second(w, c){
   if (wk?.active){ const what = wk.second(); if (what) workoutSays(what); } const target = wk?.state === 'on' && !wk.waiting ? wk.target : null;
-  const p = ride.w.route.at(ride.s, {}), [lat, lng] = ride.w.route.lonlat(p.x, p.z), k = ride.w.route.climbAt(ride.s, ride.dir), name = k ? k.name : ''; if (name !== lapName){ if (log.length) lap++; lapName = name; }
+  const p = ride.w.route.at(ride.s, {}), [lat, lng] = ride.w.route.lonlat(p.x, p.z), k = ride.w.route.climbAt(ride.s, ride.dir), name = ride.w.route.circuit ? 'Lap '+((ride.laps || 0) + 1) : k ? k.name : ''; if (name !== lapName){ if (log.length) lap++; lapName = name; }
   log.push({ elapsed, stepIdx:wk ? (wk.state === 'on' ? wk.i : -1) : lap, stepElapsed:0, power:real ? Math.round(w) : '', cadence:c != null ? Math.round(c) : '', hr:bpm || '', target:target ?? '', dist:Math.round(ride.dist * 10) / 10, lat:+lat.toFixed(6), lng:+lng.toFixed(6), ele:Math.round(Math.max(0, p.y) * 10) / 10, ...(name ? { lap:name } : {}) }); elapsed++;
 }
 async function wake(on){ try { if (on && navigator.wakeLock) lock = await navigator.wakeLock.request('screen'); else if (!on){ lock?.release(); lock = null; } } catch(_){} }
@@ -211,7 +221,7 @@ $('w').addEventListener('input', () => { $('wv').textContent = $('w').value; });
 $('bPause').addEventListener('click', () => { if (state === 'riding' || auto() || state === 'ready') pause('manual'); else if (state === 'manual') resume(); });
 $('bCam').addEventListener('click', () => { const i = cameras.findIndex(c => c[0] === ride.view), n = cameras[(i + 1) % cameras.length]; ride.setView(n[0]); pref.set('camera', n[0]); hud.toast(n[1]); });
 const VIEWS = ['', 'simple', 'none'], VNAME = { '':'Numbers: all', simple:'Numbers: just the basics', none:'Numbers: hidden' }, HNAME = { 1:'as steep as the road', .75:'three quarters', .5:'half as steep' };
-function menuText(){ const m = $('menu'), q = d => m.querySelector('[data-do='+d+']'); q('workout').hidden = !choices?.library.length || !!wk && !wk.active; q('workout').textContent = wk ? 'End workout' : 'Start a workout'; q('erg').hidden = !real || !wk?.active; q('erg').textContent = wk?.erg ? 'Trainer: holds the target' : 'Trainer: follows the road'; q('view').textContent = VNAME[pref.get('hud', '')] || VNAME['']; q('size').textContent = 'Size: '+($('oSize').value ? 'large, for a TV' : 'normal'); q('hills').textContent = 'Hills: '+HNAME[+$('oHill').value]; q('hills').hidden = !real || !!wk?.active && wk.erg; q('pic').textContent = 'Picture: '+PICS[ride.quality]; q('sound').textContent = 'Sound: '+(ride.snd ? 'on' : 'off'); q('full').textContent = document.fullscreenElement ? 'Leave full screen' : 'Full screen'; q('full').hidden = !document.documentElement.requestFullscreen; $('gfx').textContent = 'Ground '+(ride.w.ground ?? '-')+', '+(ride.w.terrain.chip || '').replace(/^ANGLE \(|\)$/g, '').slice(0, 60); q('end').textContent = real ? 'End ride' : 'Leave'; }
+function menuText(){ const m = $('menu'), q = d => m.querySelector('[data-do='+d+']'); q('turn').hidden = route.circuit; q('workout').hidden = !choices?.library.length || !!wk && !wk.active; q('workout').textContent = wk ? 'End workout' : 'Start a workout'; q('erg').hidden = !real || !wk?.active; q('erg').textContent = wk?.erg ? 'Trainer: holds the target' : 'Trainer: follows the road'; q('view').textContent = VNAME[pref.get('hud', '')] || VNAME['']; q('size').textContent = 'Size: '+($('oSize').value ? 'large, for a TV' : 'normal'); q('hills').textContent = 'Hills: '+HNAME[+$('oHill').value]; q('hills').hidden = !real || !!wk?.active && wk.erg; q('pic').textContent = 'Picture: '+PICS[ride.quality]; q('sound').textContent = 'Sound: '+(ride.snd ? 'on' : 'off'); q('full').textContent = document.fullscreenElement ? 'Leave full screen' : 'Full screen'; q('full').hidden = !document.documentElement.requestFullscreen; $('gfx').textContent = 'Ground '+(ride.w.ground ?? '-')+', '+(ride.w.terrain.chip || '').replace(/^ANGLE \(|\)$/g, '').slice(0, 60); q('end').textContent = real ? 'End ride' : 'Leave'; }
 function openMenu(on){ $('menu').hidden = !on; $('bMore').setAttribute('aria-expanded', String(on)); if (on) menuText(); }
 $('bMore').addEventListener('click', e => { e.stopPropagation(); openMenu($('menu').hidden); });
 document.addEventListener('click', e => { if (!$('menu').hidden && !$('menu').contains(e.target)) openMenu(false); });
@@ -261,7 +271,7 @@ export function polyline(pts){
 function record(rows, start, up, workout){
   const nums = k => rows.map(r => r[k]).filter(v => v !== '' && v != null).map(Number), avg = a => a.length ? a.reduce((x, y) => x + y, 0) / a.length : null, watts = nums('power'), hrs = nums('hr'), cad = nums('cadence').filter(x => x > 0), n = rows.length;
   const np = watts.length ? Math.round((watts.reduce((a, p) => a + p ** 4, 0) / watts.length) ** .25) : null, a = near(rows[0]), b = near(rows[n - 1]), round = v => v == null ? null : Math.round(v);
-  return { id:'ride_'+Date.now().toString(36)+'_'+Math.random().toString(36).slice(2, 8), workout_name:a.place+': '+(workout ? workout.name : route.ride.loop && !turned && a.name === b.name ? route.ride.name : a.name === b.name ? a.name : a.name+' to '+b.name), category:workout?.category || null, workout_id:workout?.id || null, plan_id:workout?.link?.planId || null, plan_day_index:workout?.link?.dayIndex ?? null, started_at:new Date(start).toISOString(), duration_sec:n,
+  return { id:'ride_'+Date.now().toString(36)+'_'+Math.random().toString(36).slice(2, 8), workout_name:a.place+': '+(workout ? workout.name : route.circuit || route.ride.loop && !turned && a.name === b.name ? route.ride.name : a.name === b.name ? a.name : a.name+' to '+b.name), category:workout?.category || null, workout_id:workout?.id || null, plan_id:workout?.link?.planId || null, plan_day_index:workout?.link?.dayIndex ?? null, started_at:new Date(start).toISOString(), duration_sec:n,
     avg_power:round(avg(watts)), np, intensity_factor:np && ftp ? Math.round(np / ftp * 100) / 100 : null, tss:np && ftp ? Math.round(n * (np / ftp) ** 2 / 36) : null, avg_hr:round(avg(hrs)), max_hr:hrs.length ? Math.max(...hrs) : null, avg_cadence:round(avg(cad)),
     distance_m:Math.round(rows[n - 1].dist) || null, elevation_m:up || null, completed:!workout || workout.done, samples:rows, power_bests:app.powerBests(rows), route_polyline:polyline(rows.map(r => [r.lat, r.lng])), user_id:user.id };
 }
