@@ -11,7 +11,7 @@
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="icon-192.png">
 <meta name="theme-color" content="#10141A">
-<link rel="stylesheet" href="world.css?v=12">
+<link rel="stylesheet" href="world.css?v=13">
 <script>if('serviceWorker' in navigator){navigator.serviceWorker.register('service-worker.js');}</script>
 </head>
 <body>
@@ -38,7 +38,7 @@
     <section class="su-card" aria-label="Laps or a race" id="race" hidden>
       <div class="seg" id="raceOn" role="radiogroup" aria-label="Laps or a race"><button type="button" role="radio" data-race="">Ride laps</button><button type="button" role="radio" data-race="1">Race</button></div>
       <div id="raceOpt" hidden>
-        <p class="su-about">You against seven computer riders. They get tired as you do, they hide on wheels, and no two races go the same way.</p>
+        <p class="su-about">You against 10 to 15 computer riders, always in daylight. They get tired as you do, they hide on wheels, and no two races go the same way.</p>
         <div class="opts"><label>Rivals<select id="oLevel"><option value="easy">Easier than you</option><option value="club" selected>Evenly matched</option><option value="hard">Tough</option></select></label>
         <label>Length<select id="oMin"><option value="20">20 minutes + 2 laps</option><option value="10">10 minutes + 2 laps</option></select></label>
         <label>Start<select id="oWarm"><option value="">Straight into the race</option><option value="1">An easy lap first</option></select></label></div>
@@ -83,6 +83,6 @@
 <div class="fork" id="fork"></div>
 <div class="banner" id="banner" hidden></div>
 <div class="watts" id="watts" hidden><label for="w"><span>Your power</span><b><i id="wv">220</i> W</b></label><input id="w" type="range" min="0" max="600" step="5" value="220"></div>
-<script type="module" src="world-page.js?v=21"></script>
+<script type="module" src="world-page.js?v=23"></script>
 </body>
 </html>

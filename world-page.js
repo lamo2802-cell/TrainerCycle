@@ -7,7 +7,7 @@ import { Climbs, Attempt } from './world-climbs.js?v=3';
 import { TurnPanel } from './world-turn.js?v=1';
 import { createDevices } from './world-trainer.js?v=2';
 import { Workout, WorkoutPanel, pctOf, blocks, stepName, stepLine, total, wakeSound, beep, sayNext } from './world-workout.js?v=2';
-import { RacePanel, results, ring, LEVELS, nth } from './world-race.js?v=1';
+import { RacePanel, results, ring, LEVELS, nth } from './world-race.js?v=2';
 import { rideTime } from './world3d/pace.js';
 import { notify, ask, showSheet } from './sheet.js?v=3';
 
@@ -55,7 +55,7 @@ function setFrom(v, keep){
 const racing = () => !!route?.circuit && !asked && !(chosen && query.get('load')) && pref.get('race', '') === '1';
 const past = () => { try { return JSON.parse(pref.get('races', '[]')) || []; } catch(_){ return []; } };
 function showRace(){
-  const on = racing(); $('race').hidden = !route.circuit || !!asked || !!(chosen && query.get('load')); $('raceOpt').hidden = !on; for (const b of $('raceOn').children) b.setAttribute('aria-checked', String(!!b.dataset.race === on)); $('workout').hidden = on || !(asked || choices?.library.length); if (!on) return;
+  const on = racing(); $('race').hidden = !route.circuit || !!asked || !!(chosen && query.get('load')); $('raceOpt').hidden = !on; $('oTime').parentElement.hidden = on || !route.place.live; for (const b of $('raceOn').children) b.setAttribute('aria-checked', String(!!b.dataset.race === on)); $('workout').hidden = on || !(asked || choices?.library.length); if (!on) return;
   const lap = rideTime(route, 0, route.length, ftp * .95, mass()), min = +$('oMin').value + 2.5 * lap / 60 + ($('oWarm').value ? lap * 1.35 / 60 : 0), l = past().slice(-5).reverse(); $('raceSum').textContent = 'About '+Math.round(min)+' minutes in all. The others are matched to your FTP of '+Math.round(ftp)+' W. Your trainer follows the road, so you choose how hard you go.'+(l.length ? ' Your last '+(l.length > 1 ? 'races' : 'race')+': '+l.map(r => nth(r.p)).join(', ')+'.' : '');
   $('sum').lastChild.textContent = ''; $('what').lastChild.textContent = ' · race · '+$('oMin').value+' min + 2 laps';
 }
@@ -152,7 +152,7 @@ function ready(){
 }
 
 // ---- riding ----
-let real = false, state = 'idle', began = 0, elapsed = 0, log = [], carry = 0, lastTick = 0, still = 0, startS = 0, lap = 0, lapName = '', timer = 0, lock = null, saving = false;
+let real = false, state = 'idle', began = 0, elapsed = 0, log = [], carry = 0, lastTick = 0, still = 0, startS = 0, lap = 0, lapName = '', timer = 0, halted = false, lock = null, saving = false;
 const auto = () => state === 'auto';
 async function start(withTrainer){
   if (busy) return; busy = true; const go = $('go'), msg = $('msg'); go.disabled = true; $('look').hidden = true; msg.textContent = '';
@@ -199,13 +199,15 @@ function checkPace(gap){
 }
 function banner(text, small){ const b = $('banner'); b.hidden = !text; if (text){ b.textContent = text; if (small){ const s = document.createElement('small'); s.textContent = small; b.append(s); } } }
 function resume(){ if (!began) began = Date.now(); state = 'riding'; still = 0; banner(''); $('bPause').setAttribute('aria-label', 'Pause'); $('bPause').innerHTML = '<svg viewBox="0 0 24 24"><path d="M8 5v14M16 5v14"/></svg>'; }
-function pause(how){ state = how; banner(how === 'auto' ? 'Paused' : 'Ride paused', how === 'auto' ? 'Pedal to carry on' : 'Press play to carry on'); $('bPause').setAttribute('aria-label', 'Resume'); $('bPause').innerHTML = '<svg viewBox="0 0 24 24"><path d="M8 5l11 7-11 7z"/></svg>'; }
+function pause(how){ state = how; halted = false; banner(how === 'auto' ? 'Paused' : 'Ride paused', how === 'auto' ? 'Pedal to carry on' : 'Press play to carry on'); $('bPause').setAttribute('aria-label', 'Resume'); $('bPause').innerHTML = '<svg viewBox="0 0 24 24"><path d="M8 5l11 7-11 7z"/></svg>'; }
 function tick(){
   if (!ride) return; const now = performance.now(), gap = Math.min(5000, now - lastTick); lastTick = now;
   const fresh = now - raw.at < 3500, w = real ? power() : +$('w').value, c = real ? (now - raw.turned < 3000 ? raw.cadence : null) : w < 5 ? 0 : Math.min(98, 66 + w * .085), pedalling = real ? fresh && (raw.watts > 15 || (raw.cadence || 0) > 15) : w >= 5;
   if (pedalling && (state === 'ready' || auto())) resume();
   // rolling downhill without pedalling is riding; standing still is not
-  if (state === 'riding' && real){ still = !pedalling && ride.v < .7 ? still + gap : 0; if (still > 3000) pause('auto'); }
+  if (state === 'riding' && real){ still = !pedalling && ride.v < .7 ? still + gap : 0; // a race does not wait for anybody who stops, unless the trainer has gone, or nobody comes back to it for five minutes
+    const live = ride.race && !ride.race.me.done && ride.race.racing; if (live && !devices.trainer.connected){ pause('auto'); banner('Trainer lost', 'The race waits while it reconnects. Then pedal to carry on'); }
+    else if (live && still > 3000 && still < 3e5){ if (!halted){ halted = true; banner('The race goes on', 'Pedal to chase them'); } } else { if (halted){ halted = false; banner(''); } if (still > 3000) pause('auto'); } }
   const on = state === 'riding'; if (wk?.active){ idle = pedalling ? 0 : idle + Math.min(gap, 1000); wk.waiting = idle > 3000; } // coasting stops the workout's clock, not the ride
   ride.set({ watts:real ? power(1.5) : w, cadence:real && raw.watts < 6 ? 0 : c || (w > 15 ? 80 : 0), turning:(c || 0) > 30, moving:on }); // some trainers send a cadence of 0 when they cannot tell
   if (on){
