@@ -70,7 +70,7 @@ export async function createWorld({ canvas, quality = 'high', ride, start = 0, b
   const sea = makeSea(T.wave, q, place.river); if (place.sea !== false) scene.add(sea); scene.add(makeBackdrop(back)); scene.add(makeSky());
   const post = new Post(renderer, q), shadows = new Shadows(renderer, q);
   const depthMat = new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, side: THREE.DoubleSide, vertexShader: 'void main(){ gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }', fragmentShader: 'out vec4 o; void main(){ o=vec4(1.); }' });
-  const world = { scene, camera, renderer, terrain, land, stream, route, tunnels, q, tex: T, plants: null, fade: 1, routes: [route], paved: new Paved(), had: new Set() }, old = [places]; world.paved.add(route); places = { ...places };
+  const world = { scene, camera, renderer, terrain, land, stream, route, tunnels, q, tex: T, plants: null, routes: [route], paved: new Paved(), had: new Set() }, old = [places]; world.paved.add(route); places = { ...places };
   world.cars = new Cars(world); world.places = placesFile.makePlaces(world, places, stone, street, signsFile?.makeSigns);
 
   land.arrive.length = 0; world.plants = new plantsFile.Plants(world); stream.fill(s0.x, s0.z);
@@ -81,10 +81,13 @@ export async function createWorld({ canvas, quality = 'high', ride, start = 0, b
   world.seat = (r, s, dir, side, roll, way = world.route) => { way.lane(s, dir, at); const g = at.grade * dir / at.k; side *= way.hand; vz.set(-at.fx * dir, -g, -at.fz * dir).normalize(); vy.set(0, 1, 0); vx.crossVectors(vy, vz).normalize(); vy.crossVectors(vz, vx); m4.makeBasis(vx, vy, vz); m4.setPosition(at.x + vx.x * side, at.y + .085 - Math.abs(side) * .012 * (at.k > 1 ? 0 : 1), at.z + vx.z * side); r.root.matrix.copy(m4); r.root.matrixWorldNeedsUpdate = true; return at; };
   // Another road, joined to those that are there: a ride planned at a junction (turns.js), of which only the part that is
   // new gets built, next to everything that stands already. It is done in small steps, so that the ride goes on smoothly.
-  world.extend = async (ride, points) => {
-    let t = performance.now(); const rest = () => performance.now() - t < 3 ? null : new Promise(r => setTimeout(() => { t = performance.now(); r(); }, 14));
+  world.lay = (ride, points) => { const r = new Route(ride, points, world.paved); r.over = world.paved.n; return r; }; // its line, at once
+  world.extend = async next => {
+    // a computer that takes long over a picture gets around to this less often, and does more of it each time
+    let t = performance.now(), slice = 3; const ride = next.ride, rest = () => performance.now() - t < slice ? null : new Promise(r => { const from = performance.now(); setTimeout(() => { t = performance.now(); slice = Math.max(3, Math.min(12, (t - from) * .2)); r(); }, 14); });
     const soft = async g => { let r; while (!(r = g.next()).done) await rest(); return r.value; }; // a job that comes in steps
-    const next = new Route(ride, points, world.paved), [streets, fresh] = await Promise.all([files('street', next), files('places', next).then(gather)]); await rest(); Object.assign(street, ...streets); land.flat = treads(street);
+    if (next.over !== world.paved.n) next.relay(); // another one was laid in the meantime
+    const [streets, fresh] = await Promise.all([files('street', next), files('places', next).then(gather)]); await rest(); Object.assign(street, ...streets); land.flat = treads(street);
     // leave out what an earlier file brought; of a street or a wall that goes on, keep the part that does
     const spot = e => { const c = e.find(Array.isArray) || e; return c[0] + ',' + c[1]; }, seg = (c, i) => c[i] + ',' + c[i + 1] + ',' + c[i + 2] + ',' + c[i + 3], LONG = { r: 1, w: 1, h: 1 }; if (!world.seen) { world.seen = {}; world.note = async (o, all) => { let n = 0; for (const k in o) { const S = world.seen[k] ||= new Set(); for (const e of o[k]) { const c = LONG[k] && e.find(Array.isArray); if (c) for (let i = 0; i < c.length - 2; i += 2) S.add(seg(c, i)); else S.add(spot(e)); if (++n % 200 === 0) await rest(); } } }; for (const o of old) await world.note(o); }
     const data = {}; let n = 0; for (const k of new Set([...Object.keys(old[0]), ...Object.keys(fresh)])) { const S = world.seen[k] || new Set(), out = data[k] = []; for (const e of fresh[k] || []) { if (++n % 200 === 0) await rest(); const at = LONG[k] ? e.findIndex(Array.isArray) : -1; if (at < 0) { if (!S.has(spot(e))) out.push(e); continue; } const c = e[at]; let run = null; for (let i = 0; i < c.length - 2; i += 2) { if (S.has(seg(c, i))) { run = null; continue; } if (!run) { run = [c[i], c[i + 1]]; const q = [...e]; q[at] = run; out.push(q); } run.push(c[i + 2], c[i + 3]); } } }
@@ -119,7 +122,7 @@ export async function createWorld({ canvas, quality = 'high', ride, start = 0, b
     if (world.plants) world.plants.update(camera, time); shadows.update(scene, world.focus, fwd, swap);
     // the first time: 0 is the full ground, 1 or 2 a simpler one that this graphics chip can draw, below 0 none of them showed
     if (world.ground === undefined) { try { world.ground = terrain.check(renderer, world.focus.x, world.focus.z); } catch (_) { world.ground = -2; } terrain.update(camera); }
-    post.render(scene, camera, time, world.fade);
+    post.render(scene, camera, time);
   };
   return world;
 }
