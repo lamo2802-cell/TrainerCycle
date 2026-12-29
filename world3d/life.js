@@ -7,7 +7,7 @@
 //   the ground and (fx, fz) the way you look when you sit there.
 //   How much: world.q.life = [cars, people], the most drawn at once.
 import * as THREE from './lib/three.module.min.js';
-import { mat, COMMON, SHADOW, LIGHT } from './glsl.js';
+import { mat, mode, COMMON, SHADOW, LIGHT } from './glsl.js';
 import { gunzip } from './decode.js';
 import { Traffic } from './traffic.js';
 
@@ -35,7 +35,12 @@ void main(){ vH=uNeck[int(iAnim.w+.5)&3].z-.085; vP=person(vN,vR,vK); vT=iTop; v
 const DV = POINTS + 'void main(){ vec3 n,r; int k; gl_Position=projectionMatrix*toEye(person(n,r,k)); }';
 const FS = COMMON + SHADOW + LIGHT + /* glsl */`in vec3 vP; in vec3 vN; in vec3 vR; flat in int vK; flat in vec4 vT; flat in vec4 vL; flat in float vD; flat in vec3 vE; flat in float vH; uniform vec3 uSkin[5]; uniform vec3 uHair[5];
 void main(){ vec3 n=normalize(vN),v=normalize(uCam-vP),c; if(dot(n,v)<0.) n=-n; float r=.85,ao=mix(.55,1.,smoothstep(0.,.9,vR.y)); vec3 skin=uSkin[int(vT.w)],hair=uHair[int(vL.w)]; float px=length(fwidth(vR));
-  if(vK==0){ c=skin; r=.55; float up=vR.y-vE.y,x=abs(vR.x); // eyes, brows and mouth, drawn where they sit on the head
+  bool cold=false;
+#ifdef WINTER
+  cold=vK==0&&vR.y<vE.y-.13&&!(abs(vR.x)>.2&&vR.y<vE.y*.60+.06); // long sleeves and trousers over bare arms and legs; the hands stay bare
+  if(vK==0&&vR.y<vE.y*.45) cold=true;
+#endif
+  vec3 coat=mix(vec3(dot(vT.rgb,vec3(.3,.6,.1))),vT.rgb,.75)*.42; if(cold){ c=vR.y>vE.y*.5?coat:vL.rgb*.6; r=.85; } else if(vK==0){ c=skin; r=.55; float up=vR.y-vE.y,x=abs(vR.x); // eyes, brows and mouth, drawn where they sit on the head
     if(vR.z<-.05&&up>-.16){ float s=px+.0015; c*=mix(1.,.80,smoothstep(.03+s,.0,length(vec2((x-vE.x)/1.3,up-.002)))); c=mix(c,vec3(.02,.014,.01),.85*(1.-smoothstep(.75,1.25+px*60.,length(vec2((x-vE.x)/.0135,(up+.001)/.0052))))); c=mix(c,hair*.8,.75*(1.-smoothstep(.7,1.2+px*50.,length(vec2((x-vE.x-.002)/.019,(up-.0225+max(0.,x-vE.x)*.25)/.0040))))); c=mix(c,vec3(.32,.09,.07),.55*(1.-smoothstep(.7,1.2+px*50.,length(vec2(vR.x/.024,(up+.066)/.0062))))); }
     { float f=(vR.z-vH)/.12,line=(vE.z==1.?.100:.078)-.05*clamp((x-.045)/.03,0.,1.)-clamp((f-.55)/.35,0.,1.)*.115,h=smoothstep(-.004-px,.006+px,up-line)*step(-.16,up)*step(x,.13); c=mix(c,hair*(.8+.4*vnoise(vec2(atan(vR.x,vR.z)*30.,vR.y*9.))),h); } }
   else if(vK==1) c=vec3(.5);
@@ -45,6 +50,9 @@ void main(){ vec3 n=normalize(vN),v=normalize(uCam-vP),c; if(dot(n,v)<0.) n=-n; 
   else if(vK==5){ c=hair*(.75+.5*vnoise(vec2(atan(vR.x,vR.z)*24.,vR.y*7.))); r=.5; }
   else if(vK==6){ c=vD<.6?vec3(.46,.36,.20):vec3(.5,.48,.44); c*=.86+.14*sin(vR.y*420.)*smoothstep(.006,.002,px); float b=vR.y-vE.y; if(b>.062&&b<.088&&length(vR.xz)<.17) c=vec3(.03,.03,.035); }
   else { c=vD<.5?vec3(.24,.13,.06):vec3(.42,.33,.20); r=.6; }
+#ifdef WINTER
+  if(vK==2) c=coat; else if(vK==3) c=vE.z==2.&&vD<.55?coat:vL.rgb*.6;
+#endif
   // folds in the cloth
   if(vK==2||vK==3){ float f=vnoise(vec2(vR.x*22.+vD*50.,vR.y*7.))-.5; ao*=1.-.22*f*smoothstep(.03,.008,px); n=normalize(n+vec3(f*.18,0.,f*.10)); }
   float s=castShadow(vP,n); outColor=vec4(haze(shade(c,n,v,r,0.,s,ao),vP),1.); }`;
@@ -74,7 +82,7 @@ export class People {
   // the pavements close enough to be seen, measured once a second
   near(p) { const out = []; let sum = 0, pull = 0; for (const lines of this.w.walks?.values() || []) for (const L of lines) { if (L.length < 2) continue; const m = L[L.length >> 1]; if (Math.hypot(m[0] - p.x, m[2] - p.z) > this.reach + 90) continue; if (!L.way) { let s = 0; L.way = L.map((q, i) => i ? s += Math.hypot(q[0] - L[i - 1][0], q[2] - L[i - 1][2]) : 0); L.len = s; } if (L.len < 8) continue; L.pull = L.len * (lines.main ? 6 : 1); out.push(L); sum += L.len; pull += L.pull; } this.lines = out; this.sum = sum; this.pull = pull; return out; }
   on(L, s, o = {}) { let i = 0, j = L.length - 1; while (j - i > 1) { const m = (i + j) >> 1; if (L.way[m] <= s) i = m; else j = m; } const a = L[i], b = L[j], l = L.way[j] - L.way[i] || 1, t = clamp((s - L.way[i]) / l, 0, 1); o.x = a[0] + (b[0] - a[0]) * t; o.y = a[1] + (b[1] - a[1]) * t; o.z = a[2] + (b[2] - a[2]) * t; o.fx = (b[0] - a[0]) / l; o.fz = (b[2] - a[2]) / l; return o; }
-  dress(m) { const who = pick([0, 0, 1, 2, 2, 3, 3]), old = who === 1; return Object.assign(m, { who, hat: Math.random() < (old ? .4 : .16), bag: who > 1 ? Math.random() < .55 : Math.random() < .12, size: .95 + Math.random() * .09, d: Math.random(), top: pick(TOPS), low: pick(LOWS), skin: Math.random() < .8 ? Math.floor(Math.random() * 3) : 3 + Math.floor(Math.random() * 2), hair: old ? 4 : Math.floor(Math.random() * 4), pace: (old ? .95 : 1.22) + Math.random() * .22, ph: Math.random(), yaw: 0, look: Math.random() < .6 }); }
+  dress(m) { const who = pick([0, 0, 1, 2, 2, 3, 3]), old = who === 1; return Object.assign(m, { who, hat: !mode.winter && Math.random() < (old ? .4 : .16), bag: who > 1 ? Math.random() < .55 : Math.random() < .12, size: .95 + Math.random() * .09, d: Math.random(), top: pick(TOPS), low: pick(LOWS), skin: Math.random() < .8 ? Math.floor(Math.random() * 3) : 3 + Math.floor(Math.random() * 2), hair: old ? 4 : Math.floor(Math.random() * 4), pace: (old ? .95 : 1.22) + Math.random() * .22, ph: Math.random(), yaw: 0, look: Math.random() < .6 }); }
   add(p, first, ride) {
     const o = {}, seats = []; if (Math.random() < .3) for (const l of this.w.seats?.values() || []) for (const b of l) { const d = Math.hypot(b[0] - p.x, b[2] - p.z); if (d < this.reach && (first || d > this.reach * .6) && !this.all.some(m => m.seat === b)) seats.push(b); }
     if (seats.length) { const b = pick(seats); this.all.push(this.dress({ seat: b, kind: 3, x: b[0], y: b[1], z: b[2], fx: b[3], fz: b[4] })); return; }

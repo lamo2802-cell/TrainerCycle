@@ -194,10 +194,12 @@ export function makeVillage(world, kit, made) {
     for (const u of [9.3, 13.4]) { block(u - .8, u + .8, -2.75, -2.05, .58, .64, [11, .2, 0, 0]); for (const v of [-3.15, -1.65]) block(u - .8, u + .8, v - .13, v + .13, .28, .33, [11, .2, 0, 0]); for (const s of [-.6, .6]) block(u + s - .04, u + s + .04, -3.1, -1.7, -.12, .28, [11, .2, 0, 0]); for (const s of [-.6, .6]) for (const v of [-2.9, -1.9]) block(u + s - .04, u + s + .04, v - .04, v + .04, -.12, .58, [11, .2, 0, 0]); }
     { const u = 17.7, v = -3.9, p = from(PUB, u, v), y = H(...p), n = [.38, -.92]; for (const s of [-.78, .78]) post(M, [p[0] + n[1] * s, 0, p[1] - n[0] * s], y - .3, y + 3.75, .055, blk); for (const s of [1, -1]) plate(B, cells.board, p[0] + n[0] * .04 * s, p[1] + n[1] * .04 * s, n[0] * s, n[1] * s, 1.5, 2.7, y + 1.0); }
     { const p = from(PUB, 2.2, -5.0), y = H(...p); post(M, [p[0], 0, p[1]], y - .3, y + 5.6, .06, blk); bx(M, { X: p[0], Z: p[1], x: -PUB.z * -1, z: -PUB.x }, -.1, .75, -.11, .11, y + 5.55, y + 5.66, blk); }
-    const G = new THREE.Group(); G.add(new THREE.Mesh(M.geo(), kit.hm)); G.add(new THREE.Mesh(B.geo(), signs)); return G;
+    const G = new THREE.Group(); G.add(new THREE.Mesh(M.geo(), kit.hm)); G.add(new THREE.Mesh(B.geo(), signs)); if (world.fest) { const X = world.fest.pack(); world.fest.front(X, at(0, -.5, E - .22), at(22.6, -.5, E - .22)); const e = world.fest.done(X); if (e) G.add(e); } return G;
   } });
 
   // ---- St Mary's: a square tower with the round Saxon stair against its west face, nave, chancel and lean-to aisles
+  // over Christmas: a tall tree by the church
+  if (church && world.fest?.kind === 'christmas') stream.add({ x: 144.6, z: -2974, r: 480, ground: 1, into: world.festive, *make() { const X = world.fest.pack(); world.fest.fir(X, [144.6, H(144.6, -2974), -2974], 7.2, [[1, .03, .015], [1, .42, .04], [.05, .16, 1], [1, .66, .30], [.03, .85, .10]], 1, .34); yield; return world.fest.done(X); } });
   if (church) stream.add({ x: 156, z: -2965, r: 4200, ground: 0, into: kit.solid, *make() {
     const M = new Mesher(4), F = CHURCH, base = H(156, -2959) + .15, { at, wall, face, block } = maker(bx, M, F, base), st = [7, .3, 0, 0], low = -2.5, lead = [2, .0828, 0, 0];
     // tower: 6.4 m square, 16.4 m to the parapet, drawn in at the string course

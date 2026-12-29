@@ -168,7 +168,7 @@ let lite = false;
 export const setLite = on => { lite = !!on; };
 
 // night: street lamps, bike lights and lit windows are in the shaders, for everything made from now on; winter: grass and trees without leaves
-export const mode = { night: false, winter: false };
+export const mode = { night: false, winter: false, fest: '' }; // fest: christmas or halloween, while people have their houses decorated
 // The light of the lamps that are near: every shader that asks for the light of the sky gets it along with that.
 const LAMPS = lite => /* glsl */`
 #ifdef NIGHT
