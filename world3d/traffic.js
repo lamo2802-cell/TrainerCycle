@@ -1,6 +1,6 @@
 // Cars that drive on the road of the ride, both ways. They keep to the speed limit, slow down for bends, queue behind
 // whoever is in front, and overtake cyclists only where the road ahead is straight and nobody is coming. cars.js draws them.
-import { PAINT, TYPES } from './cars.js';
+import { PAINT, TYPES, DELIVERY, GREY } from './cars.js';
 
 const COMFORT = 2.3, BRAKE = 3.2, PULL = 1.5, KEEP = { me: 14, bike: 6, car: 3 }; // m/s²; and how many metres they stay behind: more behind you, where the camera is
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x)), pick = a => a[Math.floor(Math.random() * a.length)];
@@ -19,8 +19,8 @@ export class Traffic {
     const r = this.r, R = r.w.route, mine = Math.random() < .35, d = mine ? r.dir : -r.dir; let s = first ? r.s + (Math.random() * 1.6 - .5) * this.far : mine ? r.s - r.dir * (70 + Math.random() * 40) : r.s + r.dir * (this.far + Math.random() * 50);
     if (first && Math.abs(s - r.s) < 45 || s < 30 || s > R.length - 30 || mine && Math.abs((r.dir > 0 ? R.length : 0) - r.s) < 450 || this.shut(R, s) || R.round(s, 12)) return;
     if (this.all.some(c => !c.way && Math.abs(c.s - s) < 25)) return;
-    const shown = r.w.cars.shown(), t = r.w.q.level ? pick([0, 1, 1, 2, 2, 2, 4, 5, 5, 6, 6, 7]) : shown.length ? pick(shown) : 1, v = Math.min(this.limit(R, s), Math.sqrt(COMFORT / Math.max(this.bend(R, s, d), .002)));
-    this.all.push({ s, d, v, t, L: TYPES[t].L, lat: 1.5, pass: 0, brisk: .9 + Math.random() * .2, r: Math.random(), c: t === 7 && Math.random() < .7 ? [.62, .62, .60] : pick(PAINT), roll: 0, x: 0, y: 0, z: 0, fx: 1, fz: 0, slope: 0, way: null });
+    const shown = r.w.cars.shown().filter(t => t !== DELIVERY), parcels = R.place.left && Math.random() < .07 && !this.all.some(c => c.t === DELIVERY), t = parcels ? DELIVERY : r.w.q.level ? pick([0, 1, 1, 2, 2, 2, 4, 5, 5, 6, 6, 7]) : shown.length ? pick(shown) : 1, v = Math.min(this.limit(R, s), Math.sqrt(COMFORT / Math.max(this.bend(R, s, d), .002)));
+    this.all.push({ s, d, v, t, L: TYPES[t].L, lat: 1.5, pass: 0, brisk: .9 + Math.random() * .2, r: Math.random(), c: parcels ? GREY : t === 7 && Math.random() < .7 ? [.62, .62, .60] : pick(PAINT), roll: 0, x: 0, y: 0, z: 0, fx: 1, fz: 0, slope: 0, way: null });
   }
   // the rider has taken another road: cars before the junction are on it too, the others stay on theirs
   follow(was, to, dir) { for (const c of this.all) if (!c.way) { const s = to(c.s); if (s === null) c.way = was; else { c.s = s; c.d *= dir; } } }
