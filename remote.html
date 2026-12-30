@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>Remote · TrainerCycle</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap">
+<link rel="icon" type="image/svg+xml" href="logo.svg">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="theme-color" content="#10141A">
+<link rel="stylesheet" href="remote.css?v=1">
+<script>if('serviceWorker' in navigator){navigator.serviceWorker.register('service-worker.js');}</script>
+</head>
+<body>
+<header>
+  <a class="ib" href="index.html" aria-label="Back to Today"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></a>
+  <div><b id="title">Remote</b><span id="link" role="status">Connecting…</span></div>
+  <button type="button" class="ib" id="cam" aria-label="Change camera" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="7" width="13" height="10" rx="2"/><path d="M16 11l5-3v8l-5-3"/></svg></button>
+  <button type="button" class="ib" id="snd" aria-label="Sound" hidden></button>
+</header>
+<main id="wait">
+  <svg class="big" viewBox="0 0 48 48" aria-hidden="true"><rect x="4" y="9" width="27" height="19" rx="2.5"/><path d="M12 35h11M17.5 28v7"/><rect x="33" y="17" width="11" height="22" rx="2.5"/><path d="M37.5 35h2"/></svg>
+  <h1 id="wT">Looking for your ride</h1>
+  <p id="wP">Start a ride on your computer, tablet or TV, signed in to this same account. It appears here by itself.</p>
+  <a class="go" id="wA" hidden>See your summary</a>
+</main>
+<main id="ride" hidden>
+  <div class="now"><section class="pw" id="pw"><div><b id="w">0</b><i>W</i></div><p id="wk2"></p></section>
+  <section class="row3"><div><b id="cad">–</b><span>rpm</span></div><div><b id="hr">–</b><span>bpm</span></div><div><b id="v">–</b><span>km/h</span></div></section></div>
+  <section class="card jn" id="jn" hidden><h2 id="jT"></h2><div id="jW" role="group" aria-label="Which way?"></div></section>
+  <section class="card st" id="st" hidden>
+    <div class="st-h"><b id="sN"></b><span id="sI"></span></div>
+    <div class="st-b"><div><b id="sW"></b><span id="sH">target</span></div><div><b id="sL"></b><span>left</span></div></div>
+    <div class="bar"><i id="sB"></i></div>
+    <div class="nx"><i id="nC"></i><div><span id="nT"></span><b id="nX"></b></div><em id="sG"></em></div>
+    <div class="ctl" id="sC"><button type="button" data-do="less" aria-label="Easier">−</button><button type="button" data-do="reset" id="pct" aria-label="Intensity, tap for 100%"></button><button type="button" data-do="more" aria-label="Harder">+</button><button type="button" data-do="skip" id="skip">Skip</button></div>
+  </section>
+  <section class="card rc" id="rc" hidden><div><b id="rP"></b><span id="rO"></span></div><div><b id="rL"></b><span id="rM"></span></div></section>
+  <section class="card rd" id="rd"><p id="road" hidden><b id="rT"></b><span id="rG"></span></p><p id="cl" hidden><b id="cN"></b><span id="cL"></span></p><div class="row3 sm"><div><b id="t">0:00</b><span>time</span></div><div><b id="d">0.0</b><span>km</span></div><div id="upB"><b id="up">0</b><span>m climbed</span></div></div></section>
+</main>
+<footer id="foot" hidden>
+  <button type="button" id="turn" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 20V10a5 5 0 0 1 10 0v6M13 12.5l4 4 4-4"/></svg><span>Turn round</span></button>
+  <button type="button" id="pause"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14M16 5v14"/></svg><span>Pause</span></button>
+  <button type="button" id="end" class="end"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="1.5"/></svg><span>End ride</span></button>
+</footer>
+<div class="say" id="say" role="status"></div>
+<script type="module" src="remote.js?v=1"></script>
+</body>
+</html>
