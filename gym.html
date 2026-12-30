@@ -24,7 +24,6 @@
   .hint{ position:fixed; left:0; right:0; bottom:4vh; text-align:center; font-size:2.6vh; color:var(--text-dim); transition:opacity 1.5s; }
   .hint b{ color:var(--accent); font-weight:600; }
   body.quiet .hint{ opacity:0; }
-  video{ position:fixed; width:1px; height:1px; opacity:0; pointer-events:none; }
 </style>
 </head>
 <body>
@@ -34,9 +33,8 @@
   <div class="date" id="date"></div>
 </div>
 <div class="hint" id="hint">Press <b>Select</b> to start a strength session</div>
-<!-- A tiny looping video keeps TV browsers from dimming or starting the screensaver where the Wake Lock API isn't honoured. -->
-<video id="awake" src="keep-awake.mp4" muted loop playsinline autoplay></video>
-<script>
+<script type="module">
+import { keepAwake, stayAwake } from './keep-awake.js?v=1';
 (function(){
   var params = new URLSearchParams(location.search);
   if (params.get('logo') === 'strength'){ document.getElementById('logo').src = 'wordmark-strength.svg'; document.getElementById('logo').alt = 'TrainerStrength'; }
@@ -60,18 +58,14 @@
   function wake(){ document.body.classList.remove('quiet'); clearTimeout(quietTimer); quietTimer = setTimeout(function(){ document.body.classList.add('quiet'); }, 15000); }
   wake();
 
-  var lock = null, video = document.getElementById('awake');
-  function keepAwake(){
-    try { if ('wakeLock' in navigator && !lock) navigator.wakeLock.request('screen').then(function(l){ lock = l; l.addEventListener('release', function(){ lock = null; }); }).catch(function(){}); } catch(e){}
-    var p = video.play(); if (p && p.catch) p.catch(function(){});
-  }
-  keepAwake();
-  document.addEventListener('visibilitychange', function(){ if (document.visibilityState === 'visible') keepAwake(); });
+  // Muted, so music playing on the TV carries on.
+  keepAwake(true, { video:true });
+  setInterval(stayAwake, 15000);
 
   function go(){ location.href = 'trainerstrength.html'; }
   document.addEventListener('click', go);
   document.addEventListener('keydown', function(e){
-    keepAwake();
+    stayAwake();
     if (e.key === 'Enter' || e.key === ' ' || e.key === 'MediaPlayPause' || e.keyCode === 179){ e.preventDefault(); go(); }
     else wake();
   });
