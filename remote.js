@@ -1,5 +1,5 @@
 // The phone remote: the numbers of the ride on your other device, and its buttons. What goes over the line is in ride-remote.js.
-import { createSupabaseClient, requireAuth } from './auth.js?v=24';
+import { createSupabaseClient, requireAuth } from './auth.js?v=25';
 import { followRide } from './ride-remote.js?v=1';
 import { showSheet } from './sheet.js?v=3';
 
