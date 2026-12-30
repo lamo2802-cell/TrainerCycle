@@ -851,8 +851,13 @@ const supabase = createSupabaseClient();
   function sessionMinutes(w){
     const exs = withCircuit(w.id, w.exercises);
     if (exs.some(isCircuitMove)) return Math.round(flatten(exs).reduce((t, x) => t + (x.type === 'rest' ? x.duration : x.ex.workSec || 40), 0) / 60);
-    const named = /^prebuilt-.*-(\d+)$/.exec(w.id);
-    return named ? Number(named[1]) : sessionMins(w);
+    if (!/^prebuilt-/.test(w.id)) return sessionMins(w);
+    // Worked out from the exercises, with moves done on each side taking twice as long. (The number at
+    // the end of a library id is not the length.) A name like "12-Minute ..." is shown as named while it's true.
+    const eachSide = e => /\b(each|per) (side|leg)\b/i.test(e.notes || '') && !/\btotal\b/i.test(e.notes);
+    const mins = exs.reduce((t, e) => t + e.sets * (eachSide(e) ? 80 : 40) + Math.max(0, e.sets - 1) * (e.restSeconds || 60) + 60, 0) / 60;
+    const named = /^(\d+)-Minute\b/i.exec(w.name || '');
+    return named && Math.abs(named[1] - mins) <= 2 ? Number(named[1]) : Math.max(5, Math.round(mins / 5) * 5);
   }
   const SC_FIRST = 6;
   const SC_FILTERS = [['all','All', () => true], ['nokit','No kit', c => !c.kit.length], ['short','25 min or less', c => c.mins <= 25], ['kb','Kettlebell', c => c.kit.includes('kettlebell')], ['mine','Yours', c => c.mine]];
