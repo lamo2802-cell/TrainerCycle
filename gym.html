@@ -72,5 +72,16 @@ import { keepAwake, stayAwake } from './keep-awake.js?v=1';
   document.addEventListener('mousemove', wake);
 })();
 </script>
+<script type="module">
+/* Signed in on this screen? Then a strength session picked on the phone plays here. */
+import { createSupabaseClient } from './auth.js?v=25';
+import { waitForPhone } from './strength-tv.js?v=1';
+const supabase = createSupabaseClient();
+const { data } = await supabase.auth.getSession();
+if (data.session){
+  waitForPhone(supabase, data.session.user.id);
+  document.getElementById('hint').innerHTML = 'Pick a strength session on your phone, or press <b>Select</b> to start one here';
+}
+</script>
 </body>
 </html>

@@ -90,6 +90,9 @@
   html.ts-home .ts-home-head{ display:block; max-width:980px; margin:0 auto 14px; width:100%; }
   html.ts-home .ts-home-head h1{ font-size:26px; margin:0 0 4px; }
   html.ts-home .ts-sub{ color:var(--text-dim); font-size:13.5px; margin:0 0 16px; }
+  .ts-tv{ margin:0 0 14px; padding:11px 14px; border-radius:10px; border:1px solid var(--accent); font-size:14px; }
+  .tv-found{ border-color:var(--accent) !important; color:var(--accent) !important; }
+  .tv-quiet{ position:fixed; z-index:60; left:50%; top:1.5vh; transform:translateX(-50%); padding:1.4vh 2.6vh; border-radius:1.4vh; background:#F1F4F8; color:#10141A; font-weight:600; font-size:clamp(15px, 3vh, 40px); white-space:nowrap; }
   html.ts-home .live-main, html.ts-home #exercisesBlock{ display:none; }
   html.ts-home .live-layout{ display:block; max-width:980px; margin:0 auto; width:100%; }
   html.ts-home .side-panel{ width:auto; display:grid; grid-template-columns:repeat(2, minmax(0, 1fr)); gap:12px; overflow:visible; }
@@ -482,6 +485,7 @@ html select option{ background:#1D242D; color:#E7ECF2; }
     <div class="ts-home-head">
       <h1>TrainerStrength</h1>
       <p class="ts-sub">Strength sessions that fit around your riding and running. Pick one to see the moves, then press Start.</p>
+      <p class="ts-tv" id="tsTv" hidden>Your TV is ready. Pick a session, then tap <b>Play on TV</b>.</p>
       <div class="ts-today" id="tsToday"><div class="tt-body"><div class="tt-kicker">Today</div><div class="tt-sub">Loading…</div></div></div>
     </div>
     <div class="live-layout">
@@ -547,6 +551,7 @@ html select option{ background:#1D242D; color:#E7ECF2; }
           <button class="primary" id="startBtn">Start</button>
           <button id="pauseBtn" disabled>Pause</button>
           <button class="danger" id="stopBtn" disabled>Stop</button>
+          <button id="tvBtn" hidden>Play on TV</button>
           <div class="live-bar" id="liveBar"></div>
         </div>
         <a href="gym.html" class="tv-only tv-gym">Show the gym display (logo and clock)</a>
@@ -577,6 +582,8 @@ import { VARIANTS, VARIANTS_KEY, loadStrengthSettings, saveSetting, loadHistory,
   weightOptions, nearestOption, fmtKg, fmtLoad, holdTarget, e1rm, sessionIF, suggestNext, adjustNextSet, repRange, tiredness,
   swapOptions, isBarbell, platesText, warmups, bigRidingWeek, lighterWorkout, legLoadFactor, newBest,
   loadGoals, saveGoals, goalText, goalMet, goalProgress, retestWorkout, bestBetween, RETEST_PREFIX } from './strength-kit.js?v=7';
+import { shareRide } from './ride-remote.js?v=2';
+import { onTv, tvAnswers, takePlay, findTv } from './strength-tv.js?v=1';
 const supabase = createSupabaseClient();
 
 (async function(){
@@ -588,7 +595,7 @@ const supabase = createSupabaseClient();
   let kit = await loadStrengthSettings(supabase, user.id);
   let history = {};
   let tired = null;
-  tiredness(supabase, user.id).then(t => { tired = t; exPlan = {}; renderLiftsSummary(); });
+  const tiredReady = tiredness(supabase, user.id).then(t => { tired = t; exPlan = {}; renderLiftsSummary(); });
   let goals = [];
   loadGoals(supabase, user.id).then(g => { goals = g; renderLiftsSummary(); }).catch(()=>{});
   // Big riding week: sessions start as a lighter version (Settings → Strength, on by default).
@@ -694,6 +701,9 @@ const supabase = createSupabaseClient();
   let totalSets = 0;
   let startedAt = null;  // when the current session started, for the saved record
   // Plan session this one ticks off, from ?plan=&day= (set by Today and the Calendar).
+  // The phone and the TV (strength-tv.js): on a TV, its line to the phone; anywhere else, the search for a TV.
+  const tvHere = document.documentElement.classList.contains('tv') || onTv();
+  let tvLine = null, tvFinder = null, ending = null;
   const params = new URLSearchParams(window.location.search);
   let planLink = params.get('plan') && params.get('day') != null ? { planId: params.get('plan'), dayIndex: Number(params.get('day')), workoutId: params.get('load') } : null;
 
@@ -748,7 +758,7 @@ const supabase = createSupabaseClient();
     if (idx < 0 || !flat.length) return;
     const w = document.getElementById('workoutSelect').value;
     try { localStorage.setItem(LIVE_KEY, JSON.stringify({ v:1, workoutId:w, flat: flat.map(({ ex, ...r }) => r), idx, logged, exVariant, skipped:[...skipped],
-      elapsedSec, restRemaining, startedAt, totalSets, planLink, running, lighter, savedAt: Date.now() })); } catch(_){}
+      name: curWorkout ? curWorkout.name : '', elapsedSec, restRemaining, startedAt, totalSets, planLink, running, lighter, savedAt: Date.now() })); } catch(_){}
   }
   function clearLive(){ try { localStorage.removeItem(LIVE_KEY); } catch(_){} }
   function readLive(){
@@ -1000,16 +1010,20 @@ const supabase = createSupabaseClient();
     let picked = null;
     box.addEventListener('click', e => { const b = e.target.closest('[data-swap]'); if (!b) return; picked = b.dataset.swap; box.closest('.tc-sheet').querySelector('.tc-sheet-btns button').click(); });
     showSheet({ title:'Swap '+vinfo(cur, entry.ex).name, content: box, buttons:[{ label:'Cancel', value:null, kind:'primary' }], dismissValue:null }).then(()=>{
-      if (!picked || !flat[idx] || flat[idx].exIdx !== entry.exIdx) return;
-      if (VARIANTS[picked].base === base) return useVariant(entry, picked);
-      exVariant[entry.exIdx] = picked; restartStep();
+      if (picked && flat[idx] && flat[idx].exIdx === entry.exIdx) swapTo(entry, picked);
     });
+  }
+  function swapTo(entry, vid){
+    if (VARIANTS[vid].base === (vinfo(form.vid, entry.ex).base || entry.ex.key)) return useVariant(entry, vid);
+    exVariant[entry.exIdx] = vid; restartStep();
   }
   // Drop the rest of this exercise's sets from today's session.
   async function skipExercise(entry){
     const name = vinfo(form.vid, entry.ex).name;
     if (!(await ask('Its remaining sets come off today\'s session. Sets you\'ve already logged are kept.', { title:'Skip '+name+'?', ok:'Skip it' }))) return;
-    if (!flat[idx] || flat[idx].exIdx !== entry.exIdx) return;
+    if (flat[idx] && flat[idx].exIdx === entry.exIdx) dropExercise(entry);
+  }
+  function dropExercise(entry){
     const removed = flat.slice(idx).filter(e => e.exIdx === entry.exIdx && e.type === 'work').length;
     // Drop its sets, then any rest left at the start, doubled up or at the end (supersets share rests).
     const after = [];
@@ -1047,19 +1061,10 @@ const supabase = createSupabaseClient();
     if (hb) hb.addEventListener('click', ()=> useVariant(entry, form.harder));
     stageAction.querySelectorAll('[data-step]').forEach(b => b.addEventListener('click', ()=>{
       const [k, dir] = b.dataset.step.split(':');
-      if (k === 'w'){
-        const opts = weightOptions(vid, kit.equipment);
-        if (!opts.length) return;
-        const cur = form.weight == null ? null : form.weight;
-        if (cur == null) form.weight = opts[0];
-        else if (dir === '+') form.weight = opts.find(o => o > cur + 1e-9) ?? opts[opts.length-1];
-        else { const d = opts.filter(o => o < cur - 1e-9); form.weight = d.length ? d[d.length-1] : opts[0]; }
-      }
-      if (k === 'r') form.reps = Math.max(0, form.reps + (dir === '+' ? 1 : -1));
-      renderSetForm(entry);
+      stepForm(entry, k, dir);
     }));
     stageAction.querySelectorAll('[data-rir]').forEach(b => b.addEventListener('click', ()=>{
-      const n = Number(b.dataset.rir); form.rir = form.rir === n ? null : n; renderSetForm(entry);
+      setRir(entry, Number(b.dataset.rir));
     }));
     logSetFn = ()=>{ recordSet(entry, form); advance(); };
   }
@@ -1073,6 +1078,20 @@ const supabase = createSupabaseClient();
     // After a hold, wait for the end beep and "And rest" to finish.
     if (set.pb){ const at = f.hold != null ? 1700 : 0; setTimeout(() => beep(990, 140), at); setTimeout(() => beep(1320, 220), at + 160); buzz([80, 60, 80]); }
   }
+  // One press of − or + in the set form, and of how much was left. The phone presses these too.
+  function stepForm(entry, k, dir){
+    if (k === 'w'){
+      const opts = weightOptions(form.vid, kit.equipment);
+      if (!opts.length) return;
+      const cur = form.weight == null ? null : form.weight;
+      if (cur == null) form.weight = opts[0];
+      else if (dir === '+') form.weight = opts.find(o => o > cur + 1e-9) ?? opts[opts.length-1];
+      else { const d = opts.filter(o => o < cur - 1e-9); form.weight = d.length ? d[d.length-1] : opts[0]; }
+    }
+    if (k === 'r' && form.reps != null) form.reps = Math.max(0, form.reps + (dir === '+' ? 1 : -1));
+    renderSetForm(entry);
+  }
+  function setRir(entry, n){ form.rir = form.rir === n ? null : n; renderSetForm(entry); }
   let logSetFn = null;    // logs the set on screen; the Log set button in the bottom bar calls it
   // Do another version of the move from now on (it becomes the rider's usual one).
   function useVariant(entry, vid){
@@ -1159,6 +1178,7 @@ const supabase = createSupabaseClient();
     edit.hidden = !w || busy;
     edit.textContent = w && w.user_id === user.id ? 'Edit' : 'Copy and edit';
     document.getElementById('buildBtn').disabled = busy;
+    showTvButton();
   }
   async function runBuilder(workout, copy){
     const r = await openBuilder({ supabase, user, workout, copy });
@@ -1415,11 +1435,12 @@ const supabase = createSupabaseClient();
     on('endHoldBtn', () => { if (flat[idx] === entry) endHold(); });
     on('addHoldBtn', () => { if (flat[idx] === entry) extendHold(10); });
     on('skipRestBtn', () => { if (flat[idx] && flat[idx].type === 'rest') advance(); });
-    on('addRestBtn', () => { restEndsAt += 30000; restRemaining += 30; restTotal += 30; lastBeep = null; renderStage(); saveLive(); });
+    on('addRestBtn', addRest);
     on('moreBtn', moreMenu);
     // A remote or keyboard user keeps their place when the bar changes between set and rest.
     if (hadFocus) bar.querySelector('button').focus();
   }
+  function addRest(){ restEndsAt += 30000; restRemaining += 30; restTotal += 30; lastBeep = null; renderStage(); saveLive(); }
   // TV remotes: Play/Pause does the main button (Log set, or Skip rest), and Back opens the ⋯ menu
   // during a session instead of leaving the page.
   document.addEventListener('keydown', e => {
@@ -1450,6 +1471,10 @@ const supabase = createSupabaseClient();
     window.history.pushState({ tcSession:true }, '');
     moreMenu();
   });
+  function setSound(on){
+    soundOn = on; try { localStorage.setItem(SOUND_KEY, soundOn ? 'on' : 'off'); } catch(_){}
+    if (soundOn){ unlockAudio(); beep(880, 120); }
+  }
   async function moreMenu(){
     const entry = flat[idx]; if (!entry) return;
     const buttons = entry.type === 'work' ? [{ label:'Swap exercise', value:'swap' }, { label:'Skip exercise', value:'skip' }] : [];
@@ -1459,8 +1484,7 @@ const supabase = createSupabaseClient();
     if (r === 'swap') swapExercise(entry);
     if (r === 'skip') skipExercise(entry);
     if (r === 'sound'){
-      soundOn = !soundOn; try { localStorage.setItem(SOUND_KEY, soundOn ? 'on' : 'off'); } catch(_){}
-      if (soundOn){ unlockAudio(); beep(880, 120); }
+      setSound(!soundOn);
       notify(soundOn ? 'Beeps count you down, and a voice says when to start, switch sides and rest.' : 'No beeps or voice.', soundOn ? 'Sound on' : 'Sound off');
     }
     if (r === 'pause') document.getElementById('pauseBtn').click();
@@ -1481,9 +1505,9 @@ const supabase = createSupabaseClient();
     renderBar();
 
     if (!entry){
-      document.getElementById('stageName').textContent = flat.length ? 'Ready to start' : 'Choose a workout to begin';
+      document.getElementById('stageName').textContent = flat.length ? 'Ready to start' : tvLine ? 'Pick a session on your phone' : 'Choose a workout to begin';
       document.getElementById('stageTarget').textContent = '';
-      document.getElementById('stageNotes').textContent = '';
+      document.getElementById('stageNotes').textContent = !flat.length && tvLine ? 'Open TrainerCycle on your phone, tap Start, then Strength session. Choose one and tap Play on TV. You can also choose one here.' : '';
       document.getElementById('nextStepInfo').innerHTML = flat.length ? ('First: <b>'+vinfo(variantOf(0, flat[0].ex), flat[0].ex).name+'</b> · '+(flat[0].ex.workSec ? flat[0].ex.workSec+' s' : flat[0].ex.sets+'x'+flat[0].ex.reps)) : '—';
       ring.hidden = true;
       const w = curWorkout && library.find(x => x.id === curWorkout.id);
@@ -1538,12 +1562,12 @@ const supabase = createSupabaseClient();
       restEl.textContent = fmtDur(restRemaining);
       document.getElementById('restArc').setAttribute('stroke-dashoffset', (282.7 * (1 - Math.min(1, restRemaining / Math.max(1, restTotal)))).toFixed(1));
       // A hold logs itself, so how hard it was is asked here, once you can look at the screen again.
-      const held = done && done.hold != null && flat[idx-1] && flat[idx-1].type === 'work' && flat[idx-1].exIdx === done.exIdx && flat[idx-1].setNum === done.setNo;
+      const held = justHeld();
       if (!held){ if (stageAction.innerHTML) stageAction.innerHTML = ''; }
       else if (force || !stageAction.querySelector('.hold-q')){
         stageAction.innerHTML = '<div class="hold-q">'+rirHtml(done.rir, true)+'</div>';
         stageAction.querySelectorAll('[data-rir]').forEach(b => b.addEventListener('click', () => {
-          const n = Number(b.dataset.rir); done.rir = done.rir === n ? null : n; renderStage(true); saveLive();
+          const n = Number(b.dataset.rir); rateHold(n);
           const again = stageAction.querySelector('[data-rir="'+n+'"]'); if (again) again.focus();
         }));
       }
@@ -1554,6 +1578,12 @@ const supabase = createSupabaseClient();
     renderExerciseList(curWorkout);
   }
 
+  // The hold this rest follows, if it does.
+  function justHeld(){
+    const e = flat[idx], was = flat[idx-1], done = logged[logged.length-1];
+    return e && e.type === 'rest' && done && done.hold != null && was && was.type === 'work' && was.exIdx === done.exIdx && was.setNum === done.setNo ? done : null;
+  }
+  function rateHold(n){ const d = justHeld(); if (!d) return; d.rir = d.rir === n ? null : n; renderStage(true); saveLive(); }
   // A timed move: the clock runs, moves on by itself, and calls the change of side halfway.
   function renderTimed(entry, force){
     const ex = entry.ex, target = document.getElementById('stageTarget'), stageEl = document.querySelector('.stage');
@@ -1721,7 +1751,15 @@ const supabase = createSupabaseClient();
     keepAwake(false); mediaKeys(false);
     saveLive();
   });
-  async function stopSession(completed){
+  // keep: save a part-done session or not, when the phone has already answered that; otherwise it's asked here.
+  async function stopSession(completed, keep){
+    ending = curWorkout && idx >= 0 ? { kind:'strength', status:'ending', title: curWorkout.name } : null;
+    const how = await endSession(completed, keep) || {};
+    ending = null;
+    if (tvLine) tvLine.end({ kind:'strength', ...how });
+  }
+  async function endSession(completed, keep){
+    const byPhone = keep != null;
     running = false;
     clearInterval(tickHandle);
     keepAwake(false); mediaKeys(false);
@@ -1745,10 +1783,15 @@ const supabase = createSupabaseClient();
       if (wasRetest){ hideCelebration(); retestSummary(sets); }
       const saved = await saveSession({ completed:true, durationSec: finalElapsed, setsDone, sets });
       if (saved && !wasRetest) document.getElementById('celebrateSubtitle').textContent += ' · Saved to your history';
+      startedAt = null;
+      return { completed:true, saved:!!saved, ride:saved && saved.id };
     } else if (setsDone > 0 && finalElapsed >= 60){
-      const keep = await ask('You did '+setsDone+' of '+finalSets+' sets in '+fmtDur(finalElapsed)+'. Save it to your history so it counts?', { title:'Save this session?', ok:'Save', cancel:'Don\'t save' });
+      if (keep == null) keep = await ask('You did '+setsDone+' of '+finalSets+' sets in '+fmtDur(finalElapsed)+'. Save it to your history so it counts?', { title:'Save this session?', ok:'Save', cancel:'Don\'t save' });
       if (!keep) clearLive();
-      if (keep && await saveSession({ completed:false, durationSec: finalElapsed, setsDone, sets })) notify('It\'s in your history and counts towards your training load.', 'Session saved');
+      const saved = keep && await saveSession({ completed:false, durationSec: finalElapsed, setsDone, sets });
+      if (saved && !byPhone) notify('It\'s in your history and counts towards your training load.', 'Session saved');
+      startedAt = null;
+      return { saved:!!saved, ride:saved && saved.id };
     }
     startedAt = null;
   }
@@ -1936,15 +1979,15 @@ const supabase = createSupabaseClient();
   }
   loadProgramme();
 
-  refreshHistory();
+  const historyReady = refreshHistory();
   // Offer to pick up a session that was cut off by a reload or the phone closing the page.
-  async function offerResume(){
+  async function offerResume(sure){
     const st = readLive();
     const w = st && library.find(x => x.id === st.workoutId);
     if (!w){ clearLive(); return false; }
     const doneSets = st.flat.slice(0, st.idx).filter(e => e.type === 'work').length;
     const ago = Math.round((Date.now() - st.savedAt) / 60000);
-    const yes = await ask('You\'d done '+doneSets+' of '+st.totalSets+' sets of '+w.name+(ago >= 2 ? ', '+ago+' minutes ago' : '')+'. Your logged weights are still here.', { title:'Pick up where you left off?', ok:'Pick up', cancel:'Start fresh' });
+    const yes = sure || await ask('You\'d done '+doneSets+' of '+st.totalSets+' sets of '+w.name+(ago >= 2 ? ', '+ago+' minutes ago' : '')+'. Your logged weights are still here.', { title:'Pick up where you left off?', ok:'Pick up', cancel:'Start fresh' });
     if (!yes){ clearLive(); return false; }
     if (/^sp-/.test(w.id)) showProgramme.add(w.id);
     populateWorkoutSelect();
@@ -1969,18 +2012,136 @@ const supabase = createSupabaseClient();
     return true;
   }
 
+  // ---- the phone and the TV: pick a session on the phone, it plays here and the phone is its remote (strength-tv.js) ----
+  // On the phone: Play on TV, next to Start.
+  function showTvButton(){
+    const w = curWorkout, b = document.getElementById('tvBtn');
+    b.hidden = tvHere || HOME || !w || !!w.retest || running || idx !== -1;
+    b.classList.toggle('tv-found', !!(tvFinder && tvFinder.tv));
+    document.getElementById('tsTv').hidden = !(HOME && tvFinder && tvFinder.tv && !tvFinder.tv.busy);
+  }
+  document.getElementById('tvBtn').addEventListener('click', async () => {
+    const b = document.getElementById('tvBtn'), tv = tvFinder && tvFinder.tv, w = curWorkout;
+    if (!w) return;
+    if (!tv) return notify('Open TrainerCycle on the TV, signed in to this same account, and leave it on Today, TrainerStrength or the gym display. Then tap Play on TV again. Both need the internet.', 'No TV found yet');
+    if (tv.busy){
+      if (await showSheet({ title:'A session is already on your TV', text:'You can carry on with it from here.', buttons:[{ label:'Open the remote', value:true, kind:'primary' }, { label:'Cancel', value:false }], dismissValue:false })) location.href = 'remote.html?from=strength';
+      return;
+    }
+    if (!(await canStartSession(supabase, user))) return;
+    let resume = false;
+    if (tv.left){
+      const r = await showSheet({ title:'There\'s an unfinished session on your TV', text:(tv.left.name || 'It')+' stopped after '+tv.left.done+' of '+tv.left.of+' sets. Starting '+w.name+' drops it.',
+        buttons:[{ label:'Finish that one', value:'resume', kind:'primary' }, { label:'Start '+w.name, value:'new' }, { label:'Cancel', value:'' }], dismissValue:'' });
+      if (!r) return;
+      resume = r === 'resume';
+    }
+    const plan = planLink && planLink.workoutId === w.id ? planLink : null;
+    b.disabled = true; b.textContent = 'Starting…';
+    const ok = await tvFinder.play(resume ? { id: tv.left.id, resume:true } : { id:w.id, plan: plan && plan.planId, day: plan && plan.dayIndex, lighter, circuit: circuitPrefs[w.id] || null });
+    if (ok){ location.href = 'remote.html?from=strength'; return; }
+    b.disabled = false; b.textContent = 'Play on TV';
+    notify('Check that TrainerCycle is still open on it, then try again.', 'Your TV didn\'t answer');
+  });
+  window.addEventListener('pageshow', e => { if (e.persisted){ const b = document.getElementById('tvBtn'); b.disabled = false; b.textContent = 'Play on TV'; } });
+
+  // On the TV: what the phone shows...
+  const plain = html => { const d = document.createElement('div'); d.innerHTML = html || ''; return d.textContent.trim(); };
+  const quiet = () => soundOn && (!audioCtx || audioCtx.state !== 'running');
+  function remoteState(){
+    if (ending) return ending;
+    const e = flat[idx];
+    if (!e || !curWorkout) return null;
+    const work = e.type === 'work', timed = isTimed(e), s = { kind:'strength', title: curWorkout.name, at: idx, status: !running ? 'paused' : !work ? 'rest' : isHold(e) ? 'hold' : timed ? 'timed' : 'set',
+      done: completedSetsCount(), of: totalSets, t: Math.round(elapsedSec), sound: soundOn, note: running && quiet() ? 'No sound yet: press Select on the TV remote once' : null };
+    if (timed){ s.left = restRemaining; s.long = restTotal; }
+    if (!work){
+      const p = nextSetPreview(), done = logged[logged.length-1];
+      s.name = document.getElementById('stageName').textContent; s.what = done ? document.getElementById('stageTarget').textContent : '';
+      if (justHeld()) s.held = { rir: justHeld().rir };
+      if (p) s.next = { name: vinfo(p.f.vid, p.entry.ex).name, set: 'Set '+p.entry.setNum+' of '+p.entry.totalSets, target: plain(targetHtml(p.f.vid, p.entry.ex, p.f)) };
+      return s;
+    }
+    const vid = form && form.idx === idx ? form.vid : variantOf(e.exIdx, e.ex), v = vinfo(vid, e.ex);
+    s.name = v.name; s.what = e.ex.warmup ? 'Warm-up' : (e.ex.workSec ? 'Round ' : 'Set ')+e.setNum+' of '+e.totalSets;
+    s.swaps = swapOptions(vid, v.base || e.ex.key, kit.equipment).map(id => [id, VARIANTS[id].name]);
+    if (e.ex.workSec){ if (e.ex.sides) s.side = document.getElementById('workSide') ? document.getElementById('workSide').textContent : ''; return s; }
+    if (!form || form.idx !== idx) return s;
+    if (isHold(e)){ // a hold counts down and logs itself: the phone can start it now, stop it or make it longer
+      s.phase = holdPhase; s.what += ' · '+form.hold+' s hold';
+      s.side = { lead:'Get ready', switch:'Switch sides now', hold:'Hold', second:'Second side' }[holdPhase] || '';
+      return s;
+    }
+    s.target = plain(targetHtml(vid, e.ex, form));
+    const last = lastSession(vid), loaded = v.load === 'hand' || v.load === 'total';
+    s.form = { weight: loaded ? (form.weight == null ? '—' : fmtKg(form.weight)+' kg') : null, wl: v.load === 'hand' ? 'Each hand' : isBarbell(vid) && form.weight != null ? platesText(form.weight) : 'Weight',
+      reps: form.reps, rir: form.rir, last: last ? plain(setsText(vid, last.sets)) : null, why: plain(form.note) };
+    return s;
+  }
+  // ...and what its buttons do. at: the step the phone was showing, so a late press can't land on the next one.
+  const at = (type, fn) => arg => { const e = flat[idx]; if (e && running && arg && arg.at === idx && (!type || e.type === type)) fn(e, arg); };
+  const onForm = fn => at('work', (e, a) => { if (!isTimed(e) && form && form.idx === idx) fn(e, a); });
+  const remoteActs = {
+    log: onForm(() => { if (logSetFn) logSetFn(); }),
+    step: onForm((e, a) => { if (['w','r'].includes(a.k)) stepForm(e, a.k, a.dir === '+' ? '+' : '-'); }),
+    rir: at(null, (e, a) => { if (![0,1,2,3,4].includes(a.n)) return; if (e.type === 'rest') rateHold(a.n); else if (form && form.idx === idx && !isTimed(e)) setRir(e, a.n); }),
+    skip: at(null, e => { if (isTimed(e) && !isHold(e)) advance(); }),
+    hold: at('work', (e, a) => { if (!isHold(e) || a.phase !== holdPhase) return; if (a.how === 'start') beginHold(); if (a.how === 'end') endHold(); if (a.how === 'more') extendHold(10); }),
+    add: at('rest', addRest),
+    swap: at('work', (e, a) => { if (form && form.idx === idx && swapOptions(form.vid, vinfo(form.vid, e.ex).base || e.ex.key, kit.equipment).includes(a.id)) swapTo(e, a.id); }),
+    drop: at('work', e => dropExercise(e)),
+    pause: () => { if (running) document.getElementById('pauseBtn').click(); },
+    resume: () => { if (!running && flat[idx]) document.getElementById('startBtn').click(); },
+    sound: () => setSound(!soundOn),
+    stop: arg => { if (flat[idx]) stopSession(false, !!(arg && arg.save)); },
+  };
+  if (tvHere) tvLine = shareRide(supabase, user.id, { state: remoteState, acts: remoteActs, stay:true, more: send => tvAnswers(send, () => !!ending || idx !== -1) });
+  else tvFinder = findTv(supabase, user.id, showTvButton);
+
+  // Browsers keep a page silent until someone presses something on it, and a session started from the phone
+  // may not have had that. Say so on the TV; the press that turns the sound on does nothing else.
+  function askForSound(){
+    const el = document.createElement('div'); el.className = 'tv-quiet'; el.setAttribute('role', 'status'); el.textContent = 'Press Select on the TV remote once to turn the sound on'; el.hidden = true; document.body.appendChild(el);
+    let was = false;
+    const watch = setInterval(() => {
+      const q = running && quiet();
+      if (q && was) el.hidden = false; // still silent a second later
+      if (!q) el.hidden = true;
+      was = q;
+      if (audioCtx && audioCtx.state === 'running' || idx === -1 && !ending){ clearInterval(watch); done(); }
+    }, 1000);
+    const press = e => { if (el.hidden || !e.isTrusted) return; e.preventDefault(); e.stopPropagation(); unlockAudio(); done(); setTimeout(() => beep(880, 160), 200); };
+    const keys = ['Enter', ' ', 'MediaPlayPause'], key = e => { if (keys.includes(e.key) || e.keyCode === 179) press(e); };
+    function done(){ el.remove(); el.hidden = true; clearInterval(watch); document.removeEventListener('click', press, true); document.removeEventListener('keydown', key, true); }
+    document.addEventListener('click', press, true); document.addEventListener('keydown', key, true);
+  }
+  // Start the session the phone picked. Weights come from the history, so that has to be in first.
+  async function startForPhone(){
+    await Promise.race([Promise.all([historyReady, tiredReady]).catch(() => {}), new Promise(r => setTimeout(r, 6000))]);
+    if (running || !flat.length) return;
+    if (idx === -1) renderStage();
+    document.getElementById('startBtn').click();
+    askForSound();
+  }
+
   loadData().then(async ()=>{
-    if (await offerResume()){ window.history.replaceState({}, '', window.location.pathname); return; }
+    const play = tvHere ? takePlay() : null;
+    if (play && !play.resume) clearLive(); // the phone has asked about it
+    if (play && play.circuit) circuitPrefs[play.id] = play.circuit;
+    if (await offerResume(!!play)){ if (play) startForPhone(); window.history.replaceState({}, '', window.location.pathname); return; }
     const loadParam = new URLSearchParams(window.location.search).get('load');
     if (loadParam) showProgramme.add(loadParam);
     if (loadParam && library.find(x=>x.id===loadParam)){
       populateWorkoutSelect();
       document.getElementById('workoutSelect').value = loadParam;
-      selectWorkout(loadParam);
+      if (play && !play.lighter) wantFull.add(loadParam);
+      selectWorkout(loadParam, play ? { lighter: !!play.lighter } : {});
       window.history.replaceState({}, '', window.location.pathname);
       // phones stack the panels above the player; jump to it so Start is right there
       if (window.matchMedia('(max-width:800px)').matches) document.querySelector('.live-main').scrollIntoView({ block:'start' });
+      if (play) startForPhone();
     }
+    updateBuildButtons();
   });
   renderStage();
 })();
