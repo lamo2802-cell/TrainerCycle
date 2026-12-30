@@ -31,7 +31,7 @@ function draw(s){
   const go = s.status === 'paused' || s.status === 'auto' && s.can?.go; if (go !== last.go){ last.go = go; $('pause').innerHTML = svg(go ? ICON.play : ICON.pause)+'<span></span>'; $('pause').lastChild.textContent = go ? 'Resume' : 'Pause'; }
 }
 // A strength session on the TV (trainerstrength.html, remoteState). Every button says which step it was pressed on.
-const DOING = { set:'On your TV', timed:'On your TV', rest:'Resting', paused:'Paused' };
+const DOING = { set:'On your TV', hold:'On your TV', timed:'On your TV', rest:'Resting', paused:'Paused' };
 function strength(s){
   S = s; ended = false; for (const id of ['wait', 'ride', 'cam', 'turn']) show(id, false); text('title', s.title); awake(true); show('snd', s.sound != null); if (s.sound !== last.sound){ last.sound = s.sound; $('snd').innerHTML = svg(s.sound ? ICON.on : ICON.off); $('snd').setAttribute('aria-label', s.sound ? 'Sound on. Turn it off' : 'Sound off. Turn it on'); }
   const going = s.status !== 'ending'; show('str', going); show('foot', going); if (!going){ show('wait', true); show('wA', false); show('snd', false); text('wT', 'Finishing your session'); text('wP', 'If your TV asks whether to save it, answer there.'); text('link', ''); return; }
@@ -39,18 +39,18 @@ function strength(s){
   text('link', s.note || DOING[s.status] || ''); $('link').classList.toggle('warn', !!s.note);
   text('xN', s.name); text('xW', s.what); text('xB', timer ? clock(s.left) : s.target || ''); $('xB').classList.toggle('long', !timer && (s.target || '').length > 12); text('xS', s.side || ''); show('xBar', timer); if (timer) $('xF').style.transform = 'scaleX('+Math.max(0, Math.min(1, 1 - s.left / (s.long || 1))).toFixed(4)+')';
   show('xU', !!s.next); if (s.next){ text('xUn', s.next.name); text('xUw', s.next.set+' · '+s.next.target); }
-  show('xL', !!f && !paused); if (f && !paused) form(s, f);
-  show('xC', !paused); show('xAdd', s.status === 'rest'); show('xSwap', !!s.swaps?.length); show('xDrop', s.status === 'set' || s.status === 'timed');
+  const q = f || s.held; show('xL', !!q && !paused); if (q && !paused) form(s, q, !!s.held);
+  show('xC', !paused); const holding = s.phase === 'hold' || s.phase === 'second'; show('xAdd', s.status === 'rest' || s.status === 'hold' && holding); text('xAdd', s.status === 'rest' ? '+30 s' : '+10 s'); show('xSwap', !!s.swaps?.length); show('xDrop', !!s.swaps);
   text('xT', s.done+' of '+s.of+' sets · '+clock(s.t));
   if (go !== last.go){ last.go = go; $('pause').innerHTML = svg(go ? ICON.play : ICON.pause)+'<span></span>'; $('pause').lastChild.textContent = go ? 'Resume' : 'Pause'; }
-  show('main', !paused); text('main', s.status === 'set' ? 'Log set ✓' : s.status === 'rest' ? 'Skip rest' : 'Skip'); $('main').classList.toggle('big', s.status === 'set');
+  show('main', !paused); text('main', s.status === 'set' ? 'Log set ✓' : s.status === 'rest' ? 'Skip rest' : s.status === 'hold' ? holding ? 'Stop hold' : 'Start now' : 'Skip'); $('main').classList.toggle('big', s.status === 'set');
 }
-function form(s, f){
+function form(s, f, held){
   text('xLt', [f.last && 'Last time '+f.last, f.why].filter(Boolean).join('. ')); show('xLt', !!(f.last || f.why)); const key = JSON.stringify([s.at, f]); if (key === last.form) return; last.form = key;
-  const box = (k, v, l) => '<div><button type="button" data-k="'+k+'" data-dir="-" aria-label="Less">−</button><p><b></b><span></span></p><button type="button" data-k="'+k+'" data-dir="+" aria-label="More">+</button></div>', rows = [f.weight != null && ['w', f.weight, f.wl], f.reps != null && ['r', f.reps, 'Reps done'], f.hold != null && ['h', f.hold+' s', 'Held for']].filter(Boolean), ids = rows.map(r => r[0]).join('');
+  const box = (k, v, l) => '<div><button type="button" data-k="'+k+'" data-dir="-" aria-label="Less">−</button><p><b></b><span></span></p><button type="button" data-k="'+k+'" data-dir="+" aria-label="More">+</button></div>', rows = [f.weight != null && ['w', f.weight, f.wl], f.reps != null && ['r', f.reps, 'Reps done']].filter(Boolean), ids = rows.map(r => r[0]).join('');
   if ($('xSt').dataset.ids !== ids){ $('xSt').dataset.ids = ids; $('xSt').innerHTML = rows.map(r => box(...r)).join(''); } rows.forEach((r, i) => { const d = $('xSt').children[i]; d.querySelector('b').textContent = r[1]; d.querySelector('span').textContent = r[2]; });
-  text('xQ', f.hold != null ? 'How much longer could you have held?' : 'How many more could you have done?'); if (!$('xR').children.length) $('xR').innerHTML = [0, 1, 2, 3, 4].map(n => '<button type="button" data-n="'+n+'"></button>').join('');
-  for (const b of $('xR').children){ const n = +b.dataset.n; b.textContent = f.hold != null ? n * 5+(n === 4 ? '+' : '')+' s' : n === 4 ? '4+' : n; b.setAttribute('aria-pressed', String(f.rir === n)); }
+  text('xQ', held ? 'How much longer could you have held?' : 'How many more could you have done?'); if (!$('xR').children.length) $('xR').innerHTML = [0, 1, 2, 3, 4].map(n => '<button type="button" data-n="'+n+'"></button>').join('');
+  for (const b of $('xR').children){ const n = +b.dataset.n; b.textContent = held ? n * 5+(n === 4 ? '+' : '')+' s' : n === 4 ? '4+' : n; b.setAttribute('aria-pressed', String(f.rir === n)); }
 }
 function step(k){
   show('st', !!k); if (!k) return; $('st').style.setProperty('--c', colour(k.colour) || '#45D6C4'); text('sN', k.name); text('sI', k.of); text('sW', k.target); text('sH', k.how || 'target'); text('sL', clock(k.left)); $('sB').style.transform = 'scaleX('+Math.max(0, Math.min(1, 1 - k.left / (k.long || 1))).toFixed(4)+')';
@@ -63,10 +63,10 @@ function junction(j){
 }
 
 const at = more => ({ at:S.at, ...more });
-$('main').addEventListener('click', () => S && press($('main'), S.status === 'set' ? 'log' : 'skip', at()));
+$('main').addEventListener('click', () => S && (S.status === 'hold' ? press($('main'), 'hold', at({ phase:S.phase, how:S.phase === 'hold' || S.phase === 'second' ? 'end' : 'start' })) : press($('main'), S.status === 'set' ? 'log' : 'skip', at())));
 $('xSt').addEventListener('click', e => { const b = e.target.closest('[data-k]'); if (b && S) press(b, 'step', at({ k:b.dataset.k, dir:b.dataset.dir })); });
 $('xR').addEventListener('click', e => { const b = e.target.closest('[data-n]'); if (b && S) press(b, 'rir', at({ n:+b.dataset.n })); });
-$('xAdd').addEventListener('click', () => S && press($('xAdd'), 'add', at()));
+$('xAdd').addEventListener('click', () => S && (S.status === 'hold' ? press($('xAdd'), 'hold', at({ phase:S.phase, how:'more' })) : press($('xAdd'), 'add', at())));
 $('xSwap').addEventListener('click', async () => {
   if (!S?.swaps) return; const was = at(), box = document.createElement('div'); box.className = 'xo'; for (const [id, name] of S.swaps){ const b = document.createElement('button'); b.type = 'button'; b.dataset.sheetValue = id; b.textContent = name; box.append(b); }
   const id = await showSheet({ title:'Swap '+S.name, content:box, buttons:[{ label:'Cancel', value:'' }], dismissValue:'' }); if (id) press($('xSwap'), 'swap', { ...was, id });

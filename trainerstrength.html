@@ -257,6 +257,8 @@
   .work-side{ margin-top:8px; font-size:15px; color:var(--text-dim); }
   .work-side.now{ color:var(--accent); font-weight:700; }
   .timed .big-target{ font-family:var(--mono); font-size:clamp(56px, 17vw, 84px); font-variant-numeric:tabular-nums; }
+  .hold-q{ max-width:420px; margin:14px auto 0; }
+  .hold-done .exercise-demo.d3{ width:min(170px, 45vw); height:min(170px, 45vw); }
   .next-demo .rest-ring{ width:min(130px, 34vw); margin:4px auto 12px; }
   .next-demo .rest-ring .stage-rest-count{ font-size:clamp(30px, 9vw, 38px); }
   .circ{ max-width:420px; margin:0 auto 12px; border:1px solid var(--line); border-radius:10px; padding:12px 14px; text-align:left; }
@@ -415,6 +417,20 @@
   html.tv body.focus .stage.next-demo .stage-name{ grid-row:1 / 4; align-self:end; }
   html.tv body.focus .stage.next-demo .rest-ring{ grid-row:4; width:26vh; margin:0; }
   html.tv body.focus .stage.next-demo .rest-ring .stage-rest-count{ font-size:8vh; }
+  /* After a hold: how hard it was goes along the bottom, so the rest above it is packed tighter. */
+  html.tv body.focus .stage.hold-done{ grid-template-rows:auto auto 1fr auto auto; align-content:stretch; }
+  html.tv body.focus .stage.hold-done .stage-name{ grid-row:1; align-self:center; font-size:5.4vh; margin:0; }
+  html.tv body.focus .stage.hold-done .stage-target{ grid-row:2; }
+  html.tv body.focus .stage.hold-done .rest-ring{ grid-row:3 / 5; width:26vh; margin:0; }
+  html.tv body.focus .stage.hold-done .rest-ring .stage-rest-count{ font-size:8vh; }
+  html.tv body.focus .stage.hold-done .positions-row{ grid-row:1 / 4; }
+  html.tv .stage.hold-done .exercise-demo.d3{ width:21vh; height:21vh; }
+  html.tv body.focus .stage.hold-done .stage-notes{ grid-row:1 / 5; align-self:center; }
+  html.tv body.focus .stage.hold-done.next-demo .stage-notes{ grid-row:4; align-self:end; }
+  html.tv .stage.hold-done .up-next{ padding:1.4vh 2.6vh; }
+  html.tv .stage.hold-done .up-next .un-v{ font-size:4.4vh; }
+  html.tv body.focus .stage.hold-done .stage-action{ grid-column:1 / 3; grid-row:5; margin-top:1.6vh; }
+  html.tv .hold-q{ max-width:none; margin:0; }
   html.tv body.focus .stage-notes:empty, html.tv body.focus .stage-action:empty{ display:none; }
 
   .celebrate-overlay{ position:fixed; inset:0; background:rgba(16,20,26,0.94); z-index:200; display:flex; align-items:center; justify-content:center; }
@@ -557,6 +573,7 @@ html select option{ background:#1D242D; color:#E7ECF2; }
 import { createSupabaseClient, requireAuth, renderSidebarUserBadge, requireSubscription, canStartSession } from './auth.js?v=25';
 import { notify, ask, showSheet } from './sheet.js?v=3';
 import { saveSessionSafely, sendWhenOnline, savedText } from './pending-saves.js?v=1';
+import { keepAwake, stayAwake } from './keep-awake.js?v=1';
 import { openBuilder } from './strength-builder.js?v=2';
 import { PROGRAMMES, PHASES, STRENGTH_PLAN_KEY, phaseColor, programmeStatus, programmeWeeks, retestLifts, sessionMins } from './strength-programmes.js?v=2';
 import { loadFollowState, planSessions, loadDoneDays, todayIso, addDays, mondayOnOrAfter, parseIso } from './plan-schedule.js?v=6';
@@ -690,16 +707,41 @@ const supabase = createSupabaseClient();
   const params = new URLSearchParams(window.location.search);
   let planLink = params.get('plan') && params.get('day') != null ? { planId: params.get('plan'), dayIndex: Number(params.get('day')), workoutId: params.get('load') } : null;
 
-  // ---- sound: beeps for the last 3 seconds of a rest. Audio starts on the Start tap. ----
+  // ---- sound: countdown beeps and spoken cues. Audio starts on the Start tap. ----
+  // The voice is recorded clips, not the browser's own speech: TV browsers often have no voices installed.
   const SOUND_KEY = 'tc_strength_sound';
   let soundOn = true;
   try { soundOn = localStorage.getItem(SOUND_KEY) !== 'off'; } catch(_){}
   let audioCtx = null;
   function unlockAudio(){
-    try { if (!audioCtx) audioCtx = new (window.AudioContext||window.webkitAudioContext)(); if (audioCtx.state === 'suspended') audioCtx.resume(); } catch(_){}
+    try { if (!audioCtx) audioCtx = new (window.AudioContext||window.webkitAudioContext)(); if (audioCtx.state !== 'running') audioCtx.resume(); loadClips(); } catch(_){}
+    if (running) stayAwake();
+  }
+  const CUES = ['start', 'ready', 'switch', 'rest', 'done'];
+  const clipFiles = CUES.map(n => fetch('voice/'+n+'.mp3?v=1').then(r => r.ok ? r.arrayBuffer() : null).catch(() => null));
+  const clips = {};
+  let clipsReady = null, speaking = null;
+  function loadClips(){
+    if (!clipsReady) clipsReady = Promise.all(CUES.map(async (n, i) => {
+      try { const b = await clipFiles[i]; if (b) clips[n] = await audioCtx.decodeAudioData(b); } catch(_){}
+    }));
+  }
+  // Say one of the CUES, after `delay` ms so it follows a beep. A newer cue replaces one still waiting or talking.
+  let cueNo = 0;
+  async function cue(name, delay = 0){
+    const no = ++cueNo, due = Date.now() + delay;
+    if (!soundOn || !audioCtx) return;
+    if (!clips[name]) await clipsReady;
+    await new Promise(r => setTimeout(r, Math.max(0, due - Date.now())));
+    if (no !== cueNo || !soundOn || !clips[name] || Date.now() - due > 1500) return;
+    try {
+      if (speaking) speaking.stop();
+      speaking = audioCtx.createBufferSource(); speaking.buffer = clips[name]; speaking.connect(audioCtx.destination); speaking.start();
+    } catch(_){}
   }
   function beep(freq, ms){
     if (!soundOn || !audioCtx) return;
+    if (audioCtx.state !== 'running') audioCtx.resume().catch(() => {});
     try {
       const osc = audioCtx.createOscillator(), gain = audioCtx.createGain(), t = audioCtx.currentTime;
       osc.type = 'sine'; osc.frequency.value = freq;
@@ -973,8 +1015,7 @@ const supabase = createSupabaseClient();
   }
   function swapTo(entry, vid){
     if (VARIANTS[vid].base === (vinfo(form.vid, entry.ex).base || entry.ex.key)) return useVariant(entry, vid);
-    exVariant[entry.exIdx] = vid; form = null;
-    renderStage(true); saveLive();
+    exVariant[entry.exIdx] = vid; restartStep();
   }
   // Drop the rest of this exercise's sets from today's session.
   async function skipExercise(entry){
@@ -1012,11 +1053,8 @@ const supabase = createSupabaseClient();
     html += '<div class="log-grid">';
     if (form.weight != null || v.load === 'hand' || v.load === 'total')
       html += stepperHtml('w', form.weight == null ? '—' : fmtKg(form.weight) + ' kg', v.load === 'hand' ? 'Each hand' : isBarbell(vid) && form.weight != null ? platesText(form.weight) : 'Weight');
-    if (v.load === 'time') html += stepperHtml('h', form.hold + ' s', 'Held for');
-    else html += stepperHtml('r', String(form.reps), 'Reps done');
-    const timed = v.load === 'time';
-    html += '</div><div class="rir-q">'+(timed ? 'How much longer could you have held?' : 'How many more could you have done?')+'</div><div class="rir" role="group" aria-label="Left in the tank">'
-      + [0,1,2,3,4].map(n => '<button data-rir="'+n+'" class="'+(form.rir===n?'on':'')+'" aria-pressed="'+(form.rir===n)+'">'+(timed ? (n*5)+(n===4?'+':'')+' s' : (n===4?'4+':n))+'</button>').join('') + '</div>';
+    html += stepperHtml('r', String(form.reps), 'Reps done');
+    html += '</div>' + rirHtml(form.rir, false);
     if (!kit.equipment.set && (v.load === 'hand' || v.load === 'total')) html += '<div class="log-hint">Weights go up in gym steps. <a href="settings.html#strength">Set the weights you own</a> to match yours.</div>';
     stageAction.innerHTML = html + '</div>';
     const hb = document.getElementById('harderBtn');
@@ -1028,15 +1066,17 @@ const supabase = createSupabaseClient();
     stageAction.querySelectorAll('[data-rir]').forEach(b => b.addEventListener('click', ()=>{
       setRir(entry, Number(b.dataset.rir));
     }));
-    logSetFn = ()=>{
-      const set = { exIdx: entry.exIdx, base: v.base || entry.ex.key, variant: vid, setNo: entry.setNum, weight: form.weight, reps: form.reps, hold: form.hold, rir: form.rir, at: new Date().toISOString() };
-      set.pb = newBest(vid, set, history[vid] || [], logged.filter(x => x.variant === vid));
-      const hit = goals.find(g => !g.done && g.variant === vid && goalMet(g, set));
-      if (hit){ hit.done = new Date().toISOString().slice(0,10); set.goal = goalText(hit); saveGoals(supabase, user.id, goals).catch(()=>{}); renderLiftsSummary(); }
-      logged.push(set);
-      if (set.pb){ beep(990, 140); setTimeout(() => beep(1320, 220), 160); buzz([80, 60, 80]); }
-      advance();
-    };
+    logSetFn = ()=>{ recordSet(entry, form); advance(); };
+  }
+  function recordSet(entry, f){
+    const v = vinfo(f.vid, entry.ex);
+    const set = { exIdx: entry.exIdx, base: v.base || entry.ex.key, variant: f.vid, setNo: entry.setNum, weight: f.weight, reps: f.reps, hold: f.hold, rir: f.rir, at: new Date().toISOString() };
+    set.pb = newBest(f.vid, set, history[f.vid] || [], logged.filter(x => x.variant === f.vid));
+    const hit = goals.find(g => !g.done && g.variant === f.vid && goalMet(g, set));
+    if (hit){ hit.done = new Date().toISOString().slice(0,10); set.goal = goalText(hit); saveGoals(supabase, user.id, goals).catch(()=>{}); renderLiftsSummary(); }
+    logged.push(set);
+    // After a hold, wait for the end beep and "And rest" to finish.
+    if (set.pb){ const at = f.hold != null ? 1700 : 0; setTimeout(() => beep(990, 140), at); setTimeout(() => beep(1320, 220), at + 160); buzz([80, 60, 80]); }
   }
   // One press of − or + in the set form, and of how much was left. The phone presses these too.
   function stepForm(entry, k, dir){
@@ -1049,7 +1089,6 @@ const supabase = createSupabaseClient();
       else { const d = opts.filter(o => o < cur - 1e-9); form.weight = d.length ? d[d.length-1] : opts[0]; }
     }
     if (k === 'r' && form.reps != null) form.reps = Math.max(0, form.reps + (dir === '+' ? 1 : -1));
-    if (k === 'h' && form.hold != null) form.hold = Math.max(5, form.hold + (dir === '+' ? 5 : -5));
     renderSetForm(entry);
   }
   function setRir(entry, n){ form.rir = form.rir === n ? null : n; renderSetForm(entry); }
@@ -1059,7 +1098,17 @@ const supabase = createSupabaseClient();
     exVariant[entry.exIdx] = vid; form = null;
     kit.variants = Object.assign({}, kit.variants, { [VARIANTS[vid].base]: vid });
     saveSetting(supabase, user.id, VARIANTS_KEY, kit.variants).catch(()=>{});
+    restartStep();
+  }
+  // The move on screen changed to another one: a hold starts again from its lead-in.
+  function restartStep(){
+    form = null;
+    if (isHold(flat[idx])) startHold(HOLD_LEAD);
     renderStage(true); saveLive();
+  }
+  function rirHtml(rir, hold){
+    return '<div class="rir-q">'+(hold ? 'How much longer could you have held?' : 'How many more could you have done?')+'</div><div class="rir" role="group" aria-label="Left in the tank">'
+      + [0,1,2,3,4].map(n => '<button data-rir="'+n+'" class="'+(rir===n?'on':'')+'" aria-pressed="'+(rir===n)+'">'+(hold ? (n*5)+(n===4?'+':'')+' s' : (n===4?'4+':n))+'</button>').join('') + '</div>';
   }
   function stepperHtml(k, val, label){
     return '<div class="stepper"><button data-step="'+k+':-" aria-label="Less">−</button><div class="sv"><b>'+val+'</b><span>'+label+'</span></div><button data-step="'+k+':+" aria-label="More">+</button></div>';
@@ -1088,7 +1137,7 @@ const supabase = createSupabaseClient();
       + [...new Set(opts.concat(e[key]))].sort((a,b) => a-b).map(n => '<button data-circ="'+key+':'+n+'" class="'+(e[key] === n ? 'on' : '')+'" aria-pressed="'+(e[key] === n)+'">'+n+unit+'</button>').join('')+'</div></div>';
     const sec = flat.reduce((t, x) => t + (x.type === 'rest' ? x.duration : x.ex.workSec || 40), 0);
     return '<div class="circ">'+row('Rounds', 'sets', [2,3,4,5], '')+row('Work', 'workSec', [30,40,45], ' s')+row('Rest', 'restSeconds', [15,20,30], ' s')
-      + '<div class="circ-t">About '+Math.round(sec/60)+' minutes. It moves on by itself, with beeps for the last 3 seconds.</div></div>';
+      + '<div class="circ-t">About '+Math.round(sec/60)+' minutes. It moves on by itself. Beeps count down the last 5 seconds, and a voice says when to start, switch sides and rest.</div></div>';
   }
   const wantFull = new Set();
   function canLighten(w){ return !!(w && bigWeek && kit.rideAware && w.exercises.some(e => e.sets > 2)); }
@@ -1348,7 +1397,7 @@ const supabase = createSupabaseClient();
   function targetHtml(vid, ex, f){
     const v = vinfo(vid, ex), [lo, hi] = repRange(ex), range = lo === hi ? String(lo) : lo + '–' + hi;
     if (ex.workSec) return ex.workSec + ' s' + (ex.sides ? ' <small>· switch sides halfway</small>' : '');
-    if (v.load === 'time') return f.hold + ' s <small>hold</small>';
+    if (v.load === 'time') return f.hold + ' s <small>' + (HOLD_SIDES.has(vid) ? 'hold each side' : 'hold') + '</small>';
     if ((v.load === 'hand' || v.load === 'total') && f.weight != null) return fmtLoad(vid, f.weight) + ' <small>· ' + range + ' reps</small>';
     return range + ' <small>reps</small>';
   }
@@ -1363,7 +1412,7 @@ const supabase = createSupabaseClient();
 
   let barKey = '';
   function renderBar(){
-    const entry = running ? flat[idx] : null, key = entry ? entry.type + idx : '';
+    const entry = running ? flat[idx] : null, hold = isHold(entry) ? holdPhase : '', key = entry ? entry.type + idx + hold : '';
     document.querySelector('.controls').classList.toggle('live', !!entry);
     if (key === barKey) return;
     barKey = key;
@@ -1371,6 +1420,10 @@ const supabase = createSupabaseClient();
     if (!entry){ bar.innerHTML = ''; return; }
     bar.innerHTML = entry.type === 'work' && entry.ex.workSec
       ? '<button id="pauseWorkBtn">Pause</button><button id="skipWorkBtn">Skip</button><button class="more-btn" id="moreBtn" aria-label="More: swap, skip, pause or stop">⋯</button>'
+      : hold === 'lead' || hold === 'switch'
+      ? '<button class="primary" id="startHoldBtn">Start now</button><button class="more-btn" id="moreBtn" aria-label="More: swap, skip, pause or stop">⋯</button>'
+      : hold
+      ? '<button id="endHoldBtn">Stop hold</button><button id="addHoldBtn">+10 s</button><button class="more-btn" id="moreBtn" aria-label="More: swap, skip, pause or stop">⋯</button>'
       : entry.type === 'work'
       ? '<button class="primary" id="setCompleteBtn">Log set ✓</button><button class="more-btn" id="moreBtn" aria-label="More: swap, skip, pause or stop">⋯</button>'
       : '<button id="skipRestBtn">Skip rest</button><button id="addRestBtn">+30 s</button><button class="more-btn" id="moreBtn" aria-label="More: sound, pause or stop">⋯</button>';
@@ -1378,6 +1431,9 @@ const supabase = createSupabaseClient();
     on('setCompleteBtn', () => { if (flat[idx] && flat[idx].type === 'work' && logSetFn) logSetFn(); });
     on('pauseWorkBtn', () => document.getElementById('pauseBtn').click());
     on('skipWorkBtn', () => { if (flat[idx] === entry) advance(); });
+    on('startHoldBtn', () => { if (flat[idx] === entry) beginHold(); });
+    on('endHoldBtn', () => { if (flat[idx] === entry) endHold(); });
+    on('addHoldBtn', () => { if (flat[idx] === entry) extendHold(10); });
     on('skipRestBtn', () => { if (flat[idx] && flat[idx].type === 'rest') advance(); });
     on('addRestBtn', addRest);
     on('moreBtn', moreMenu);
@@ -1390,9 +1446,23 @@ const supabase = createSupabaseClient();
   document.addEventListener('keydown', e => {
     if (!running && !flat[idx] || !['MediaPlayPause','MediaPlay','MediaPause'].includes(e.key) && e.keyCode !== 179) return;
     e.preventDefault();
+    mainButton();
+  });
+  // The video that keeps a TV awake also makes the remote's Play/Pause arrive here instead of as a key.
+  let mainAt = 0;
+  function mainButton(){
+    if (Date.now() - mainAt < 400) return;
+    mainAt = Date.now();
     const b = document.querySelector(running ? '#liveBar button' : '#startBtn');
     if (b) b.click();
-  });
+  }
+  function mediaKeys(on){
+    if (!tvMode || !navigator.mediaSession) return;
+    try {
+      navigator.mediaSession.metadata = on && window.MediaMetadata ? new MediaMetadata({ title: curWorkout ? curWorkout.name : 'Strength session', artist:'TrainerStrength' }) : null;
+      ['play','pause'].forEach(a => navigator.mediaSession.setActionHandler(a, on ? () => { mainButton(); stayAwake(); } : null));
+    } catch(_){}
+  }
   const tvMode = document.documentElement.classList.contains('tv');
   function holdBack(){ if (tvMode && !(window.history.state && window.history.state.tcSession)) window.history.pushState({ tcSession:true }, ''); }
   function releaseBack(){ if (tvMode && window.history.state && window.history.state.tcSession) window.history.back(); }
@@ -1408,14 +1478,14 @@ const supabase = createSupabaseClient();
   async function moreMenu(){
     const entry = flat[idx]; if (!entry) return;
     const buttons = entry.type === 'work' ? [{ label:'Swap exercise', value:'swap' }, { label:'Skip exercise', value:'skip' }] : [];
-    buttons.push({ label: soundOn ? 'Turn beeps off' : 'Turn beeps on', value:'sound' }, { label:'Pause', value:'pause' }, { label:'Stop session', value:'stop', kind:'danger' }, { label:'Cancel', value:null });
+    buttons.push({ label: soundOn ? 'Turn sound off' : 'Turn sound on', value:'sound' }, { label:'Pause', value:'pause' }, { label:'Stop session', value:'stop', kind:'danger' }, { label:'Cancel', value:null });
     const r = await showSheet({ title: entry.type === 'work' ? vinfo(form ? form.vid : variantOf(entry.exIdx, entry.ex), entry.ex).name : 'Rest', buttons, dismissValue:null });
     if (flat[idx] !== entry) return;
     if (r === 'swap') swapExercise(entry);
     if (r === 'skip') skipExercise(entry);
     if (r === 'sound'){
       setSound(!soundOn);
-      notify(soundOn ? 'The rest timer beeps for its last 3 seconds.' : 'The rest timer stays quiet. It still vibrates.', soundOn ? 'Beeps on' : 'Beeps off');
+      notify(soundOn ? 'Beeps count you down, and a voice says when to start, switch sides and rest.' : 'No beeps or voice.', soundOn ? 'Sound on' : 'Sound off');
     }
     if (r === 'pause') document.getElementById('pauseBtn').click();
     if (r === 'stop') stopSession(false);
@@ -1427,8 +1497,8 @@ const supabase = createSupabaseClient();
     const entry = flat[idx];
     const stageAction = document.getElementById('stageAction');
     const stageEl = document.querySelector('.stage'), nextStep = entry && entry.type === 'rest' ? flat[idx+1] : null;
-    const nextTimed = !!(nextStep && nextStep.ex.workSec);
-    if (!entry || entry.type !== 'work' || !entry.ex.workSec) stageEl.classList.remove('timed');
+    const nextTimed = isTimed(nextStep);
+    if (!entry || entry.type !== 'work' || !isTimed(entry)) stageEl.classList.remove('timed');
     stageEl.classList.toggle('next-demo', nextTimed);
     const restEl = document.getElementById('stageRestCount'), ring = document.getElementById('restRing');
     document.getElementById('nextStepInfo').hidden = !!entry;
@@ -1459,6 +1529,8 @@ const supabase = createSupabaseClient();
 
     if (entry.type === 'work' && entry.ex.workSec){
       renderTimed(entry, force);
+    } else if (isHold(entry)){
+      renderHold(entry, force);
     } else if (entry.type === 'work'){
       // The form is only rebuilt when the step changes, so the timer tick doesn't eat taps.
       if (!form || form.idx !== idx || force){
@@ -1489,13 +1561,29 @@ const supabase = createSupabaseClient();
       ring.hidden = false;
       restEl.textContent = fmtDur(restRemaining);
       document.getElementById('restArc').setAttribute('stroke-dashoffset', (282.7 * (1 - Math.min(1, restRemaining / Math.max(1, restTotal)))).toFixed(1));
-      if (stageAction.innerHTML) stageAction.innerHTML = '';
+      // A hold logs itself, so how hard it was is asked here, once you can look at the screen again.
+      const held = justHeld();
+      if (!held){ if (stageAction.innerHTML) stageAction.innerHTML = ''; }
+      else if (force || !stageAction.querySelector('.hold-q')){
+        stageAction.innerHTML = '<div class="hold-q">'+rirHtml(done.rir, true)+'</div>';
+        stageAction.querySelectorAll('[data-rir]').forEach(b => b.addEventListener('click', () => {
+          const n = Number(b.dataset.rir); rateHold(n);
+          const again = stageAction.querySelector('[data-rir="'+n+'"]'); if (again) again.focus();
+        }));
+      }
     }
+    stageEl.classList.toggle('hold-done', !!stageAction.querySelector('.hold-q'));
 
     // refresh sidebar exercise highlight
     renderExerciseList(curWorkout);
   }
 
+  // The hold this rest follows, if it does.
+  function justHeld(){
+    const e = flat[idx], was = flat[idx-1], done = logged[logged.length-1];
+    return e && e.type === 'rest' && done && done.hold != null && was && was.type === 'work' && was.exIdx === done.exIdx && was.setNum === done.setNo ? done : null;
+  }
+  function rateHold(n){ const d = justHeld(); if (!d) return; d.rir = d.rir === n ? null : n; renderStage(true); saveLive(); }
   // A timed move: the clock runs, moves on by itself, and calls the change of side halfway.
   function renderTimed(entry, force){
     const ex = entry.ex, target = document.getElementById('stageTarget'), stageEl = document.querySelector('.stage');
@@ -1520,50 +1608,119 @@ const supabase = createSupabaseClient();
     }
   }
 
-  const isTimed = e => !!e && (e.type === 'rest' || !!e.ex.workSec); // steps that count down and move on by themselves
+  // ---- holds (planks): one step that counts down and logs itself, so it can be followed by ear ----
+  // lead (skipped straight after a full rest) -> hold -> for a side plank: switch -> second
+  const HOLD_LEAD = 10, HOLD_LEAD_SHORT = 5, HOLD_SWITCH = 6;
+  const HOLD_SIDES = new Set(['side_plank']);
+  let holdPhase = null;
+  const isHold = e => !!e && e.type === 'work' && !e.ex.workSec && vinfo(variantOf(e.exIdx, e.ex), e.ex).load === 'time';
+  function startHold(lead){
+    if (!form || form.idx !== idx) newForm(flat[idx]);
+    holdPhase = 'lead';
+    if (lead){ startRest(lead); cue('ready'); } else beginHold(500);
+  }
+  // Start holding now: the end of a lead-in or change of side, or the Start now button.
+  function beginHold(voiceAfter = 0){
+    if (!isHold(flat[idx]) || holdPhase === 'hold' || holdPhase === 'second') return;
+    holdPhase = holdPhase === 'switch' ? 'second' : 'hold';
+    startRest(form.hold); cue('start', voiceAfter);
+    renderStage(); saveLive();
+  }
+  // Stop holding: when the time is up, or early with the seconds actually held.
+  function endHold(early = true){
+    if (!isHold(flat[idx]) || (holdPhase !== 'hold' && holdPhase !== 'second')) return;
+    const sec = early ? Math.max(1, restTotal - restRemaining) : restTotal;
+    if (holdPhase === 'hold' && HOLD_SIDES.has(form.vid)){
+      form.hold = sec; holdPhase = 'switch';
+      startRest(HOLD_SWITCH); cue('switch', early ? 0 : 500);
+      renderStage(); saveLive(); return;
+    }
+    form.hold = holdPhase === 'second' ? Math.min(form.hold, sec) : sec;
+    recordSet(flat[idx], form);
+    advance();
+  }
+  function extendHold(sec){ restEndsAt += sec*1000; restRemaining += sec; restTotal += sec; lastBeep = null; renderStage(); saveLive(); }
+  let holdKey = '';
+  function renderHold(entry, force){
+    const ex = entry.ex, stageEl = document.querySelector('.stage');
+    if (!form || form.idx !== idx) newForm(entry);
+    const vid = form.vid, sides = HOLD_SIDES.has(vid), waiting = holdPhase === 'lead' || holdPhase === 'switch', key = idx + ':' + vid + ':' + holdPhase;
+    if (force || key !== holdKey || !stageEl.classList.contains('timed')){
+      holdKey = key;
+      stageEl.classList.add('timed');
+      renderPositions(vid, document.getElementById('positionsRow'), ex.key);
+      document.getElementById('stageName').textContent = vinfo(vid, ex).name;
+      const dots = Array.from({ length: entry.totalSets }, (_, i) => '<i class="'+(i < entry.setNum - 1 ? 'f' : '')+'"></i>').join('');
+      document.getElementById('stageTarget').innerHTML = '<div class="set-dots">'+dots+'<span>Set '+entry.setNum+' of '+entry.totalSets+' · '+targetHtml(vid, ex, form).replace(/<\/?small>/g, '')+'</span></div>'
+        + '<div class="big-target" id="workCount" role="timer"></div><div class="work-bar"><i id="workFill"></i></div>'
+        + '<div class="work-side'+(waiting ? ' now' : '')+'">'+(holdPhase === 'lead' ? 'Get ready' : holdPhase === 'switch' ? 'Switch sides now' : !sides ? 'Hold' : holdPhase === 'hold' ? 'First side' : 'Second side')+'</div>';
+      document.getElementById('stageNotes').textContent = '';
+      document.getElementById('restRing').hidden = true;
+      const tips = [form.note, /^Hold [\d–-]+ sec(onds)?\.?$/i.test(ex.notes || '') ? '' : esc(ex.notes || ''), form.harder && waiting ? 'Ready for <b>'+VARIANTS[form.harder].name+'</b>? <button class="link-btn" id="harderBtn">Switch</button>' : ''].filter(Boolean);
+      document.getElementById('stageAction').innerHTML = tips.length ? '<div class="light-note">'+tips.join('<br>')+'</div>' : '';
+      const hb = document.getElementById('harderBtn');
+      if (hb) hb.addEventListener('click', () => useVariant(entry, form.harder));
+    }
+    document.getElementById('workCount').textContent = fmtDur(restRemaining);
+    document.getElementById('workFill').style.width = waiting ? '0' : (100 * (1 - Math.min(1, restRemaining / Math.max(1, restTotal)))).toFixed(1) + '%';
+  }
+
+  const isTimed = e => !!e && (e.type === 'rest' || !!e.ex.workSec || isHold(e)); // steps that count down and move on by themselves
   let lastBeep = null;
   let restTotal = 60;     // length of the current rest, for the ring
   function startRest(sec){ restRemaining = sec; restTotal = sec; restEndsAt = Date.now() + sec*1000; lastBeep = null; }
-  function startClock(){ const e = flat[idx]; if (isTimed(e)) startRest(e.type === 'rest' ? e.duration : e.ex.workSec); }
+  // Starts the clock for the step just reached. rested: it follows a rest that ran its full time.
+  function startClock(rested, prev){
+    const e = flat[idx];
+    if (!isTimed(e)) return;
+    if (isHold(e)) return startHold(rested ? 0 : prev && prev.type === 'rest' ? HOLD_LEAD_SHORT : HOLD_LEAD);
+    startRest(e.type === 'rest' ? e.duration : e.ex.workSec);
+    if (e.lead) cue('ready');
+    else if (e.type === 'work') cue('start', rested ? 500 : 0);
+    else if (prev && prev.type === 'work' && isTimed(prev)) cue('rest', 500);
+  }
   function advance(){
+    const prev = flat[idx], rested = !!prev && prev.type === 'rest' && restRemaining <= 0;
     idx += 1;
-    if (idx >= flat.length){ stopSession(true); return; }
-    startClock();
+    if (idx >= flat.length){ cue('done', 500); stopSession(true); return; }
+    startClock(rested, prev);
     renderStage();
     saveLive();
   }
 
-  let ticks = 0;
+  // Runs four times a second so no countdown beep is late or missed, but only draws when a second passes.
+  let ticks = 0, drawnAt = -1;
   function tick(){
     if (!running) return;
     const now = Date.now();
     elapsedSec += Math.max(0, (now - lastTickAt) / 1000);
     lastTickAt = now;
-    if (isTimed(flat[idx])){
-      const sw = flat[idx].type === 'work' && flat[idx].ex.sides ? Math.floor(restTotal / 2) : -1, was = restRemaining;
-      restRemaining = Math.max(0, Math.ceil((restEndsAt - now) / 1000));
-      if (was > sw && restRemaining <= sw && restRemaining > 3){ beep(880, 160); setTimeout(() => beep(880, 160), 230); buzz([120, 80, 120]); }
-      if (restRemaining <= 3 && restRemaining !== lastBeep){
-        lastBeep = restRemaining;
-        if (restRemaining > 0){ beep(660, 110); buzz(60); }
+    const e = flat[idx];
+    if (isTimed(e)){
+      const was = restRemaining, left = Math.max(0, Math.ceil((restEndsAt - now) / 1000));
+      if (left === was && left > 0) return;
+      restRemaining = left;
+      const working = e.type === 'work' && !(isHold(e) && (holdPhase === 'lead' || holdPhase === 'switch'));
+      const sw = e.type === 'work' && e.ex.sides ? Math.floor(restTotal / 2) : -1;
+      if (was > sw && left <= sw && left > 3){ beep(880, 160); setTimeout(() => beep(880, 160), 230); cue('switch', 480); buzz([120, 80, 120]); }
+      if (e.type === 'rest' && was > 10 && left <= 10 && left > 5 && isTimed(flat[idx+1])) cue('ready');
+      if (left <= (working ? 5 : 3) && left !== lastBeep){
+        lastBeep = left;
+        if (left > 0){ beep(660, 110); buzz(60); }
         else { beep(990, 450); buzz([150, 80, 150]); }
       }
-      if (restRemaining <= 0){ advance(); return; }
-    }
+      if (left <= 0){
+        if (!isHold(e)) advance();
+        else if (working) endHold(false);
+        else beginHold(500);
+        return;
+      }
+    } else if (Math.floor(elapsedSec) === drawnAt) return;
+    drawnAt = Math.floor(elapsedSec);
     renderStage();
     if (++ticks % 5 === 0) saveLive();
+    if (ticks % 15 === 0) stayAwake();
   }
-
-  let wakeLock = null;
-  async function requestWakeLock(){
-    try { if ('wakeLock' in navigator) wakeLock = await navigator.wakeLock.request('screen'); } catch(e){}
-  }
-  function releaseWakeLock(){
-    if (wakeLock){ wakeLock.release().catch(()=>{}); wakeLock = null; }
-  }
-  document.addEventListener('visibilitychange', async ()=>{
-    if (document.visibilityState === 'visible' && running) await requestWakeLock();
-  });
 
   document.getElementById('startBtn').addEventListener('click', async ()=>{
     if (idx === -1 && !(await canStartSession(supabase, user))) return;
@@ -1571,15 +1728,17 @@ const supabase = createSupabaseClient();
     unlockAudio();
     lastTickAt = Date.now();
     if (isTimed(flat[idx])) restEndsAt = Date.now() + restRemaining*1000;
+    if (flat[idx] && flat[idx].type === 'work' && isTimed(flat[idx])) cue(holdPhase === 'lead' && isHold(flat[idx]) ? 'ready' : 'start');
     if (idx === -1 && flat.length){ startedAt = new Date().toISOString(); advance(); }
-    tickHandle = setInterval(tick, 1000);
+    tickHandle = setInterval(tick, 250);
     document.getElementById('startBtn').disabled = true;
     document.getElementById('pauseBtn').disabled = false;
     document.getElementById('stopBtn').disabled = false;
     document.getElementById('workoutSelect').disabled = true; updateBuildButtons();
     document.querySelector('.live-layout').classList.add('session-active'); setFocus(true);
     renderBar();
-    requestWakeLock();
+    keepAwake(true, { video: tvMode, audible: tvMode });
+    mediaKeys(true);
     holdBack();
   });
   document.getElementById('pauseBtn').addEventListener('click', ()=>{
@@ -1589,7 +1748,7 @@ const supabase = createSupabaseClient();
     document.getElementById('startBtn').textContent = 'Resume';
     document.getElementById('pauseBtn').disabled = true;
     renderBar();
-    releaseWakeLock();
+    keepAwake(false); mediaKeys(false);
     saveLive();
   });
   // keep: save a part-done session or not, when the phone has already answered that; otherwise it's asked here.
@@ -1603,7 +1762,7 @@ const supabase = createSupabaseClient();
     const byPhone = keep != null;
     running = false;
     clearInterval(tickHandle);
-    releaseWakeLock();
+    keepAwake(false); mediaKeys(false);
     document.querySelector('.live-layout').classList.remove('session-active'); setFocus(false);
     releaseBack();
     const finalElapsed = elapsedSec;
@@ -1843,6 +2002,7 @@ const supabase = createSupabaseClient();
     if (flat[idx] && flat[idx].type === 'rest' && st.running) restRemaining = Math.max(5, restRemaining - Math.round((Date.now() - st.savedAt) / 1000));
     if (isTimed(flat[idx])) restTotal = Math.max(restRemaining, flat[idx].type === 'rest' ? flat[idx].duration : flat[idx].ex.workSec);
     form = null;
+    if (isHold(flat[idx])){ holdPhase = 'lead'; restRemaining = restTotal = HOLD_LEAD; } // a hold starts again
     document.getElementById('startBtn').textContent = 'Resume';
     document.getElementById('stopBtn').disabled = false;
     document.getElementById('workoutSelect').disabled = true; updateBuildButtons();
@@ -1892,12 +2052,13 @@ const supabase = createSupabaseClient();
     if (ending) return ending;
     const e = flat[idx];
     if (!e || !curWorkout) return null;
-    const work = e.type === 'work', timed = isTimed(e), s = { kind:'strength', title: curWorkout.name, at: idx, status: !running ? 'paused' : !work ? 'rest' : timed ? 'timed' : 'set',
+    const work = e.type === 'work', timed = isTimed(e), s = { kind:'strength', title: curWorkout.name, at: idx, status: !running ? 'paused' : !work ? 'rest' : isHold(e) ? 'hold' : timed ? 'timed' : 'set',
       done: completedSetsCount(), of: totalSets, t: Math.round(elapsedSec), sound: soundOn, note: running && quiet() ? 'No sound yet: press Select on the TV remote once' : null };
     if (timed){ s.left = restRemaining; s.long = restTotal; }
     if (!work){
       const p = nextSetPreview(), done = logged[logged.length-1];
       s.name = document.getElementById('stageName').textContent; s.what = done ? document.getElementById('stageTarget').textContent : '';
+      if (justHeld()) s.held = { rir: justHeld().rir };
       if (p) s.next = { name: vinfo(p.f.vid, p.entry.ex).name, set: 'Set '+p.entry.setNum+' of '+p.entry.totalSets, target: plain(targetHtml(p.f.vid, p.entry.ex, p.f)) };
       return s;
     }
@@ -1906,20 +2067,26 @@ const supabase = createSupabaseClient();
     s.swaps = swapOptions(vid, v.base || e.ex.key, kit.equipment).map(id => [id, VARIANTS[id].name]);
     if (e.ex.workSec){ if (e.ex.sides) s.side = document.getElementById('workSide') ? document.getElementById('workSide').textContent : ''; return s; }
     if (!form || form.idx !== idx) return s;
+    if (isHold(e)){ // a hold counts down and logs itself: the phone can start it now, stop it or make it longer
+      s.phase = holdPhase; s.what += ' · '+form.hold+' s hold';
+      s.side = { lead:'Get ready', switch:'Switch sides now', hold:'Hold', second:'Second side' }[holdPhase] || '';
+      return s;
+    }
     s.target = plain(targetHtml(vid, e.ex, form));
     const last = lastSession(vid), loaded = v.load === 'hand' || v.load === 'total';
     s.form = { weight: loaded ? (form.weight == null ? '—' : fmtKg(form.weight)+' kg') : null, wl: v.load === 'hand' ? 'Each hand' : isBarbell(vid) && form.weight != null ? platesText(form.weight) : 'Weight',
-      reps: v.load === 'time' ? null : form.reps, hold: v.load === 'time' ? form.hold : null, rir: form.rir, last: last ? plain(setsText(vid, last.sets)) : null, why: plain(form.note) };
+      reps: form.reps, rir: form.rir, last: last ? plain(setsText(vid, last.sets)) : null, why: plain(form.note) };
     return s;
   }
   // ...and what its buttons do. at: the step the phone was showing, so a late press can't land on the next one.
   const at = (type, fn) => arg => { const e = flat[idx]; if (e && running && arg && arg.at === idx && (!type || e.type === type)) fn(e, arg); };
-  const onForm = fn => at('work', (e, a) => { if (!e.ex.workSec && form && form.idx === idx) fn(e, a); });
+  const onForm = fn => at('work', (e, a) => { if (!isTimed(e) && form && form.idx === idx) fn(e, a); });
   const remoteActs = {
     log: onForm(() => { if (logSetFn) logSetFn(); }),
-    step: onForm((e, a) => { if (['w','r','h'].includes(a.k)) stepForm(e, a.k, a.dir === '+' ? '+' : '-'); }),
-    rir: onForm((e, a) => { if ([0,1,2,3,4].includes(a.n)) setRir(e, a.n); }),
-    skip: at(null, e => { if (isTimed(e)) advance(); }),
+    step: onForm((e, a) => { if (['w','r'].includes(a.k)) stepForm(e, a.k, a.dir === '+' ? '+' : '-'); }),
+    rir: at(null, (e, a) => { if (![0,1,2,3,4].includes(a.n)) return; if (e.type === 'rest') rateHold(a.n); else if (form && form.idx === idx && !isTimed(e)) setRir(e, a.n); }),
+    skip: at(null, e => { if (isTimed(e) && !isHold(e)) advance(); }),
+    hold: at('work', (e, a) => { if (!isHold(e) || a.phase !== holdPhase) return; if (a.how === 'start') beginHold(); if (a.how === 'end') endHold(); if (a.how === 'more') extendHold(10); }),
     add: at('rest', addRest),
     swap: at('work', (e, a) => { if (form && form.idx === idx && swapOptions(form.vid, vinfo(form.vid, e.ex).base || e.ex.key, kit.equipment).includes(a.id)) swapTo(e, a.id); }),
     drop: at('work', e => dropExercise(e)),
