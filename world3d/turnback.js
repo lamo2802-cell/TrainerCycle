@@ -1,4 +1,4 @@
-// Turning round in the road: at the end of a road, at home after a loop, or from the menu. The rider brakes, moves over
+// Turning round in the road: at the end of a road, at home after a loop, or with the button over the ride. The rider brakes, moves over
 // to the edge, swings round in a half circle and rides back along the other side. Nothing is hidden or skipped.
 // One length measures all of it: u, metres ridden since the half circle began (below 0 on the way to it).
 const SPEED = 2.5, BRAKE = 1.35, SIDE = 12; // metres a second in the turn; how hard to brake; metres over which to change sides
