@@ -11,7 +11,7 @@ import { Workout, WorkoutPanel, pctOf, zoneColour, blocks, stepName, stepLine, t
 import { RacePanel, results, ring, LEVELS, nth } from './world-race.js?v=2';
 import { rideTime } from './world3d/pace.js';
 import { notify, ask, showSheet } from './sheet.js?v=3';
-import { shareRide } from './ride-remote.js?v=1';
+import { shareRide } from './ride-remote.js?v=2';
 
 const $ = id => document.getElementById(id), preview = !!window.TC_PREVIEW, BASE = new URL('./world3d/', import.meta.url).href;
 const pref = { get(k, d){ try { return localStorage.getItem('tc_world_'+k) ?? d; } catch(_){ return d; } }, set(k, v){ try { localStorage.setItem('tc_world_'+k, v); } catch(_){} } };
