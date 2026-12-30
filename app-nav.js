@@ -20,6 +20,7 @@ const ICONS = {
   strength:'<path d="M4 10v4M20 10v4M7 7v10M17 7v10M7 12h10"/>',
   swim:'<circle cx="16" cy="6" r="2"/><path d="M3 18c1.5 1 3 1 4.5 0s3-1 4.5 0 3 1 4.5 0 3-1 4.5 0M6 14l4-5 3 2 2-2"/>',
   builder:'<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18M9 9v11M14 13h4M14 16h3"/>',
+  remote:'<rect x="7" y="3" width="10" height="18" rx="2"/><path d="M12 7v4M10 9h4M11 17h2"/>',
   settings:'<circle cx="12" cy="12" r="3"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1"/>',
   help:'<circle cx="12" cy="12" r="9"/><path d="M9.5 9.2a2.6 2.6 0 1 1 3.6 2.4c-.7.3-1.1.9-1.1 1.7v.4M12 17h.01"/>',
   signout:'<path d="M15 4h4v16h-4M10 8l-4 4 4 4M6 12h10"/>',
@@ -64,6 +65,7 @@ function startItems(){
   if (has) items.push({ href:t.href, icon:KIND_ICON[t.kind] || 'bike', label:t.name, text: t.kind === 'run' || t.kind === 'swim' ? 'Today\'s session · log it when you\'re done' : 'Today\'s session', today:true });
   items.push({ href:'builder.html', icon:'workouts', label:'Pick a workout', text:'Find a ride that fits the time you have' });
   items.push({ href:'trainerstrength.html', icon:'strength', label:'Strength session', text:'TrainerStrength' });
+  items.push({ href:'remote.html', icon:'remote', label:'Phone remote', text:'For a ride that\'s open on another device' });
   return items;
 }
 

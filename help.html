@@ -120,6 +120,7 @@
         <a href="#swims">Logging swims</a>
         <a href="#calendar-days">Notes and single workouts</a>
         <a href="#live">Riding live</a>
+        <a href="#remote">Your phone as a remote</a>
         <a href="#strength">Strength sessions</a>
         <a href="#rides">Reviewing rides</a>
         <a href="#suggested">Suggested rides</a>
@@ -231,6 +232,15 @@
     <p>Tap <b>Start</b>, then <a href="world.html?ride=crit&amp;race=1">Race</a>. You ride laps of a closed circuit against 10 to 15 computer riders matched to your FTP, and you can make them easier or tougher. Sitting on a wheel saves energy, and your tank shows how much you have left for hard efforts. Races are always in daylight. Your wins, best finish and best lap are on <a href="rides.html">My Fitness</a>, under Progress, once you save the ride.</p>
     <p>It needs a fairly recent phone, tablet or computer. If it isn't smooth, choose <b>Light</b> under Picture before you start.</p>
 
+    <h2 id="remote">Your phone as a remote</h2>
+    <p>Riding on a computer, tablet or TV? Open TrainerCycle on your phone, signed in to the same account. While a ride is on, <b>Today</b> shows a <b>Remote</b> button, or tap <b>Start</b>, then <a href="remote.html">Phone remote</a>.</p>
+    <ul>
+      <li>You see your power, cadence, heart rate and speed, and in a workout the target, the time left and what's next.</li>
+      <li>You can pause, carry on and end the ride, make a workout easier or harder in steps of 5%, or skip to the next step.</li>
+      <li>In TrainerCycle World you can also turn round, choose the way at a junction, and change the camera or the sound.</li>
+      <li>Your trainer and heart rate strap stay connected to the device you ride on. Both devices need the internet. If your phone loses it, your ride simply carries on.</li>
+    </ul>
+
     <h2 id="strength">Strength sessions</h2>
     <p>Open <a href="trainerstrength.html">TrainerStrength</a>, pick a session (Full Body, Upper Body, Legs, Core, Push/Pull Day, the hip/glute-focused Knee &amp; Hip Support routine, or one of the Kettlebell routines), and hit Start. Each card shows the first move, how long it takes and the kit you need; the buttons above narrow them down, for example to sessions with no kit.</p>
     <p><b>Kettlebell circuits run by the clock.</b> Choose your rounds, work and rest time, press Start, and it moves from exercise to exercise by itself, with beeps for the last 3 seconds and a double beep when it's time to switch sides. The next move shows during each rest. Pause or Skip at any point. The circuits don't log weights; the Kettlebell Strength session does.</p>
@@ -295,7 +305,7 @@
 </div>
 
 <script type="module">
-import { createSupabaseClient, requireAuth, renderSidebarUserBadge, showSubscribeNudge } from './auth.js?v=23';
+import { createSupabaseClient, requireAuth, renderSidebarUserBadge, showSubscribeNudge } from './auth.js?v=24';
 const supabase = createSupabaseClient();
 
 (async function(){

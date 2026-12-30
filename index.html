@@ -471,7 +471,7 @@
 </div>
 
 <script type="module">
-import { createSupabaseClient, renderSidebarUserBadge, showSubscribeNudge, requireAuth, checkBluetoothSupport } from './auth.js?v=23';
+import { createSupabaseClient, renderSidebarUserBadge, showSubscribeNudge, requireAuth, checkBluetoothSupport } from './auth.js?v=24';
 import './ride-where.js?v=1'; // "Ride it" asks: Live Ride or TrainerCycle World
 import { isoDate, parseIso, addDays, daysBetween, todayIso, planSessions, nextSession, loadFollowState, loadDoneDays, plannedTss, planStart, saveMoves, moveEntry, isSkipped, skipEntry, saveSkips } from './plan-schedule.js?v=6';
 import { loadSeries, formLabel } from './training-load.js?v=3';
@@ -500,6 +500,7 @@ import { computeRunLevels, runZoneInfo } from './run-levels.js?v=1';
 import { hasRoute, mountRouteMap, ROUTE_CSS } from './route-map.js?v=3';
 import { linkOutdoorRides } from './plan-link.js?v=1';
 import { mountWorldCard } from './world-card.js?v=1';
+import { offerRemote } from './ride-remote.js?v=1';
 const supabase = createSupabaseClient();
 
 (async function(){
@@ -513,6 +514,7 @@ const supabase = createSupabaseClient();
     document.getElementById('todaySection').style.display = '';
     renderToday(user);
     sendWhenOnline(supabase, user.id, () => renderToday(user)); // sessions finished offline
+    offerRemote(supabase, user.id); // a ride open on another device: its remote is one tap away
     document.getElementById('sidebarLoginBlock').style.display = 'none';
     renderSidebarUserBadge(supabase, user, document.querySelector('.sidebar'));
     await showSubscribeNudge(supabase, user);

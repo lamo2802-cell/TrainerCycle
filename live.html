@@ -589,7 +589,7 @@ html select option{ background:#1D242D; color:#E7ECF2; }
 </div>
 
 <script type="module">
-import { createSupabaseClient, requireAuth, renderSidebarUserBadge, requireSubscription, canStartSession, checkBluetoothSupport } from './auth.js?v=23';
+import { createSupabaseClient, requireAuth, renderSidebarUserBadge, requireSubscription, canStartSession, checkBluetoothSupport } from './auth.js?v=24';
 import { notify, ask, showSheet } from './sheet.js?v=3';
 import { computeLevels, workoutLevel, difficultyLabel, zoneInfo, fmtLevel, FEEL_OPTIONS } from './levels.js?v=1';
 import { suggestRide, rideZone, loadFeel, loadLength } from './suggest.js?v=12';
@@ -603,6 +603,7 @@ import { applySwaps } from './adapt.js?v=5';
 import { loadHolidays, applyHolidays } from './holidays.js?v=3';
 import { addRuns } from './run.js?v=9';
 import { isBikeDay } from './plan-kit.js?v=4';
+import { shareRide } from './ride-remote.js?v=1';
 const supabase = createSupabaseClient();
 
 (async function(){
@@ -1974,6 +1975,7 @@ const supabase = createSupabaseClient();
       log = []; activeElapsedSec = 0;
       resetDistance();
       drawOverviewChart();
+      shareThisRide();
     }
     if (stepIndex === -1 && flatSteps.length){ await advanceStep(); }
     if (!tickHandle){ tickLastAt = 0; tickCarryMs = 0; tickHandle = setInterval(tick, 1000); }
@@ -1999,6 +2001,51 @@ const supabase = createSupabaseClient();
   });
 
   document.getElementById('skipBtn').addEventListener('click', ()=>{ advanceStep(); });
+
+  // ---- the phone remote (remote.html): what it shows, and what its buttons do here ----
+  let shared = null, remoteEnding = false;
+  const ZONE_HEX = ['#7A8798','#4C8BF5','#3DBE7A','#E8B93D','#F08A3C','#E5484D','#B14AED'];
+  const zoneHex = pct => pct == null ? '#7A8798' : ZONE_HEX[ZONES.findIndex(z => pct < z.max)];
+  const busyScreen = () => remoteEnding || rampEnding || document.getElementById('countdownOverlay').style.display !== 'none';
+  function rideState(){
+    const num = id => { const v = parseFloat(document.getElementById(id).textContent); return isNaN(v) ? null : v; };
+    const w = num('mPower') || 0, step = flatSteps[stepIndex], test = currentWorkoutMeta.category === 'test';
+    let next = flatSteps[stepIndex+1] || null;
+    if (!next && step && isOpenEndedRamp()) next = nextRampStep();
+    const tint = s => { const t = targetWatts(s); return zoneHex(t == null || !ftp ? null : t/ftp*100); };
+    const target = currentTargetWatts();
+    let total = null;
+    if (step && !isOpenEndedRamp()) total = flatSteps.slice(stepIndex+1).reduce((a,s)=>a+(s.duration||0), 0) + Math.max(0, step.duration - stepElapsed);
+    return {
+      title: currentWorkoutMeta.name, status: running ? 'riding' : autoPaused ? 'auto' : 'paused',
+      note: remoteEnding ? 'Saving…' : !trainerConnected() ? 'Trainer lost, reconnecting' : '',
+      w, zone: w > 0 && ftp ? zoneHex(w/ftp*100) : '', kg: weightKg, cad: num('mCadence'), hr: num('mHr'),
+      v: distWindow.length && running ? Math.round(distWindow.reduce((a,b)=>a+b,0)/distWindow.length*36)/10 : 0, t: activeElapsedSec, dist: Math.round(rideDistanceM),
+      can: { save: true },
+      step: step ? {
+        name: bailActive ? 'Recovery' : step.note || 'Step '+(stepIndex+1), of: (stepIndex+1)+' of '+flatSteps.length,
+        target: target != null ? target+' W' : step.low+'–'+step.high, how: target != null ? 'target' : step.targetType === 'hr_pct' ? '% of max heart rate' : 'bpm',
+        left: Math.max(0, step.duration - stepElapsed), long: step.duration, colour: tint(step),
+        next: next ? { name: next.note || '', ask: fmtDur(next.duration)+(targetWatts(next) != null ? ' at '+targetWatts(next)+' W' : ''), colour: tint(next) } : null,
+        last: 'Last step, cool down', total, pct: test ? null : intensityPct, skip: !!flatSteps[stepIndex+1] && !inRampPhase()
+      } : null
+    };
+  }
+  const remoteDo = f => () => { if (sessionStart && !busyScreen()) f(); };
+  const remoteActs = {
+    pause: remoteDo(()=>{ if (running || autoPaused){ pauseWorkout(false); autoPaused = false; document.getElementById('stageAutoPause').style.display = 'none'; } }),
+    resume: remoteDo(()=>{ if (!running){ document.getElementById('stopConfirmOverlay').style.display = 'none'; document.getElementById('startBtn').click(); } }),
+    less: remoteDo(()=>{ if (currentWorkoutMeta.category !== 'test' && flatSteps.length) changeIntensity(-5); }),
+    more: remoteDo(()=>{ if (currentWorkoutMeta.category !== 'test' && flatSteps.length) changeIntensity(5); }),
+    reset: remoteDo(()=>{ if (intensityPct !== 100) changeIntensity(100 - intensityPct); }),
+    skip: remoteDo(()=>{ if (flatSteps[stepIndex+1] && !inRampPhase()) advanceStep(); }),
+    end: remoteDo(()=>{ remoteEnding = true; pauseWorkout(false); document.getElementById('stopConfirmOverlay').style.display = 'none'; stopSession(false); })
+  };
+  function shareThisRide(){
+    remoteEnding = false;
+    shared = shareRide(supabase, user.id, { state: rideState, acts: remoteActs });
+  }
+  function unshareRide(how){ if (shared) shared.end(how); shared = null; }
 
   // ---- crash-proof autosave ----
   // The ride lives only in memory until it's saved, so if the browser is killed mid-ride (e.g. Android
@@ -2197,6 +2244,7 @@ const supabase = createSupabaseClient();
 
   async function stopSession(completed){
     const record = await saveCompletedRide(completed);
+    unshareRide(record ? { saved: true, ride: record.id } : { kept: log.length > 0 });
     const freeRide = !flatSteps.length;
     resetSessionState();
     const wasTest = currentWorkoutMeta.category === 'test';
@@ -2227,6 +2275,7 @@ const supabase = createSupabaseClient();
   }
 
   function discardSession(){
+    unshareRide();
     clearAutosave();
     resetSessionState();
     log = [];

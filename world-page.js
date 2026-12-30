@@ -7,10 +7,11 @@ import { Climbs, Attempt } from './world-climbs.js?v=3';
 import { TurnPanel } from './world-turn.js?v=1';
 import { RideMap, MAPS, MAPNAME } from './world-map.js?v=1';
 import { createDevices } from './world-trainer.js?v=2';
-import { Workout, WorkoutPanel, pctOf, blocks, stepName, stepLine, total, wakeSound, beep, sayNext } from './world-workout.js?v=2';
+import { Workout, WorkoutPanel, pctOf, zoneColour, blocks, stepName, stepLine, total, wakeSound, beep, sayNext } from './world-workout.js?v=2';
 import { RacePanel, results, ring, LEVELS, nth } from './world-race.js?v=2';
 import { rideTime } from './world3d/pace.js';
 import { notify, ask, showSheet } from './sheet.js?v=3';
+import { shareRide } from './ride-remote.js?v=1';
 
 const $ = id => document.getElementById(id), preview = !!window.TC_PREVIEW, BASE = new URL('./world3d/', import.meta.url).href;
 const pref = { get(k, d){ try { return localStorage.getItem('tc_world_'+k) ?? d; } catch(_){ return d; } }, set(k, v){ try { localStorage.setItem('tc_world_'+k, v); } catch(_){} } };
@@ -167,7 +168,7 @@ async function start(withTrainer){
     hud = new Hud($('hud'), { route:ride.w.route, ftp, weight }); attempt = new Attempt(climbs, 'now', real || preview); hud.layout(ride.dir); $('hud').className = 'hud on '+pref.get('hud', ''); $('ctl').hidden = false; $('bTurn').hidden = !!route.circuit; document.body.classList.toggle('can-turn', !route.circuit); $('watts').hidden = real;
     map = new RideMap($('hud').querySelector('.hd-top'), BASE, () => setMap(mapNow() === 'near' ? 'all' : 'near')); map.show(mapNow()); fork = new TurnPanel($('fork')); turned = false; if (route.circuit){ ride.best = +pref.get('best_'+route.id, 0) || undefined; onLaps(); } ride.onRoad = (way, road) => { turned = true; attempt.onto(road, ride.s, ride.dir); hud.onto(road, way, ride); };
     began = 0; elapsed = 0; log = []; recent = []; wk = null; raced = null; if (ride.race){ race = new RacePanel($('hud'), ride.race, hud); race.level = $('oLevel').value; } else if (chosen) beginWorkout(chosen); lap = 0; lapName = ''; still = 0; state = 'ready'; if (!real) resume(); else banner('Start pedalling', ride.race ? 'You are number '+ride.race.me.no+'. The race rolls out when you do' : 'The clock starts when you do');
-    ride.start(); { const x = ride.w.day?.wx; if (x?.real) hud.toast('The weather in '+route.place.name+' now', x.now.text[0].toUpperCase()+x.now.text.slice(1)+(x.now.temp !== undefined ? ', '+Math.round(x.now.temp)+' °C' : '')); } $('setup').classList.add('gone'); setTimeout(() => { $('setup').hidden = true; }, 750); lastTick = performance.now(); timer = setInterval(tick, 200); wake(true);
+    ride.start(); { const x = ride.w.day?.wx; if (x?.real) hud.toast('The weather in '+route.place.name+' now', x.now.text[0].toUpperCase()+x.now.text.slice(1)+(x.now.temp !== undefined ? ', '+Math.round(x.now.temp)+' °C' : '')); } $('setup').classList.add('gone'); setTimeout(() => { $('setup').hidden = true; }, 750); lastTick = performance.now(); timer = setInterval(tick, 200); wake(true); if (!preview) shared = shareRide(supabase, user.id, { state:rideState, acts:ACTS, onPhone:() => hud.toast('Phone connected', 'It shows your numbers and works the buttons') });
   } catch(e){ console.error(e); ride?.dispose?.(); ride = null; msg.textContent = /WebGL|context/i.test(e.message) ? 'This browser can\'t show 3D graphics. Try Chrome on a newer phone, tablet or computer.' : 'The world couldn\'t load. Check your connection and try again.'; }
   busy = false; if (!ride) ready();
 }
@@ -235,6 +236,23 @@ function second(w, c){
   const p = ride.w.route.at(ride.s, {}), [lat, lng] = ride.w.route.lonlat(p.x, p.z), k = ride.w.route.climbAt(ride.s, ride.dir), name = ride.w.route.circuit ? 'Lap '+((ride.laps || 0) + 1) : k ? k.name : ''; if (name !== lapName){ if (log.length) lap++; lapName = name; }
   log.push({ elapsed, stepIdx:wk ? (wk.state === 'on' ? wk.i : -1) : lap, stepElapsed:0, power:real ? Math.round(w) : '', cadence:c != null ? Math.round(c) : '', hr:bpm || '', target:target ?? '', dist:Math.round(ride.dist * 10) / 10, lat:+lat.toFixed(6), lng:+lng.toFixed(6), ele:Math.round(Math.max(0, p.y) * 10) / 10, ...(name ? { lap:name } : {}) }); elapsed++;
 }
+// ---- the phone remote (remote.html): what it shows, and what its buttons do here
+let shared = null;
+function rideState(){
+  const R = ride.w.route, w = Math.round(real ? power() : +$('w').value), c = $('hC').textContent, k = R.climbAt(ride.s, ride.dir), s = wk?.active ? wk.step : null, n = s && wk.next, tint = x => { const t = wk.watts(x); return zoneColour(t == null ? null : t / wk.ftp * 100); }, live = state !== 'saved', J = fork.at;
+  return { title:route.ride.name, status:!live ? 'paused' : state === 'manual' ? 'paused' : state, note:!live ? 'Saving…' : real && !devices.trainer.connected ? 'Trainer lost, reconnecting' : '', w, zone:w > 0 && ftp ? zoneColour(w / ftp * 100) : '', kg:weight, cad:c === '–' ? null : +c, hr:bpm, v:Math.round(ride.v * 36) / 10, grade:Math.round(ride.grade * 1000) / 10 || 0, t:elapsed, dist:Math.round(ride.dist), up:Math.round(ride.climbed),
+    road:{ name:$('hRn').textContent, left:$('hRi').textContent }, climb:k ? { name:k.name, left:$('hCi').textContent } : null, sound:!!ride.snd, turning:!!ride.back, can:{ turn:!route.circuit, camera:true, save:real && log.length >= 20 },
+    turn:J ? { key:turnKey(J), away:Math.max(10, Math.round(J.away / 10) * 10), ways:fork.ways.map(w => ({ name:w.name, note:[w.far && (w.far < 950 ? Math.round(w.far / 50) * 50+' m' : km(w.far)+' km'), w.via && 'by '+w.via, w.stay && !w.icon && 'your ride'].filter(Boolean).join(' · '), icon:w.icon ? R.ride.loop ? 'lap' : 'back' : '', angle:Math.round((w.angle || 0) * 180 / Math.PI), on:w === fork.chosen, failed:!!w.failed })) } : null,
+    step:s ? { name:wk.state === 'ready' ? wk.name : wk.waiting ? 'Workout paused' : stepName(s, wk.ftp), of:Math.max(0, wk.i) + 1+' of '+wk.steps.length, target:wk.target != null ? wk.target+' W' : /^hr/.test(s.targetType) ? s.low+'–'+s.high : '–', how:wk.target != null ? 'target' : s.targetType === 'hr_pct' ? '% of max heart rate' : s.targetType === 'hr_bpm' ? 'bpm' : 'by feel', left:wk.left, long:s.duration, colour:tint(s), next:n ? { name:stepName(n, wk.ftp), ask:stepLine(wk, n), colour:tint(n) } : null, total:total(wk.steps) - wk.gone, pct:wk.pct, skip:true } : null,
+    race:race ? Object.fromEntries(['pos', 'of', 'left', 'more'].map(k => [k, race.last[k] || ''])) : null };
+}
+const turnKey = J => Math.round(J.s)+'/'+J.ways.length, going = f => a => { if (ride && state !== 'saved') f(a); };
+const ACTS = {
+  turn:going(turnRound), pause:going(() => { if (state !== 'manual') pause('manual'); }), resume:going(() => { if (state === 'manual') resume(); }), camera:going(() => $('bCam').click()), sound:going(() => { ride.setSound(!ride.snd); pref.set('sound', ride.snd ? '1' : '0'); if (!$('menu').hidden) menuText(); }),
+  way:going(a => { const w = fork.at && a && a.key === turnKey(fork.at) && fork.ways[a.i]; if (w) fork.pick(w, ride); }), // the junction may have gone by, or be the next one
+  less:going(() => doWorkout('less')), more:going(() => doWorkout('more')), reset:going(() => doWorkout('reset')), skip:going(() => doWorkout('skip')),
+  end:going(() => { document.querySelector('.tc-sheet-back')?.remove(); saving ? null : end(true); }), // a question still open on this screen has been answered on the phone
+};
 async function wake(on){ try { if (on && navigator.wakeLock) lock = await navigator.wakeLock.request('screen'); else if (!on){ lock?.release(); lock = null; } } catch(_){} }
 document.addEventListener('visibilitychange', () => { if (!document.hidden && ride) wake(true); else autosave(); });
 
@@ -277,7 +295,7 @@ async function end(now){
   if (c === 'save') return save(); if (c === 'drop' && await ask('This can\'t be undone.', { title:'Discard this ride?', ok:'Discard', danger:true })){ clearAuto(); return leave(); }
   if (was === 'riding') resume(); else pause(was === 'ready' ? 'auto' : was);
 }
-async function leave(){ state = 'saved'; clearInterval(timer); if (real) await Promise.race([devices.flat(), new Promise(r => setTimeout(r, 800))]); if (preview) location.reload(); else location.href = 'world.html'+location.search; }
+async function leave(){ state = 'saved'; shared?.end(); clearInterval(timer); if (real) await Promise.race([devices.flat(), new Promise(r => setTimeout(r, 800))]); if (preview) location.reload(); else location.href = 'world.html'+location.search; }
 
 // ---- saving ----
 const autoKey = () => 'tc_unsaved_world_'+user.id;
@@ -310,7 +328,7 @@ async function store(rec){
   clearAuto(); if (how === 'kept'){ await notify('There\'s no connection right now. The ride is safe on this device and goes into your history by itself when you\'re back online.', 'Saved on this device'); return false; } return true;
 }
 async function save(){
-  saving = true; autosave(); state = 'saved'; clearInterval(timer); ride.set({ watts:0, cadence:0, moving:false }); devices.flat(); banner('Saving your ride…'); const up = Math.round(ride.climbed), rec = record(log, began, up, workoutDone(), raceDone()), ok = await store(rec); banner(''); wake(false);
+  saving = true; autosave(); state = 'saved'; clearInterval(timer); ride.set({ watts:0, cadence:0, moving:false }); devices.flat(); banner('Saving your ride…'); const up = Math.round(ride.climbed), rec = record(log, began, up, workoutDone(), raceDone()), ok = await store(rec); shared?.end(ok ? { saved:true, ride:rec.id } : { kept:true }); banner(''); wake(false);
   if (!ok){ location.href = 'index.html'; return; }
   await app.finish(rec, up); location.href = 'rides.html?summary='+encodeURIComponent(rec.id);
 }
@@ -332,7 +350,7 @@ function asItIs(){ for (const id of ['oTime', 'oSky', 'oSeason', 'oFest']) $(id)
 
 // ---- account ----
 async function signIn(){
-  const [auth, pending, fin, est, lv] = await Promise.all([import('./auth.js?v=23'), import('./pending-saves.js?v=1'), import('./finish.js?v=2'), import('./ftp-estimate.js?v=1'), import('./levels.js?v=1')]);
+  const [auth, pending, fin, est, lv] = await Promise.all([import('./auth.js?v=24'), import('./pending-saves.js?v=1'), import('./finish.js?v=2'), import('./ftp-estimate.js?v=1'), import('./levels.js?v=1')]);
   supabase = auth.createSupabaseClient(); user = await auth.requireAuth(supabase); await auth.requireSubscription(supabase, user, { free:true });
   const setting = async (key, cache) => { try { const { data } = await supabase.from('settings').select('value').eq('key', key).eq('user_id', user.id).maybeSingle(); if (data && data.value && typeof data.value.v === 'number') return data.value.v; } catch(_){} try { return cache ? parseFloat(localStorage.getItem(cache+user.id)) || null : null; } catch(_){ return null; } };
   const [f, w, s] = await Promise.all([setting('ftp', 'tc_ftp_'), setting('weight_kg', 'tc_weight_'), setting('power_smoothing_sec')]); ftp = f || 100; weight = w; if (s != null) smoothing = s;
