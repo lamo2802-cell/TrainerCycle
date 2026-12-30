@@ -176,6 +176,15 @@ export async function saveMarketingConsent(supabase, userId, consented){
   );
 }
 
+// TVs, and Amazon's Silk browser however it describes itself. ?tv=1 / ?tv=0 on the strength page is
+// remembered in tc_tv and wins.
+function isTv(){
+  let forced = null;
+  try { forced = localStorage.getItem('tc_tv'); } catch(_){}
+  if (forced === '1' || forced === '0') return forced === '1';
+  return /AFT[A-Z0-9]|Silk\/|Android TV|GoogleTV|SMART-TV|SmartTV|Tizen|Web0S|webOS|BRAVIA|HbbTV|CrKey/i.test(navigator.userAgent);
+}
+
 // Shows a full-screen sign-in gate until the user is authenticated, then resolves with the user object.
 export function requireAuth(supabase){
   return new Promise((resolve)=>{
@@ -228,9 +237,12 @@ export function requireAuth(supabase){
       '</div>' +
       '</div>' +
       '<div class="switch"><a id="gotoForgot">Forgot password?</a></div>' +
+      '<div class="switch" id="siPhone"><a id="gotoPhone">Sign in with your phone</a></div>' +
       '<div class="switch">No account? <a id="gotoSignup">Sign up</a></div>' +
       '<div class="msg" id="siMsg"></div>' +
       '</div>' +
+
+      '<div id="viewPhone" style="display:none;"></div>' +
 
       '<div id="viewSignup" style="display:none;">' +
       '<h2>Create your account</h2>' +
@@ -276,7 +288,7 @@ export function requireAuth(supabase){
     document.getElementById('authBackHome').addEventListener('click', ()=>{
       const path = window.location.pathname;
       const onHome = path === '/' || path.endsWith('/index.html');
-      if (onHome) gate.remove();
+      if (onHome){ if (stopPhone) stopPhone(); gate.remove(); }
       else window.location.href = 'index.html';
     });
 
@@ -289,8 +301,23 @@ export function requireAuth(supabase){
       btn.textContent = input.type === 'password' ? '👁' : '🙈';
     });
 
+    // On a TV, Google's sign-in often won't open and typing with a remote is slow, so it starts on a QR
+    // code to approve from a phone (tv-signin.js). Other big screens get it as a link.
+    let stopPhone = null;
+    async function phoneSignIn(){
+      showView('phone');
+      gate.classList.add('tvq');
+      const back = ()=>{ stopPhone = null; gate.classList.remove('tvq'); showView('signin'); };
+      try {
+        const { showPhoneSignIn } = await import('./tv-signin.js?v=1');
+        if (!resolved && gate.classList.contains('tvq')) stopPhone = showPhoneSignIn(supabase, document.getElementById('viewPhone'), back);
+      } catch(e){ console.error('Phone sign-in did not load:', e); back(); }
+    }
+    document.getElementById('gotoPhone').addEventListener('click', phoneSignIn);
+    if (window.innerWidth < 700 && !isTv()) document.getElementById('siPhone').style.display = 'none';
+
     function showView(name){
-      ['Signin','Signup','Forgot','CheckEmail'].forEach(v=>{
+      ['Phone','Signin','Signup','Forgot','CheckEmail'].forEach(v=>{
         document.getElementById('view'+v).style.display = (v.toLowerCase()===name) ? 'block' : 'none';
       });
     }
@@ -420,6 +447,7 @@ export function requireAuth(supabase){
     function done(user){
       if (resolved) return;
       resolved = true;
+      if (stopPhone) stopPhone();
       gate.remove();
       resolve(user);
     }
@@ -430,6 +458,7 @@ export function requireAuth(supabase){
 
     supabase.auth.getSession().then(({data:{session}})=>{
       if (session) done(session.user);
+      else if (isTv()) phoneSignIn();
     });
   });
 }

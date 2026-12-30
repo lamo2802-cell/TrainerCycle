@@ -125,6 +125,7 @@
         <a href="#rides">Reviewing rides</a>
         <a href="#suggested">Suggested rides</a>
         <a href="#progress">Fitness and performance</a>
+        <a href="#tv">Signing in on a TV</a>
         <a href="#offline">Without internet</a>
         <a href="#tips">Tips &amp; troubleshooting</a>
       </nav>
@@ -291,6 +292,9 @@
     <p>Your first ride or strength session is free, with no card. After that, new subscribers get 7 days free, then £4.99/month.</p>
     <p><a href="settings.html">Settings</a> is also where you manage your subscription — update your card, view invoices, or cancel, all through the Manage Subscription button. Something not working, or got a question? Use the Contact Support button right there too.</p>
 
+    <h2 id="tv">Signing in on a TV</h2>
+    <p>Open <b>trainercycle.com</b> in the TV's browser and pick anything that needs you signed in. The TV shows a QR code. Point your phone's camera at it, open the link and tap <b>Sign in</b>, and the TV signs itself in. No camera? Open <a href="tv.html">trainercycle.com/tv</a> on your phone and type the code from the TV. On a computer or tablet, choose <b>Sign in with your phone</b> on the sign-in screen.</p>
+
     <h2 id="offline">Without internet</h2>
     <p>Once you've used the app on a device, it opens there without internet too, showing what was last saved: your plan, workouts, strength sessions and recent history. You can ride and do strength sessions as normal. Anything you finish is kept on the device and goes into your history by itself once you're back online and open the app. Rides saved that way aren't sent to Strava automatically, so open the ride and tap <b>Upload to Strava</b>. Signing in, Strava, maps and changes to settings or plans need a connection.</p>
 
@@ -305,7 +309,7 @@
 </div>
 
 <script type="module">
-import { createSupabaseClient, requireAuth, renderSidebarUserBadge, showSubscribeNudge } from './auth.js?v=24';
+import { createSupabaseClient, requireAuth, renderSidebarUserBadge, showSubscribeNudge } from './auth.js?v=25';
 const supabase = createSupabaseClient();
 
 (async function(){
