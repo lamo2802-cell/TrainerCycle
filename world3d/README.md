@@ -18,6 +18,7 @@ picture are `world-hud.js` and the trainer and heart rate strap are `world-train
 | `terrain.js` `road.js` `places.js` `plants.js` `skysea.js` `rider.js` | landscape; road, walls and bridges; houses, side roads, signs and landmarks; vegetation; sky and sea; riders and bikes |
 | `signs.js` | road signs: limits, bends, steep hills, directions, bus stops; placed from the shape of the road and the lists in `route-info.js` |
 | `street.js` | car parks, bus stops, viewpoints, the summer barriers on the Formentor road, the lighthouse; positions in `land/street.json` |
+| `riders.js` | who rides: skin, hair, beard, build and height from a number (`person`), twelve jersey designs (`DESIGN`, drawn in `rider.js`), kit out of a club's colours (`outfit`, `anyone`), and how somebody sits and looks round (`ways`: hands on the hoods or the drops). The clubs of the race and their designs are `CLUBS` and `LOOKS` in `race.js` |
 | `goats.js` | the goats: where the herds are, how they behave when a rider comes, their shape (`data/goat.bin`) and coats |
 | `junctions.js` | Mallorca's junctions: tarmac with rounded corners, who gives way, lines, words and signs; positions under `j` in the places files, made by `junc.py` and `junc2.py`; `level.py` then levels the ground |
 | `town.js` | roundabouts, pavements, crossings, lamps, palms, cypresses, pools, beaches, piers and boats; positions in `land/places.json` |
@@ -39,7 +40,7 @@ picture are `world-hud.js` and the trainer and heart rate strap are `world-train
 | `shadows.js` `post.js` | sun shadow maps; contact shadows, bloom, tone curve, edge smoothing |
 | `land/` | the land: `n/` detailed tiles (576 m, 2.25 m apart) along the road, `f/` wide tiles (3456 m, 13.5 m apart), the road and the places |
 | `land-broughton/` | the same for Broughton, with `places-*.json` and `street-*.json` per ride |
-| `data/` `tex/` | rider animation, sky, cover picture, map for the start page (`mallorca.webp`, a window of it is shown round each ride); tiling surface textures |
+| `data/` `tex/` | rider animation (`rider-*.bin` seated and standing on the hoods, `rider-*-drops.bin` the same on the drops for the same points; not loaded on Basic and Low), sky, cover picture, map for the start page (`mallorca.webp`, a window of it is shown round each ride); tiling surface textures |
 
 World coordinates are metres: x east, y up, z south, with the origin at UTM 31N 494006, 4409196, the middle of the island. Tiles are
 named by their place in one grid that covers all of Mallorca, so a new road means adding its tiles, its line and its climbs (`route-info.js`), then a ride that uses it.

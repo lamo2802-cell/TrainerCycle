@@ -2,11 +2,12 @@
 // that leans on the barriers, bangs on them and cheers when anybody comes by. The barriers themselves are in course-britain.js.
 import { People, read } from './life.js';
 import { KITS } from './rider.js';
+import { DESIGN, anyone, outfit, person, ways } from './riders.js';
 import { stepSpeed } from './pace.js';
+import { TEAMS as CLUBS } from './race.js';
 import { Cheers } from './cheers.js';
 import { Placards, firstName, CARDS, SHEETS } from './placards.js';
 
-const JERSEYS = [[.72, .50, .06], [.62, .06, .05], [.045, .20, .46], [.70, .70, .68], [.06, .34, .38], [.45, .10, .32], [.75, .26, .04], [.02, .02, .025]], FRAMES = [[.02, .02, .022], [.50, .03, .03], [.70, .71, .70], [.03, .10, .30], [.55, .42, .06]];
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x)), pick = a => a[Math.floor(Math.random() * a.length)], G = 9.81;
 // bunches of riders: how many in each, by picture setting
 const BUNCHES = { basic: [2], low: [2, 1], medium: [3, 2], high: [3, 2, 2], ultra: [4, 3, 2] };
@@ -15,12 +16,12 @@ export class Crit {
   static async load(ride, { sex, others, name, race }) {
     const c = new Crit(); c.t = 0; c.r = ride; c.w = ride.w; c.field = []; c.packs = []; c.heard = { gain: 0, bang: 0, pan: 0 }; c.cheers = new Cheers();
     c.tail = 0; if (race) { // everybody in it, in the colours of their club; how they ride is race.js
-      c.race = race; ride.lat = race.me.lat; for (const o of race.riders) { if (o.me) continue; const m = await ride.w.addRider(o.sex, { jersey: o.jersey, accent: o.accent, no: o.no, plain: 1, bibs: [.012, .013, .016], sock: pick([[.78, .78, .77], [.02, .02, .02], o.jersey]), shoe: pick([[.8, .8, .79], [.03, .03, .03]]), helmet: pick([[.8, .8, .8], [.03, .03, .035], o.jersey]), frame: FRAMES[o.i % FRAMES.length] });
+      c.race = race; ride.lat = race.me.lat; for (const o of race.riders) { if (o.me) continue; const m = await ride.w.addRider(o.sex, { ...outfit(race.seed + o.i, { jersey: o.jersey, accent: o.accent, third: o.look[1], design: DESIGN[o.look[0]], bib: o.look[0].length % 2 === 0 }), name: o.club, no: o.no, who: person(race.seed + o.i, o.sex, o.mass / race.me.mass) });
         Object.assign(m, { on: true, o, ph: o.i * 1.7, dist: 0, roll: 0, v: 0, spin: 0, cad: 86 + o.i * 5 % 13, stand: 0, i: o.i, s: 0, lat: o.lat }); m.detail(1); c.field.push(m); }
     } else if (others) {
-      const free = Array.from({ length: 88 }, (_, k) => k + 11).filter(k => k !== ride.no).sort(() => Math.random() - .5); let i = 0; for (const [k, n] of BUNCHES[ride.quality].entries()) {
+      const seed = Math.floor(Math.random() * 1e6), first = seed % CLUBS.length, free = Array.from({ length: 88 }, (_, k) => k + 11).filter(k => k !== ride.no).sort(() => Math.random() - .5); let i = 0; for (const [k, n] of BUNCHES[ride.quality].entries()) {
         const p = { rel: [5, -7, 60][k] ?? 0, up: k !== 1, k: [1.05, .97, .92][k], wait: 6 + k * 9, all: [], kick: 0 }; c.packs.push(p);
-        for (let j = 0; j < n; j++, i++) { const jersey = JERSEYS[i % JERSEYS.length], club = i === 3, dark = i % 2, low = ride.w.q.level === 0, m = await ride.w.addRider(!low && i % 3 === 1 ? (sex === 'male' ? 'female' : 'male') : sex, { no: free.pop(), ...(club ? KITS.club : { jersey, accent: dark ? [.82, .82, .80] : [.03, .03, .04] }), plain: 1, bibs: [.012, .013, .016], sock: pick([[.78, .78, .77], [.02, .02, .02], jersey]), shoe: pick([[.8, .8, .79], [.03, .03, .03]]), helmet: pick([[.8, .8, .8], [.03, .03, .035], jersey]), frame: FRAMES[i % FRAMES.length] });
+        for (let j = 0; j < n; j++, i++) { const club = i === 3, low = ride.w.q.level === 0, him = !low && i % 3 === 1 ? (sex === 'male' ? 'female' : 'male') : sex, one = CLUBS[(first + i) % CLUBS.length], m = await ride.w.addRider(him, { ...(club ? { ...anyone(seed + i, him), ...KITS.club, plain: 1 } : { ...outfit(seed + i, { jersey: one[1], accent: one[2], third: one[3][1], design: DESIGN[one[3][0]] }), name: one[0], who: person(seed + i, him) }), no: free.pop() });
           Object.assign(m, { on: true, off: -j * (j % 2 ? 1.5 : 1.9) - (j > 1 ? 1 : 0), line: j % 2 ? -.95 : -1.75, lat: -1.4, ph: i * 1.7, dist: 0, roll: 0, v: 0, cad: 84 + i * 5 % 13, stand: 0, look: 0, i, s: 0 }); m.detail(1); p.all.push(m); c.field.push(m); }
       }
     }
@@ -54,9 +55,10 @@ export class Crit {
       const p = R.lane(s, 1, a), x = p.fx, z = p.fz, gr = p.grade, f = R.lane(s + 6, 1, b), k = (x * f.fz - z * f.fx) / 6, lean = clamp(-Math.atan(m.v * m.v * k / G), -.62, .62) * .9, hard = o.p / o.ftp, spent = clamp((.32 - o.f) / .25, 0, 1);
       // what gives them away: out of the saddle when they go, and when the tank runs low the shoulders rock and the pedals turn heavily
       const easy = o.p < 25 || m.v < .8, cad = easy ? 0 : clamp(m.v * 9.2 + hard * 7 - spent * 14, 56, o.state === 'sprint' ? 122 : m.cad + 12); m.spin += (cad - m.spin) * Math.min(1, dt * 2.5); m.ph += m.spin / 60 * 6.283 * dt; const up = !easy && m.v > 1.5 && (hard > 1.75 || gr > .045 && hard > 1.05 && Math.sin(this.t * .2 + m.i * 2.7) > .1 || spent > .5 && gr > .03 && Math.sin(this.t * .5 + m.i) > .2) ? 1 : 0;
-      m.stand += (up - m.stand) * Math.min(1, dt * 2.4); m.roll += (lean + Math.sin(m.ph) * (.010 + .05 * m.stand + .055 * spent) - m.roll) * Math.min(1, dt * 7 || 1); const es = m.stand * m.stand * (3 - 2 * m.stand);
+      m.stand += (up - m.stand) * Math.min(1, dt * 2.4); m.roll += (lean - m.roll) * Math.min(1, dt * 7 || 1); const es = m.stand * m.stand * (3 - 2 * m.stand);
       m.root.userData.cast = d < 26; r.w.seat(m, s, 1, m.lat, m.roll); const e = m.root.matrix.elements, near = Math.hypot(e[12] - cam.x, e[14] - cam.z); m.detail(near < (low ? 3.5 : m.l === 0 ? 8 : 7) ? 0 : d < (low ? 0 : 45) ? 1 : 2); if (this.t > 1 && near < 1.25 && cam.y < e[13] + 2.3) { m.root.visible = false; continue; } // never with the camera in somebody's back
-      m.pose(m.ph, m.dist, es, m.roll, [0, .10 * spent, (.004 + .004 * Math.min(1.5, hard)) * Math.sin(this.t * (2.4 + 2.2 * Math.min(1.6, hard)) + m.i)], -1, -1);
+      const sprint = o.state === 'sprint' || o.state === 'attack' && hard > 1.4, w = ways(m, dt, this.t, { hard, v: m.v, tow: clamp((1 - (o.air ?? 1)) * 2.4, 0, 1), race: true, sprint, bend: lean, still: sprint || m.stand > .5 });
+      m.pose(m.ph, m.dist, es, m.roll, [w.head, .10 * spent + .05 * Math.sin(m.ph * 2) * m.stand - .06 * w.low * (1 - spent), (.004 + .004 * Math.min(1.5, hard)) * Math.sin(this.t * (2.4 + 2.2 * Math.min(1.6, hard)) + m.i)], -1, -1, { low: w.low, rock: .010 + .012 * Math.min(1.5, hard) + .045 * spent + (sprint ? .115 : .075) * es, knee: easy && Math.abs(lean) > .25 ? lean * -.16 : 0, v: m.v });
     }
     this.tail += (tail - this.tail) * Math.min(1, dt * 1.2 || 1);
   }
@@ -67,8 +69,8 @@ export class Crit {
       const off = m.off * (1 + clamp((p.v || 0) - 8, 0, 8) * .03) + Math.sin(this.t * .23 + m.i * 2.1) * .35 * (this.begun ? 1 : 0), s = r.s + p.rel + off; m.s = s; m.v = p.v || 0; m.dist += m.v * dt; const d = Math.abs(p.rel + off), q = R.lane(s, 1, a), x = q.fx, z = q.fz, gr = q.grade, f = R.lane(s + 6, 1, b), k = (x * f.fz - z * f.fx) / 6;
       m.root.visible = d < (low ? 240 : 400); m.root.userData.vis = undefined; if (!m.root.visible) continue;
       const want = m.line + Math.sin(this.t * .31 + m.i * 1.9) * .12, lean = clamp(-Math.atan(m.v * m.v * k / G), -.62, .62) * .9, easy = m.v < 1 || gr < -.045 && m.v > 11; m.lat += (want - m.lat) * Math.min(1, dt * .8); if (!dt) m.lat = want; m.spin = (m.spin ?? 0) + ((easy ? 0 : clamp(m.v * 10.5, 58, m.cad + 6)) - (m.spin ?? 0)) * Math.min(1, dt * 2); m.ph += m.spin / 60 * 6.283 * dt;
-      const home = R.length - R.lap(s), up = m.v > 1.5 && (gr > .05 && Math.sin(this.t * .2 + m.i * 2.7) > .3 || home < 130 && p.up && m.i % 2 === 0) ? 1 : 0; m.stand += (up - m.stand) * Math.min(1, dt * 1.8); m.roll += (lean + Math.sin(m.ph) * (.012 + .05 * m.stand) - m.roll) * Math.min(1, dt * 4 || 1); const es = m.stand * m.stand * (3 - 2 * m.stand);
-      m.root.userData.cast = d < 26; m.detail(!low && d < 5 ? 0 : d < (low ? 0 : 45) ? 1 : 2); r.w.seat(m, s, 1, m.lat, m.roll); m.pose(m.ph, m.dist, es, m.roll, [0, 0, .004 * Math.sin((this.t || 0) * 3 + m.i)], -1, -1);
+      const home = R.length - R.lap(s), up = m.v > 1.5 && (gr > .05 && Math.sin(this.t * .2 + m.i * 2.7) > .3 || home < 130 && p.up && m.i % 2 === 0) ? 1 : 0; m.stand += (up - m.stand) * Math.min(1, dt * 1.8); m.roll += (lean - m.roll) * Math.min(1, dt * 4 || 1); const es = m.stand * m.stand * (3 - 2 * m.stand);
+      m.root.userData.cast = d < 26; m.detail(!low && d < 5 ? 0 : d < (low ? 0 : 45) ? 1 : 2); r.w.seat(m, s, 1, m.lat, m.roll); const w = ways(m, dt, this.t || 0, { hard: .8 + p.kick, v: m.v, tow: m.off < -1 ? .6 : 0, race: true, bend: lean, still: m.stand > .5 }); m.pose(m.ph, m.dist, es, m.roll, [w.head, -.05 * w.low, .004 * Math.sin((this.t || 0) * 3 + m.i)], -1, -1, { low: w.low, rock: .016 + .075 * es, knee: easy && Math.abs(lean) > .25 ? lean * -.16 : 0, v: m.v });
     }
   }
   // how loud the crowd is where you are, and on which side: it swells as you come up to it and fades once you are past

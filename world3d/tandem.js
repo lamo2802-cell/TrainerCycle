@@ -30,7 +30,7 @@ function longFrame(frames, H) {
 export class Tandem {
   static async load(ride, sex = 'male') {
     const t = new Tandem(), w = ride.w, pick = a => a[Math.floor(Math.random() * a.length)], [jersey, accent] = pick(PAIRS), kit = { plain: 1, jersey, accent, bibs: [.012, .013, .016], sock: [.78, .78, .77], shoe: [.05, .05, .055], helmet: [.8, .8, .8], frame: pick(FRAMES) }; t.r = ride;
-    const none = b => ({ ...b, parts: { ...b.parts, frame: [0, 0, 0].map(flat), fw: [0, 0, 0].map(flat), rw: [0, 0, 0].map(flat), bottle: [0, 0, 0].map(flat) } });
+    const none = b => ({ ...b, parts: { ...b.parts, frame: [0, 0, 0].map(flat), fw: [0, 0, 0].map(flat), rw: [0, 0, 0].map(flat), bottle: [0, 0, 0].map(flat), fs: [0, 0, 0].map(flat), rs: [0, 0, 0].map(flat), veil: [0, 0, 0].map(flat) } });
     t.a = await w.addRider(sex, kit, b => ({ ...b, H: { ...b.H, axr: [b.H.axr[0], b.H.axr[1], b.H.axr[2] + D] }, parts: { ...b.parts, frame: longFrame(b.parts.frame, b.H) } }));
     t.b = await w.addRider(w.q.level ? (sex === 'male' ? 'female' : 'male') : sex, { ...kit, helmet: [.03, .03, .035] }, none);
     const back = t.b.root; back.removeFromParent(); back.matrix.makeTranslation(0, 0, D); back.matrixWorldNeedsUpdate = true; t.a.root.children[0].add(back);
@@ -74,6 +74,6 @@ export class Tandem {
     if (this.hi >= 0) this.hi += dt; else if (this.hi === -1 && !this.way && (this.past ? a > -1 && a < 4 : a > 0 && d < 14 + (this.v + R.v) * 1.7)) { this.hi = 0; R.hello?.(.35 + Math.random() * .4); }
     this.look += ((d < 16 ? (this.past ? .5 : .35) : 0) - this.look) * .05; this.root.userData.cast = d < 28; this.show(d < (R.w.q.level ? 55 : 22) ? 1 : 2);
   }
-  show(l) { this.a.detail(l); this.b.detail(l); this.r.w.seat(this, this.s, this.d, this.lat, this.roll, this.way || undefined); const t = this.r.t || 0, hand = this.r.w.route.hand; this.a.pose(this.ph, this.dist, 0, this.roll, [0, 0, .003 * Math.sin(t * 2.4)], this.past ? -1 : this.hi); this.b.pose(this.ph, 0, 0, 0, [(this.past ? 1 : -1) * this.look * -hand, .05, .003 * Math.sin(t * 2.7 + 1)], this.hi < 0 ? -1 : this.hi < WAVE ? this.hi : -1); }
+  show(l) { this.a.detail(l); this.b.detail(l); this.r.w.seat(this, this.s, this.d, this.lat, this.roll, this.way || undefined); const t = this.r.t || 0, hand = this.r.w.route.hand; this.a.pose(this.ph, this.dist, 0, this.roll, [0, 0, .003 * Math.sin(t * 2.4)], this.past ? -1 : this.hi, -1, { v: this.v }); this.b.pose(this.ph, 0, 0, 0, [(this.past ? 1 : -1) * this.look * -hand, .05, .003 * Math.sin(t * 2.7 + 1)], this.hi < 0 ? -1 : this.hi < WAVE ? this.hi : -1); }
   dispose() { this.root.removeFromParent(); this.on = false; }
 }
