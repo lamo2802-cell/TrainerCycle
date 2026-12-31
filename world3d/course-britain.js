@@ -19,9 +19,9 @@ const COURSES = {
   // on the airfield most people stay near the clubhouse, between the last corner and the line; a few walk out to the others
   'blyton-crit': {
     head: 'BLYTON PARK CRIT', bunting: [], field: true,
-    rails: [[-96, 66, 1], [-96, 66, -1], [-168, -126, 1], [146, 184, 1], [1408, 1450, 1], [2006, 2040, -1]],
-    crowd: [[-94, 64, 1, 1, 1, 1], [-92, 64, -1, .55, .9, 1], [-166, -128, 1, .8, .7, .2], [148, 182, 1, .4, .5, .15], [1412, 1446, 1, .7, .65, .2], [2008, 2038, -1, .4, .45, .1]],
-    strew: [[-300, -170, .03], [66, 146, .05], [190, 420, .012], [760, 830, .03], [1190, 1240, .04], [1450, 1520, .03], [1640, 1720, .02]], straw: [[-146, -134, -1], [1420, 1434, -1]],
+    rails: [[-96, 66, 1], [-96, 66, -1], [126, 168, -1], [262, 294, 1], [840, 882, -1], [2105, 2143, -1]],
+    crowd: [[-94, 64, -1, 1, 1, 1], [-92, 64, 1, .55, .9, 1], [128, 166, -1, .8, .7, .2], [264, 292, 1, .4, .45, .1], [843, 877, -1, .7, .65, .2], [2107, 2141, -1, .4, .5, .15]],
+    strew: [[170, 200, .04], [570, 620, .02], [770, 835, .03], [1050, 1100, .03], [1870, 2080, .012], [2146, 2190, .05]], straw: [],
   },
 };
 const WIDE = 2.35, HIGH = 1.1, EDGE = .14;
@@ -79,7 +79,10 @@ const BARS = `float tube(float d,float r,float w){ return clamp((r-abs(d))/w+.5,
 float bars(vec2 u,vec2 w){ float a=max(max(tube(u.x-.03,.019,w.x),tube(u.x-${(WIDE - .05).toFixed(2)},.019,w.x)),max(tube(u.y-.15,.017,w.y),tube(u.y-1.08,.019,w.y))); if(u.y>.15&&u.y<1.08){ float q=(fract(u.x/.115)-.5)*.115; a=max(a,mix(tube(q,.0075,w.x),.13,smoothstep(.03,.08,w.x))); } return u.y<.13&&u.x>.05&&u.x<${(WIDE - .07).toFixed(2)}?0.:a; }`;
 const lit = 'vec3 n=normalize(vN),v=normalize(uCam-vP); bool back=dot(n,v)<0.; if(back) n=-n; vec3 L=groundL(vP.xz,1.); float s=L.x*castShadow(vP,n);';
 const things = bang => mat({ uniforms: { uBang: bang }, side: THREE.DoubleSide, vertexShader: VS, fragmentShader: COMMON + SHADOW + GROUND + LIGHT + `in vec3 vP; in vec3 vN; in vec2 vU; flat in float vK; in vec3 vC;
-void main(){ ${lit} vec3 c=vC; float r=.6; if(vK>2.5){ float q=vnoise(vec2(vU.x*9.,vU.y*160.)),e=vnoise(vU*vec2(60.,24.)); c*=.55+.5*q+.35*e; r=.95; } // straw
+void main(){ ${lit} vec3 c=vC; float r=.6; if(vK>2.5&&vK<3.5){ float q=vnoise(vec2(vU.x*9.,vU.y*160.)),e=vnoise(vU*vec2(60.,24.)); c*=.55+.5*q+.35*e; r=.95; } // straw
+  if(vK>3.5&&vK<4.5){ float g=fbm2(vP.xz*2.3),h=fbm2(vP.xz*.35+3.),q=vnoise(vP.xz*42.); c*=.62+.5*h+.22*q; c=mix(c,vec3(.060,.052,.045)*(.7+.6*q),smoothstep(.60,.74,g*.75+q*.25)*.8); r=.82; } // paint on the ground, faded and worn through
+  if(vK>4.5&&vK<5.5){ float g=fbm2(vP.xz*.8),q=vnoise(vP.xz*17.),e=hash12(floor(vP.xz*31.)); if(vU.x<.15+1.7*g*g+.3*q) discard; c*=.55+.55*g+.45*q; c=mix(c,vec3(.23,.21,.18)*(.6+.6*e),step(.93,e)*.5*smoothstep(24.,6.,distance(uCam,vP))); r=.97; } // gravel and bare earth
+  if(vK>5.5){ float q=vnoise(vP.xz*vec2(3.1,2.7)+vP.y*5.),e=abs(vnoise(vP.xz*6.3+vP.yy*vec2(9.,-7.))-.5); c*=.80+.26*q-.30*smoothstep(.09,.0,e); r=.42; } // bales wrapped in plastic, creased
   outColor=vec4(haze(shade(c,n,v,r,0.,s,L.y)+(vK>1.5&&vK<2.5?c*1.45*uBoard*(back?1.2:.6):vec3(0.)),vP),1.); }` });
 const steel = bang => { const V = { uniforms: { uBang: bang }, side: THREE.DoubleSide, vertexShader: VS }, m = mat({ ...V, transparent: true, depthWrite: false, fragmentShader: COMMON + SHADOW + GROUND + LIGHT + BARS + `in vec3 vP; in vec3 vN; in vec2 vU;
 void main(){ vec2 w=max(fwidth(vU),1e-4); float a=bars(vU,w); if(a<.01) discard; ${lit} outColor=vec4(haze(shade(vec3(.42,.43,.44),normalize(n+vec3(0.,.5,0.)),v,.42,.55,s,L.y),vP),a); }` });
@@ -114,6 +117,7 @@ export function* makeCourse(world, kit, street) {
   // the sides that have barriers: the list above and every street that comes out onto the circuit
   const sides = { 1: [], [-1]: [] }; for (const [a, b, side] of RAILS) sides[side].push([a, b]); const mouths = [];
   for (const part of route.parts) for (const [s, side, cl, name] of street[part.id]?.side || []) if (cl < 6) { const w = cl < 5 ? 7 : 5.6, m = s > L / 2 + 900 && s > L - 90 ? s - L : s; mouths.push([m, side, cl, w, name]); if (!sides[side].some(([a, b]) => m - w > a && m + w < b)) sides[side].push([m - w, m + w]); }
+  const FLAT = mat({ vertexShader: 'void main(){ gl_Position=vec4(2.,2.,2.,1.); }', fragmentShader: 'void main(){ outColor=vec4(1.); }' }); // what lies flat on the ground throws no shadow
   yield; let n = 0; const order = [...ADS.keys()].sort((a, b) => rnd(a, 3) - rnd(b, 3)); let ad = 0;
   for (const side of [1, -1]) {
     const runs = sides[side].sort((p, q) => p[0] - q[0]), all = []; for (const r of runs) { const l = all[all.length - 1]; if (l && r[0] <= l[1] + 3) l[1] = Math.max(l[1], r[1]); else all.push([...r]); }
@@ -161,7 +165,7 @@ export function* makeCourse(world, kit, street) {
   yield;
   if (route.ride.track) { yield* makeTrack(world, kit, { G, pt, foot, hw, rnd, course, Build, board }); }
   for (const c of chunks.values()) stream.add({ x: c.x, z: c.z, r: c.r, ground: 1, into: kit.solid, *make() {
-    const B = { solid: new Build(), steel: new Build(), board: new Build(), lap: new Build(), wires: new kit.Wires() }, O = new THREE.Group(); let i = 0; for (const f of c.more) { f(B); if (++i % 12 === 0) yield; }
-    for (const [k, m] of [['solid', M1], ['board', M3], ['lap', M4]]) { const o = B[k].mesh(m); if (o) O.add(o); } const s = B.steel.mesh(M2); if (s) { s.renderOrder = 5; s.userData.depth = D2; O.add(s); } const w = B.wires.mesh(kit.wm); if (w) O.add(w); return O;
+    const B = { solid: new Build(), flat: new Build(), steel: new Build(), board: new Build(), lap: new Build(), wires: new kit.Wires() }, O = new THREE.Group(); let i = 0; for (const f of c.more) { f(B); if (++i % 12 === 0) yield; }
+    for (const [k, m] of [['solid', M1], ['board', M3], ['lap', M4]]) { const o = B[k].mesh(m); if (o) O.add(o); } const p = B.flat.mesh(M1); if (p) { p.userData.depth = FLAT; O.add(p); } const s = B.steel.mesh(M2); if (s) { s.renderOrder = 5; s.userData.depth = D2; O.add(s); } const w = B.wires.mesh(kit.wm); if (w) O.add(w); return O;
   } });
 }

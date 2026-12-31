@@ -2,6 +2,7 @@
 // roads and none on the lanes. Widths and lines come from the road's class, held in the street file as [from, to, width, line].
 import * as THREE from './lib/three.module.min.js';
 import { mat, COMMON, SHADOW, GROUND, LIGHT, WET } from './glsl.js';
+import { SLABS } from './ground-britain.js';
 import { CHUNK } from './road.js';
 import { drain } from './stream.js';
 import { load as junctions, at as junctionAt } from './junctions-britain.js';
@@ -37,7 +38,7 @@ export function makeRoad(route, tex, stream, scene, land, street, paved) {
   const m = mat({
     uniforms: { uAspC: { value: tex.tarmac_c }, uAspN: { value: tex.tarmac_n }, uGndC: { value: tex.grass_c }, uGndN: { value: tex.grass_n } }, side: THREE.DoubleSide,
     vertexShader: COMMON + GROUND + `in vec4 info; in vec4 more; out vec3 vP; out vec3 vQ; out vec3 vN; out vec2 vU; out vec2 vF; out vec4 vM; flat out float vC; flat out float vS0; void main(){ vP=position; vC=info.w; vM=more; float d=distance(vP.xz,uCam.xz); if(d>1100.) vP.y=max(vP.y,groundH(vP.xz)+d*.0007); vQ=near_(vP); vN=normal; vU=uv; vF=info.xy; vS0=info.z; gl_Position=projectionMatrix*toEye(vP); }`,
-    fragmentShader: (route.ride.track ? '#define TRACK\n' : '') + COMMON + SHADOW + GROUND + LIGHT + WET + /* glsl */`in vec3 vP; in vec3 vQ; in vec3 vN; in vec2 vU; in vec2 vF; in vec4 vM; flat in float vC; flat in float vS0; uniform sampler2D uAspC,uAspN,uGndC,uGndN;
+    fragmentShader: (route.ride.track ? '#define TRACK\n' : '') + COMMON + SHADOW + GROUND + LIGHT + WET + (route.ride.track ? SLABS : '') + /* glsl */`in vec3 vP; in vec3 vQ; in vec3 vN; in vec2 vU; in vec2 vF; in vec4 vM; flat in float vC; flat in float vS0; uniform sampler2D uAspC,uAspN,uGndC,uGndN;
 float dash(float s,float on,float gap,float d){ float p=mod(s,on+gap); return mix(smoothstep(-.03,.03,p)*smoothstep(on+.03,on-.03,p),on/(on+gap),smoothstep(60.,220.,d)); }
 #ifdef TRACK
 #define ROADY 0.
@@ -112,7 +113,7 @@ void main(){ float C=mod(vC,8.),edge=step(8.,mod(vC,16.)),cyc=step(16.,vC),u=vU.
   float mid=ROADY*(1.-step(.5,C))*smoothstep(.40,.05,au)*smoothstep(.55,.72,fbm2(vec2(s*.11,5.)))*step(hw,2.35)*(1.-J); col=mix(col,vec3(.085,.075,.050)*(.7+.6*gc.a),mid*.6);
   float f1=fbm2(p*.21),f2=fbm2(p*.037+4.); vec3 g=mix(vec3(.060,.092,.022),vec3(.096,.118,.034),smoothstep(.3,.7,f2+(f1-.5)*.4))*clamp(.35+dot(gc.rgb*gc.rgb,vec3(.3,.6,.1))/.11*.65,.3,1.8); g=mix(g,vec3(.10,.08,.055),smoothstep(.45,.0,au-ed)*.45); float trod=win*smoothstep(.42,.60,fbm2(vec2(s*.055,sign(u)*7.))+farm*.25)*(1.-smoothstep(.35,1.05,au-ed)); g=mix(g,vec3(.088,.064,.042)*(.55+.9*gc.a),trod*.85);
 #ifdef TRACK
-  { float c=smoothstep(.35,.65,groundU(p,1.).x); g=mix(g,vec3(.094,.086,.075)*(.72+.38*fbm2(p*.9)+.22*f1)*(1.-.45*smoothstep(.03,.008,abs(fract(p.x*.16+p.y*.05)-.5)*6.)),c); } // the old airfield's concrete
+  { float c=smoothstep(.35,.65,groundU(p,1.).x); g=mix(g,slabs(p,near),c); } // the old airfield's concrete
 #endif
   col=mix(col,g,k); rough=mix(rough,.95,k); ao=mix(ao,gn.w,k); nn=mix(nn,(gn.xy*2.-1.),k);
   // damp in the dips beside the edge

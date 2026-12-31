@@ -64,7 +64,7 @@ export async function createWorld({ canvas, quality = 'high', ride, start = 0, w
 
   const az = j.sun[0] * Math.PI / 180, el = j.sun[1] * Math.PI / 180; if (!day) U.uSun.value.set(Math.sin(az) * Math.cos(el), Math.sin(el), -Math.cos(az) * Math.cos(el));
   const scene = eyeScene(); scene.matrixWorldAutoUpdate = true; const camera = new THREE.PerspectiveCamera(52, 1, .3, 60000);
-  const terrain = new Terrain(land, T, q, groundFile?.GROUND_FRAGMENT, groundFile?.GROUND_SIMPLE), stream = new Stream(land), stone = stoneMat(T); scene.add(terrain.mesh);
+  const terrain = new Terrain(land, T, q, (route.ride.track ? '\n#define TRACK\n' + groundFile.SLABS : '') + (groundFile?.GROUND_FRAGMENT || '') || undefined, groundFile?.GROUND_SIMPLE), stream = new Stream(land), stone = stoneMat(T); scene.add(terrain.mesh);
   (roadFile?.makeRoad || makeRoad)(route, T, stream, scene, land, street); const walls = makeWalls(route, land, stone, stream, scene, place.walls === false);
   const knot = (route, walls) => { const s = route.on('calobra', KNOT); if (s === null || route.again(s)) return; const k = route.at(route.on('calobra', KNOT)); stream.add({ x: k.x, z: k.z, r: 1500, ground: 1, into: walls, make: () => makeBridge(route, land, stone) }); }; knot(route, walls);
   const tunnels = route.tunnels.map(t => new Tunnel(route, t, land, T, stream, walls));
