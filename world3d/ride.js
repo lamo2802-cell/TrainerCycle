@@ -2,7 +2,7 @@
 // animates the rider and the cyclists coming the other way. Used by world.html.
 import { createWorld, QUALITY, KITS } from './world.js';
 import { WAVE, DRINK } from './rider.js';
-import { anyone, ways } from './riders.js';
+import { anyone, ways, jumps } from './riders.js';
 import { TurnBack } from './turnback.js';
 import { Life } from './life.js';
 import { Goats } from './goats.js';
@@ -161,7 +161,7 @@ export class RideWorld {
     this.fork(); const d = this.v * dt; this.dist += d; if (g > 0) this.climbed += d * g; if (this.back) this.swing(d); else this.s += d * this.dir / this.w.route.lane(this.s, this.dir, this.ahead).k;
     // pedals: follow the cadence, coast when it drops away
     const c = this.moving ? this.cad : 0; this.cadS = (this.cadS ?? c) + (c - (this.cadS ?? c)) * Math.min(1, dt * (c < 5 ? 7 : 3)); this.phase += this.cadS / 60 * 2 * Math.PI * dt; if (this.cadS < 12 && this.v > .7) { const lean = Math.abs(this.roll) > .22, n = lean ? 2 * Math.PI : Math.PI, q = (this.phase - (lean ? this.roll > 0 ? Math.PI : 0 : Math.PI / 2)) / n; this.phase += (Math.round(q) - q) * n * Math.min(1, dt * (lean ? 5 : 3)); } /* feet level while coasting, the outside one down in a bend */ this.standT -= dt; if (this.standT <= 0) { const up = this.standWant; this.standWant = !up && g > .055 && this.cadS > 35 && this.cadS < 84 && Math.random() < (g > .085 ? .65 : .35) ? 1 : 0; this.standT = this.standWant ? 9 + Math.random() * 9 : 16 + Math.random() * 26; } this.drinks(dt, g); if (this.cadS < 30 || this.sip >= 0) this.standWant = 0;
-    { const eff = this.watts / this.ftp, go = this.moving && this.cadS > 30 && this.v > 1.5 && eff > (this.sprint ? 1.35 : 1.75); if (go && this.sip >= 0) this.sip += dt * 2; this.sprint = go && this.sip < 0 && !this.waves; } // a sprint on the trainer is a sprint on the road: up at 1.75 times FTP, down again under 1.35, and a bottle in hand goes back quickly first
+    { const up = jumps(this.dash ||= {}, dt, this.watts / this.ftp, this.cad) && this.moving && this.cadS > 30 && this.v > 1.5; if (up && this.sip >= 0) this.sip += dt * 2; this.sprint = up && this.sip < 0 && !this.waves; } // a bottle in hand goes back quickly first
     this.stand += ((this.sprint ? 1 : this.standWant) - this.stand) * Math.min(1, dt * (this.sprint ? 3.5 : 1.8));
     const a = this.w.route.lane(this.s, this.dir, this.at), x = a.fx, z = a.fz, b = this.w.route.lane(this.s + 6 * this.dir, this.dir, this.ahead), k = (x * b.fz - z * b.fx) * this.dir / 6 * this.dir; const want = Math.max(-LEAN, Math.min(LEAN, this.spin ? Math.atan(this.v * this.v / this.back.r / G) * this.w.route.hand : -Math.atan(this.v * this.v * k / G))) * .9; this.roll += (want - this.roll) * Math.min(1, dt * 4);
   }
