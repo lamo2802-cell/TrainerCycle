@@ -55,12 +55,13 @@ export function stoneMat(tex, opt = {}) {
     vertexShader: `out vec3 vP; out vec3 vQ; out vec3 vN; out vec2 vU; void main(){ vP=position; vQ=near_(vP); vN=normal; vU=uv; gl_Position=projectionMatrix*toEye(vP); }`,
     fragmentShader: PROP_FRAG + /* glsl */`in vec3 vP; in vec3 vQ; in vec3 vN; in vec2 vU; uniform sampler2D uC,uN; uniform vec3 uTint;
 void main(){ vec3 n=normalize(vN); vec3 v=normalize(uCam-vP); if(dot(n,v)<0.) n=-n; vec2 q=vU/2.; vec4 c=texture(uC,q),m=texture(uN,q); vec3 dp1=dFdx(vQ),dp2=dFdy(vQ); vec2 d1=dFdx(q),d2=dFdy(q); vec3 T=normalize(dp1*d2.y-dp2*d1.y+1e-9); T=normalize(T-n*dot(T,n)+1e-6); vec3 B=cross(n,T); vec2 t=m.xy*2.-1.; float d=distance(vP,uCam); t*=1.-smoothstep(40.,160.,d);
-  vec3 N=normalize(n+T*t.x+B*t.y); vec3 col=c.rgb*c.rgb*uTint*(.7+.6*fbm2(vU*.23)); vec3 L=groundL(vP.xz,1.); float s=castShadow(vP,n);
+  vec3 N=normalize(n+T*t.x+B*t.y); vec3 col=c.rgb*c.rgb*uTint*(.7+.6*fbm2(vU*.23)); { float a=fbm2(vP.xz*.9+vP.y*1.3),b=vnoise(vP.xz*7.+vP.y*9.); col*=mix(vec3(1.),vec3(.86,.78,.64),smoothstep(.35,.7,a)); col=mix(col,vec3(dot(col,vec3(.36)))*vec3(.62,.63,.52),smoothstep(.50,.72,a*.6+b*.4)*.55); col*=mix(.55,1.,smoothstep(-.05,.38,vP.y-groundH(vP.xz)+b*.12)); } // sun-browned, with grey lichen, and dirty at the foot
+  vec3 L=groundL(vP.xz,1.); float s=castShadow(vP,n);
   outColor=vec4(haze(shade(col,N,v,.9,0.,L.x*s,m.w*mix(1.,L.y,.7)),vP),1.); }`,
   });
 }
 
-// Low stone parapets on the outside of the road, dry-stone retaining walls below it
+// Low stone parapets on the outside of the road, in blocks with gaps between them as on the real roads and capped with rough stones, dry-stone retaining walls below it
 export function makeWalls(route, land, material, stream, scene, none) {
   const group = new THREE.Group(); group.userData.cast = true; group.userData.stone = material; scene.add(group); const o = {};
   if (none) return group;
@@ -79,6 +80,10 @@ export function makeWalls(route, land, material, stream, scene, none) {
             M.quad(up(A, -.3), up(B, -.3), up(B, H), up(A, H), [v0, 0], [v1, 0], [v1, H + .3], [v0, H + .3]); M.quad(up(A, H), up(B, H), up(D, H), up(C, H), [v0, 0], [v1, 0], [v1, .48], [v0, .48]);
             const yc = Math.min(-.3, h(C) - C[1] - .5), yd = Math.min(-.3, h(D) - D[1] - .5); M.quad(up(C, yc), up(D, yd), up(D, H), up(C, H), [v0, yc], [v1, yd], [v1, H], [v0, H]);
             if (k === 0) M.quad(up(A, -.3), up(C, yc), up(C, H), up(A, H), [0, 0], [.5, 0], [.5, .9], [0, .9]); if (k === seg - 1) M.quad(up(B, -.3), up(D, yd), up(D, H), up(B, H), [0, 0], [.5, 0], [.5, .9], [0, .9]); }
+          // the cap: rough stones side by side, each a little proud of the wall and not quite level
+          const caps = Math.max(3, Math.round(L / .52)), wob = (j, k) => ((n * 73 + j * 1933 + k * 617) % 97) / 97 - .5; let x0 = s - .03;
+          for (let j = 0; j < caps; j++) { const x1 = s + L * (j + 1) / caps + (j === caps - 1 ? .03 : wob(j, 1) * .16), t = H + .10 + wob(j, 2) * .06, e = .05, w0 = i - side * (.03 + wob(j, 3) * .03), w1 = q + side * (.03 + wob(j, 4) * .03), g = .008, low = [[x0 + g, w0], [x1 - g, w0], [x1 - g, w1], [x0 + g, w1]].map(([u, x]) => up(at(u, x), H - .01)), top = [[x0 + e, w0 + side * e], [x1 - e, w0 + side * e], [x1 - e, w1 - side * e], [x0 + e, w1 - side * e]].map(([u, x], c) => up(at(u, x), t + wob(j, 5 + c) * .03)), ou = (n + j * 5) % 7 * .37, ov = j * .61, U = x1 - x0;
+            for (let c = 0; c < 4; c++) { const f = (c + 1) % 4, l = c % 2 ? .48 : U; M.quad(low[c], low[f], top[f], top[c], [ou, ov], [ou + l * .6, ov], [ou + l * .6, ov + .1], [ou, ov + .1]); } M.quad(...top, [ou, ov], [ou + U * .6, ov], [ou + U * .6, ov + .3], [ou, ov + .3]); x0 = x1; }
           s += L + (town ? 0 : drop > 4 ? .75 : 1.7);
         } else s += 3;
       }
