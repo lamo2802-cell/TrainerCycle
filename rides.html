@@ -411,7 +411,8 @@ import { estimateFtp, shouldSuggest } from './ftp-estimate.js?v=1';
 import { powerProfile, wBalance, matches, modelPower } from './power-profile.js?v=1';
 import { fitCs, bestTimes, paceCurveSvg } from './run-curve.js?v=1';
 import { countUp, newBests, pbLabel } from './motion.js?v=1';
-import { shareRideImage } from './ride-image.js?v=2';
+import { shareRideImage } from './ride-image.js?v=3';
+import { photosOf, photoKey, photoRow } from './ride-photos.js?v=1';
 import { computeLevels, riderLevelFor, workoutLevel, zoneInfo, difficultyLabel, FEEL_OPTIONS, fmtLevel } from './levels.js?v=2';
 import { readiness, trainingStatus, statusNow, suggestRide, suggestRun, rideZone, isNewRunner, RUN_TRY_KEY, loadFeel, loadLength } from './suggest.js?v=13';
 import { computeRunLevels, runZoneInfo } from './run-levels.js?v=1';
@@ -1411,6 +1412,7 @@ const supabase = createSupabaseClient();
       zoneSec, eff: eff && eff.steady ? eff : null, usualDiff: usual && own && eff && eff.steady ? (own - usual) / usual : null,
       bests: pbs.map(b => pbLabel(b.d) + ' ' + b.w + ' W'), compare: compareNote('workout', ride, sameW) }, { nextHref: '?view=fitness' });
     html += '<div id="feelCard">'+feelCardHtml(ride, opts.justSaved)+'</div>';
+    if (hasRoute(ride)) html += '<div class="panel" id="ridePhotos" hidden></div>';
 
     if (!sec.length){
       html += '<div class="panel empty-note">No second-by-second data was recorded for this ride.</div>';
@@ -1465,6 +1467,8 @@ const supabase = createSupabaseClient();
     el.innerHTML = html;
     countUp(el);
     if (hasRoute(ride)) mountRouteMap(el, ride.route_polyline);
+    const photoBox = document.getElementById('ridePhotos'); // taken during a World ride, on this device
+    if (photoBox) photosOf(photoKey(user.id, ride.started_at)).then(l => { const row = photoRow(l); if (row){ photoBox.append(row); photoBox.hidden = false; } });
     drawCurve(bests);
     if (opts.justSaved) offerNewFtp(ride);
     if (opts.justSaved){
