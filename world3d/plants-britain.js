@@ -34,9 +34,21 @@ const sprig = (seed, cells, n, w, h) => tuft(seed, cells, n, w, h);
 // A field of wheat is only drawn plant by plant close to the rider, so each plant takes on the colour that the ground gives
 // the field (ground-britain.js), fully so where the plants end: nobody should see where that is. None stand
 // where the field was brown earth.
-const field = (near, crop) => /* glsl */` { vec2 q=vP.xz; float w=nearW(q); vec3 t=mix(texture(uAlb,farUV(q)).rgb,texture(uNearC,nearUV(q)).rgb,w); t=t*t*(t*.2+.8); float l=max(dot(t,vec3(.3,.6,.1)),.004); ${crop ? 'if((t.g-t.r*.82)/max(t.r+t.g,.004)*5.+.1<.35+.3*vT.x) discard;' : ''} vec3 g=mix(vec3(.052,.088,.026),vec3(.090,.112,.040),fbm2(q*.037+4.)); g*=clamp(l*1.05/dot(g,vec3(.3,.6,.1)),.62,1.55)*mix(vec3(1.),mix(t/l,vec3(1.),.45),.55);
+const field = (near, crop) => /* glsl */` { vec2 q=vP.xz; float w=nearW(q); vec3 t=mix(texture(uAlb,farUV(q)).rgb,texture(uNearC,nearUV(q)).rgb,w); t=t*t*(t*.2+.8); float l=max(dot(t,vec3(.3,.6,.1)),.004); ${crop ? 'if((t.g-t.r*.82)/max(t.r+t.g,.004)*5.+.1<.35+.3*vT.x) discard;' : ''} vec3 g=mix(vec3(.052,.088,.026),vec3(.090,.112,.040),fbm2(q*.037+4.)); g*=clamp(l*1.05/dot(g,vec3(.3,.6,.1)),.62,1.55)*mix(vec3(1.),mix(t/l,vec3(1.),${crop ? '.78' : '.45'}),.55);${crop ? ' g*=.90;' : ''}
       float a=dot(col,vec3(.3,.6,.1)); g*=vec3(1.06,.88,1.2); col=mix(mix(col,g*a/.085,${near.toFixed(2)}),g*mix(1.,a/.085,.35),smoothstep(uFar*.25,uFar*.75,vD)); }`;
+// The long grass of the verge has the colour that the ground gives it (`green` in ground-britain.js), so that the two read as one.
+const sward = /* glsl */` { vec2 q=vP.xz; vec3 g=mix(vec3(.060,.092,.022),vec3(.096,.118,.034),smoothstep(.3,.7,fbm2(q*.037+4.)+(fbm2(q*.21)-.5)*.4));
+#ifdef WINTER
+ g*=vec3(1.02,.84,.92);
+#endif
+ float w=nearW(q); vec3 t=mix(texture(uAlb,farUV(q)).rgb,texture(uNearC,nearUV(q)).rgb,w); t=t*t*(t*.2+.8); float l=max(dot(t,vec3(.3,.6,.1)),.004); g=mix(g,g*clamp(l*1.05/dot(g,vec3(.3,.6,.1)),.62,1.55)*mix(vec3(1.),mix(t/l,vec3(1.),.45),.55),smoothstep(6.,14.,L.z*40.)*.85); float a=dot(col,vec3(.3,.6,.1)); col=mix(col,g*clamp(a/.085,.45,1.6)*(1.02+.30*vT.x),.72)*mix(.78,1.10,smoothstep(.0,.30,vP.y-groundH(q)));
+#ifdef LITE
+ col*=.72;
+#endif
+ }`;
 const STEP = 1.55, ASIDE = [0, .3, -.3, .6, -.6, .9, -.9, 1.3, -1.3, 1.8, -1.8];
+// The wheels of the sprayer always take the same way round the edge of a field; the ground shows the same two lines (ground-britain.js)
+const wheel = d => { const u = ((d - 15) % 24 + 24) % 24; return Math.abs(u - 1) < .32 || Math.abs(u - 3) < .32; };
 // cow parsley and ears of wheat go into the two empty squares of the leaf picture
 // in winter twigs go there: 10 a spray for the ends of the boughs, 11 the thicket of a hedge
 function twigs(world) {
@@ -68,8 +80,8 @@ export class Plants extends Base {
       { name: 'standard ash', at: 'ash', models: ash.map(m => ({ ...m })), gap: 9, r0: tree, r1: far, cell: 64, tint: [.60, .60, .47], trans: .8, cast: 1 },
       { name: 'hedge', at: 'hedge', models: [hedgeBit(5), hedgeBit(23), hedgeBit(41, 1)], gap: 4.6, r0: bush * 1.15, r1: [320, 520, 800, 1100][q.level], cell: 32, tint: F, trans: .6, cast: 1 },
       { name: 'understorey', reach: 1.6, models: [hedgeBit(61, 1)], gap: 3.4 / Math.sqrt(D), r0: bush * .8, r1: [90, 160, 240, 320][q.level], cell: 32, off: 1.7, tint: [.68, .70, .55], trans: .6, size: r => .8 + r * 1.1, want: c => c.d > 5.2 ? c.w * .42 : 0, cast: 1 },
-      { name: 'crop', models: [tuft(51, [11, 9, 11, 9], 4, .95, .86), tuft(57, [9, 11, 11], 4, .9, .84)], gap: .62 / Math.sqrt(D), r0: [16, 26, 40, 52][q.level], r1: 0, cell: 8, off: .3, tint: [.70, 1.10, .62], blend: field(.45, 1), trans: 1, size: r => .82 + r * .22, want: c => c.d > 6.4 && c.ar > .5 && c.edge > 1.6 ? c.gr * 1.3 : 0 },
-      { name: 'verge', models: [tuft(31, [9, 8, 7], 4, .62, .60), tuft(37, [7, 9], 4, .6, .52)], gap: .44 / Math.sqrt(D), r0: [12, 22, 34, 44][q.level], r1: 0, cell: 8, off: .2, tint: [.80, 1.16, .60], blend: field(.2), trans: 1, size: r => .42 + r * .72, want: c => c.d < c.hw + .35 ? 0 : c.u > .45 ? 0 : c.d < 7.5 ? (c.d < c.hw + 1.2 ? .5 : 1) * (1 - c.w * .5) : short(c) * .30 },
+      { name: 'crop', models: [tuft(51, [11, 9, 11, 9], 4, .95, .86), tuft(57, [9, 11, 11], 4, .9, .84)], gap: .62 / Math.sqrt(D), r0: [16, 26, 40, 52][q.level], r1: 0, cell: 8, off: .3, tint: [.70, 1.10, .62], blend: field(.45, 1), trans: 1, size: r => .82 + r * .22, want: c => c.d > 6.4 && c.ar > .5 && c.edge > 1.6 && !wheel(c.d) ? c.gr * 1.3 : 0 },
+      { name: 'verge', models: [tuft(31, [9, 7, 9], 3, 1.04, .62), tuft(37, [7, 9, 8], 3, 1.0, .56)], gap: .38 / Math.sqrt(D), r0: [12, 22, 34, 44][q.level], r1: 0, cell: 8, off: .2, tint: [.80, 1.10, .62], blend: sward, trans: 1, size: r => .42 + r * .72, want: c => c.d < c.hw + .35 ? 0 : c.u > .45 ? 0 : c.d < 7.5 ? (c.d < c.hw + .8 ? .62 : 1) * (1 - c.w * .5) : short(c) * .30 },
       // mown grass on lawns and village greens, blade by blade close by; the ground carries the colour on from there
       { name: 'lawn', lawn: 1, models: [tuft(91, [9, 7], 2, .54, .34), tuft(97, [7, 9], 2, .50, .30)], gap: .34 / Math.sqrt(D), r0: [0, 11, 18, 25][q.level], r1: 0, cell: 8, off: .1, tint: [.42, .80, .37], trans: .45, size: r => .62 + r * .5, want: (c, r) => c.u > .8 && c.paved < .07 && c.d > c.hw + .3 ? .96 : 0 },
       { name: 'cow parsley', models: [tuft(71, [10], 3, .85, .98), tuft(77, [10], 2, .8, 1.08)], edge: .9, gap: .95 / Math.sqrt(D), r0: [16, 30, 48, 64][q.level], r1: [110, 170, 250, 320][q.level], cell: 8, off: .5, tint: [1.0, 1.12, .92], trans: .8, size: r => .55 + r * .55, want: c => open(c) && c.d < 8 ? (c.d > c.hw + 1.7 ? .62 : .12) * c.patch : open(c) && c.edge < 1.5 ? .3 * c.patch : 0, cast: 1 },
