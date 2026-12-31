@@ -94,7 +94,7 @@ const CROWDED = { basic: 34, low: 64, medium: 170, high: 300, ultra: 420 };
 export class Crowd extends People {
   static async load(w, name) {
     const p = new Crowd(), low = w.q.level === 0, max = CROWDED[Object.keys(CROWDED)[w.q.lite ? 0 : w.q.level + 1]]; p.w = w; p.max = max; p.reach = low ? 90 : 190; const [far, fine] = await Promise.all([read('cheer.bin'), low ? null : read('cheer-fine.bin')]); p.who = far.who;
-    p.sets = (low ? [far.lod[0], far.lod[1]] : [fine.lod[0], far.lod[0], far.lod[1]]).map((l, i) => p.set(l, (low ? [20, max] : [6, 34, max])[i])); p.step = low ? [26, 1e9] : [7, 24, 1e9]; p.tris = far.lod[1].t;
+    p.sets = (low ? [far.lod[0], far.lod[1]] : [fine.lod[0], far.lod[0], far.lod[1]]).map((l, i) => p.set(l, (low ? [20, max] : [w.q.level > 1 ? 10 : 6, 34, max])[i])); p.step = low ? [26, 1e9] : [w.q.level > 1 ? 11 : 7, 28, 1e9]; p.tris = far.lod[1].t;
     p.all = (w.course?.folk || []).map(f => { const m = p.dress({ ...f }); if (f.vest) { if (m.who === 3) m.who = 2; m.top = [.62, .80, .03]; m.d = .1; m.hat = false; m.bag = false; } const u = Math.random(); m.act = f.act || (f.hit && u < f.hit * .62 ? 'bang' : pick(['clap', 'clap', 'clap', 'up', 'fist', 'film'])); m.rest = f.hit !== undefined && f.row === 0 && Math.random() < .6 ? 'lean' : 'clap'; if (m.act === 'watch') { m.act = m.rest = 'film'; m.still = 1; } m.hot = 0; m.go = Math.random(); m.pace = .85 + Math.random() * .35; m.ph = Math.random() * 9; m.near = 40 + Math.random() * 45; return m; }); p.signs(name); return p;
   }
   // who holds up a sign: one in nine, more on the climbs; and two and two in the back row with a sheet between them
