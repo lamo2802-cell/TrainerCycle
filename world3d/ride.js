@@ -2,6 +2,7 @@
 // animates the rider and the cyclists coming the other way. Used by world.html.
 import { createWorld, QUALITY, KITS } from './world.js';
 import { WAVE, DRINK } from './rider.js';
+import { anyone, ways } from './riders.js';
 import { TurnBack } from './turnback.js';
 import { Life } from './life.js';
 import { Goats } from './goats.js';
@@ -29,7 +30,6 @@ export function pickQuality() { // a starting point; the frame rate then fine-tu
 
 // Cyclists riding the other way, alone or in small groups, at whatever speed the slope gives them. They appear far up
 // the road, use lighter models until they are close, and are put back in the pool once they have gone by.
-const JERSEYS = [[.62, .06, .05], [.72, .50, .06], [.045, .20, .46], [.70, .70, .68], [.02, .02, .025], [.45, .10, .32], [.75, .26, .04], [.06, .34, .38]], FRAMES = [[.02, .02, .022], [.50, .03, .03], [.70, .71, .70], [.03, .10, .30], [.10, .30, .12], [.55, .42, .06]];
 class Others {
   constructor(ride, sex) { this.r = ride; this.all = []; this.wait = 6 + Math.random() * 14; this.max = ride.w.q.level ? 4 : 2; this.sex = sex; this.busy = false; this.far = ride.w.q.level ? 420 : 260; }
   // built, and drawn once, before the ride starts, so that nobody appearing up the road costs a stutter
@@ -40,11 +40,11 @@ class Others {
     for (const m of this.all) m.root.visible = false;
   }
   async more() {
-    this.busy = true; const pick = a => a[Math.floor(Math.random() * a.length)], j = pick(JERSEYS), dark = Math.random() < .5; const sex = this.r.w.q.level && this.all.length % 2 ? (this.sex === 'male' ? 'female' : 'male') : this.sex;
-    try { const m = await this.r.w.addRider(sex, { plain: 1, jersey: j, accent: dark ? [.82, .82, .80] : [.03, .03, .04], bibs: [.012, .013, .016], sock: pick([[.78, .78, .77], [.02, .02, .02], j]), shoe: pick([[.8, .8, .79], [.03, .03, .03]]), helmet: pick([[.8, .8, .8], [.03, .03, .035], j]), frame: pick(FRAMES) }); m.root.visible = false; m.detail(2); this.all.push(m); } catch (_) { this.max = this.all.length; }
+    this.busy = true; const sex = this.r.w.q.level && this.all.length % 2 ? (this.sex === 'male' ? 'female' : 'male') : this.sex;
+    try { const m = await this.r.w.addRider(sex, anyone(Math.floor(Math.random() * 1e6), sex)); m.root.visible = false; m.detail(2); this.all.push(m); } catch (_) { this.max = this.all.length; }
     this.busy = false;
   }
-  send() { const free = this.all.filter(m => !m.on), R = this.r, n = Math.min(free.length, Math.random() < .6 ? 1 : Math.random() < .6 ? 2 : 3); let s = R.s + R.dir * (this.far + Math.random() * 60); if (s < R.end || s > R.L - R.end || !n) return; const w = 150 + Math.random() * 110, who = Math.random() < .45 ? Math.floor(Math.random() * n) : -1; for (let i = 0; i < n; i++) { const m = free[i]; m.on = true; m.way = null; m.s = s + R.dir * (i * (2.4 + Math.random())); m.d = -R.dir; m.watts = w; m.lat = 1.35 + (i % 2) * .75 - Math.random() * .2; m.v = 6; for (let k = 0; k < 40; k++) m.v = stepSpeed(m.v, w, R.w.route.at(m.s, R.ahead).grade * m.d, 82, 1, 15); m.ph = Math.random() * 6; m.roll = 0; m.dist = 0; m.cad = 76 + Math.random() * 18; m.look = 0; m.sip = -1; m.hi = i === who ? -1 : -2; m.dry = i !== who && Math.random() < .3; } }
+  send() { const free = this.all.filter(m => !m.on), R = this.r, n = Math.min(free.length, Math.random() < .6 ? 1 : Math.random() < .6 ? 2 : 3); let s = R.s + R.dir * (this.far + Math.random() * 60); if (s < R.end || s > R.L - R.end || !n) return; const w = 150 + Math.random() * 110, who = Math.random() < .45 ? Math.floor(Math.random() * n) : -1; for (let i = 0; i < n; i++) { const m = free[i]; m.on = true; m.way = null; m.s = s + R.dir * (i * (2.4 + Math.random())); m.d = -R.dir; m.watts = w; m.lat = 1.35 + (i % 2) * .75 - Math.random() * .2; m.v = 6; for (let k = 0; k < 40; k++) m.v = stepSpeed(m.v, w, R.w.route.at(m.s, R.ahead).grade * m.d, 82, 1, 15); m.ph = Math.random() * 6; m.roll = 0; m.dist = 0; m.low = 0; m.k0 = Math.floor(Math.random() * 99); m.cad = 76 + Math.random() * 18; m.look = 0; m.sip = -1; m.hi = i === who ? -1 : -2; m.dry = i !== who && Math.random() < .3; } }
   advance(dt) {
     const R = this.r; if (R.t < 4) return;
     if (R.v > .5 && (this.wait -= dt) <= 0) { this.wait = 18 + Math.random() * 50; this.send(); }
@@ -54,7 +54,7 @@ class Others {
   dist(m) { const R = this.r, p = (m.way || R.w.route).at(m.s, this.o ||= {}), q = R.w.route.at(R.s, this.q ||= {}); return Math.hypot(p.x - q.x, p.z - q.z); }
   // the rider has taken another road: whoever is before the junction is on it too, the rest stay on the old one (way)
   follow(was, to, dir) { for (const m of this.all) if (m.on && !m.way) { const s = to(m.s); if (s === null) m.way = was; else { m.s = s; m.d *= dir; } } }
-  place() { const R = this.r; for (const m of this.all) { m.root.visible = !!m.on; m.root.userData.vis = undefined; if (!m.on) continue; const d = m.way ? this.dist(m) : Math.abs(m.s - R.s); if (m.hi >= 0) m.hi += R.dt || 0; else if (m.hi === -1 && !m.way && d < 14 + (m.v + R.v) * 1.7 && (R.s - m.s) * R.dir < 0) { m.hi = 0; if (R.nod !== undefined && Math.random() < .55) R.hello(.35 + Math.random() * .4); } m.root.userData.cast = d < 26; m.detail(d < (R.w.q.level ? 55 : 22) ? 1 : 2); R.w.seat(m, m.s, m.d, m.lat, m.roll, m.way || undefined); const want = d < 30 && d > 4 ? .35 : 0; m.look += (want - m.look) * .05; if (m.sip >= 0) m.sip = m.sip > DRINK ? -1 : m.sip + (R.dt || 0); else if (m.dry && !m.way && d < 75 && d > 30 && (R.s - m.s) * R.dir < 0) { m.dry = false; if (R.w.route.at(m.s, R.ahead).grade * m.d < .03 && m.v < 10.5 && Math.abs(m.roll) < .12) m.sip = 0; } m.pose(m.ph, m.dist, 0, m.roll, [m.look, 0, .003 * Math.sin(R.t * 2.6 + m.ph * .01)], m.hi, m.sip); } }
+  place() { const R = this.r; for (const m of this.all) { m.root.visible = !!m.on; m.root.userData.vis = undefined; if (!m.on) continue; const d = m.way ? this.dist(m) : Math.abs(m.s - R.s); if (m.hi >= 0) m.hi += R.dt || 0; else if (m.hi === -1 && !m.way && d < 14 + (m.v + R.v) * 1.7 && (R.s - m.s) * R.dir < 0) { m.hi = 0; if (R.nod !== undefined && Math.random() < .55) R.hello(.35 + Math.random() * .4); } m.root.userData.cast = d < 26; m.detail(d < (R.w.q.level ? 55 : 22) ? 1 : 2); R.w.seat(m, m.s, m.d, m.lat, m.roll, m.way || undefined); const want = d < 30 && d > 4 ? .35 : 0; m.look += (want - m.look) * .05; if (m.sip >= 0) m.sip = m.sip > DRINK ? -1 : m.sip + (R.dt || 0); else if (m.dry && !m.way && d < 75 && d > 30 && (R.s - m.s) * R.dir < 0) { m.dry = false; if (R.w.route.at(m.s, R.ahead).grade * m.d < .03 && m.v < 10.5 && Math.abs(m.roll) < .12) m.sip = 0; } const w = ways(m, R.dt || 0, R.t, { hard: m.watts / 230, v: m.v, bend: m.roll, busy: m.hi > -2 && m.hi < WAVE || m.sip >= 0 || m.dry, still: d < 40 }); m.pose(m.ph, m.dist, 0, m.roll, [m.look + w.head, 0, .003 * Math.sin(R.t * 2.6 + m.ph * .01)], m.hi, m.sip, { low: w.low, rock: .014, v: m.v }); } }
 }
 
 const ROT = new THREE.Matrix4(), P0 = new THREE.Vector3();
@@ -115,12 +115,12 @@ export class RideWorld {
   get coming() { const c = this.w.route.nextClimb(this.s, this.dir); return c && { ...c, length: Math.abs(c.b - c.a), away: Math.abs(c.a - this.s) }; }
   get toGo() { const R = this.w.route; if (R.circuit) return this.L - R.lap(this.s); return this.dir > 0 ? this.L - this.end * .83 - this.s : this.s - this.end * .83; }
   // wave back, unless out of the saddle, going fast or in a bend
-  hello(wait) { if (this.sip >= 0 || this.nod > 0 || this.stand > .2 || this.v > 11 || Math.abs(this.roll) > .2 || !this.moving) return; this.nod = 1e-3 - wait; this.waves = true; }
+  hello(wait) { if (this.sip >= 0 || this.nod > 0 || this.stand > .2 || this.low > .05 || this.v > 11 || Math.abs(this.roll) > .2 || !this.moving) return; this.nod = 1e-3 - wait; this.waves = true; }
   // Now and then a drink: every few minutes on an easy stretch, and soon after a hard effort, but never during one.
   drinks(dt, g) {
     const p = this.watts / this.ftp; this.load += ((p > .88 ? 1 : 0) - this.load) * dt / 45; if (this.load > .6) this.dry = true; // about 40 seconds of hard work
     if (this.sip >= 0) { this.sip += dt; if (this.sip > DRINK) this.sip = -1; return; }
-    this.thirst -= dt; const calm = this.moving && p < .68 && g < .045 && this.v > 2.5 && this.v < 11 && this.stand < .05 && !this.waves && !this.turn && Math.abs(this.roll) < .12 && this.bendLimit() > 15; this.easy = calm ? this.easy + dt : 0;
+    this.thirst -= dt; const calm = this.moving && p < .68 && g < .045 && this.v > 2.5 && this.v < 11 && this.stand < .05 && !(this.low > .02) && !this.waves && !this.turn && Math.abs(this.roll) < .12 && this.bendLimit() > 15; this.easy = calm ? this.easy + dt : 0;
     if (this.easy > (this.dry ? 5 : 3) && (this.dry || this.thirst < 0)) { this.sip = 0; this.dry = false; this.load = 0; this.thirst = 200 + Math.random() * 200; }
   }
   // Who pedals keeps the speed their power gives, in bends too. Who freewheels rides down as a racer would: no brakes
@@ -161,11 +161,14 @@ export class RideWorld {
     this.fork(); const d = this.v * dt; this.dist += d; if (g > 0) this.climbed += d * g; if (this.back) this.swing(d); else this.s += d * this.dir / this.w.route.lane(this.s, this.dir, this.ahead).k;
     // pedals: follow the cadence, coast when it drops away
     const c = this.moving ? this.cad : 0; this.cadS = (this.cadS ?? c) + (c - (this.cadS ?? c)) * Math.min(1, dt * (c < 5 ? 7 : 3)); this.phase += this.cadS / 60 * 2 * Math.PI * dt; if (this.cadS < 12 && this.v > .7) { const lean = Math.abs(this.roll) > .22, n = lean ? 2 * Math.PI : Math.PI, q = (this.phase - (lean ? this.roll > 0 ? Math.PI : 0 : Math.PI / 2)) / n; this.phase += (Math.round(q) - q) * n * Math.min(1, dt * (lean ? 5 : 3)); } /* feet level while coasting, the outside one down in a bend */ this.standT -= dt; if (this.standT <= 0) { const up = this.standWant; this.standWant = !up && g > .055 && this.cadS > 35 && this.cadS < 84 && Math.random() < (g > .085 ? .65 : .35) ? 1 : 0; this.standT = this.standWant ? 9 + Math.random() * 9 : 16 + Math.random() * 26; } this.drinks(dt, g); if (this.cadS < 30 || this.sip >= 0) this.standWant = 0; this.stand += (this.standWant - this.stand) * Math.min(1, dt * 1.8);
-    const a = this.w.route.lane(this.s, this.dir, this.at), x = a.fx, z = a.fz, b = this.w.route.lane(this.s + 6 * this.dir, this.dir, this.ahead), k = (x * b.fz - z * b.fx) * this.dir / 6 * this.dir; const want = Math.max(-LEAN, Math.min(LEAN, this.spin ? Math.atan(this.v * this.v / this.back.r / G) * this.w.route.hand : -Math.atan(this.v * this.v * k / G))) * .9 + Math.sin(this.phase) * .012; this.roll += (want - this.roll) * Math.min(1, dt * 4);
+    const a = this.w.route.lane(this.s, this.dir, this.at), x = a.fx, z = a.fz, b = this.w.route.lane(this.s + 6 * this.dir, this.dir, this.ahead), k = (x * b.fz - z * b.fx) * this.dir / 6 * this.dir; const want = Math.max(-LEAN, Math.min(LEAN, this.spin ? Math.atan(this.v * this.v / this.back.r / G) * this.w.route.hand : -Math.atan(this.v * this.v * k / G))) * .9; this.roll += (want - this.roll) * Math.min(1, dt * 4);
   }
   place() {
     const w = this.w, br = Math.sin(this.t * .7) * .07; w.route.lane(this.s, this.dir, this.at); w.seat(this.rider, this.s, this.dir, this.lat + (this.spin ? 0 : br), this.roll); if (this.back || this.slip) this.face(); const e = this.stand * this.stand * (3 - 2 * this.stand); { const f = w.route.lane(this.s + 16 * this.dir, this.dir, this.ahead), tn = (this.at.fx * f.fz - this.at.fz * f.fx) * -1, idle = Math.max(0, Math.sin(this.t * .23) * Math.sin(this.t * .071 + 1) - .45) * (this.t % 90 < 45 ? 1 : -1); const want = this.spin ? .5 * w.route.hand : Math.max(-.55, Math.min(.55, tn * .75 + idle)); this.look += (want - this.look) * .06; }
-    const hard = Math.min(1, this.watts / 300), bt = this.t * (1.7 + hard * 1.6), breath = [this.look, .03 * Math.sin(this.t * .37) + .05 * e, (.0025 + .0035 * hard) * Math.sin(bt)]; if (this.waves) { this.nod += this.dt || 0; if (this.nod > WAVE) { this.waves = false; this.nod = 0; } } this.rider.pose(this.phase, this.dist, e, this.roll, breath, this.waves ? this.nod : -1, this.sip);
+    // down on the drops when it goes fast or hard, as a racer does; looking round is left to the rider's own head movement below
+    const eff = this.watts / this.ftp, W = this.manner ||= { i: 0 }; ways(W, this.dt || 0, this.t, { hard: this.moving ? eff : 0, v: this.v, tow: this.race ? Math.min(1, (1 - this.race.me.air) * 2.4) : 0, race: !!this.race, sprint: eff > 1.9, busy: this.sip >= 0 || this.waves || !!this.spin, still: true }); this.low = W.low; const coast = this.cadS < 12 && this.v > 5 && Math.abs(this.roll) > .25;
+    this.knee = (this.knee || 0) + ((coast ? this.roll * -.17 : 0) - (this.knee || 0)) * Math.min(1, (this.dt || 0) * 4); this.surge = (this.surge || 0) + ((eff > 1.6 ? 1 : 0) - (this.surge || 0)) * Math.min(1, (this.dt || 0) * 3);
+    const hard = Math.min(1, this.watts / 300), bt = this.t * (1.7 + hard * 1.6), breath = [this.look, .03 * Math.sin(this.t * .37) + .05 * e, (.0025 + .0035 * hard) * Math.sin(bt)]; if (this.waves) { this.nod += this.dt || 0; if (this.nod > WAVE) { this.waves = false; this.nod = 0; } } this.rider.pose(this.phase, this.dist, e, this.roll, breath, this.waves ? this.nod : -1, this.sip, { low: this.low, rock: (.008 + .014 * Math.min(1.6, eff)) * (this.cadS > 12 ? 1 : 0) + (.07 + .045 * this.surge) * e, knee: this.knee, v: this.v });
     this.others?.place(); this.tandem?.place();
   }
   // point the bicycle round the half circle; the road home of a loop may lie a hand's breadth beside the road out, which is made up for slowly
