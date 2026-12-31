@@ -56,7 +56,8 @@ export async function createWorld({ canvas, quality = 'high', ride, start = 0, w
   const street = Object.assign({}, ...await files('street', route).then(tick)); land.flat = treads(street);
   let places; const gather = all => { const o = {}; for (const f of all) for (const k in f) o[k] = (o[k] || []).concat(f[k]); return o; }; jobs.push(files('places', route).then(all => { places = gather(all); tick(); }));
   const s0 = route.at(start); jobs.push(land.settle(s0.x, s0.z).then(tick));
-  jobs.push(day ? tick() : tex('data/sky.webp', { aniso: 1 }).then(t => { t.wrapT = THREE.ClampToEdgeWrapping; U.uSky.value = t; }), tex('tex/wave.webp').then(t => { T.wave = t; }), tex(q.level >= 2 ? 'tex/leaf-hi.webp' : 'tex/leaf.webp', { aniso: 4, clamp: 1 }).then(t => { T.leaf = t; }), tex(q.level >= 2 ? 'tex/leaf-hi_n.webp' : 'tex/leaf_n.webp', { aniso: 2, clamp: 1 }).then(t => { T.leafN = t; }));
+  const leaves = place.leaves || 'tex/leaf';
+  jobs.push(day ? tick() : tex('data/sky.webp', { aniso: 1 }).then(t => { t.wrapT = THREE.ClampToEdgeWrapping; U.uSky.value = t; }), tex('tex/wave.webp').then(t => { T.wave = t; }), tex(q.level >= 2 ? leaves + '-hi.webp' : leaves + '.webp', { aniso: 4, clamp: 1 }).then(t => { T.leaf = t; }), tex(q.level >= 2 ? leaves + '-hi_n.webp' : leaves + '_n.webp', { aniso: 2, clamp: 1 }).then(t => { T.leafN = t; }));
   await Promise.all(jobs);
 
   // the three kinds of loose ground share one stack of pictures, because some graphics chips allow only 16 pictures at once

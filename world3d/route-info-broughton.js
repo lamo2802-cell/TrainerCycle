@@ -3,7 +3,7 @@
 // again: where a road is ridden a second time on the way home, so that it is only built once.
 export const PLACES = {
   broughton: {
-    name: 'Broughton', land: 'land-broughton/', utm: [662000, 5935000], zone: 30, kit: 'club', live: [53.565, -.548], left: true, river: true, walls: false, goats: false, margin: 14, minis: [[-138.8, -2988.1, 1.25]],
+    name: 'Broughton', land: 'land-broughton/', leaves: 'land-broughton/leaf', utm: [662000, 5935000], zone: 30, kit: 'club', live: [53.565, -.548], left: true, river: true, walls: false, goats: false, margin: 14, minis: [[-138.8, -2988.1, 1.25]],
     lead: 'Broughton Wheelers club rides on the real roads round Broughton and Brigg. Pick a ride, and your trainer follows every slope.',
     map: { file: 'data/map-broughton.webp', x: -31667, z: -17498, size: 59792, w: 1080, h: 667, names: [['Broughton', -300, -2700, 'start'], ['Brigg', 4275, -1609, 'end'], ['Scunthorpe', -6785, -5241, 'start'], ['Kirton in Lindsey', -2398, 6972, 'start'], ['Humber', 3200, -14300, 'mid']] },
     modules: { plants: () => import('./plants-britain.js'), signs: () => import('./signs-britain.js'), places: () => import('./places-britain.js'), ground: () => import('./ground-britain.js'), road: () => import('./road-britain.js'), group: () => import('./group.js'), tandem: () => import('./tandem.js'), circuit: () => import('./crit.js'), daylight: () => Promise.all([import('./daylight.js'), import('./weather.js')]) },
