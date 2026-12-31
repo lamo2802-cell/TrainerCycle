@@ -1,5 +1,14 @@
 // The ground around Broughton: grass verges, pasture, crops, lawns and woodland floor. Takes the place of the limestone
 // hillside in terrain.js. The cover map holds woods in green and ploughed land in blue.
+
+// Old airfield concrete, on a motor circuit: slabs laid square to the runway, with weeds in the joints; along the west side it
+// has a skin of old tarmac. near: how much of the detail to show
+export const SLABS = /* glsl */`
+vec3 slabs(vec2 p,float near){
+  float f=fbm2(p*.23),g=fbm2(p*1.3+4.),q=vnoise(p*11.),tar=smoothstep(-70.,-80.,p.x+8716.+(p.y-9220.)*.36); vec2 u=vec2(dot(p,vec2(.939,.344)),dot(p,vec2(.344,-.939)))+.10*(vec2(g,q)-.5),z=vec2(4.6,6.1),id=floor(u/z),e=(.5-abs(fract(u/z)-.5))*z; float j=min(e.x,e.y),k=hash12(id);
+  vec3 c=mix(vec3(.084,.077,.067)*(.80+.26*k),vec3(.046,.044,.042),tar)*(.62+.42*g+.30*f+.16*(q-.5)*near); float cr=smoothstep(.035,.0,abs(vnoise(p*.55+g)-.5))*step(.45,hash12(id+7.))*near; c*=1.-.40*cr*(1.-tar*.5);
+  c*=1.-.55*smoothstep(.10,.015,j)*near*(1.-tar); float w=smoothstep(.50,.62,fbm2(p*.45+9.)*.72+q*.28)*max(smoothstep(.34,.05,j-.12*g)*(1.-tar),.55*cr); return mix(c,vec3(.075,.092,.030)*(.6+.8*q),w*.85);
+}`;
 export const GROUND_FRAGMENT = /* glsl */`
 in vec3 vP; in float vRel; uniform sampler2D uNearC; uniform lowp sampler2DArray uSoilC,uSoilN; // layers: earth, grass, fallen leaves
 struct M{ vec3 c; float h; vec3 n; float r; float ao; };
@@ -28,6 +37,9 @@ void main(){
     vec3 soil=s.c*vec3(.70,.53,.38)*(.75+.5*f1); vec3 leaf=mix(vec3(.052,.088,.026),vec3(.090,.112,.040),f2)*(.62+.38*gl)*(.8+.4*f3); vec3 cr=mix(soil,leaf,gr);
     vec3 floor_=mix(l.c*vec3(.95,.78,.58)*1.3,green*.55*blade,smoothstep(.40,.62,f1+(f2-.5)*.5));
     vec3 yard=vec3(.115,.112,.105)*(.7+.35*s.h)*(.75+.5*f1);
+#ifdef TRACK
+    yard=slabs(p,1.-smoothstep(40.,130.,d));
+#endif
     col=mix(past,lawn,urb*(1.-ar)); col=mix(col,cr,ar*smoothstep(5.6,7.,rd)); col=mix(col,floor_,wood); float pv=smoothstep(.3,.6,use.x+jit*.25); col=mix(col,yard,pv);
     float lit=wood; dn=mix(mix(g.n,s.n,ar*(1.-gr)),l.n,lit)*mix(1.,.5,urb); ao=mix(mix(g.ao,s.ao,ar*(1.-gr)),l.ao,lit); ao*=1.+clamp(vRel,-1.,1.)*.05; rough=.93;
     // the verge: longer and paler towards the hedge, worn and dusty at the edge of the tarmac

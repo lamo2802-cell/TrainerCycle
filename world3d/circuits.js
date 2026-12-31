@@ -11,10 +11,10 @@ export const CIRCUITS = {
     tips: { sprinter: 'Next time, make it hard on Town Hill before the finish.', climber: 'Be near the front at the foot of Town Hill.' },
   },
   'blyton-crit': {
-    hard: [[430, 745], [1440, 1640]],
-    where: m => m < 140 || m >= 2170 ? 'on the finish straight' : m < 235 ? 'between Jochen and The Ump' : m < 430 ? 'round Lancaster' : m < 750 ? 'on the straight to The Wiggler' : m < 830 ? 'at The Wiggler' : m < 1170 ? 'on the straight to Bishops' : m < 1240 ? 'at Bishops' : m < 1395 ? 'on the way to Bunga Bunga' : m < 1450 ? 'at Bunga Bunga' : m < 1625 ? 'out of Bunga Bunga' : m < 1730 ? 'at Port Froid' : m < 1995 ? 'on the old runway' : m < 2060 ? 'at Ushers' : 'at Twickers',
-    king: 'TWICKERS', home: 'BLYTON', last: 'Twickers is the last corner, and the line is just after it', drive: 'winds it up out of the corner',
-    tips: { sprinter: 'Next time, make it hard out of Bunga Bunga, well before the finish.', climber: 'Be near the front when it speeds up.' },
+    hard: [[300, 560], [1545, 1860]],
+    where: m => m < 95 || m >= 2175 ? 'on the finish straight' : m < 175 ? 'at Twickers' : m < 310 ? 'at Ushers' : m < 555 ? 'on the old runway' : m < 665 ? 'at Port Froid' : m < 810 ? 'on the way to Bunga Bunga' : m < 905 ? 'at Bunga Bunga' : m < 1035 ? 'out of Bunga Bunga' : m < 1110 ? 'at Bishops' : m < 1450 ? 'on the straight to The Wiggler' : m < 1550 ? 'at The Wiggler' : m < 1895 ? 'on the straight to Lancaster' : m < 2035 ? 'round Lancaster' : m < 2095 ? 'at The Ump' : 'at Jochen',
+    king: 'JOCHEN', home: 'BLYTON', last: 'Jochen is the last corner, and the line is just after it', drive: 'winds it up out of the corner',
+    tips: { sprinter: 'Next time, make it hard out of The Wiggler, well before the finish.', climber: 'Be near the front when it speeds up.' },
   },
 };
 export const circuit = id => CIRCUITS[id] || CIRCUITS.crit;

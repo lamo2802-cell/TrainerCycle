@@ -54,11 +54,14 @@ The scripts are in the project files under `broughton-world/source/`: dem, net, 
 
 ## Blyton Park
 
-The outer circuit, anticlockwise, on the old airfield near Gainsborough: Jochen, The Ump, Lancaster, The Wiggler, Bishops, Bunga Bunga, Port Froid, Ushers, Twickers.
-The line is drawn on Copernicus Sentinel-2 pictures (10 m, 2026) where runway, perimeter road and link stand out; it comes to 2,290 m, while British Cycling's
-event page says 1.6 miles a lap. Heights: Environment Agency LIDAR east of the circuit and Copernicus GLO-30, smoothed, on it. Buildings and field edges from
-OpenStreetMap by way of Overture. The grain store, the clubhouse and the corner names are real; tyres, cones, boards, tents, the cabin's looks and the parked cars are
-made up. `land-blyton/` has its own land, as it lies outside the Broughton one, but shares the textures and herbs in `land-broughton/`.
+The outer circuit on the old airfield near Gainsborough, clockwise as the crit goes: Twickers, Ushers, Port Froid, Bunga Bunga, Bishops, The Wiggler, Lancaster,
+The Ump, Jochen. The road file runs the other way (anticlockwise from the line), and the ride takes it with direction -1. In `blyton-park.js` what is fixed to the
+ground is in the road's metres, and what riders read is in the ride's; `COURSES` and `circuits.js` are in the ride's.
+The line is drawn on Copernicus Sentinel-2 pictures (10 m, 2026) where runway, perimeter road and link stand out; it comes to 2,290 m, as does the lap on Strava,
+while British Cycling's event page says 1.6 miles. Heights: Environment Agency LIDAR east of the circuit and Copernicus GLO-30, smoothed, on it. Buildings and field
+edges from OpenStreetMap by way of Overture. The kerbs, wrapped bales, tyre rows, white wall, gravel, bushes and old concrete are set down by eye from drone
+pictures, to a few metres; the kerbs at Bunga Bunga and Twickers, the arrow boards' places, name boards, tents, crowd barriers and parked cars are made up.
+`land-blyton/` has its own land, as it lies outside the Broughton one, but shares the textures and herbs in `land-broughton/`.
 
 ## Sources and licences
 

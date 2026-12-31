@@ -75,7 +75,7 @@ export class Plants extends Base {
       { name: 'garden shrub', at: 'shrub', models: [hedgeBit(83, 1), sprig(85, [5, 4, 3], 4, 1.2, 1.1)], gap: 3, r0: bush, r1: [90, 160, 240, 320][q.level], cell: 32, tint: [1.0, 1.16, .74], trans: .6, cast: 1 },
     ];
     // a motor circuit is mown: short grass, and no wheat, flowers or nettles beside the track
-    if (this.w.route.ride.track) for (const L of list) { if (L.name === 'verge') L.size = r => .16 + r * .22; if (L.name === 'cow parsley' || L.name === 'nettles' || L.name === 'crop') { const f = L.want; L.want = (c, r) => c.d < 20 ? 0 : f(c, r); } }
+    if (this.w.route.ride.track) for (const L of list) { if (L.name === 'verge') L.size = r => .16 + r * .22; if (L.name === 'oak' || L.name === 'ash') { const f = L.want; L.want = (c, r) => c.d < 45 ? 0 : f(c, r); } if (L.name === 'cow parsley' || L.name === 'nettles' || L.name === 'crop') { const f = L.want; L.want = (c, r) => c.d < (L.name === 'crop' ? 13.5 : 20) ? 0 : f(c, r); } }
     if (!cold) return list;
     // winter: twigs keep their own colour, the wheat has only just come up, the grass is short and dull, and what flowers or stings has died down
     const of = n => list.find(L => L.name === n), dull = { oak: 1, ash: 1, 'standard oak': 1, 'standard ash': 1 }; for (const L of list) if (dull[L.name]) Object.assign(L, { tint: [1, 1, 1], trans: 0, edge_: .30 });
