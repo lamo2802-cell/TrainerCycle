@@ -11,6 +11,7 @@ export function riders(ride){
   const R = ride.w.route, out = [], put = (way, s, c, r) => { const p = way.at(s, {}); out.push({ x:p.x, z:p.z, c, r }); };
   if (ride.race) for (const o of ride.race.sorted || ride.race.riders){ if (!o.me) put(R, o.s, css(o.jersey), 1); }
   else for (const m of ride.crit?.field || []) if (m.on) put(R, m.s, '#F1F4F8', .8);
+  for (const m of ride.solo?.field || []) if (m.on) put(R, m.s, css(m.o.jersey), 1);
   for (const m of ride.others?.all || []) if (m.on) put(m.way || R, m.s, '#F1F4F8', .8);
   if (ride.tandem?.on) put(ride.tandem.way || R, ride.tandem.s, '#F1F4F8', .8);
   for (const m of ride.group?.all || []) if (m.root.visible && m.s !== undefined) put(R, m.s, '#F4C95D', .8);

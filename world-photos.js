@@ -43,6 +43,7 @@ export class Photos {
   // over the line on a circuit: the best lap of this ride, one picture of it. It is taken at the next update, outside the ride's own step
   lapped(ride, l, now) { const first = !this.laps.length, best = first || l.t < Math.min(...this.laps); this.laps.push(l.t); if (best) this.wait = () => this.take(now(), { name: ride.w.route.ride.name, line: first && l.n === 1 ? 'Over the finish line' : 'Best lap of the ride, lap '+l.n, stats: [[clock(Math.floor(l.t))+(l.t % 1).toFixed(1).slice(1), 'Lap time'], [km(ride.L)+' km', 'A lap'], [(ride.L / l.t * 3.6).toFixed(1)+' km/h', 'Average speed']] }, 'front', 'lap'); }
   // the race is over for you
+  timed(ride, { miles, t, w, v, pb }) { this.wait = () => this.take(ride, { name: ride.w.route.ride.name, line: miles+' mile time trial', stats: [[clock(Math.floor(t))+'.'+Math.floor(t * 10) % 10, 'Time'], [w+' W', 'Average power'], [(v * 3.6).toFixed(1)+' km/h', 'Average speed']], badge: pb ? 'Personal best' : '' }, 'front'); }
   finish(ride, place, of, time, laps) { this.wait = () => this.take(ride, { name: ride.w.route.ride.name, line: place === 1 ? 'Won the race, against '+(of - 1)+' others' : 'Over the line in the crit race', stats: [[place+(['th', 'st', 'nd', 'rd'][place % 100 > 10 && place % 100 < 14 ? 0 : place % 10] || 'th')+' of '+of, 'Place'], [clock(time), 'Time'], [String(laps), 'Laps']], badge: place === 1 ? 'Winner' : '' }, 'front'); }
   done() { return Promise.race([Promise.all(this.busy), new Promise(r => setTimeout(r, 3000))]); }
 }

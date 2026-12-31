@@ -16,7 +16,7 @@ function shut(w, x, y, z, dx, dz) {
 }
 
 // everybody else on the road, as [x, z, how near is too near, rider]
-function crowd(ride) { const l = [ride.others, ride.tandem, ride.group].flatMap(g => g?.all || []).concat(ride.crit?.field || []).filter(m => m.root?.visible).map(m => { const e = m.root.matrix.elements; return [e[12], e[14], 3.7, m]; }); for (const c of ride.life?.traffic?.all || []) if (c.x) l.push([c.x, c.z, 4.5]); return l; }
+function crowd(ride) { const l = [ride.others, ride.tandem, ride.group].flatMap(g => g?.all || []).concat(ride.crit?.field || [], ride.solo?.field || []).filter(m => m.root?.visible).map(m => { const e = m.root.matrix.elements; return [e[12], e[14], 3.7, m]; }); for (const c of ride.life?.traffic?.all || []) if (c.x) l.push([c.x, c.z, 4.5]); return l; }
 // those who are right before the camera, or between it and the rider
 const before = (all, c, P, l) => all.filter(([x, z, r]) => { const ux = (P.x - c.x) / l, uz = (P.z - c.z) / l, a = (x - c.x) * ux + (z - c.z) * uz, b = Math.abs((x - c.x) * uz - (z - c.z) * ux), far = Math.hypot(x - c.x, z - c.z); return far < 1.3 || far < r && a > -.6 || a > 0 && a < l - .5 && b < 1; });
 

@@ -92,7 +92,7 @@ select{ height:44px; border-radius:10px; background:#1D242D; border:1px solid va
 }
 @media (orientation:landscape) and (max-height:500px){ :root{ --u:calc(clamp(10.5px, 2.9vh, 14px)*var(--k)); } .hd-toast,.fork{ top:calc(var(--u)*5.6 + var(--st)); } .hud.asking .hd-toast{ top:calc(var(--u)*5.6 + 96px + var(--st)); } .hd-cl,.hd-rt{ width:min(calc(var(--u)*23), 38vw); } .watts{ width:20vw; padding:6px 10px 0; } }
 @media (prefers-reduced-motion:reduce){ .hd-toast,.hd-cl,.setup,.fork,.fork.on{ transition:none; } }
-.su-places{ margin-bottom:12px; grid-template-columns:repeat(3,1fr); } .su-places + .su-map{ margin-top:0; border-radius:12px; }
+.su-places{ margin-bottom:12px; grid-template-columns:repeat(4,auto); } .su-places + .su-map{ margin-top:0; border-radius:12px; }
 .fin-go{ min-height:54px; padding:0 30px; border:0; border-radius:13px; background:var(--accent); color:#07211E; font-weight:700; font-size:17px; } /* the button on the finish page (finish.js) */
 
 /* the workout: on the start page, in the list to pick from, and over the ride */
@@ -156,3 +156,18 @@ select{ height:44px; border-radius:10px; background:#1D242D; border:1px solid va
 .rc-film{ width:100%; min-height:46px; margin:0 0 12px; border:1px solid #2A323D; border-radius:9px; background:#1D242D; font-weight:600; font-size:14.5px; display:flex; align-items:center; justify-content:center; gap:8px; }
 @media (max-width:600px) and (orientation:portrait){ .rp-top{ right:calc(var(--u) + var(--sr)); } .rp-l{ right:calc(var(--u) + var(--sr)); bottom:calc(var(--u)*.9 + 56px + var(--sb)); } .rp-b{ left:calc(var(--u) + var(--sl)); } .rp-b button{ flex:1; } }
 @media (prefers-reduced-motion:reduce){ .rp-dark{ transition:none; } }
+
+/* the countdown on the start line, above the rider's head */
+.banner.count{ top:27%; padding:10px 34px 16px; font-size:clamp(64px, 13vh, 130px); font-weight:800; line-height:1; letter-spacing:-.03em; font-variant-numeric:tabular-nums; } .banner.count small{ font-size:clamp(15px, 2vh, 24px); letter-spacing:0; line-height:1.4; }
+/* the time trial: the panel over the ride and the result sheet */
+#tt .su-about{ margin:0 2px 4px; }
+.hd-tt .rc-t div:first-child b{ font-size:calc(var(--u)*2.9); } .hd-tt .rc-t div:last-child{ flex-direction:column; align-items:flex-end; gap:0; } .hd-tt .rc-t div:last-child b{ line-height:1.1; } .hd-tt .rc-w{ min-height:calc(var(--u)*2.9); } .hd-tt .rc-w b{ font-size:calc(var(--u)*1.6); }
+.tt-2{ display:grid; grid-template-columns:1fr 1fr; gap:calc(var(--u)*.6); } .tt-2 b{ display:block; font-size:calc(var(--u)*1.55); }
+.tt-l{ list-style:none; margin:calc(var(--u)*.6) 0 0; padding:0; font-size:calc(var(--u)*.88); } .tt-l:empty{ display:none; } .tt-l li{ display:grid; grid-template-columns:1fr auto minmax(2.6em, auto); gap:calc(var(--u)*.5); line-height:1.6; } .tt-l b{ font-weight:600; line-height:inherit; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; } .hud .tt-l span{ color:var(--text); font-size:inherit; line-height:inherit; } .tt-l em{ font-style:normal; font-weight:600; text-align:right; } .tt-l .good em{ color:#5FE0A0; } .tt-l .bad em{ color:#FFB27A; }
+.tt-l .who{ grid-template-columns:1fr auto; } .tt-l .who em{ display:none; } .tt-l i{ display:inline-block; width:calc(var(--u)*.7); height:calc(var(--u)*.7); border-radius:2px; margin-right:.5em; box-shadow:0 0 0 1px rgba(241,244,248,.35); }
+.hud.simple .tt-l{ display:none; }
+.rc-res.tt-res h3{ font-size:16px; font-weight:600; margin:20px 0 10px; } .tt-n{ display:grid; grid-template-columns:repeat(3,1fr); gap:8px; } .tt-n b{ display:block; font-size:24px; font-weight:800; letter-spacing:-.02em; font-variant-numeric:tabular-nums; } .tt-n span{ font-size:13px; color:var(--dim); }
+.tt-p{ display:grid; grid-template-columns:repeat(5,1fr); gap:6px; text-align:center; font-variant-numeric:tabular-nums; } .tt-p b{ display:block; font-size:14px; font-weight:600; margin-top:6px; } .tt-p span{ display:block; font-size:13px; color:var(--dim); } .tt-p .up{ color:#5FE0A0; } .tt-p .down{ color:#FFB27A; } .tt-b{ height:64px; display:flex; align-items:flex-end; } .tt-b i{ display:block; width:100%; background:#45D6C4; border-radius:4px 4px 0 0; }
+@media (max-width:480px){ .su-places button{ font-size:14px; padding:0 4px; } }
+@media (orientation:portrait) and (max-width:820px){ .banner.count{ top:44%; padding:6px 20px 10px; font-size:64px; } .banner.count small{ white-space:nowrap; } .hd-tt{ display:grid; grid-template-columns:1fr 1fr; gap:0 calc(var(--u)*1); } .hd-tt .rc-t,.hd-tt .tt-l{ grid-column:1 / -1; } .hd-tt .rc-w{ flex-direction:column; align-items:flex-start; justify-content:center; gap:0; } .tt-2{ align-self:center; } }
+@media (orientation:landscape) and (max-height:500px){ .hd-tt .tt-l{ display:none; } .hd-tt .rc-w{ min-height:0; margin-block:calc(var(--u)*.35); } }

@@ -27,7 +27,7 @@ export class Traffic {
   // everyone on the road, as [metres along it, direction, speed, half a length, 'me' | 'bike' | 'car', the car]
   crowd() {
     const r = this.r, out = [[r.s, r.back ? 0 : r.dir, r.back ? 0 : r.v, 1, 'me']], add = m => { if (m.on !== false && !m.way && m.root?.visible) out.push([m.s, m.d ?? r.dir, m.v || 0, 1, 'bike']); };
-    for (const m of r.others?.all || []) if (m.on) add(m); for (const m of r.group?.all || []) add(m); for (const m of r.tandem?.all || []) if (m.on) add(m); for (const c of this.all) if (!c.way) out.push([c.s, c.d, c.v, c.L / 2, 'car', c]); return out;
+    for (const m of r.others?.all || []) if (m.on) add(m); for (const m of r.group?.all || []) add(m); for (const m of r.tandem?.all || []) if (m.on) add(m); for (const m of r.solo?.field || []) if (m.on) add(m); for (const c of this.all) if (!c.way) out.push([c.s, c.d, c.v, c.L / 2, 'car', c]); return out;
   }
   update(dt) {
     const r = this.r, R = r.w.route, T = this.all; if (!this.begun) { this.begun = true; for (let k = 0; k < 40 && T.length < this.max * this.busy(R, r.s) * .8; k++) this.send(true); }

@@ -91,7 +91,7 @@ export const stamp = t => { const q = Math.max(0, Math.round(t * 10)); return Ma
 const POSE = { clap: 0, up: 2, fist: 4, bang: 6, lean: 8, film: 10 }, RATE = { clap: 3.3, up: 1.5, fist: 1.5, bang: 2.5, lean: .12, film: .2 };
 const TALL = [1.84, 1.71, 1.60, 1.61].map(h => h / 1.84); // the four figures, against the one the poses were made for
 const CROWDED = { basic: 34, low: 64, medium: 170, high: 300, ultra: 420 };
-class Crowd extends People {
+export class Crowd extends People {
   static async load(w, name) {
     const p = new Crowd(), low = w.q.level === 0, max = CROWDED[Object.keys(CROWDED)[w.q.lite ? 0 : w.q.level + 1]]; p.w = w; p.max = max; p.reach = low ? 90 : 190; const [far, fine] = await Promise.all([read('cheer.bin'), low ? null : read('cheer-fine.bin')]); p.who = far.who;
     p.sets = (low ? [far.lod[0], far.lod[1]] : [fine.lod[0], far.lod[0], far.lod[1]]).map((l, i) => p.set(l, (low ? [20, max] : [6, 34, max])[i])); p.step = low ? [26, 1e9] : [7, 24, 1e9]; p.tris = far.lod[1].t;
