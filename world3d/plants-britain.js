@@ -42,7 +42,7 @@ const sward = /* glsl */` { vec2 q=vP.xz; vec3 g=mix(vec3(.060,.092,.022),vec3(.
  g*=vec3(1.02,.84,.92);
 #endif
  float w=nearW(q); vec3 t=mix(texture(uAlb,farUV(q)).rgb,texture(uNearC,nearUV(q)).rgb,w); t=t*t*(t*.2+.8); float l=max(dot(t,vec3(.3,.6,.1)),.004); g=mix(g,g*clamp(l*1.05/dot(g,vec3(.3,.6,.1)),.62,1.55)*mix(vec3(1.),mix(t/l,vec3(1.),.45),.55),smoothstep(6.,14.,L.z*40.)*.85); float a=dot(col,vec3(.3,.6,.1)); col=mix(col,g*clamp(a/.085,.45,1.6)*(1.02+.30*vT.x),.72)*mix(.78,1.10,smoothstep(.0,.30,vP.y-groundH(q)));
-#ifdef LITE
+#if defined(LITE) && !defined(WINTER)
  col*=.72;
 #endif
  }`;

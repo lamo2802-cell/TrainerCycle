@@ -25,15 +25,23 @@ vec3 air(vec3 d,int N){ d=normalize(vec3(d.x,max(d.y,.004),d.z)); vec3 o=vec3(0.
 `, NOISE = /* glsl */`
 float h12(vec2 p){ vec3 q=fract(vec3(p.xyx)*.1031); q+=dot(q,q.yzx+33.33); return fract((q.x+q.y)*q.z); }
 float vn(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f); return mix(mix(h12(i),h12(i+vec2(1,0)),f.x),mix(h12(i+vec2(0,1)),h12(i+vec2(1,1)),f.x),f.y); }
-float fb(vec2 p){ float s=0.,a=.5; for(int i=0;i<6;i++){ s+=a*vn(p); p=mat2(1.6,1.2,-1.2,1.6)*p+3.1; a*=.5; } return s*1.016; }`;
+float fb(vec2 p){ float s=0.,a=.5; for(int i=0;i<6;i++){ s+=a*vn(p); p=mat2(1.6,1.2,-1.2,1.6)*p+3.1; a*=.5; } return s*1.016; }
+float billow(vec2 p){ float s=0.,a=.55; for(int i=0;i<4;i++){ s+=a*(1.-abs(2.*vn(p)-1.)); p=mat2(1.7,1.1,-1.1,1.7)*p+5.3; a*=.48; } return s; }
+float heap(vec2 p,float h){ return vn(p*1.1)*.42+vn(p*2.3+9.)*.27+billow(p*4.3+h*.7)*.27-.17*h*h-.05*smoothstep(.12,.0,h); }`;
 const sheet = f => new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, depthTest: false, depthWrite: false, uniforms: { uTo: { value: new THREE.Vector3() }, uTop: { value: new THREE.Vector3(19.5, 18.2, 16.4) }, uCover: { value: 0 }, uFog: { value: 0 }, uGlow: { value: 1 }, uSeed: { value: new THREE.Vector2() }, uSky: { value: null }, uK: { value: 1 } },
   vertexShader: `precision highp float; ${SKY} out vec2 vU; flat out vec3 vZ,vS; void main(){ vU=position.xy*.5+.5; vZ=air(normalize(vec3(-uTo.x*.6,1.,-uTo.z*.6)),20); vS=uTop*through(vec3(0.,Re+1.5,0.),normalize(uTo+vec3(0.,.012,0.))); gl_Position=vec4(position.xy,0.,1.); }`, fragmentShader: 'precision highp float; in vec2 vU; flat in vec3 vZ,vS; layout(location=0) out vec4 o; uniform vec2 uSeed; uniform sampler2D uSky; uniform float uK;\n' + SKY + NOISE + f });
 const DRAW = /* glsl */`void main(){ float e=1.-vU.y; e=e*e*1.5708; float a=vU.x*6.28319; vec3 d=vec3(sin(a)*cos(e),sin(e),-cos(a)*cos(e)); vec3 c=air(d,16);
   // the lamps of Scunthorpe, away to the west, and of the villages, on the haze and on the clouds
   float w=.35+.65*pow(max(0.,-d.x*.92+d.z*-.38),2.); vec3 night=vec3(.0125,.0160,.0260)+vec3(.040,.026,.014)*w*exp(-e*7.); c+=night*uGlow;
-  vec2 p=d.xz/(d.y+.10)*1.25+uSeed; float ov=smoothstep(.55,.95,uCover); float n=fb(p),n2=fb(p*2.7+7.),m=n*.78+n2*.22,th=mix(.70,.06,uCover),k=smoothstep(th,th+mix(.09,.22,ov),m); float ns=fb(p+uTo.xz*.22)*.78+n2*.22; float lit=clamp(.5+(m-ns)*3.2,0.,1.),thick=smoothstep(th,th+.3,m);
-  float day=max(uTo.y,0.); vec3 E=vS*(day+.02)+vZ*3.6; vec3 puffy=vS*(.30*lit+.045)*(1.-.45*thick)+vZ*mix(1.5,.95,thick);
-  vec3 flat_=mix(vec3(dot(E,vec3(.25,.55,.2))),E,.25)*vec3(.30,.315,.335)*.62*(.72+.42*d.y)*(.80+.42*mix(n,n2,.35)); vec3 cl=mix(puffy,flat_,ov); cl+=(night+vec3(.018,.012,.007)*w)*uGlow*1.25;
+  // Heaps of cloud with a flat floor and a knobbly top, stood in a layer and looked through from below: a few steps up through it,
+  // each with the light that comes to it past the cloud on its sunny side. A closed sky is a grey sheet with a slow swell in it.
+  float ov=smoothstep(.55,.95,uCover),day=max(uTo.y,0.),th=mix(.655,.44,uCover)-.26*ov; vec3 E=vS*(day+.02)+vZ*3.6; vec3 cl=vec3(0.); float k=0.;
+  vec2 q=d.xz/(d.y+.085)*1.15,toS=uTo.xz/max(length(uTo),.2); if(d.y>.006&&ov<.99){ float T=1.,g=pow(max(dot(d,uTo),0.),6.),j=h12(gl_FragCoord.xy); const float N=12.;
+    for(float i=0.;i<N;i++){ float h=(i+j)/N; vec2 p=q*(1.+.17*h)+uSeed; float den=heap(p,h)-th; if(den<=0.) continue; float a=1.-exp(-den*(26.-14.*h)*smoothstep(0.,.03,den));
+      float od=max(heap(p+toS*.05,h+.10)-th,0.)+1.6*max(heap(p+toS*.16,h+.28)-th,0.); float lit=exp(-od*13.)*.8+.2*exp(-od*3.); vec3 c1=vS*lit*(.30+.55*g*(1.-min(den*6.,1.)))+vZ*mix(1.05,2.1,h); cl+=T*a*c1; k+=T*a; T*=1.-a; if(T<.03) break; }
+    cl/=max(k,1e-3); }
+  vec2 z=q*.8+uSeed; vec2 bend=vec2(fb(z*.7+11.),fb(z*.7+27.))-.5; float n=fb(z*.62+bend*1.3),n2=billow(z*1.5+bend*1.6);
+  vec3 flat_=mix(vec3(dot(E,vec3(.25,.55,.2))),E,.25)*vec3(.30,.315,.335)*.62*(.72+.42*d.y)*(.62+.50*n+.34*n2); cl=mix(cl,flat_,ov); k=mix(k,1.,ov); cl+=(night+vec3(.018,.012,.007)*w)*uGlow*1.25;
   k*=mix(smoothstep(.0,.10,d.y)*.9,1.,ov); c=mix(c,cl,k); vec3 mist=mix(mix(vec3(dot(E,vec3(.25,.55,.2))),E,.3)*.30*.52+night*1.6*uGlow,c,.06); c=mix(c,mist,max(uFog,exp(-e*26.)*.55*ov)); c=max(c,0.); o=vec4(sqrt(c/(2.+c)),k); }`;
 const LOOK = /* glsl */`void main(){ float y=vU.y,a=vU.x*6.28319; vec2 u=vec2(vU.x,1.-sqrt(asin(y)/1.5708)); vec3 e=textureLod(uSky,u,5.).rgb; e*=e; vec3 c=e*2./max(1.-e,.004); o=vec4(sqrt(clamp(c*uK,0.,1.)),1.); }`;
 
@@ -57,7 +65,7 @@ export class Daylight {
     const s = sunAt(this.hold ? this.time - 0 : this.time, this.lat, this.lon), w = this.seen; this.el = s.el; this.az = s.az; const a = s.az * RAD, e = Math.max(s.el, -18) * RAD, u = this.draw.uniforms; u.uTo.value.set(Math.sin(a) * Math.cos(e), Math.sin(e), -Math.cos(a) * Math.cos(e)); u.uCover.value = w.cover; u.uFog.value = w.fog; u.uGlow.value = 1; this.strip = 0;
   }
   // the sky is painted a strip at a time, so that no picture has to wait for it
-  paint(n = 8) {
+  paint(n = 16) {
     const r = this.r, t = this.maps[1 - this.on], h = this.H / n, was = r.getRenderTarget(); if (this.strip < n) { t.scissorTest = true; t.scissor.set(0, this.strip * h, this.W, h); t.texture.generateMipmaps = this.strip === n - 1; this.tri.material = this.draw; r.setRenderTarget(t); r.render(this.sc, this.cam); this.strip++; }
     else { this.look.uniforms.uSky.value = t.texture; this.look.uniforms.uK.value = this.ex * .3; this.tri.material = this.look; r.setRenderTarget(this.lo); r.render(this.sc, this.cam); r.readRenderTargetPixels(this.lo, 0, 0, 48, 24, this.px); this.strip = -1; }
     r.setRenderTarget(was);
