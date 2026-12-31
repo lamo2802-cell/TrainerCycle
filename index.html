@@ -478,7 +478,7 @@ import { loadSeries, formLabel } from './training-load.js?v=3';
 import { notify, showSheet } from './sheet.js?v=3';
 import { estimateFtp, shouldSuggest } from './ftp-estimate.js?v=1';
 import { countUp, newBests, pbLabel, weekStreak } from './motion.js?v=1';
-import { computeLevels, workoutLevel, difficultyLabel, zoneInfo, fmtLevel } from './levels.js?v=1';
+import { computeLevels, riderLevelFor, workoutLevel, difficultyLabel, zoneInfo, fmtLevel } from './levels.js?v=2';
 import { loadHolidays, applyHolidays, holidayOn, holidayLabel } from './holidays.js?v=3';
 import { composeFollowed, loadPlanRow, planWeekNote, RUN_GOALS, paceFromRuns, shouldSuggestPace, PACE_SUGGEST_DISMISSED_KEY, RUN_PLAN_ID } from './run-plans.js?v=4';
 import { addRuns, runSession, plannedRunTss, openRunLog, runAlternatives, fmtPace, fmtKm, syncStrava, linkRunsToPlan, setRunPace, RUN_PACE_KEY } from './run.js?v=9';
@@ -495,7 +495,7 @@ import { legHeavy } from './strength-kit.js?v=7';
 import { goalProgress } from './goal-progress.js?v=1';
 import { focusPoints, focusWeights, benchmarkDue } from './focus.js?v=2';
 import { loadGoals, guidesFor, pickSport, runGoalStatus, rideGoalStatus, goalChipHtml } from './goals.js?v=5';
-import { suggestRide, suggestRun, rideZone, isNewRunner, readiness, trainingStatus, statusNow, shorterVersion, alternativesFor, nearestNote, MAX_CHOICES, RUN_CHOICES, RUN_TRY_KEY, loadFeel, saveFeel, loadLength, saveLength } from './suggest.js?v=12';
+import { suggestRide, suggestRun, rideZone, isNewRunner, readiness, trainingStatus, statusNow, shorterVersion, alternativesFor, nearestNote, MAX_CHOICES, RUN_CHOICES, RUN_TRY_KEY, loadFeel, saveFeel, loadLength, saveLength } from './suggest.js?v=13';
 import { computeRunLevels, runZoneInfo } from './run-levels.js?v=1';
 import { hasRoute, mountRouteMap, ROUTE_CSS } from './route-map.js?v=3';
 import { linkOutdoorRides } from './plan-link.js?v=1';
@@ -693,7 +693,7 @@ const supabase = createSupabaseClient();
           + [['tired','Tired'],['','Normal'],['fresh','Fresh']].map(([k, t]) => '<button data-sg-feel="'+k+'" class="'+((feel || '') === k ? 'on' : '')+'" aria-pressed="'+((feel || '') === k)+'">'+t+'</button>').join('')+'</div></div>' : '')
         + '</div>';
       function workoutBlock(c, why, href){
-        const z = zoneInfo(c.zone), d = difficultyLabel(c.level, levels[c.zone]);
+        const z = zoneInfo(c.zone), d = difficultyLabel(c.level, riderLevelFor(c, levels, rides));
         const IF = workoutIf(c.w.steps, ftpW), tss = plannedTss(c.w.steps, ftpW);
         return '<div class="hero-name">'+esc(c.w.name)+'</div>'
           + '<div class="hero-meta"><span><b>'+fmtMins(c.durationSec)+'</b></span>'+(tss ? '<span><b>'+tss+'</b>TSS</span>' : '')+(IF ? '<span><b>'+IF.toFixed(2)+'</b>IF</span>' : '')
@@ -860,7 +860,7 @@ const supabase = createSupabaseClient();
     function levelChip(s){
       const wl = !s.isStrength && s.steps ? workoutLevel({ steps:s.steps, category:s.category }, ftpW) : null;
       if (!wl) return '';
-      const z = zoneInfo(wl.zone), d = difficultyLabel(wl.level, levels[wl.zone]);
+      const z = zoneInfo(wl.zone), d = difficultyLabel(wl.level, riderLevelFor(wl, levels, rides), true);
       return '<span class="lvl-chip" style="--zc:'+z.color+'" title="Your '+z.name+' level is '+fmtLevel(levels[wl.zone])+'">'+z.short+' '+fmtLevel(wl.level)+' · '+d.label+'</span>';
     }
     // A plan session can be skipped, or swapped for another workout of the same length.
@@ -1186,7 +1186,7 @@ const supabase = createSupabaseClient();
       const opts = s.isRun
         ? runAlternatives(s.dayObj.workoutId).map(a => ({ id:a.id, group:a.group, name:a.session.name, meta:'<span>'+a.session.mins+' min</span><span>'+a.session.tss+' TSS</span>' }))
         : alternativesFor(s, library, ftpW).map(c => {
-          const z = zoneInfo(c.zone), d = difficultyLabel(c.level, levels[c.zone]), tss = plannedTss(c.w.steps, ftpW);
+          const z = zoneInfo(c.zone), d = difficultyLabel(c.level, riderLevelFor(c, levels, rides)), tss = plannedTss(c.w.steps, ftpW);
           return { id:c.w.id, group:c.group, name:c.w.name, profile:profileSvg(c.w.steps, ftpW).replace('hero-profile', 'alt-profile'),
             meta:'<span>'+fmtMins(c.durationSec)+'</span>'+(tss ? '<span>'+tss+' TSS</span>' : '')+'<span class="lvl-chip" style="--zc:'+z.color+'">'+z.short+' '+fmtLevel(c.level)+' · '+d.label+'</span>' };
         });

@@ -8,7 +8,7 @@
 // are for today only (localStorage). Settings key suggest_max_min is the old saved length, no longer read on Today.
 import { isoDate, addDays, daysBetween } from './plan-schedule.js?v=6';
 import { loadSeries } from './training-load.js?v=2';
-import { workoutLevel, zoneInfo, difficultyLabel, LEVEL_ZONES } from './levels.js?v=1';
+import { workoutLevel, zoneInfo, difficultyLabel, riderLevelFor, LEVEL_ZONES } from './levels.js?v=2';
 import { RUN_LEVEL_ZONES, runZoneInfo, runLibrary } from './run-levels.js?v=1';
 import { BEGINNER_RUNS, runSession, TT_5K } from './run.js?v=9';
 import { goalPull, goalReason, relDay } from './goals.js?v=5';
@@ -220,7 +220,7 @@ export function suggestRide({ rides, byRide = {}, levels, library, ftp, today, n
   }
   const list = parts.length > 1 ? parts.slice(0, -1).join(', ') + ' and ' + parts[parts.length-1] : parts[0];
   // Name the ride by how hard it really is for the rider: the library may not have the exact level.
-  const feelWord = difficultyLabel(top.level, levels[top.zone] || 1).label.toLowerCase().replace('recovery-ish', 'easy').replace('not recommended', 'big step up');
+  const feelWord = difficultyLabel(top.level, riderLevelFor(top, levels, rides)).label.toLowerCase().replace('recovery-ish', 'easy').replace('not recommended', 'big step up');
   let reason = list + ', so ' + (long ? 'a long endurance ride.' : (/^[aeiou]/.test(feelWord) ? 'an ' : 'a ') + feelWord + ' ' + (top.w.category === 'recovery' ? 'recovery' : zoneName(top.zone)) + ' ride.');
   // Rest first: the ride is only for riders who want to ride anyway.
   if (rest) reason = 'Based on your recent fitness and form (' + list + '), we recommend a rest day. If you\'d still like to ride, keep it light: an easy spin that won\'t add to your fatigue.';

@@ -3,7 +3,7 @@
 // into the suggested ride and run the same way a goal's do, so the focus the rider reads is the focus
 // the suggestion follows. focusWeights() adds them up per sport for suggestRide/suggestRun (`focus`).
 import { isoDate, addDays, daysBetween } from './plan-schedule.js?v=6';
-import { zoneInfo } from './levels.js?v=1';
+import { zoneInfo } from './levels.js?v=2';
 import { runZoneInfo } from './run-levels.js?v=1';
 
 const dayOf = r => isoDate(new Date(r.started_at));

@@ -410,8 +410,8 @@ import { powerProfile, wBalance, matches, modelPower } from './power-profile.js?
 import { fitCs, bestTimes, paceCurveSvg } from './run-curve.js?v=1';
 import { countUp, newBests, pbLabel } from './motion.js?v=1';
 import { shareRideImage } from './ride-image.js?v=2';
-import { computeLevels, workoutLevel, zoneInfo, difficultyLabel, FEEL_OPTIONS, fmtLevel } from './levels.js?v=1';
-import { readiness, trainingStatus, statusNow, suggestRide, suggestRun, rideZone, isNewRunner, RUN_TRY_KEY, loadFeel, loadLength } from './suggest.js?v=12';
+import { computeLevels, riderLevelFor, workoutLevel, zoneInfo, difficultyLabel, FEEL_OPTIONS, fmtLevel } from './levels.js?v=2';
+import { readiness, trainingStatus, statusNow, suggestRide, suggestRun, rideZone, isNewRunner, RUN_TRY_KEY, loadFeel, loadLength } from './suggest.js?v=13';
 import { computeRunLevels, runZoneInfo } from './run-levels.js?v=1';
 import { isoDate, addDays, todayIso, plannedTss } from './plan-schedule.js?v=6';
 const supabase = createSupabaseClient();
@@ -1012,7 +1012,7 @@ const supabase = createSupabaseClient();
           const ride = '<div class="'+(runFirst && !res.rest ? 'rd-run' : '')+'"><div class="rd-kicker">'+(res.rest ? 'Rest day recommended' : runFirst ? 'Rather ride?' : 'Recommended ride'+(rodeToday ? ' for tomorrow' : ' for today'))+'</div>'
             + '<div class="rd-why">'+escapeHtml(why)+'</div>'
             + '<div class="rd-ride"><div class="rd-name">'+escapeHtml(c.w.name)+'</div><div class="rd-meta"><span><b>'+Math.round(c.durationSec/60)+'</b> min</span>'+(tss ? '<span><b>'+tss+'</b> TSS</span>' : '')
-            + (c.test ? '<span class="lvl-chip" style="--zc:'+z.color+'">FTP test</span>' : c.w.category === 'recovery' ? '<span class="lvl-chip" style="--zc:'+z.color+'">Recovery</span>' : '<span class="lvl-chip" style="--zc:'+z.color+'">'+z.short+' '+fmtLevel(c.level)+' · '+difficultyLabel(c.level, levels[c.zone] || 1).label+'</span>')+'</div></div>'
+            + (c.test ? '<span class="lvl-chip" style="--zc:'+z.color+'">FTP test</span>' : c.w.category === 'recovery' ? '<span class="lvl-chip" style="--zc:'+z.color+'">Recovery</span>' : '<span class="lvl-chip" style="--zc:'+z.color+'">'+z.short+' '+fmtLevel(c.level)+' · '+difficultyLabel(c.level, riderLevelFor(c, levels, h.acts)).label+'</span>')+'</div></div>'
             + '<div class="rd-actions"><a class="btn-link primary" href="live.html?load='+encodeURIComponent(c.w.id)+'">Ride it</a>'
             + (res.picks.length > 1 ? '<button type="button" data-rd-next>Something else</button>' : '')+'<a class="btn-link" href="builder.html">All workouts</a></div></div>';
           const pickLine = sportPick && !res.rest ? '<div class="rd-pick">'+escapeHtml(sportPick.reason)+'</div>' : '';
