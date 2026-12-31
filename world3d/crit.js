@@ -47,16 +47,19 @@ export class Crit {
     const r = this.r, q = this.race, L = this.w.route.length; this.t += dt; this.packs = q.groups.filter(g => g.some(o => !o.me)).map(g => ({ rel: g[0].s - q.me.s, v: g[0].v })); this.place(dt); this.crowd?.update(dt, r, this); this.listen(dt); const zero = q.warm ? 1 : 0, n = Math.floor(q.top.s / L);
     if (q.phase === 'end') this.w.course?.lap('0', 'FINISHED', 'TO GO'); else if (q.final) this.w.course?.lap(Math.max(1, q.final - n), q.final - n <= 1 ? 'LAST LAP' : 'NEARLY THERE', 'TO GO'); else this.w.course?.lap(Math.max(1, n + 1 - zero), q.lapTime ? stamp(q.lapTime) : '');
   }
+  // the finish once more (replay.js): everybody where the film has them, and the crowd for those who come by
+  again(dt, show) { this.show = show; this.t += dt; this.placeRace(dt); this.show = null; }
+  applaud(dt, packs) { this.packs = packs; this.crowd?.update(dt, this.r, this); this.listen(dt); }
   placeRace(dt) {
-    const r = this.r, R = this.w.route, a = this.a ||= {}, b = this.b ||= {}, low = r.w.q.level === 0, cam = r.w.camera.position, off = this.race.off ?? r.s - this.race.me.s; let tail = 0;
+    const r = this.r, R = this.w.route, a = this.a ||= {}, b = this.b ||= {}, low = r.w.q.level === 0, cam = r.w.camera.position, off = this.race.off ?? r.s - this.race.me.s, show = this.show, here = show ? show.here : r.s; let tail = 0;
     for (const m of this.field) {
-      const o = m.o, s = o.s + off, rel = s - r.s, d = Math.abs(rel - R.length * Math.round(rel / R.length)); m.s = s; m.v = this.r.moving ? o.v : 0; m.dist += m.v * dt; m.lat = o.lat; if (rel < -.8 && rel > -8.5 && Math.abs(o.lat - r.lat) < 1.6) tail = 1;
+      const o = show ? show.of(m.o) : m.o, s = o.s + off, rel = s - here, d = Math.abs(rel - R.length * Math.round(rel / R.length)); m.s = s; m.v = this.r.moving ? o.v : 0; m.dist += m.v * dt; m.lat = o.lat; if (rel < -.8 && rel > -8.5 && Math.abs(o.lat - r.lat) < 1.6) tail = 1;
       m.root.visible = d < (low ? 240 : 400); m.root.userData.vis = undefined; if (!m.root.visible) continue;
       const p = R.lane(s, 1, a), x = p.fx, z = p.fz, gr = p.grade, f = R.lane(s + 6, 1, b), k = (x * f.fz - z * f.fx) / 6, lean = clamp(-Math.atan(m.v * m.v * k / G), -.62, .62) * .9, hard = o.p / o.ftp, spent = clamp((.32 - o.f) / .25, 0, 1);
       // what gives them away: out of the saddle when they go, and when the tank runs low the shoulders rock and the pedals turn heavily
       const easy = o.p < 25 || m.v < .8, cad = easy ? 0 : clamp(m.v * 9.2 + hard * 7 - spent * 14, 56, o.state === 'sprint' ? 122 : m.cad + 12); m.spin += (cad - m.spin) * Math.min(1, dt * 2.5); m.ph += m.spin / 60 * 6.283 * dt; const up = !easy && m.v > 1.5 && (hard > 1.75 || gr > .045 && hard > 1.05 && Math.sin(this.t * .2 + m.i * 2.7) > .1 || spent > .5 && gr > .03 && Math.sin(this.t * .5 + m.i) > .2) ? 1 : 0;
       m.stand += (up - m.stand) * Math.min(1, dt * 2.4); m.roll += (lean - m.roll) * Math.min(1, dt * 7 || 1); const es = m.stand * m.stand * (3 - 2 * m.stand);
-      m.root.userData.cast = d < 26; r.w.seat(m, s, 1, m.lat, m.roll); const e = m.root.matrix.elements, near = Math.hypot(e[12] - cam.x, e[14] - cam.z); m.detail(near < (low ? 3.5 : m.l === 0 ? 8 : 7) ? 0 : d < (low ? 0 : 45) ? 1 : 2); if (this.t > 1 && near < 1.25 && cam.y < e[13] + 2.3) { m.root.visible = false; continue; } // never with the camera in somebody's back
+      m.root.userData.cast = d < 26; r.w.seat(m, s, 1, m.lat, m.roll); const e = m.root.matrix.elements, near = Math.hypot(e[12] - cam.x, e[14] - cam.z) * (show ? show.zoom : 1); m.detail(near < (low ? 3.5 : m.l === 0 ? 8 : 7) ? 0 : d < (low ? 0 : 45) ? 1 : 2); if (this.t > 1 && near < 1.25 && cam.y < e[13] + 2.3) { m.root.visible = false; continue; } // never with the camera in somebody's back
       const sprint = o.state === 'sprint' || o.state === 'attack' && hard > 1.4, w = ways(m, dt, this.t, { hard, v: m.v, tow: clamp((1 - (o.air ?? 1)) * 2.4, 0, 1), race: true, sprint, bend: lean, still: sprint || m.stand > .5 });
       m.pose(m.ph, m.dist, es, m.roll, [w.head, .10 * spent + .05 * Math.sin(m.ph * 2) * m.stand - .06 * w.low * (1 - spent), (.004 + .004 * Math.min(1.5, hard)) * Math.sin(this.t * (2.4 + 2.2 * Math.min(1.6, hard)) + m.i)], -1, -1, { low: w.low, rock: .010 + .012 * Math.min(1.5, hard) + .045 * spent + (sprint ? .115 : .075) * es, knee: easy && Math.abs(lean) > .25 ? lean * -.16 : 0, v: m.v });
     }

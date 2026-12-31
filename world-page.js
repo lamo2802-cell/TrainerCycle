@@ -8,7 +8,8 @@ import { TurnPanel } from './world-turn.js?v=1';
 import { RideMap, MAPS, MAPNAME } from './world-map.js?v=1';
 import { createDevices } from './world-trainer.js?v=2';
 import { Workout, WorkoutPanel, pctOf, zoneColour, blocks, stepName, stepLine, total, wakeSound, beep, sayNext } from './world-workout.js?v=3';
-import { RacePanel, results, ring, LEVELS, nth } from './world-race.js?v=3';
+import { RacePanel, results, ring, LEVELS, nth } from './world-race.js?v=4';
+import { watchFinish } from './world-replay.js?v=1';
 import { rideTime } from './world3d/pace.js';
 import { notify, ask, showSheet } from './sheet.js?v=3';
 import { shareRide } from './ride-remote.js?v=2';
@@ -229,7 +230,11 @@ function tick(){
 function raceTick(now){
   const r = ride.race; race.update(ride, now, c => { hud.toast(c.t, c.n); if (c.sound && ride.snd) ring(ride.snd.a, c.sound); }); if (!r.me.done || raced) return; const st = r.standings(), p = st.findIndex(x => x.o.me) + 1; raced = { place:p, title:'Crit race, '+nth(p)+' of '+st.length }; hud.toast(p === 1 ? 'You win!' : nth(p)+' of '+st.length, 'Race over');
   if (real || preview){ const l = past(); l.push({ d:Date.now(), p, n:st.length, level:race.level, with:r.riders.filter(o => !o.me).map(o => o.name) }); pref.set('races', JSON.stringify(l.slice(-20))); }
-  setTimeout(() => { if (ride && state !== 'saved') results(ride.race, { real, onSave:() => end(true), onAgain:leave }); }, 6000);
+  setTimeout(showResults, 6000);
+}
+// the results, and from there the finish again from the roadside, as often as you like. A ride with a trainer goes on and is recorded meanwhile
+function showResults(){
+  if (!ride || !raced || state === 'saved' || ride.show) return; results(ride.race, { real, film:!lostPicture && !changing && !!ride.film?.parts().length, onSave:() => end(true), onAgain:leave, onFilm:async () => { if (state !== 'saved' && !lostPicture && !changing) await watchFinish(ride); showResults(); } });
 }
 function second(w, c){
   if (wk?.active){ const what = wk.second(); if (what) workoutSays(what); } const target = wk?.state === 'on' && !wk.waiting ? wk.target : null;
@@ -266,7 +271,7 @@ function showTurn(){ const b = $('bTurn'), on = !!ride.back; if (b.classList.con
 $('bTurn').addEventListener('click', () => { turnRound(); $('bTurn').blur(); });
 $('bCam').addEventListener('click', () => { const i = cameras.findIndex(c => c[0] === ride.view), n = cameras[(i + 1) % cameras.length]; ride.setView(n[0]); pref.set('camera', n[0]); hud.toast(n[1]); });
 const VIEWS = ['', 'simple', 'none'], VNAME = { '':'Numbers: all', simple:'Numbers: just the basics', none:'Numbers: hidden' }, HNAME = { 1:'as steep as the road', .75:'three quarters', .5:'half as steep' };
-function menuText(){ const m = $('menu'), q = d => m.querySelector('[data-do='+d+']'); q('workout').hidden = !!ride.race || !choices?.library.length || !!wk && !wk.active; q('workout').textContent = wk ? 'End workout' : 'Start a workout'; q('erg').hidden = !real || !wk?.active; q('erg').textContent = wk?.erg ? 'Trainer: holds the target' : 'Trainer: follows the road'; q('view').textContent = VNAME[pref.get('hud', '')] || VNAME['']; q('size').textContent = 'Size: '+($('oSize').value ? 'large, for a TV' : 'normal'); q('map').textContent = 'Map: '+MAPNAME[mapNow()]; q('hills').textContent = 'Hills: '+HNAME[+$('oHill').value]; q('hills').hidden = !real || !!wk?.active && wk.erg; q('pic').textContent = 'Picture: '+PICS[ride.quality]; q('sound').textContent = 'Sound: '+(ride.snd ? 'on' : 'off'); q('full').textContent = document.fullscreenElement ? 'Leave full screen' : 'Full screen'; q('full').hidden = !document.documentElement.requestFullscreen; $('gfx').textContent = 'Ground '+(ride.w.ground ?? '-')+', '+(ride.w.terrain.chip || '').replace(/^ANGLE \(|\)$/g, '').slice(0, 60); q('end').textContent = real ? 'End ride' : 'Leave'; }
+function menuText(){ const m = $('menu'), q = d => m.querySelector('[data-do='+d+']'); q('workout').hidden = !!ride.race || !choices?.library.length || !!wk && !wk.active; q('workout').textContent = wk ? 'End workout' : 'Start a workout'; q('race').hidden = !raced; q('erg').hidden = !real || !wk?.active; q('erg').textContent = wk?.erg ? 'Trainer: holds the target' : 'Trainer: follows the road'; q('view').textContent = VNAME[pref.get('hud', '')] || VNAME['']; q('size').textContent = 'Size: '+($('oSize').value ? 'large, for a TV' : 'normal'); q('map').textContent = 'Map: '+MAPNAME[mapNow()]; q('hills').textContent = 'Hills: '+HNAME[+$('oHill').value]; q('hills').hidden = !real || !!wk?.active && wk.erg; q('pic').textContent = 'Picture: '+PICS[ride.quality]; q('sound').textContent = 'Sound: '+(ride.snd ? 'on' : 'off'); q('full').textContent = document.fullscreenElement ? 'Leave full screen' : 'Full screen'; q('full').hidden = !document.documentElement.requestFullscreen; $('gfx').textContent = 'Ground '+(ride.w.ground ?? '-')+', '+(ride.w.terrain.chip || '').replace(/^ANGLE \(|\)$/g, '').slice(0, 60); q('end').textContent = real ? 'End ride' : 'Leave'; }
 function openMenu(on){ $('menu').hidden = !on; $('bMore').setAttribute('aria-expanded', String(on)); if (on) menuText(); }
 $('bMore').addEventListener('click', e => { e.stopPropagation(); openMenu($('menu').hidden); });
 document.addEventListener('click', e => { if (!$('menu').hidden && !$('menu').contains(e.target)) openMenu(false); });
@@ -277,6 +282,7 @@ $('menu').addEventListener('click', async e => {
   else if (d === 'size'){ $('oSize').value = $('oSize').value ? '' : 'far'; pref.set('size', $('oSize').value); showSize(); menuText(); }
   else if (d === 'map'){ setMap(MAPS[(MAPS.indexOf(mapNow()) + 1) % 3]); menuText(); }
   else if (d === 'workout'){ openMenu(false); toggleWorkout(); }
+  else if (d === 'race'){ openMenu(false); showResults(); }
   else if (d === 'erg'){ wk.erg = !wk.erg; menuText(); }
   else if (d === 'hills'){ const o = [1, .75, .5], v = o[(o.indexOf(+$('oHill').value) + 1) % 3]; $('oHill').value = String(v).replace(/^0/, ''); pref.set('hill', $('oHill').value); devices.setStrength(v); menuText(); }
   else if (d === 'pic'){ openMenu(false); if (!changing) pickPicture(); }
@@ -328,7 +334,7 @@ async function store(rec){
   clearAuto(); if (how === 'kept'){ await notify('There\'s no connection right now. The ride is safe on this device and goes into your history by itself when you\'re back online.', 'Saved on this device'); return false; } return true;
 }
 async function save(){
-  saving = true; autosave(); state = 'saved'; clearInterval(timer); ride.set({ watts:0, cadence:0, moving:false }); devices.flat(); banner('Saving your ride…'); const up = Math.round(ride.climbed), rec = record(log, began, up, workoutDone(), raceDone()), ok = await store(rec); shared?.end(ok ? { saved:true, ride:rec.id } : { kept:true }); banner(''); wake(false);
+  saving = true; ride.closeReplay?.(); autosave(); state = 'saved'; clearInterval(timer); ride.set({ watts:0, cadence:0, moving:false }); devices.flat(); banner('Saving your ride…'); const up = Math.round(ride.climbed), rec = record(log, began, up, workoutDone(), raceDone()), ok = await store(rec); shared?.end(ok ? { saved:true, ride:rec.id } : { kept:true }); banner(''); wake(false);
   if (!ok){ location.href = 'index.html'; return; }
   await app.finish(rec, up); location.href = 'rides.html?summary='+encodeURIComponent(rec.id);
 }
