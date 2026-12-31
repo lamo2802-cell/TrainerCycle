@@ -37,6 +37,7 @@ const CSS = `
 .fin-feel button{ width:auto; min-height:52px; margin:0; padding:6px 2px; border-radius:10px; border:1px solid var(--line, #2A323D); background:var(--panel-2, #1D242D);
   color:var(--text, #E7ECF2); font:inherit; font-size:13px; font-weight:600; line-height:1.2; cursor:pointer; }
 .fin-feel button.on{ border-color:var(--accent, #45D6C4); background:rgba(69,214,196,.16); color:var(--accent, #45D6C4); }
+.fin-extra{ margin:0 0 24px; animation-delay:1.2s; }
 .fin-go{ width:auto !important; min-width:240px; margin:0 auto !important; padding:14px 34px !important; font-size:16px !important; font-weight:600; animation-delay:1.25s; }
 .fin-confetti{ position:fixed; inset:0; overflow:hidden; pointer-events:none; z-index:0; }
 .fin-confetti i{ position:absolute; top:-16px; width:6px; height:11px; border-radius:1.5px; opacity:0; will-change:transform;
@@ -126,7 +127,8 @@ export function finishFacts(ride, history = [], now = new Date()){
 }
 
 // Shows the screen and resolves when the rider moves on.
-// opts: { kicker, title, line, button, confetti, keep, feel, onFeel }
+// opts: { kicker, title, line, button, confetti, keep, feel, onFeel, extra }
+// extra: an element of the page's own, shown above the button (the photos of a World ride).
 // feel: the answers to "How did that feel?" ([{ v, label }]). onFeel(v) saves one; if that fails the ride page asks again.
 export function showFinish(ride, history, opts = {}){
   if (!document.getElementById('finCss')){ const st = document.createElement('style'); st.id = 'finCss'; st.textContent = CSS; document.head.appendChild(st); }
@@ -153,6 +155,7 @@ export function showFinish(ride, history, opts = {}){
     + (opts.feel ? '<div class="fin-feel fin-rise"><p id="finFeel">How did that feel?</p><div role="group" aria-labelledby="finFeel">' + opts.feel.map(o => '<button type="button" data-feel="' + o.v + '" aria-pressed="false">' + esc(o.label) + '</button>').join('') + '</div></div>' : '')
     + '<button class="primary fin-go fin-rise" type="button">' + esc(opts.button || 'See your summary') + '</button>'
     + '</div>';
+  if (opts.extra){ const x = document.createElement('div'); x.className = 'fin-extra fin-rise'; x.append(opts.extra); el.querySelector('.fin-go').before(x); }
   document.body.appendChild(el);
   // Count the numbers up once the stats row has risen into view.
   setTimeout(() => countUp(el, 900), 850);
@@ -181,7 +184,7 @@ export function showFinish(ride, history, opts = {}){
       el.remove();
     }
     function onKey(e){
-      if (e.key !== 'Escape' && e.target.closest && e.target.closest('[data-feel]')) return;   // that button's own press
+      if (e.key !== 'Escape' && e.target.closest && e.target.closest('[data-feel], .fin-extra')) return;   // that button's own press
       if (e.key === 'Enter' || e.key === 'Escape' || e.key === ' ') { e.preventDefault(); done(); }
     }
     btn.addEventListener('click', done);

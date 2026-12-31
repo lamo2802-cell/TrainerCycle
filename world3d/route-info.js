@@ -93,7 +93,7 @@ export const LINES = {
       { s: 13465, name: 'En Fumat tunnel', note: 'Straight through the ridge' },
       { s: 14676, name: 'Mirador del Racó d’en Tomàs' },
       { s: 16558, name: 'Mirador del Puat' },
-      { s: 19250, name: 'Cap de Formentor', note: 'The lighthouse at the end of the island' },
+      { s: 19250, name: 'Cap de Formentor', note: 'The lighthouse at the end of the island', photo: 293 },
     ],
     towns: [{ s: 1950, name: 'Port de Pollença', side: -1 }],
     stones: [{ road: 'Ma-2210', from: 0, first: 2, last: 19, cap: '#e8d24a' }],
