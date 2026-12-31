@@ -11,6 +11,7 @@ picture are `world-hud.js` and the trainer and heart rate strap are `world-train
 | `turnback.js` | turning round in the road, at the end of a road, at home after a loop or with the button over the ride: brake, move over, half circle, back along the other side. `RideWorld.around/swing/face`; a group follows in single file (`group.js`) |
 | `route.js` `route-info.js` | the line of a ride (position, slope, latitude and longitude); the roads (`LINES`) with their climbs, places and towns, the rides made by joining them (`RIDES`) and the parts of the world they are in (`PLACES`) |
 | `world.js` | puts the scene together, quality presets (`basic`, `low`, `medium`, `high`, `ultra`; `basic` has shorter shaders of its own, `LITE` in glsl.js), `ready()` makes all shaders at once, `jump(s)` to any point |
+| `photo.js` | a photograph of the rider from a camera of its own, 1080 x 1350, without disturbing the ride. When one is taken and what is written on it: `../world-photos.js`; keeping, showing and sharing them: `../ride-photos.js`. `photo` on a place says how many metres before it the picture is best, and `SEE` what has to be in it |
 | `pace.js` | how fast a rider goes for their power, and how long a ride takes (no 3D code) |
 | `race.js` | the crit race: energy, shelter and tactics of all the riders (no 3D code, so it can be run in Node; the panel is `../world-race.js`) |
 | `land.js` `decode.js` `tiles-worker.js` | loads and unpacks land tiles round the rider while riding, off the page's own thread where possible |

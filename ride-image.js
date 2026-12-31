@@ -21,14 +21,14 @@ function roundRect(ctx, x, y, w, h, r){
   ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath();
 }
 // Shrinks the font until the text fits on one line.
-function fitText(ctx, text, maxW, size, weight, family){
+export function fitText(ctx, text, maxW, size, weight, family){
   let s = size;
   do { ctx.font = weight + ' ' + s + 'px ' + family; s -= 2; } while (ctx.measureText(text).width > maxW && s > 24);
   return text;
 }
 
 // The TrainerCycle dial (logo.svg), drawn straight onto the card so it sits on the background with no box.
-function dial(ctx, cx, cy, r){
+export function dial(ctx, cx, cy, r){
   const k = r / 42;
   ctx.lineCap = 'round';
   ctx.strokeStyle = C.line; ctx.lineWidth = 3 * k; ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.stroke();
