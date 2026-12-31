@@ -32,7 +32,10 @@ void main(){
     float gl=lum(g.c)/.11,gm=lum(g2.c)/.11; float blade=mix(gl,gm,.35); blade=clamp(.35+blade*.65,.3,1.8);
     vec3 past=green*blade*(.80+.45*f3); past=mix(past,past*vec3(1.30,1.06,.72),smoothstep(.55,.8,f1)*.45);
     float bare=smoothstep(.72,.82,f3*.6+f1*.55)*.5; past=mix(past,s.c*vec3(.62,.52,.42),bare*(1.-ar)*.45);
-    vec3 lawn=vec3(.066,.104,.026)*(.55+.45*gl)*(.88+.24*f1);
+    vec3 lawn=vec3(.066,.104,.026)*(.50+.50*mix(gl,gm,.4))*(.80+.40*f1); lawn=mix(lawn,lawn*vec3(1.42,1.10,.80),smoothstep(.50,.72,f2*.5+f3*.5)*.6); // drier and mossier patches
+#ifndef WINTER
+    { vec2 q=p*7.,i=floor(q); float s1=hash12(i+31.),dd=length(fract(q)-.5-(vec2(hash12(i+3.),hash12(i+8.))-.5)*.6),on=step(.90,s1)*smoothstep(.50,.62,vnoise(p*.35+7.))*(1.-smoothstep(12.,40.,d)); lawn=mix(lawn,s1>.985?vec3(.62,.46,.04):vec3(.62,.62,.56),on*smoothstep(.17,.09,dd)); } // daisies, here and there a dandelion
+#endif
     // crops: a dense green carpet from a rider's height; the drill rows show close by, and brown soil where it is sown late
     vec3 soil=s.c*vec3(.70,.53,.38)*(.75+.5*f1); vec3 leaf=mix(vec3(.052,.088,.026),vec3(.090,.112,.040),f2)*(.62+.38*gl)*(.8+.4*f3); vec3 cr=mix(soil,leaf,gr);
     vec3 floor_=mix(l.c*vec3(.95,.78,.58)*1.3,green*.55*blade,smoothstep(.40,.62,f1+(f2-.5)*.5));
@@ -55,7 +58,7 @@ void main(){
   vec3 N=normalize(n+dn*nd*.9);
   float tr=smoothstep(.3,.7,sp.g); if(nd<1.&&tr>.01){ vec2 q=p*.13; float a=vnoise(q),b=vnoise(q+vec2(.3,0)),c=vnoise(q+vec2(0,.3)); N=normalize(N+vec3(a-b,0,a-c)*1.0*tr*(1.-nd)*md); col*=mix(1.,.5+.95*a,tr*(1.-nd)*md); }
   float wet=1.-smoothstep(.1,.7,vP.y+(f1-.5)*.4); col=mix(col,vec3(.055,.045,.030)*(.7+.6*f3),wet*.85); rough=mix(rough,.4,wet*.7);
-  float cs=d<420.?castShadow(vP,n):1.,sun=L.x*cs; vec3 o=shade(col,N,v,rough,0.,sun*mix(1.,.6,tr*(1.-nd)),max(ao,.5)*L.y*(1.-.45*wood*nd));
+  float cs=d<420.?castShadow(vP,n):cloudSun(vP),sun=L.x*cs; vec3 o=shade(col,N,v,rough,0.,sun*mix(1.,.6,tr*(1.-nd)),max(ao,.5)*L.y*(1.-.45*wood*nd));
   o+=col*uSunCol*vec3(.026,.026,.018)*L.y*(1.+1.6*(1.-nd));
   // light through the blades when looking towards the sun
   o+=col*vec3(1.2,1.25,.4)*uSunCol*.05*pow(max(-dot(v,uSun),0.),4.)*sun*(1.-ar*(1.-gr));
@@ -78,5 +81,5 @@ void main(){
     col=mix(green,vec3(.066,.104,.026)*(.4+.6*b),urb*(1.-ar)); col=mix(col,mix(e*(.75+.5*f1),green*.92,gr),ar*smoothstep(5.6,7.,rd)); col=mix(col,mix(e,green,.4)*.8,wood);
     col=mix(col,col*clamp(sl/max(dot(col,vec3(.3,.6,.1)),.01),.65,1.5),(1.-urb)*(1.-wood)*smoothstep(6.,14.,rd)*.8);
     col=mix(col,vec3(.115,.112,.105)*(.75+.5*f1),smoothstep(.3,.6,use.x)); col=mix(col,mix(e,green*.7,.45),(1.-smoothstep(3.1,3.9,rd))*.75); col=mix(far,col,near); }
-  col*=1.+clamp(vRel,-1.,1.)*.05; float s=L.x*(d<420.?castShadow(vP,n):1.);
+  col*=1.+clamp(vRel,-1.,1.)*.05; float s=L.x*(d<420.?castShadow(vP,n):cloudSun(vP));
   vec3 o=col*(uSunCol*max(dot(n,uSun),0.)*s/PI+skyIrr(n)/PI*L.y+uSunCol*.026*L.y); outColor=vec4(haze(o,vP),1.); }`;

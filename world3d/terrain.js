@@ -17,7 +17,7 @@ void main(){
   vec3 n=groundN(p,w); vec3 L=groundL(p,w); vec3 a=mix(texture(uAlb,farUV(p)).rgb,texture(uNearC,nearUV(p)).rgb,w); a=a*a*(a*.2+.8);
   float f=fbm2(p*.21); float k=.72+.5*f; float near=1.-smoothstep(60.,240.,d);
 ${more ? `  if(near>0.){ vec3 g=texture(uSoilC,vec3(p/2.1,1.)).rgb*.65+texture(uSoilC,vec3(p.yx/5.3,1.)).rgb*.35; float y=dot(g,vec3(.3,.6,.1)); k*=mix(1.,clamp(y*y*7.,.45,1.7),near); }` : '  k*=mix(1.,.7+.6*vnoise(p*7.),near);'}
-  float s=L.x*(d<420.?castShadow(vP,n):1.); vec3 c=a*k*(1.+vRel*.05); vec3 o=c*(uSunCol*max(dot(n,uSun),0.)*s/PI+skyIrr(n)/PI*L.y+uSunCol*.026*L.y);
+  float s=L.x*(d<420.?castShadow(vP,n):cloudSun(vP)); vec3 c=a*k*(1.+vRel*.05); vec3 o=c*(uSunCol*max(dot(n,uSun),0.)*s/PI+skyIrr(n)/PI*L.y+uSunCol*.026*L.y);
   outColor=vec4(haze(o,vP),1.); }`;
 
 // For weak chips: the same country in a fraction of the work. Rock where it is steep, straw, earth and pine needles from one
@@ -38,7 +38,7 @@ void main(){
   vec3 col=mix(mix(sat,g*hue*vec3(1.12,1.,.84),.45)*1.1*(.72+.56*f)*mix(vec3(1.),vec3(.62,.70,.55),tr*.5),close,near);
   vec3 rock=rc.rgb*rc.rgb*mix(vec3(1.),hue,.35)*vec3(1.06,1.,.90)*clamp(g*1.5/.27,.45,1.1)*(.5+.85*f); col=mix(col,mix(g*hue*1.2*(.55+.8*rc.a),rock,near),rk);
   if(flat_>.01){ float dk=.7+.3*dl; col=mix(col,vec3(.066,.104,.030)*dk*(.8+.4*f),lawn); col=mix(col,mix(vec3(g*.8),vec3(.20,.185,.165),.5)*(.8+.4*f)*mix(1.,dk,.3),pave); col=mix(col,vec3(.50,.41,.28)*(.86+.28*f),sand); }
-  col*=mix(1.,.45,1.-smoothstep(.2,1.3,vP.y)); float sun=L.x*(d<260.?castShadow(vP,n):1.);
+  col*=mix(1.,.45,1.-smoothstep(.2,1.3,vP.y)); float sun=L.x*(d<260.?castShadow(vP,n):cloudSun(vP));
   vec3 N=normalize(n+vec3(rc.a-.45,0.,f-.5)*rk*.9); vec3 o=col*(uSunCol*max(dot(N,uSun),0.)*sun/PI+skyIrr(N)/PI*L.y+uSunCol*.028*L.y*(1.+1.4*(1.-near)));
   outColor=vec4(haze(o,vP),1.); }`;
 
@@ -84,7 +84,7 @@ void main(){
   vec2 p=vP.xz; float d=distance(vP,uCam); if(distance(p,uCam.xz)>uReach.z) discard; { vec3 t=tunnel(vP); t.x+=1.; if(t.x<uTunA.w+2.&&inTunnel(vec3(min(t.x,uTunA.w-.01),t.yz),3.8,5.1)) discard; } vec3 v=normalize(uCam-vP); float w=nearW(p); PX=dFdx(vP); PY=dFdy(vP);
   vec3 n=groundN(p,w); vec3 L=groundL(p,w); vec3 sp=GMIX(uNearS,uFarS,p,w).rgb; vec3 sat=lin(GMIX(uNearC,uAlb,p,w).rgb); vec3 use=groundU(p,w); float tw=smoothstep(.86,.74,n.y); use.x=mix(use.x,smoothstep(.12,.42,use.x),tw); float flatg=max(use.x,max(use.y,use.z)); vec3 raw=sat; { float g=dot(sat,vec3(.3,.6,.1)); sat=mix(vec3(g),sat,mix(.9,.45,smoothstep(.02,.12,sat.r-sat.g))); sat*=1.-.35*smoothstep(.16,.4,g); }
   float rd=L.z*40.;
-  float nd=1.-smoothstep(350.,1500.,d), md=1.-smoothstep(1800.,6000.,d);
+  float nd=1.-smoothstep(350.,1500.,d), md=1.-smoothstep(4000.,14000.,d);
   // coarse relief for the middle distance, from the same rock texture stretched over tens of metres
   vec2 pw=p+26.*vec2(vnoise(p/70.),vnoise(p/70.+9.)); vec3 m1=texture(uRockN,mat2(.8,.6,-.6,.8)*pw/83.).xyw, m2=texture(uRockN,pw.yx/207.+.3).xyw; float mh=texture(uRockC,mat2(.8,.6,-.6,.8)*pw/83.).a, mh2=texture(uRockC,pw.yx/207.+.3).a;
   float steep=smoothstep(.90,.66,n.y);
@@ -130,7 +130,7 @@ void main(){
   if(nd<1.&&tr>.01){ float e=.9; vec2 q=p*.16; float a=vnoise(q),b=vnoise(q+vec2(e*.3,0)),c=vnoise(q+vec2(0,e*.3)); N=normalize(N+vec3(a-b,0,a-c)*.9*tr*(1.-nd)*md); col*=mix(1.,.55+.9*a,tr*(1.-nd)*md); }
   // wet rock and pale band at the water line
   float wet=1.-smoothstep(.2,1.3,vP.y+(mh-.5)*.8); col*=mix(1.,.38,wet); rough=mix(rough,.35,wet*.8);
-  float sun=L.x; float cs=d<420.?castShadow(vP,n):1.; sun*=cs;
+  float sun=L.x; float cs=d<420.?castShadow(vP,n):cloudSun(vP); sun*=cs;
   float mi=clamp(dot(N,n)*1.2-.2,0.,1.); vec3 o=shade(col,N,v,rough,0.,sun*mix(1.,.55,tr*(1.-nd)),max(ao,.45)*L.y*(1.-.2*tr));
   o+=col*uSunCol*vec3(.030,.026,.020)*L.y*(1.+2.2*(1.-nd)); // light bounced off everything sunlit nearby, so shade is never black
   // light bounced up from the opposite slope

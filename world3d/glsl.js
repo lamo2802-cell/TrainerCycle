@@ -20,18 +20,18 @@ export const U = {
   uShadowOn: { value: 1 }, uSoft: { value: 1 }, // uSoft: how much wider than normal the edges of the shadows are
   // what the hour and the weather change (daylight.js): how thick and what colour the air is, whether the sun map of the
   // land counts, how bright the lamps are, how wet it is, and whether the sun itself can be seen
-  uAir: { value: new THREE.Vector4() }, uBake: { value: 1 }, uNight: { value: 0 }, uWet: { value: 0 }, uGlare: { value: 1 }, uBoard: { value: .55 },
+  uAir: { value: new THREE.Vector4() }, uBake: { value: 1 }, uNight: { value: 0 }, uWet: { value: 0 }, uGlare: { value: 1 }, uBoard: { value: .55 }, uCloud: { value: new THREE.Vector3() }, // the shadows of the clouds: how far they have drifted, and how dark they are
   uLamp: { value: Array.from({ length: 8 }, () => new THREE.Vector4(0, -1e4, 0, 0)) }, uBeam: { value: Array.from({ length: 3 }, () => new THREE.Vector4(0, -1e4, 0, 0)) }, uBeamTo: { value: Array.from({ length: 3 }, () => new THREE.Vector4(1, 0, 0, 0)) }, uTail: { value: new THREE.Vector4(0, -1e4, 0, 0) },
 };
 const SH0 = U.uSH.value.map(v => v.clone());
 // the bright summer day that everything was made for
-export function plainDay() { U.uSunCol.value.set(17.2, 14.9, 11.5); U.uSH.value.forEach((v, i) => v.copy(SH0[i])); U.uAir.value.set(.527, .646, .8075, 26e-6); U.uShadowOn.value = U.uSoft.value = U.uBake.value = U.uGlare.value = 1; U.uBoard.value = .55; U.uNight.value = U.uWet.value = 0; for (const v of [...U.uLamp.value, ...U.uBeam.value, U.uTail.value]) v.set(0, -1e4, 0, 0); }
+export function plainDay() { U.uSunCol.value.set(17.2, 14.9, 11.5); U.uSH.value.forEach((v, i) => v.copy(SH0[i])); U.uAir.value.set(.527, .646, .8075, 26e-6); U.uCloud.value.z = .74; U.uShadowOn.value = U.uSoft.value = U.uBake.value = U.uGlare.value = 1; U.uBoard.value = .55; U.uNight.value = U.uWet.value = 0; for (const v of [...U.uLamp.value, ...U.uBeam.value, U.uTail.value]) v.set(0, -1e4, 0, 0); }
 plainDay();
 
 export const COMMON = /* glsl */`
 #define PI 3.14159265
 uniform vec3 uSun; uniform vec3 uSunCol; uniform vec3 uSH[9]; uniform sampler2D uSky; uniform float uTime; uniform vec3 uCam;
-uniform vec4 uTunA,uTunB,uAir; uniform float uNight,uWet,uBoard; // uBoard: how much signs shine by themselves, so that they can be read in the shade
+uniform vec3 uCloud; uniform vec4 uTunA,uTunB,uAir; uniform float uNight,uWet,uBoard; // uBoard: how much signs shine by themselves, so that they can be read in the shade
 // how far along the nearest tunnel (0..length), how far from its middle line and how high above its floor
 vec3 tunnel(vec3 p){ if(uTunA.w<1.) return vec3(-99.); vec2 q=p.xz-uTunA.xz; float a=dot(q,uTunB.xy),t=a/uTunA.w; return vec3(a,dot(q,vec2(-uTunB.y,uTunB.x))-uTunB.w*4.*t*(1.-t),p.y-uTunA.y-uTunB.z*t); }
 bool inTunnel(vec3 t,float side,float top){ return t.x>0.&&t.x<uTunA.w&&abs(t.y)<side&&t.z>-1.5&&t.z<top; }
@@ -42,6 +42,8 @@ float fbm2(vec2 p){ return vnoise(p)*.62+vnoise(p*3.1+7.1)*.38; }
 #else
 float fbm2(vec2 p){ return vnoise(p)*.5+vnoise(p*2.03+7.1)*.27+vnoise(p*4.1+3.3)*.15+vnoise(p*8.3+1.7)*.08; }
 #endif
+// Clouds between here and the sun: wide soft patches of shade that drift over the land, lighter where the rider is
+float cloudSun(vec3 p){ if(uCloud.z<=0.) return 1.; vec2 q=(p.xz-uSun.xz*(p.y/max(uSun.y,.2)))/640.-uCloud.xy; return 1.-uCloud.z*mix(.58,1.,smoothstep(40.,420.,distance(p.xz,uCam.xz)))*smoothstep(.54,.70,vnoise(q)*.72+vnoise(q*2.9+5.3)*.28); }
 // For a picture looked up inside an if: many chips do both sides of an if whenever they have to work out by themselves how
 // large a pixel is in it. dx, dy: how far u moves from one pixel to the next, worked out outside the if
 #ifdef LITE
@@ -84,7 +86,7 @@ float pcf(highp sampler2DShadow s,vec3 p,float r){ float a=hash12(gl_FragCoord.x
   return (textureLod(s,vec3(p.xy+c*.35,p.z),0.)+textureLod(s,vec3(p.xy-c*.6,p.z),0.)+textureLod(s,vec3(p.xy+e*.8,p.z),0.)+textureLod(s,vec3(p.xy-e,p.z),0.)+textureLod(s,p,0.))*.2; }
 #endif
 #define FACING(n) (dot(n,uSun)>-.35) // no need to look for shade on a wall that faces away from the sun
-float castShadow_(vec3 wp,vec3 n){
+float cast_(vec3 wp,vec3 n){
   if(uShadowOn<.5) return 1.;
   vec3 a=(uShadowM[0]*vec4(wp+n*uShadowTexel.x*1.5,1.)).xyz; vec3 q=abs(a-.5);
   if(max(q.x,max(q.y,q.z))<.49) return pcf(uShadow[0],a,.0012);
@@ -93,6 +95,7 @@ float castShadow_(vec3 wp,vec3 n){
   a=(uShadowM[2]*vec4(wp+n*uShadowTexel.z*1.8,1.)).xyz; q=abs(a-.5); m=max(q.x,q.y);
   float far=max(m,q.z)<.495?mix(pcf(uShadow[2],a,.0009),1.,smoothstep(.36,.495,m)):1.;
   return near<1.5?mix(near,far,k):far; }
+float castShadow_(vec3 wp,vec3 n){ return cast_(wp,n)*cloudSun(wp); }
 #ifdef NIGHT
 float castShadow(vec3 wp,vec3 n){ return gShade=castShadow_(wp,n); }
 #else

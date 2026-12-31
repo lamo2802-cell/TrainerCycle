@@ -52,11 +52,11 @@ void main(){ vec2 p=vP.xz; vec3 V=uCam-vP; float d=length(V); V/=d; bool in_=dis
   float rough=mix(.09,.30,lod); float nv=max(dot(n,V),.02);
   float F=.02+.98*pow(1.-nv,5.)*(1.-.45*lod); 
   vec3 R=reflect(-V,n); R.y=abs(R.y)+.01; vec3 refl=skyLod(normalize(R),2.5+lod*2.5);
-  vec3 H=normalize(uSun+V); float nh=max(dot(n,H),0.); float D=D_ggx(nh,rough); vec3 sp=uSunCol*min(D,120.)*max(uSun.y,0.)*.25*(.02+.98*pow(1.-max(dot(V,H),0.),5.))/max(max(n.y,nv)*max(uSun.y,nv),.05);
+  float cl=cloudSun(vP); vec3 H=normalize(uSun+V); float nh=max(dot(n,H),0.); float D=D_ggx(nh,rough); vec3 sp=uSunCol*min(D,120.)*max(uSun.y,0.)*cl*.25*(.02+.98*pow(1.-max(dot(V,H),0.),5.))/max(max(n.y,nv)*max(uSun.y,nv),.05);
   // Beer-Lambert water over pale sand and rock
   vec3 ab=exp(-dep*2.*vec3(.42,.085,.060)*.75); vec3 bed=vec3(.42,.38,.29)*(.7+.6*vnoise(p*.18))*(.55+.45*vnoise(p*.05));
   float ca=pow(1.-abs(wv(p/9.+t*.05).x+wv(p.yx/11.-t*.04).y),6.)*exp(-dep*.4); bed*=1.+ca*.8;
-  vec3 irr=uSunCol*uSun.y*.75+skyIrr(vec3(0,1,0)); vec3 deep=vec3(.0022,.0125,.0230); vec3 body=irr/PI*(bed*ab+deep*(1.-ab)*1.15);
+  vec3 irr=uSunCol*uSun.y*.75*mix(.35,1.,cl)+skyIrr(vec3(0,1,0)); vec3 deep=vec3(.0022,.0125,.0230); vec3 body=irr/PI*(bed*ab+deep*(1.-ab)*1.15);
   body+=irr/PI*vec3(.0,.030,.026)*exp(-dep*.10)*(1.-exp(-dep*.6));
 #ifdef LAKE
   body=irr/PI*(bed*vec3(.8,.85,.6)*exp(-dep*vec3(.85,.42,.55))+vec3(.006,.027,.025)*(1.-exp(-dep*.5))); dep=max(dep,6.);
@@ -86,15 +86,22 @@ export function makeSea(waveTex, q, river) {
   const o = new THREE.Mesh(g, m); o.frustumCulled = false; o.renderOrder = 10; return o;
 }
 
-export function makeBackdrop(hm) {
+export function makeBackdrop(hm, tex) {
   const n = hm.n, P = [], I = [];
   for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const x = hm.x + (i + .5) * hm.res, z = hm.z + (j + .5) * hm.res; P.push(x, hm.data[j * n + i], z); }
   for (let j = 0; j < n - 1; j++) for (let i = 0; i < n - 1; i++) { const a = j * n + i; const f = k => P[k * 3 + 1] < -20; if (f(a) && f(a + 1) && f(a + n) && f(a + n + 1)) continue; I.push(a, a + n, a + 1, a + 1, a + n, a + n + 1); }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setIndex(I); g.computeVertexNormals();
   const m = mat({
+    uniforms: { uRockC: { value: tex.rock_c }, uRockN: { value: tex.rock_n } },
     vertexShader: `out vec3 vP; out vec3 vN; void main(){ vP=position; vN=normal; gl_Position=projectionMatrix*toEye(vP); }`,
-    fragmentShader: COMMON + LIGHT + /* glsl */`in vec3 vP; in vec3 vN; uniform vec3 uReach; void main(){ if(vP.y<-10.||distance(vP.xz,uCam.xz)<uReach.z-120.) discard; vec3 n=normalize(vN); float a=fbm2(vP.xz/620.),b=fbm2(vP.xz/170.+4.); n=normalize(n+vec3(a-.5,0,b-.5)*.7); float r=smoothstep(.92,.7,n.y+(a-.5)*.4)+smoothstep(500.,1000.,vP.y)*.4;
-      vec3 c=mix(mix(vec3(.045,.06,.025),vec3(.13,.12,.06),smoothstep(.4,.6,b)),vec3(.26,.245,.21),clamp(r,0.,1.)); outColor=vec4(haze(shade(c,n,normalize(uCam-vP),.95,0.,1.,1.),vP),1.); }`,
+    fragmentShader: COMMON + LIGHT + /* glsl */`in vec3 vP; in vec3 vN; uniform vec3 uReach; uniform sampler2D uRockC,uRockN;
+void main(){ if(vP.y<-10.||distance(vP.xz,uCam.xz)<uReach.z-120.) discard; vec2 p=vP.xz; vec3 n=normalize(vN); float a=fbm2(p/620.),b=fbm2(p/170.+4.); float st=smoothstep(.97,.72,n.y);
+  // gullies and ledges the heights are too coarse for: the scan of a cliff, stretched over hundreds of metres
+  vec2 q=mat2(.8,.6,-.6,.8)*(p+90.*vec2(a,b)); vec4 r1=texture(uRockN,q/610.),r2=texture(uRockN,q.yx/1730.+.3); float h1=texture(uRockC,q/610.).a,h2=texture(uRockC,q.yx/1730.+.3).a;
+  n=normalize(n+(vec3(r1.x-.5,0.,r1.y-.5)*2.4+vec3(r2.y-.5,0.,r2.x-.5)*2.6)*(.30+.70*st)+vec3(a-.5,0.,b-.5)*.4);
+  float r=clamp(st*1.1+(h1-.45)*1.1+(h2-.45)*.9+smoothstep(450.,1100.,vP.y)*.45-(b-.5)*.8,0.,1.); r=smoothstep(.30,.72,r);
+  vec3 wood=mix(vec3(.036,.050,.020),vec3(.072,.080,.034),smoothstep(.35,.65,b)),open=vec3(.17,.150,.088)*(.75+.5*a); vec3 c=mix(mix(wood,open,smoothstep(.45,.70,h2*.6+a*.55)),vec3(.27,.255,.22)*(.55+.75*h1),r);
+  outColor=vec4(haze(shade(c,n,normalize(uCam-vP),.95,0.,cloudSun(vP),mix(.7,1.,h1)),vP),1.); }`,
   });
   const o = new THREE.Mesh(g, m); o.frustumCulled = false; o.renderOrder = 8; return o;
 }
