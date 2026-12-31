@@ -87,8 +87,13 @@ class Fields {
   near(x0, z0, x1, z1) { const s = new Set(); for (let v = Math.floor(z0 / 64); v * 64 < z1; v++) for (let u = Math.floor(x0 / 64); u * 64 < x1; u++) for (const o of this.grid.get(u * 65536 + v) || []) if (o.x0 < x1 && o.x1 > x0 && o.z0 < z1 && o.z1 > z0) s.add(o); return [...s]; }
 }
 function orchard(seed, orange) { // an old olive with a split trunk, or a round orange tree
-  const R = rng(seed), B = new Build(), H = orange ? 3 : 4.2, crown = V(0, H * .62, 0), n = orange ? 1 : 3; for (let s = 0; s < n; s++) { const a = s / n * 6.28 + R(), e = V(Math.cos(a) * H * .24, H * .62, Math.sin(a) * H * .24), m = e.clone().multiplyScalar(.45).add(V(Math.sin(a) * .12, 0, 0)); B.limb([V(Math.cos(a) * .14, -.4, Math.sin(a) * .14), m, orange ? V(0, H * .6, 0) : e], orange ? .1 : .19, .05, 6); }
-  const k = orange ? 12 : 15; for (let i = 0; i < k; i++) { const y = 1 - 1.5 * (i + .5) / k, s = Math.sqrt(Math.max(.05, 1 - y * y)), a = i * 2.4 + R() * .5, q = orange ? .8 : .7 + R() * .35; puff(B, R, V(Math.cos(a) * s * H * .42 * q, H * .62 + y * H * .34 * q, Math.sin(a) * s * H * .42 * q), orange ? .75 : .8 + R() * .25, orange ? 22 : 17, .66, orange ? [2, 2, 3] : [6, 3, 6], crown, H * .45, .8, .5); } return { geo: B.geo(), h: H * 1.12, r: H * .62 };
+  const R = rng(seed), B = new Build(), H = orange ? 3 : 4.2, crown = V(0, H * .62, 0);
+  if (orange) B.limb([V(.1, -.4, 0), V(.05, H * .28, 0), V(0, H * .6, 0)], .1, .05, 6);
+  else { // a short, stout, twisted trunk that opens into a few boughs
+    const knot = V((R() - .5) * .3, H * .30, (R() - .5) * .3), foot = [V(0, -.4, 0), V(.10, .12, -.06), V(-.08, .55, .07), knot]; B.limb(foot, .40, .24, 9); for (let s = 0; s < 3; s++) { const a = s * 2.1 + R(); B.limb([V(Math.cos(a) * .42, -.3, Math.sin(a) * .42), V(Math.cos(a + .5) * .20, .35, Math.sin(a + .5) * .20), knot.clone().multiplyScalar(.9)], .17, .11, 6); }
+    for (let s = 0; s < 4; s++) { const a = s * 1.57 + R(), e = V(Math.cos(a) * H * .27, H * (.62 + R() * .12), Math.sin(a) * H * .27), m = knot.clone().lerp(e, .5).add(V(Math.sin(a) * .16, .12, -Math.cos(a) * .16)); B.limb([knot, m, e], .16, .045, 6); }
+  }
+  const k = orange ? 12 : 15; for (let i = 0; i < k; i++) { const y = 1 - 1.5 * (i + .5) / k, s = Math.sqrt(Math.max(.05, 1 - y * y)), a = i * 2.4 + R() * .5, q = orange ? .8 : .7 + R() * .35; puff(B, R, V(Math.cos(a) * s * H * .42 * q, H * .62 + y * H * .34 * q, Math.sin(a) * s * H * .42 * q), orange ? .75 : .8 + R() * .25, orange ? 22 : 17, .66, orange ? [2, 2, 3] : [10, 11], crown, H * .45, .8, .5); } return { geo: B.geo(), h: H * 1.12, r: H * .62 };
 }
 
 export { V, rng, h2, Build, puff, tuft };
