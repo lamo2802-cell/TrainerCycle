@@ -29,7 +29,7 @@ const CLUBS = [['Soggy Chamois RT', [.72, .50, .06], [.03, .03, .04]], ['Punctur
 // what the club jerseys look like (DESIGN in riders.js), in the order of the clubs, and their third colour
 const LOOKS = [['hoops', [.03, .03, .04]], ['sash', [.03, .03, .04]], ['halves', [.72, .50, .06]], ['chevrons', [.82, .82, .80]], ['shards', [.10, .30, .55]], ['quarters', [.03, .03, .04]], ['pinstripe', [.75, .62, .10]], ['centre', [.62, .06, .05]], ['fade', [.82, .82, .80]], ['sleeves', [.75, .62, .10]], ['chequer', [.82, .82, .80]], ['sash', [.82, .82, .80]], ['hoops', [.72, .70, .20]], ['fade', [.82, .82, .80]], ['halves', [.82, .82, .80]], ['chequer', [.82, .82, .80]]];
 export const TEAMS = CLUBS.map((c, i) => [...c, LOOKS[i]]);
-const NAMES = { m: ['Dan', 'Ollie', 'Kev', 'Josh', 'Craig', 'Tom', 'Liam', 'Nige', 'Callum', 'Baz', 'Hamish', 'Raj', 'Gaz', 'Pete', 'Theo', 'Femi'], f: ['Priya', 'Beth', 'Jess', 'Carys', 'Holly', 'Sam', 'Megan', 'Zoe', 'Freya', 'Nat', 'Amara', 'Steph'] };
+export const NAMES = { m: ['Dan', 'Ollie', 'Kev', 'Josh', 'Craig', 'Tom', 'Liam', 'Nige', 'Callum', 'Baz', 'Hamish', 'Raj', 'Gaz', 'Pete', 'Theo', 'Femi'], f: ['Priya', 'Beth', 'Jess', 'Carys', 'Holly', 'Sam', 'Megan', 'Zoe', 'Freya', 'Nat', 'Amara', 'Steph'] };
 
 const seeded = a => () => { a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
 

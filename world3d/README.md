@@ -19,6 +19,7 @@ picture are `world-hud.js` and the trainer and heart rate strap are `world-train
 | `terrain.js` `road.js` `places.js` `plants.js` `skysea.js` `rider.js` | landscape; road, walls and bridges; houses, side roads, signs and landmarks; vegetation; sky and sea; riders and bikes |
 | `signs.js` | road signs: limits, bends, steep hills, directions, bus stops; placed from the shape of the road and the lists in `route-info.js` |
 | `street.js` | car parks, bus stops, viewpoints, the summer barriers on the Formentor road, the lighthouse; positions in `land/street.json` |
+| `tt.js`, `tt-courses.js`, `tt-scene.js` | time trials: the clock, the other riders and the estimate (no 3D code, runs in Node), the four courses, and the lines, boards and people at the road. The panel, bests and result sheet are `../world-tt.js` |
 | `riders.js` | who rides: skin, hair, beard, build and height from a number (`person`), twelve jersey designs (`DESIGN`, drawn in `rider.js`), kit out of a club's colours (`outfit`, `anyone`), and how somebody sits and looks round (`ways`: hands on the hoods or the drops). The clubs of the race and their designs are `CLUBS` and `LOOKS` in `race.js` |
 | `goats.js` | the goats: where the herds are, how they behave when a rider comes, their shape (`data/goat.bin`) and coats |
 | `junctions.js` | Mallorca's junctions: tarmac with rounded corners, who gives way, lines, words and signs; positions under `j` in the places files, made by `junc.py` and `junc2.py`; `level.py` then levels the ground |
@@ -65,6 +66,9 @@ while British Cycling's event page says 1.6 miles. Heights: Environment Agency L
 edges from OpenStreetMap by way of Overture. The kerbs, wrapped bales, tyre rows, white wall, gravel, bushes and old concrete are set down by eye from drone
 pictures, to a few metres; the kerbs at Bunga Bunga and Twickers, the arrow boards' places, name boards, tents, crowd barriers and parked cars are made up.
 `land-blyton/` has its own land, as it lies outside the Broughton one, but shares the textures and herbs in `land-broughton/`.
+
+## Time trials
+A course in `tt-courses.js` is a stretch of a road that is already built: `parts` picks the stretch, `tt.go` is where the start line is and `tt.miles` how far to the finish, measured along the lane. Leave 350 m or more after the finish. A ride with `tt` gets no traffic, group or turns, and the ride takes `tt: { bike, others, best }`. The body on the aero bars, the pointed helmet and the bike are `data/rider-*-tt.bin`, loaded only for a time trial. `BIKES` in `tt.js` holds what each bike does to the air drag. Results are kept in the saved ride, in `samples[0].tt`; bests are kept apart for each course and bike.
 
 ## Sources and licences
 

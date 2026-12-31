@@ -4,6 +4,7 @@
 //   modules: { plants, signs, places, ground }: functions that import another version of plants.js, signs.js or places.js,
 //   or a file whose GROUND_FRAGMENT colours the ground; kit: the usual jersey; map: the picture on the start page, and names on it (a 1 at the end: only for rides that pass there)
 import * as BROUGHTON from './route-info-broughton.js';
+import { TTS } from './tt-courses.js';
 
 export const PLACES = {
   ...BROUGHTON.PLACES,
@@ -507,4 +508,5 @@ export const RIDES = [
   // the road home from Pollença is the road out, so it is only drawn once
   { id: 'lluc-caimari', name: 'Lluc and Caimari', ends: ['Port de Pollença', 'Port de Pollença'], loop: ['By Lluc first', 'By Campanet first'], parts: [['calobra', 1, 262, 26452], ['inca', 1, 0, 8526], ['campanet', 1], ['bay', 1, 45742, 57620]], again: [['bay', 51980, 57620]], files: '-caimari.json', text: 'Over Coll de Femenia to the garage, down the hairpins to Caimari, and home on the old lane past Campanet.' },
   ...BROUGHTON.RIDES,
+  ...TTS,
 ];
