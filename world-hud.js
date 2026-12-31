@@ -91,6 +91,6 @@ export class Hud {
   announce(ride){
     const s = ride.s, was = this.was; this.was = s; if (was == null || Math.abs(s - was) > 400 || s === was) return; const past = x => (x - was) * ride.dir > 0 && (s - x) * ride.dir >= 0;
     for (const c of this.r.climbsFor(ride.dir)){ if (past(c.a)) return this.toast(c.name, km(Math.abs(c.b - c.a))+' km climb, '+Math.round(this.r.at(c.b, {}).y - this.r.at(c.a, {}).y)+' m up'); if (past(c.b)){ if (this.top === c.id){ this.top = null; return; } return this.toast('Top of '+c.name, 'Climb done'); } }
-    for (const p of this.r.places) if (p.s > 200 && past(p.s - 90 * ride.dir) && !this.r.climbsFor(ride.dir).some(c => c.name === p.name && Math.abs(c.b - p.s) < 200)) return this.toast(p.name, p.note || '');
+    if (!ride.race) for (const p of this.r.places) if (p.s > 200 && past(p.s - 90 * ride.dir) && !this.r.climbsFor(ride.dir).some(c => c.name === p.name && Math.abs(c.b - p.s) < 200)) return this.toast(p.name, p.note || '');
   }
 }

@@ -1,0 +1,46 @@
+// What stands round the motor circuit at Blyton Park: a name board at every corner, stacks of tyres on the outside of the
+// tight ones, cones at the kinks, the control cabin by the last corner, a windsock, and the paddock with the riders' cars and
+// a few awnings. The track, the big grain store, the clubhouse and the names are real; the small things are made up to fit.
+import * as THREE from './lib/three.module.min.js';
+
+// name, where its board stands (metres from the line) and on which side: 1 is the right
+const CORNERS = [['JOCHEN', 128, 1], ['THE UMP', 192, -1], ['LANCASTER', 268, 1], ['THE WIGGLER', 738, 1], ['BISHOPS', 1168, 1], ['BUNGA BUNGA', 1386, 1], ['PORT FROID', 1622, 1], ['USHERS', 1984, -1], ['TWICKERS', 2112, 1]];
+const TYRES = [[152, 178, 1, 3.2], [1196, 1222, 1, 3.4], [1416, 1446, 1, 3.4], [2006, 2030, -1, 3.2]], CONES = [[196, 224, 1], [764, 780, 1], [790, 806, -1], [1636, 1664, -1], [1700, 1722, 1], [2016, 2038, 1]];
+const MARSHALS = [[156, 1], [772, 1], [1206, 1], [1428, 1], [1650, 1], [2020, -1]];
+const RUBBER = [.022, .022, .024], WHITE = [.62, .62, .60], RED = [.55, .03, .03], ORANGE = [.85, .20, .02], GREY = [.30, .31, .32], DARK = [.035, .04, .05];
+
+// a round thing standing on y: tyres, posts, the windsock's mast
+function round(B, x, y, z, r0, r1, h, col, n = 9, k = 1) { for (let i = 0; i < n; i++) { const a = i / n * 6.2832, b = (i + 1) / n * 6.2832, p = (t, r, u) => [x + Math.cos(t) * r, y + u, z + Math.sin(t) * r]; B.quad([p(b, r0, 0), p(a, r0, 0), p(a, r1, h), p(b, r1, h)], [[0, 0], [1, 0], [1, 1], [0, 1]], [0, 0, k], [0, 0, 0, 0], col); if (r1 > .02) B.quad([p(b, r1, h), p(a, r1, h), [x, y + h, z]], [[0, 0], [1, 0], [.5, 1]], [0, 0, k], [0, 0, 0], col); } }
+
+function names() {
+  const c = document.createElement('canvas'), W = 512, H = 128; c.width = W * 2; c.height = H * 6; const x = c.getContext('2d'), cells = {}; x.textAlign = 'center'; x.textBaseline = 'middle';
+  [...CORNERS.map(c => c[0]), 'RACE CONTROL', 'SIGN ON', 'CAKE'].forEach((t, i) => { const X = i % 2 * W, Y = (i >> 1) * H, own = i >= CORNERS.length; x.fillStyle = own ? '#14181d' : '#f7f8f8'; x.fillRect(X, Y, W, H); x.fillStyle = own ? '#f2c230' : '#0c6b3c'; x.fillRect(X, Y + H - 14, W, 14); let px = 84; do { x.font = `700 ${px}px Oswald, "Arial Narrow", Arial, sans-serif`; px -= 2; } while (x.measureText(t).width > W - 50); x.fillStyle = own ? '#fff' : '#14181d'; x.fillText(t, X + W / 2, Y + H / 2 - 2); cells[t] = [(X + 2) / c.width, (Y + 2) / c.height, (X + W - 2) / c.width, (Y + H - 2) / c.height]; });
+  const t = new THREE.CanvasTexture(c); t.flipY = false; t.anisotropy = 4; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; return { t, cells };
+}
+
+export function* makeTrack(world, kit, { G, pt, foot, hw, rnd, course, Build, board }) {
+  const { route, stream, land } = world, H = (x, z) => land.height(x, z), { t, cells } = names(), M = board({ value: 0 }, t);
+  // a flat sign facing (nx, nz), its middle at x, z and its lower edge at y
+  const sign = (B, x, y, z, nx, nz, w, h, name) => { const [u0, v0, u1, v1] = cells[name], ax = nz, az = -nx, p = (u, v) => [x + ax * u, y + v, z + az * u]; B.quad([p(-w / 2, 0), p(w / 2, 0), p(w / 2, h), p(-w / 2, h)], [[u0, v1], [u1, v1], [u1, v0], [u0, v0]], [0, 0, 0], [0, 0, 0, 0]); };
+  const signs = (x, z, r, make) => stream.add({ x, z, r, ground: 1, into: kit.solid, *make() { const B = new Build(); make(B); yield; return B.mesh(M); } });
+  for (const [name, s, side] of CORNERS) { const p = foot(s, side, hw(s) + 3.4), q = p[3], y = H(p[0], p[2]); signs(p[0], p[2], 520, B => sign(B, p[0], y + .75, p[2], -q.fx, -q.fz, 2.6, .65, name)); G(p).push(B => { for (const u of [-1.05, 1.05]) B.solid.box(p[0] - q.fz * u + q.fx * .05, y - .3, p[2] + q.fx * u + q.fz * .05, q.fx, q.fz, .07, .07, 1.7, GREY); }); }
+  yield;
+  // tyres three high, bolted together, every third stack painted white
+  for (const [a, b, side, out] of TYRES) for (let s = a, i = 0; s < b; i++) { const p = foot(s, side, hw(s) + out), y = H(p[0], p[2]), col = i % 3 === 1 ? WHITE : i % 6 === 3 ? RED : RUBBER; let e = s + .3; for (; e < s + 2; e += .04) { const q = pt(e, side * (hw(e) + out)); if (Math.hypot(q[0] - p[0], q[2] - p[2]) >= .66) break; } s = e; if (route.self(p[0], p[2], Math.round(route.lap(s) / route.step), .5)) continue; course.hard.push([p[0] - .3, p[2], p[0] + .3, p[2], .7, .3]); G(p).push(B => { for (let k = 0; k < 3; k++) { round(B.solid, p[0], y + k * .225 - .02, p[2], .29, .325, .1, col, 8); round(B.solid, p[0], y + k * .225 + .08, p[2], .325, .29, .115, col, 8); } }); }
+  for (const [a, b, side] of CONES) for (let s = a; s <= b; s += 4) { const p = foot(s, side, hw(s) + .35), y = p[1]; G(p, 260).push(B => { B.solid.box(p[0], y - .02, p[2], 1, 0, .30, .30, .04, RUBBER); round(B.solid, p[0], y + .02, p[2], .115, .075, .2, ORANGE, 8); round(B.solid, p[0], y + .22, p[2], .075, .052, .11, WHITE, 8); round(B.solid, p[0], y + .33, p[2], .052, .015, .15, ORANGE, 8); }); }
+  for (const [s, side] of MARSHALS) { const p = foot(s, side, hw(s) + 5), q = p[3]; course.folk.push({ x: p[0], y: H(p[0], p[2]) + .03, z: p[2], fx: q.fz * side, fz: -q.fx * side, s, act: 'watch', vest: 1, loud: 0, hit: 0 }); }
+  yield;
+  // cabins: [x, z, turned, long, wide, high, wall, sign]
+  const cabin = (x, z, a, l, w, h, col, name, up = 0) => { const fx = Math.cos(a), fz = Math.sin(a), y = Math.max(H(x, z), H(x + fx * l / 2, z + fz * l / 2), H(x - fx * l / 2, z - fz * l / 2)) + up, at = (u, v) => [x + fx * u - fz * v, z + fz * u + fx * v]; G([x, 0, z], 900).push(B => { const b = (u, v, e, L, W, h, c) => { const p = at(u, v); B.solid.box(p[0], y + e, p[1], fx, fz, L, W, h, c); }; if (up) b(0, 0, -up - .4, l * .98, w * .98, up + .5, [.34, .35, .35]); b(0, 0, up ? 0 : -.3, l, w, h + (up ? 0 : .3), col); b(0, 0, h, l + .24, w + .24, .14, DARK); for (let u = -l / 2 + 1.1; u < l / 2 - .6; u += 1.75) b(u, 0, h * .42, 1.35, w + .05, h * .36, DARK); });
+    if (name) { const p = at(0, w / 2 + .06); signs(p[0], p[1], 420, B => sign(B, p[0], y + h * .80, p[1], -fz, fx, 2.0, .5, name)); } };
+  cabin(-8545, 9241, Math.PI, 7.2, 2.9, 2.7, [.60, .61, .59], 'RACE CONTROL', 2.7); // "Twickers", where the lap is watched from: just outside the last corner
+  // awnings by the finish and in the paddock
+  const tent = (x, z, a, col, name) => { const fx = Math.cos(a), fz = Math.sin(a), y = H(x, z), at = (u, v, h) => [x + fx * u - fz * v, y + h, z + fz * u + fx * v], c = 1.5; G([x, 0, z], 520).push(B => { for (const u of [-c, c]) for (const v of [-c, c]) { const p = at(u, v, -.2); B.solid.box(p[0], p[1], p[2], fx, fz, .05, .05, 2.4, GREY); } const e = [[-c, -c], [c, -c], [c, c], [-c, c]], t = at(0, 0, 3.15); e.forEach((p, i) => { const q = e[(i + 1) % 4], P = at(p[0] * 1.03, p[1] * 1.03, 2.2), Q = at(q[0] * 1.03, q[1] * 1.03, 2.2), P1 = at(p[0] * 1.03, p[1] * 1.03, 1.95), Q1 = at(q[0] * 1.03, q[1] * 1.03, 1.95); B.solid.quad([P, Q, t], [[0, 0], [1, 0], [.5, 1]], [0, 0, 1], [0, 0, 0], col); B.solid.quad([P1, Q1, Q, P], [[0, 0], [1, 0], [1, 1], [0, 1]], [0, 0, 1], [0, 0, 0, 0], col); }); const m = at(0, .55, .72), n = at(0, .55, -.1); B.solid.box(m[0], m[1], m[2], fx, fz, 2.2, .7, .04, WHITE); B.solid.box(n[0], n[1], n[2], fx, fz, 2.1, .6, .8, col); });
+    if (name) { const p = at(0, c * 1.03 + .03, 1.72); signs(p[0], p[2], 300, B => sign(B, p[0], p[1], p[2], -fz, fx, 1.7, .42, name)); } };
+  { let i = 0; const C = [[.55, .04, .05], [.02, .07, .30], [.0, .26, .30], [.75, .45, .02], [.03, .22, .08]]; for (const [s, side, name] of [[-58, 1, 'SIGN ON'], [-50, 1, 'CAKE'], [-28, 1], [-20, 1], [24, 1], [32, 1]]) { const p = pt(s, side * (hw(s) + 7.4)), q = p[3]; tent(p[0], p[2], Math.atan2(-q.fz, -q.fx) + (side < 0 ? Math.PI : 0), C[i++ % C.length], name); } for (const [x, z] of [[-8562, 9334], [-8556, 9362], [-8566, 9391]]) tent(x, z, -1.45, C[i++ % C.length]); }
+  // the paddock: rows of cars and vans on the grass and the concrete beside the way in
+  for (const [x, z0, z1] of [[-8571, 9296, 9408], [-8553, 9300, 9412], [-8546, 9372, 9420]]) for (let z = z0; z < z1; z += 28) stream.add({ x, z: z + 14, r: 700, ground: 1, into: kit.solid, *make() { const m = new kit.Mesher(4); for (let a = z; a < Math.min(z + 28, z1); a += 2.9) { const r = rnd(a, x); if (r > .74) continue; const X = x + (z - 9300) * -.09 + rnd(x, a) * .5; kit.car(m, X, a, r < .37 ? 1 : -1, .06, H(X, a) + .04, 0, rnd(a, 7)); } yield; return m.empty ? null : new THREE.Mesh(m.geo(), kit.hm); } });
+  yield;
+  // the windsock, from the days when this was an airfield
+  { const x = -8604, z = 9128, y = H(x, z), a = .5, fx = Math.cos(a), fz = Math.sin(a); G([x, 0, z], 900).push(B => { round(B.solid, x, y - .3, z, .07, .05, 6.6, WHITE, 6); for (let k = 0; k < 5; k++) { const r = .36 - k * .035, R = .36 - (k + 1) * .035, u = .1 + k * .55, dip = k * k * .035, dip1 = (k + 1) * (k + 1) * .035, c = k % 2 ? WHITE : ORANGE, n = 8; for (let i = 0; i < n; i++) { const p = (j, r, u, d) => { const t = j / n * 6.2832; return [x + fx * u - fz * Math.cos(t) * r, y + 5.95 + Math.sin(t) * r - d, z + fz * u + fx * Math.cos(t) * r]; }; B.solid.quad([p(i, r, u, dip), p(i + 1, r, u, dip), p(i + 1, R, u + .55, dip1), p(i, R, u + .55, dip1)], [[0, 0], [1, 0], [1, 1], [0, 1]], [0, 0, 2], [k / 3, k / 3, k / 3 + .3, k / 3 + .3], c); } } }); }
+}

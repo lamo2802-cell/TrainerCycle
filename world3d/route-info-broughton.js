@@ -9,6 +9,12 @@ export const PLACES = {
     modules: { plants: () => import('./plants-britain.js'), signs: () => import('./signs-britain.js'), places: () => import('./places-britain.js'), ground: () => import('./ground-britain.js'), road: () => import('./road-britain.js'), group: () => import('./group.js'), tandem: () => import('./tandem.js'), circuit: () => import('./crit.js'), daylight: () => Promise.all([import('./daylight.js'), import('./weather.js')]) },
   },
 };
+// the motor circuit on the old airfield at Blyton, half an hour from Broughton. Its own land, as it lies outside the club rides'
+PLACES.blyton = {
+  ...PLACES.broughton, id: 'blyton', name: 'Blyton Park', land: 'land-blyton/', live: [53.46, -.69], river: false, minis: [], town: false,
+  lead: 'Laps of the motor circuit on the old airfield at Blyton, on your own or in a race. It is flat, wide and fast.',
+  map: { file: 'data/map-blyton.webp', x: -12307, z: 7169, size: 6971, w: 1080, h: 667, names: [['Blyton', -10600, 11170, 'end'], ['Northorpe', -6240, 8620, 'end']] },
+};
 const HOME = 'The Co-op by the Dog and Rat';
 export const LINES = {
   villages: {
@@ -75,6 +81,14 @@ export const LINES = {
   },
   // one lap of the town: it ends where it begins, on the finish line by the church
   crit: { file: 'road-crit.bin', streetFile: 'street-crit.json', placesFile: 'places-crit.json' },
+  // the outer circuit of Blyton Park, anticlockwise: from the line on the straight after Twickers and back to it
+  blyton: {
+    file: 'road-blyton.bin', streetFile: 'street-blyton.json', placesFile: 'places-blyton.json',
+    places: [
+      { s: 150, name: 'Jochen' }, { s: 205, name: 'The Ump' }, { s: 330, name: 'Lancaster', note: 'The long left at the north end' }, { s: 760, name: 'The Wiggler' }, { s: 1190, name: 'Bishops' },
+      { s: 1415, name: 'Bunga Bunga', note: 'The tightest one, onto the old runway' }, { s: 1640, name: 'Port Froid' }, { s: 2005, name: 'Ushers' }, { s: 2140, name: 'Twickers', note: 'The last corner. The line is just round it' },
+    ],
+  },
 };
 const ends = ['Broughton', 'Broughton'], place = 'broughton', loop = ['As the club rides it', 'The other way round'];
 export const RIDES = [
@@ -85,4 +99,5 @@ export const RIDES = [
   { id: 'shawbriggs', name: 'Shawbriggs Farm Shop', place, loop, ends, parts: [['shaw', 1]], text: 'Over the Wolds from Worlaby to the farm shop between Barrow and Goxhill, and home through Thornton Curtis, Wootton and down Elsham Hill.' },
   // circuit: laps without end, one way round. crit.js closes the roads for the race and brings the crowd
   { id: 'crit', name: 'Broughton crit', place, circuit: true, names: [['High Street', 330, -3075, 'end'], ['Town Hill', 560, -3560, 'end'], ['South View', 20, -3560, 'below'], ['Appleby Lane', -250, -3170, 'start'], ['St Mary’s', 156, -2965, 'below']], ends: ['the finish line', 'the finish line'], parts: [['crit', 1]], text: 'Laps of a closed circuit in the town, all left turns: up the High Street, down Town Hill, along South View and back by the Co-op, with the finish by the church. It never ends, so it fits a workout of any length.' },
+  { id: 'blyton-crit', name: 'Blyton Park crit', place: 'blyton', circuit: true, track: true, names: [['Lancaster', -8740, 8875, 'start'], ['The Wiggler', -8920, 9262, 'start'], ['Bishops', -9105, 9636, 'start'], ['Bunga Bunga', -8925, 9775, 'end'], ['Port Froid', -8800, 9520, 'end'], ['Ushers', -8705, 9290, 'end'], ['Twickers', -8575, 9185, 'end']], ends: ['the finish line', 'the finish line'], parts: [['blyton', 1]], text: 'Laps of the outer circuit on the old airfield, anticlockwise: flat, wide and fast, with nine named corners from Jochen to Twickers. It never ends, so it fits a workout of any length.' },
 ];

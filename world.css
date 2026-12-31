@@ -92,7 +92,7 @@ select{ height:44px; border-radius:10px; background:#1D242D; border:1px solid va
 }
 @media (orientation:landscape) and (max-height:500px){ :root{ --u:calc(clamp(10.5px, 2.9vh, 14px)*var(--k)); } .hd-toast,.fork{ top:calc(var(--u)*5.6 + var(--st)); } .hud.asking .hd-toast{ top:calc(var(--u)*5.6 + 96px + var(--st)); } .hd-cl,.hd-rt{ width:min(calc(var(--u)*23), 38vw); } .watts{ width:20vw; padding:6px 10px 0; } }
 @media (prefers-reduced-motion:reduce){ .hd-toast,.hd-cl,.setup,.fork,.fork.on{ transition:none; } }
-.su-places{ margin-bottom:12px; } .su-places + .su-map{ margin-top:0; border-radius:12px; }
+.su-places{ margin-bottom:12px; grid-template-columns:repeat(3,1fr); } .su-places + .su-map{ margin-top:0; border-radius:12px; }
 .fin-go{ min-height:54px; padding:0 30px; border:0; border-radius:13px; background:var(--accent); color:#07211E; font-weight:700; font-size:17px; } /* the button on the finish page (finish.js) */
 
 /* the workout: on the start page, in the list to pick from, and over the ride */

@@ -74,11 +74,13 @@ export class Plants extends Base {
       { name: 'nettles', models: [sprig(73, [4, 5], 3, .5, .5), sprig(79, [5, 4], 3, .55, .55)], gap: 1.0 / Math.sqrt(D), r0: [12, 22, 34, 46][q.level], r1: 0, cell: 8, off: .3, tint: [.86, 1.14, .60], trans: .9, size: r => .4 + r * .6, want: c => open(c) && c.edge < 1.5 ? .5 : open(c) && c.d < 8 && c.d > c.hw + 2 ? .12 * (1 - c.patch) : 0, cast: 1 },
       { name: 'garden shrub', at: 'shrub', models: [hedgeBit(83, 1), sprig(85, [5, 4, 3], 4, 1.2, 1.1)], gap: 3, r0: bush, r1: [90, 160, 240, 320][q.level], cell: 32, tint: [1.0, 1.16, .74], trans: .6, cast: 1 },
     ];
+    // a motor circuit is mown: short grass, and no wheat, flowers or nettles beside the track
+    if (this.w.route.ride.track) for (const L of list) { if (L.name === 'verge') L.size = r => .16 + r * .22; if (L.name === 'cow parsley' || L.name === 'nettles' || L.name === 'crop') { const f = L.want; L.want = (c, r) => c.d < 20 ? 0 : f(c, r); } }
     if (!cold) return list;
     // winter: twigs keep their own colour, the wheat has only just come up, the grass is short and dull, and what flowers or stings has died down
     const of = n => list.find(L => L.name === n), dull = { oak: 1, ash: 1, 'standard oak': 1, 'standard ash': 1 }; for (const L of list) if (dull[L.name]) Object.assign(L, { tint: [1, 1, 1], trans: 0, edge_: .30 });
     Object.assign(of('hedge'), { models: [hedgeBit(5, 0, 1), hedgeBit(23, 0, 1), hedgeBit(41, 1, 1)], tint: [1.02, .92, .74], trans: .1 }); Object.assign(of('understorey'), { models: [hedgeBit(61, 1, 1)], tint: [1, .92, .78], trans: .1 }); of('garden shrub').tint = [.80, .90, .64];
-    Object.assign(of('crop'), { size: r => .26 + r * .10 }); Object.assign(of('verge'), { tint: [.62, .74, .50], size: r => .34 + r * .48 }); return list.filter(L => L.name !== 'cow parsley' && L.name !== 'nettles');
+    Object.assign(of('crop'), { size: r => .26 + r * .10 }); Object.assign(of('verge'), { tint: [.62, .74, .50] }); if (!this.w.route.ride.track) of('verge').size = r => .34 + r * .48; return list.filter(L => L.name !== 'cow parsley' && L.name !== 'nettles');
   }
   // another road was laid from a junction: take in the hedges and trees that came with it
   *steps(x, z, grown) {
