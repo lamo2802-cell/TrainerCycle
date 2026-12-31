@@ -23,7 +23,7 @@ export class TTScene {
   static async load(ride, { sex, name }) {
     const c = new TTScene(), T = c.T = ride.tt, w = c.w = ride.w; c.r = ride; c.t = 0; c.field = []; c.heard = { gain: 0, bang: 0, pan: 0 }; c.crowds = []; c.name = firstName(name); c.cheers = new Cheers(); const low = w.q.level === 0, tt = T.bike === 'tt';
     for (const o of T.rivals) { const him = low ? sex : o.sex, m = await w.addRider(him, { ...outfit(T.seed + o.i, { jersey: o.jersey, accent: o.accent, third: o.look[1], design: DESIGN[o.look[0]], bib: o.look[0].length % 2 === 0 }), name: o.club, no: o.no, tt, who: person(T.seed + o.i, him, o.mass / T.mass) }); Object.assign(m, { on: false, o, i: o.i, ph: o.ph, dist: 0, roll: 0, v: 0, spin: 0, stand: 0, s: 0, d: 1, lat: 1.6 }); m.detail(1); m.root.visible = false; c.field.push(m); }
-    c.build(true); return c;
+    if (Math.abs(T.a - ride.s) < 700) { c.near = true; c.build(true); } return c;
   }
   // a point beside the lane: metres along the ride, and to the kerb side of the lane's middle (less than nothing: across the road)
   spot(s, x, up = null) { const R = this.w.route, p = R.lane(s, 1, {}), h = R.hand, X = p.x - p.fz * x * h, Z = p.z + p.fx * x * h; return { x: X, z: Z, y: up === null ? this.w.land.height(X, Z) : p.y + up, fx: p.fx, fz: p.fz }; }
@@ -40,11 +40,17 @@ export class TTScene {
       fragmentShader: COMMON + SHADOW + LIGHT + 'in vec3 vP; in vec3 vN; in vec2 vU; uniform sampler2D uT; void main(){ vec3 n=normalize(vN),v=normalize(uCam-vP),t=texture(uT,vU).rgb,c=t*t*.80; if(n.y>.5) c=c*.72+.02; else if(dot(n,v)<0.){ n=-n; c=vec3(.42,.43,.42); } float s=castShadow(vP,n); outColor=vec4(haze(shade(c,n,v,.75,0.,s,1.),vP),1.); }' })); o.frustumCulled = false; this.w.scene.add(o);
     // the people: a timekeeper and somebody with a clipboard in yellow, and family and friends
     const folk = [], put = (s, x, o) => { const p = this.spot(s, x); if (Math.abs(p.y - R.at(s, {}).y) > .9 || this.w.inside?.(p.x, p.z, -.2)) return; const k = Math.sign(x) * R.hand; folk.push({ x: p.x, y: p.y, z: p.z, fx: p.fz * k, fz: -p.fx * k, s, row: 1, hit: 0, ...o }); }, near = s => this.half(s) + .55;
-    if (start) { put(T.a - .5, near(T.a), { vest: 1, row: 2 }); put(T.a + 1.5, near(T.a) + .5, { vest: 1, row: 2 }); for (let i = 0; i < 5; i++) put(T.a + 7.5 + i * 1.7, near(T.a) + (i % 2) * .15); for (let i = 0; i < 3; i++) put(T.a + 7 + i * 1.6, -near(T.a)); } else { put(T.b + 3.4, near(T.b) + .1, { vest: 1, row: 2 }); for (let i = 0; i < 7; i++) put(T.b - 22 + i * 1.7 + (i > 3 ? 4 : 0), near(T.b) + (i % 3) * .2); for (let i = 0; i < 5; i++) put(T.b - 15 + i * 1.8, -near(T.b) - (i % 2) * .2); }
-    const at = Object.create(this.w); at.course = { folk, bang: { value: 0 } }; Crowd.load(at, this.name).then(p => { p.s = start ? T.a + 9 : T.b - 8; if (this.gone) return; this.crowds.push(p); }).catch(e => console.warn('people', e));
+    if (start) { put(T.a + 2.3, near(T.a), { vest: 1, row: 2 }); put(T.a + 3.2, near(T.a) + .35, { vest: 1, row: 2 }); for (let i = 0; i < 5; i++) put(T.a + 7.5 + i * 1.7, near(T.a) + (i % 2) * .15); for (let i = 0; i < 3; i++) put(T.a + 7 + i * 1.6, -near(T.a)); } else { put(T.b + 3.4, near(T.b) + .1, { vest: 1, row: 2 }); for (let i = 0; i < 7; i++) put(T.b - 22 + i * 1.7 + (i > 3 ? 4 : 0), near(T.b) + (i % 3) * .2); for (let i = 0; i < 5; i++) put(T.b - 15 + i * 1.8, -near(T.b) - (i % 2) * .2); }
+    // and the one who holds you by the saddle until the clock starts
+    if (start) { const f = R.lane(T.a, 1, {}); folk.push(this.holder = { hold: true, vest: 1, row: 2, hit: 0, act: 'clap', x: 0, y: 0, z: 0, fx: f.fx, fz: f.fz, s: T.a }); this.held = T.held ? 1 : 0; this.hold(0); }
+    const at = Object.create(this.w); at.course = { folk, bang: { value: 0 } }; Crowd.load(at, this.name).then(p => { p.s = start ? T.a + 9 : T.b - 8; if (this.gone) return; if (start) this.holder = p.all.find(m => m.hold); this.crowds.push(p); this.hold(0); }).catch(e => console.warn('people', e));
+  }
+  // beside the road while you come up to the line, behind your saddle while you wait, and back to the side once you have gone
+  hold(dt) {
+    const m = this.holder, T = this.T; if (!m) return; const want = T.held && T.phase !== 'wait' || T.phase === 'go' && T.t < 1.2 ? 1 : 0; this.held += clamp(want - this.held, -dt / 1.6, dt / 1.1); const u = this.held * this.held * (3 - 2 * this.held), p = this.spot(T.a - .1 - .88 * u, (this.half(T.a) + .35) * (1 - u) + 1.47 * u, .02); m.x = p.x; m.y = Math.max(p.y, this.w.land.height(p.x, p.z)); m.z = p.z; m.rest = want ? 'lean' : 'clap'; m.act = want ? 'lean' : 'clap';
   }
   update(dt) {
-    this.t += dt; this.place(dt); const r = this.r, T = this.T, packs = this.field.filter(m => m.on && m.v > 1 && Math.abs(m.s - r.s) < 200).map(m => ({ rel: m.s - r.s, v: m.v })), near = Math.min(Math.abs(r.s - T.a - 9), Math.abs(r.s - T.b + 8)); if (!this.far && T.b - r.s < 700) { this.far = true; this.build(false); }
+    this.t += dt; this.place(dt); this.hold(dt); const r = this.r, T = this.T, packs = this.field.filter(m => m.on && m.v > 1 && Math.abs(m.s - r.s) < 200).map(m => ({ rel: m.s - r.s, v: m.v })), near = Math.min(Math.abs(r.s - T.a - 9), Math.abs(r.s - T.b + 8)); if (!this.near && Math.abs(T.a - r.s) < 700) { this.near = true; this.build(true); } if (!this.far && T.b - r.s < 700) { this.far = true; this.build(false); }
     for (const p of this.crowds) { if (Math.abs(p.s - r.s) < 260) p.update(dt, r, { packs }); else for (const S of p.sets) S.o.visible = false; }
     const h = this.heard, on = T.phase === 'line' ? .15 : .5 / (1 + (near / 16) ** 2); h.gain += (on - h.gain) * Math.min(1, dt * 1.6); this.cheers.update(r.snd, h.gain, .3 * this.w.route.hand, dt);
   }

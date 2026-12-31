@@ -11,7 +11,7 @@
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="icon-192.png">
 <meta name="theme-color" content="#10141A">
-<link rel="stylesheet" href="world.css?v=18">
+<link rel="stylesheet" href="world.css?v=19">
 <script>if('serviceWorker' in navigator){navigator.serviceWorker.register('service-worker.js');}</script>
 </head>
 <body>
@@ -38,7 +38,9 @@
     <section class="su-card" aria-label="Time trial" id="tt" hidden>
       <p class="su-about">Alone against the clock. You are counted down from the start line, and the others go a minute apart. Your trainer follows the road, so the pacing is up to you.</p>
       <div class="opts"><label>Your bike<select id="oBike"><option value="tt">Time trial bike, on the aero bars</option><option value="road">Road bike</option></select></label>
-      <label>Other riders<select id="oRiv"><option value="1">Fourteen others on the start sheet</option><option value="0">Just you and the clock</option></select></label></div>
+      <label>Other riders<select id="oRiv"><option value="1">Fourteen others on the start sheet</option><option value="0">Just you and the clock</option></select></label>
+      <label>Warm-up<select id="oTtWarm"><option value="1">10 minutes, on the road to the start</option><option value="0">None, straight to the start line</option></select></label></div>
+      <div id="ttWarm" class="tt-warm" hidden></div>
       <p class="su-race" id="ttSum"></p>
     </section>
     <section class="su-card" aria-label="Laps or a race" id="race" hidden>
@@ -91,6 +93,6 @@
 <div class="fork" id="fork"></div>
 <div class="banner" id="banner" hidden></div>
 <div class="watts" id="watts" hidden><label for="w"><span>Your power</span><b><i id="wv">220</i> W</b></label><input id="w" type="range" min="0" max="600" step="5" value="220"></div>
-<script type="module" src="world-page.js?v=34"></script>
+<script type="module" src="world-page.js?v=35"></script>
 </body>
 </html>

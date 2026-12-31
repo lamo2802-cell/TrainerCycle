@@ -12,7 +12,7 @@ const line = (base, id, place) => { if (!lines.has(id)) lines.set(id, fetch(base
 export class Route {
   // the points of one road, for drawing it on a map
   static line(base, id, place = PLACES.mallorca) { return line(base, id, place); }
-  static async load(base, id) { const ride = RIDES.find(r => r.id === id) || RIDES[0]; return new Route(ride, await Promise.all(ride.parts.map(p => line(base, p[0], placeOf(ride))))); }
+  static async load(base, id) { const ride = id?.parts ? id : RIDES.find(r => r.id === id) || RIDES[0]; /* its id, or a ride of its own */ return new Route(ride, await Promise.all(ride.parts.map(p => line(base, p[0], placeOf(ride))))); }
   // paved: the roads already in the world, when this route is laid on from a junction (see turns.js and Paved below)
   constructor(ride, parts, paved = null) {
     this.src = parts; this.place = placeOf(ride); this.hand = this.place.left ? -1 : 1; this.id = ride.id; this.ride = ride; this.circuit = !!ride.circuit; /* laps without end: the last point is the first, and any distance along it is a place on it */ this.ends = ride.ends; const p = this.p = [], join = []; this.parts = [];
