@@ -409,9 +409,10 @@ import { estimateFtp, shouldSuggest } from './ftp-estimate.js?v=1';
 import { powerProfile, wBalance, matches, modelPower } from './power-profile.js?v=1';
 import { fitCs, bestTimes, paceCurveSvg } from './run-curve.js?v=1';
 import { countUp, newBests, pbLabel } from './motion.js?v=1';
-import { shareRideImage } from './ride-image.js?v=2';
-import { computeLevels, workoutLevel, zoneInfo, difficultyLabel, FEEL_OPTIONS, fmtLevel } from './levels.js?v=1';
-import { readiness, trainingStatus, statusNow, suggestRide, suggestRun, rideZone, isNewRunner, RUN_TRY_KEY, loadFeel, loadLength } from './suggest.js?v=12';
+import { shareRideImage } from './ride-image.js?v=3';
+import { photosOf, photoKey, photoRow } from './ride-photos.js?v=1';
+import { computeLevels, riderLevelFor, workoutLevel, zoneInfo, difficultyLabel, FEEL_OPTIONS, fmtLevel } from './levels.js?v=2';
+import { readiness, trainingStatus, statusNow, suggestRide, suggestRun, rideZone, isNewRunner, RUN_TRY_KEY, loadFeel, loadLength } from './suggest.js?v=13';
 import { computeRunLevels, runZoneInfo } from './run-levels.js?v=1';
 import { isoDate, addDays, todayIso, plannedTss } from './plan-schedule.js?v=6';
 const supabase = createSupabaseClient();
@@ -1012,7 +1013,7 @@ const supabase = createSupabaseClient();
           const ride = '<div class="'+(runFirst && !res.rest ? 'rd-run' : '')+'"><div class="rd-kicker">'+(res.rest ? 'Rest day recommended' : runFirst ? 'Rather ride?' : 'Recommended ride'+(rodeToday ? ' for tomorrow' : ' for today'))+'</div>'
             + '<div class="rd-why">'+escapeHtml(why)+'</div>'
             + '<div class="rd-ride"><div class="rd-name">'+escapeHtml(c.w.name)+'</div><div class="rd-meta"><span><b>'+Math.round(c.durationSec/60)+'</b> min</span>'+(tss ? '<span><b>'+tss+'</b> TSS</span>' : '')
-            + (c.test ? '<span class="lvl-chip" style="--zc:'+z.color+'">FTP test</span>' : c.w.category === 'recovery' ? '<span class="lvl-chip" style="--zc:'+z.color+'">Recovery</span>' : '<span class="lvl-chip" style="--zc:'+z.color+'">'+z.short+' '+fmtLevel(c.level)+' · '+difficultyLabel(c.level, levels[c.zone] || 1).label+'</span>')+'</div></div>'
+            + (c.test ? '<span class="lvl-chip" style="--zc:'+z.color+'">FTP test</span>' : c.w.category === 'recovery' ? '<span class="lvl-chip" style="--zc:'+z.color+'">Recovery</span>' : '<span class="lvl-chip" style="--zc:'+z.color+'">'+z.short+' '+fmtLevel(c.level)+' · '+difficultyLabel(c.level, riderLevelFor(c, levels, h.acts)).label+'</span>')+'</div></div>'
             + '<div class="rd-actions"><a class="btn-link primary" href="live.html?load='+encodeURIComponent(c.w.id)+'">Ride it</a>'
             + (res.picks.length > 1 ? '<button type="button" data-rd-next>Something else</button>' : '')+'<a class="btn-link" href="builder.html">All workouts</a></div></div>';
           const pickLine = sportPick && !res.rest ? '<div class="rd-pick">'+escapeHtml(sportPick.reason)+'</div>' : '';
@@ -1404,6 +1405,7 @@ const supabase = createSupabaseClient();
       zoneSec, eff: eff && eff.steady ? eff : null, usualDiff: usual && own && eff && eff.steady ? (own - usual) / usual : null,
       bests: pbs.map(b => pbLabel(b.d) + ' ' + b.w + ' W'), compare: compareNote('workout', ride, sameW) }, { nextHref: '?view=fitness' });
     html += '<div id="feelCard">'+feelCardHtml(ride, opts.justSaved)+'</div>';
+    if (hasRoute(ride)) html += '<div class="panel" id="ridePhotos" hidden></div>';
 
     if (!sec.length){
       html += '<div class="panel empty-note">No second-by-second data was recorded for this ride.</div>';
@@ -1458,6 +1460,8 @@ const supabase = createSupabaseClient();
     el.innerHTML = html;
     countUp(el);
     if (hasRoute(ride)) mountRouteMap(el, ride.route_polyline);
+    const photoBox = document.getElementById('ridePhotos'); // taken during a World ride, on this device
+    if (photoBox) photosOf(photoKey(user.id, ride.started_at)).then(l => { const row = photoRow(l); if (row){ photoBox.append(row); photoBox.hidden = false; } });
     drawCurve(bests);
     if (opts.justSaved) offerNewFtp(ride);
     if (opts.justSaved){

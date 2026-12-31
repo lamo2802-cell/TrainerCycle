@@ -13,11 +13,12 @@ import { watchFinish } from './world-replay.js?v=1';
 import { rideTime } from './world3d/pace.js';
 import { notify, ask, showSheet } from './sheet.js?v=3';
 import { shareRide } from './ride-remote.js?v=2';
+import { photoKey, photosOf, photoRow, dropPhotos } from './ride-photos.js?v=1';
 
 const $ = id => document.getElementById(id), preview = !!window.TC_PREVIEW, BASE = new URL('./world3d/', import.meta.url).href;
 const pref = { get(k, d){ try { return localStorage.getItem('tc_world_'+k) ?? d; } catch(_){ return d; } }, set(k, v){ try { localStorage.setItem('tc_world_'+k, v); } catch(_){} } };
 let user = null, supabase = null, app = null, rides = [], ftp = 200, weight = null, smoothing = 3;
-let routes = [], route = null, dir = pref.get('dir') === '-1' ? -1 : 1, from = 0, ride = null, hud = null, devices = null, busy = false, climbs = null, attempt = null, fork = null, map = null, turned = false;
+let routes = [], route = null, dir = pref.get('dir') === '-1' ? -1 : 1, from = 0, ride = null, hud = null, devices = null, busy = false, climbs = null, attempt = null, fork = null, map = null, turned = false, photos = null;
 let race = null, raced = null, fullTank = 0; // the crit race: the panel over the ride, how it ended, and what is known of your own tank, in joules
 let choices = null, picker = null, chosen = null, wk = null, panel = null, idle = 0; // the workout: what can be picked, the one picked, and the one being ridden
 
@@ -27,7 +28,7 @@ const askedLink = query.get('plan') && !isNaN(parseInt(query.get('day'), 10)) ? 
 if (asked){ $('title').textContent = 'Where do you want to ride?'; $('title').after($('lead'), $('workout')); $('workout').hidden = false; $('wkText').textContent = 'Loading your workout…'; $('wkPick').hidden = true; }
 
 // ---- the start page ----
-for (const [id, key] of [['oSex', 'sex'], ['oKit', 'kit'], ['oHill', 'hill'], ['oOthers', 'others'], ['oGroup', 'group'], ['oQ', 'quality'], ['oSnd', 'sound'], ['oSize', 'size'], ['oTime', 'time'], ['oSky', 'sky'], ['oSeason', 'season'], ['oFest', 'fest'], ['oLevel', 'level'], ['oMin', 'minutes'], ['oWarm', 'warm']]){
+for (const [id, key] of [['oSex', 'sex'], ['oKit', 'kit'], ['oHill', 'hill'], ['oOthers', 'others'], ['oGroup', 'group'], ['oQ', 'quality'], ['oSnd', 'sound'], ['oSize', 'size'], ['oTime', 'time'], ['oSky', 'sky'], ['oSeason', 'season'], ['oFest', 'fest'], ['oLevel', 'level'], ['oMin', 'minutes'], ['oWarm', 'warm'], ['oPhoto', 'photos']]){
   const v = pref.get(key, null), el = $(id); if (v !== null && [...el.options].some(o => o.value === v)) el.value = v;
   el.addEventListener('change', () => { pref.set(id === 'oKit' ? kitKey() : key, el.value); if (id === 'oHill') devices?.setStrength(+el.value); if (id === 'oSize') showSize(); if (route?.circuit) aboutLaps(); });
 }
@@ -168,7 +169,7 @@ async function start(withTrainer){
     if ($('oSnd').value === '1') ride.setSound(true); const v = pref.get('camera', 'chase'); if (cameras.some(c => c[0] === v)) ride.setView(v);
     hud = new Hud($('hud'), { route:ride.w.route, ftp, weight }); attempt = new Attempt(climbs, 'now', real || preview); hud.layout(ride.dir); $('hud').className = 'hud on '+pref.get('hud', ''); $('ctl').hidden = false; $('bTurn').hidden = !!route.circuit; document.body.classList.toggle('can-turn', !route.circuit); $('watts').hidden = real;
     map = new RideMap($('hud').querySelector('.hd-top'), BASE, () => setMap(mapNow() === 'near' ? 'all' : 'near')); map.show(mapNow()); fork = new TurnPanel($('fork')); turned = false; if (route.circuit){ ride.best = +pref.get('best_'+route.id, 0) || undefined; onLaps(); } ride.onRoad = (way, road) => { turned = true; attempt.onto(road, ride.s, ride.dir); hud.onto(road, way, ride); };
-    began = 0; elapsed = 0; log = []; recent = []; wk = null; raced = null; if (ride.race){ race = new RacePanel($('hud'), ride.race, hud); race.level = $('oLevel').value; } else if (chosen) beginWorkout(chosen); lap = 0; lapName = ''; still = 0; state = 'ready'; if (!real) resume(); else banner('Start pedalling', ride.race ? 'You are number '+ride.race.me.no+'. The race rolls out when you do' : 'The clock starts when you do');
+    photos = real && $('oPhoto').value === '1' ? new (await import('./world-photos.js?v=1')).Photos(() => photoKey(user.id, began)) : null; began = 0; elapsed = 0; log = []; recent = []; wk = null; raced = null; if (ride.race){ race = new RacePanel($('hud'), ride.race, hud); race.level = $('oLevel').value; } else if (chosen) beginWorkout(chosen); lap = 0; lapName = ''; still = 0; state = 'ready'; if (!real) resume(); else banner('Start pedalling', ride.race ? 'You are number '+ride.race.me.no+'. The race rolls out when you do' : 'The clock starts when you do');
     ride.start(); { const x = ride.w.day?.wx; if (x?.real) hud.toast('The weather in '+route.place.name+' now', x.now.text[0].toUpperCase()+x.now.text.slice(1)+(x.now.temp !== undefined ? ', '+Math.round(x.now.temp)+' °C' : '')); } $('setup').classList.add('gone'); setTimeout(() => { $('setup').hidden = true; }, 750); lastTick = performance.now(); timer = setInterval(tick, 200); wake(true); if (!preview) shared = shareRide(supabase, user.id, { state:rideState, acts:ACTS, onPhone:() => hud.toast('Phone connected', 'It shows your numbers and works the buttons') });
   } catch(e){ console.error(e); ride?.dispose?.(); ride = null; msg.textContent = /WebGL|context/i.test(e.message) ? 'This browser can\'t show 3D graphics. Try Chrome on a newer phone, tablet or computer.' : 'The world couldn\'t load. Check your connection and try again.'; }
   busy = false; if (!ride) ready();
@@ -179,7 +180,7 @@ function setMap(v){ pref.set(mapKey(), v); map?.show(v); }
 let cameras = [], lostPicture = false, engine = null, changing = false, slow = 0;
 const looks = quality => ({ quality, sex:$('oSex').value, kit:$('oKit').value, others:$('oOthers').value === '1', group:route.place.modules?.group && +$('oGroup').value ? { n:+$('oGroup').value } : null, when:route.place.live ? { time:$('oTime').value, weather:$('oSky').value, season:$('oSeason').value, fest:$('oFest').value } : null, ftp, mass:mass(), name:(user && user.user_metadata && (user.user_metadata.full_name || user.user_metadata.name)) || '' }); // the name: for the signs the crowd holds up, on this screen only
 // a lap done: the display says how it went, and the best one is remembered on this device
-function onLaps(){ if (route.circuit) ride.onLap = l => { if (!ride.race) hud.lap(l); if (real || preview) pref.set('best_'+route.id, Math.min(l.t, l.best ?? 1e9).toFixed(1)); }; }
+function onLaps(){ if (route.circuit) ride.onLap = l => { if (!ride.race){ hud.lap(l); photos?.lapped(ride, l, () => ride); } if (real || preview) pref.set('best_'+route.id, Math.min(l.t, l.best ?? 1e9).toFixed(1)); }; }
 function watch(){ window.__ride = ride; lostPicture = false; ride.onLost = () => { banner('The picture stopped', 'Your ride is still being recorded. Menu, then Picture, brings it back.'); lostPicture = true; }; }
 // ---- the picture setting, also while riding: the ride goes on and is recorded while the new picture loads
 const PICS = { basic:'Basic', low:'Light', medium:'Medium', high:'High', ultra:'Ultra' };
@@ -224,11 +225,12 @@ function tick(){
   checkPace(gap);
   if (real && on && !devices.trainer.connected) banner('Trainer lost', 'Reconnecting by itself'); else if (on && $('banner').textContent.startsWith('Trainer lost')) banner('');
   const done = attempt.update(ride, elapsed + carry / 1000, on ? w : null, Date.now()); if (done) hud.finished(done);
+  if (photos && on && !document.hidden && !lostPicture && !ride.show) photos.update(ride, elapsed, done);
   hud.update(ride, { watts:w, cadence:c, hr:bpm, elapsed, attempt }, now); panel?.update(w, on || state === 'ready', now); map.update(ride); showTurn(); if (race) raceTick(now); $('hud').classList.toggle('asking', fork.update(ride));
 }
 // the race: what is called out, and the results a few seconds after you cross the line
 function raceTick(now){
-  const r = ride.race; race.update(ride, now, c => { hud.toast(c.t, c.n); if (c.sound && ride.snd) ring(ride.snd.a, c.sound); }); if (!r.me.done || raced) return; const st = r.standings(), p = st.findIndex(x => x.o.me) + 1; raced = { place:p, title:'Crit race, '+nth(p)+' of '+st.length }; hud.toast(p === 1 ? 'You win!' : nth(p)+' of '+st.length, 'Race over');
+  const r = ride.race; race.update(ride, now, c => { hud.toast(c.t, c.n); if (c.sound && ride.snd) ring(ride.snd.a, c.sound); }); if (!r.me.done || raced) return; const st = r.standings(), p = st.findIndex(x => x.o.me) + 1; raced = { place:p, title:'Crit race, '+nth(p)+' of '+st.length }; hud.toast(p === 1 ? 'You win!' : nth(p)+' of '+st.length, 'Race over'); photos?.finish(ride, p, st.length, st[p - 1].t, st[p - 1].laps);
   if (real || preview){ const l = past(); l.push({ d:Date.now(), p, n:st.length, level:race.level, with:r.riders.filter(o => !o.me).map(o => o.name) }); pref.set('races', JSON.stringify(l.slice(-20))); }
   setTimeout(showResults, 6000);
 }
@@ -298,7 +300,7 @@ async function end(now){
   if (saving) return; if (now === true && real && log.length >= 20) return save(); if (!real || log.length < 20){ leave(); return; }
   const was = state; pause('manual'); banner('');
   const c = await showSheet({ title:ride.race && !raced ? 'Leave the race?' : 'End your ride?', text:km(ride.dist)+' km and '+Math.round(ride.climbed)+' m climbed.'+(wk?.state === 'on' ? ' Your workout has '+clock(total(wk.steps) - wk.gone)+' to go.' : ''), buttons:[{ label:'Save ride', value:'save', kind:'primary' }, { label:'Keep riding', value:'back' }, { label:'Discard', value:'drop', kind:'danger' }], dismissValue:'back' });
-  if (c === 'save') return save(); if (c === 'drop' && await ask('This can\'t be undone.', { title:'Discard this ride?', ok:'Discard', danger:true })){ clearAuto(); return leave(); }
+  if (c === 'save') return save(); if (c === 'drop' && await ask('This can\'t be undone.', { title:'Discard this ride?', ok:'Discard', danger:true })){ clearAuto(); dropPhotos(photoKey(user.id, began)); return leave(); }
   if (was === 'riding') resume(); else pause(was === 'ready' ? 'auto' : was);
 }
 async function leave(){ state = 'saved'; shared?.end(); clearInterval(timer); if (real) await Promise.race([devices.flat(), new Promise(r => setTimeout(r, 800))]); if (preview) location.reload(); else location.href = 'world.html'+location.search; }
@@ -342,7 +344,7 @@ async function recover(){
   let s = null; try { s = JSON.parse(localStorage.getItem(autoKey()) || 'null'); } catch(_){} if (!s || !s.rows || s.rows.length < 20){ clearAuto(); return; }
   const rows = s.rows.map(r => ({ elapsed:r[0], stepIdx:r[1], stepElapsed:0, power:r[2], cadence:r[3], hr:r[4], target:r[10] ?? '', dist:r[5], lat:r[6], lng:r[7], ele:r[8], ...(r[9] ? { lap:r[9] } : {}) }));
   const c = await showSheet({ title:'Save your last ride?', text:'We found an unsaved ride in '+near(rows[0]).place+': '+km(rows[rows.length - 1].dist)+' km, '+Math.round(rows.length / 60)+' minutes. It looks like the app closed during the ride.', buttons:[{ label:'Save it', value:'save', kind:'primary' }, { label:'Discard', value:'drop', kind:'danger' }, { label:'Not now', value:'later' }], dismissValue:'later' });
-  if (c === 'save'){ const rec = record(rows, s.began, Math.round(s.climbed || 0), s.workout, s.race); if (await store(rec)) location.href = 'rides.html?summary='+encodeURIComponent(rec.id); } else if (c === 'drop') clearAuto();
+  if (c === 'save'){ const rec = record(rows, s.began, Math.round(s.climbed || 0), s.workout, s.race); if (await store(rec)) location.href = 'rides.html?summary='+encodeURIComponent(rec.id); } else if (c === 'drop'){ clearAuto(); dropPhotos(photoKey(user.id, s.began)); }
 }
 
 // ---- opened from a card or the Start menu ----
@@ -356,13 +358,13 @@ function asItIs(){ for (const id of ['oTime', 'oSky', 'oSeason', 'oFest']) $(id)
 
 // ---- account ----
 async function signIn(){
-  const [auth, pending, fin, est, lv] = await Promise.all([import('./auth.js?v=25'), import('./pending-saves.js?v=1'), import('./finish.js?v=2'), import('./ftp-estimate.js?v=1'), import('./levels.js?v=1')]);
+  const [auth, pending, fin, est, lv] = await Promise.all([import('./auth.js?v=25'), import('./pending-saves.js?v=1'), import('./finish.js?v=3'), import('./ftp-estimate.js?v=1'), import('./levels.js?v=2')]);
   supabase = auth.createSupabaseClient(); user = await auth.requireAuth(supabase); await auth.requireSubscription(supabase, user, { free:true });
   const setting = async (key, cache) => { try { const { data } = await supabase.from('settings').select('value').eq('key', key).eq('user_id', user.id).maybeSingle(); if (data && data.value && typeof data.value.v === 'number') return data.value.v; } catch(_){} try { return cache ? parseFloat(localStorage.getItem(cache+user.id)) || null : null; } catch(_){ return null; } };
   const [f, w, s] = await Promise.all([setting('ftp', 'tc_ftp_'), setting('weight_kg', 'tc_weight_'), setting('power_smoothing_sec')]); ftp = f || 100; weight = w; if (s != null) smoothing = s;
   app = { powerBests:est.powerBests, canStart:() => auth.canStartSession(supabase, user), save:rec => pending.saveSessionSafely(supabase, user.id, rec, []),
     async finish(rec, up){ try { const { data } = await supabase.from('completed_rides').select('id,started_at,duration_sec,completed,workout_name,np,intensity_factor,sport,source,tss,distance_m,power_bests,plan_id').eq('user_id', user.id); rides = data || []; } catch(_){}
-      await fin.showFinish(rec, rides, { kicker:!rec.workout_id ? 'Ride complete' : rec.completed ? 'Workout complete' : 'Ride saved', title:rec.workout_name.replace(/^[^:]*: /, ''), line:km(rec.distance_m)+' km ridden and '+up+' m climbed in '+rec.workout_name.split(':')[0]+'.', button:'See your summary', confetti:rec.completed, feel:lv.FEEL_OPTIONS, onFeel:v => supabase.from('completed_rides').update({ feel:v }).eq('id', rec.id).then(({ error }) => { if (error) throw error; }), keep:true }); } };
+      await fin.showFinish(rec, rides, { kicker:!rec.workout_id ? 'Ride complete' : rec.completed ? 'Workout complete' : 'Ride saved', title:rec.workout_name.replace(/^[^:]*: /, ''), line:km(rec.distance_m)+' km ridden and '+up+' m climbed in '+rec.workout_name.split(':')[0]+'.', button:'See your summary', confetti:rec.completed, feel:lv.FEEL_OPTIONS, onFeel:v => supabase.from('completed_rides').update({ feel:v }).eq('id', rec.id).then(({ error }) => { if (error) throw error; }), keep:true, extra:photoRow((await photos?.done(), photos) ? await photosOf(photoKey(user.id, began)) : []) }); } };
   // how much you have above threshold, from your own best efforts where they say so
   Promise.all([import('./power-profile.js?v=1'), supabase.from('completed_rides').select('started_at,power_bests').eq('user_id', user.id).gte('started_at', new Date(Date.now() - 90 * 864e5).toISOString())]).then(([m, { data }]) => { const p = m.powerProfile(data || [], { ftp }); if (p?.fitted) fullTank = Math.max(8000, Math.min(30000, p.wPrime)); }).catch(() => {});
   pending.sendWhenOnline(supabase, user.id, saved => { if (!ride) notify(pending.savedText(saved), 'Back online'); });

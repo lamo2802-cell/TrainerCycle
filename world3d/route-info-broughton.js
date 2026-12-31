@@ -26,7 +26,7 @@ export const LINES = {
       { id: 'wressle-back', name: 'Broughton bank', a: 2024, b: 174 },
     ],
     places: [
-      { s: 0, name: 'Broughton', note: HOME }, { s: 374, name: 'St Mary’s, Broughton', note: 'The Saxon tower with the round stair' }, { s: 1810, name: 'Wressle' }, { s: 4204, name: 'Castlethorpe' },
+      { s: 0, name: 'Broughton', note: HOME }, { s: 374, name: 'St Mary’s, Broughton', note: 'The Saxon tower with the round stair', photo: 65 }, { s: 1810, name: 'Wressle' }, { s: 4204, name: 'Castlethorpe' },
       { s: 6424, name: 'Brigg', note: 'Over the old River Ancholme' }, { s: 9272, name: 'Wrawby', note: 'The post mill is up on the left' }, { s: 11092, name: 'Elsham crossing' }, { s: 15018, name: 'Worlaby', note: 'The low villages, under the edge of the Wolds' },
       { s: 17258, name: 'Bonby' }, { s: 18992, name: 'Saxby All Saints' }, { s: 20900, name: 'Horkstow' }, { s: 23532, name: 'South Ferriby', note: 'The Humber opens up ahead' }, { s: 24792, name: 'Ferriby Sluice', note: 'Where the Ancholme meets the Humber' },
       { s: 34390, name: 'Appleby' }, { s: 40644, name: 'Broughton', note: HOME },

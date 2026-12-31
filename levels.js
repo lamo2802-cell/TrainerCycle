@@ -95,15 +95,34 @@ export function computeLevels(rides, workoutFor, ftp){
   return { levels, byRide };
 }
 
-// How a workout compares with the rider's current level in its zone.
-export function difficultyLabel(workoutLvl, riderLvl){
+// The rider's level to judge a workout against, `wl` being its { zone, level }. Rides done outside
+// (Strava, Garmin, logged by hand) have no workout, so computeLevels() leaves them out. They do show how
+// long someone can ride though, so an endurance workout no harder than their longest one, less a quarter
+// of an hour of easy riding, counts as within reach. It never makes a ride look easier than Achievable.
+const OUTSIDE = new Set(['strava', 'garmin', 'manual']);
+const EASY_SEC = 15*60;
+export function riderLevelFor(wl, levels, rides){
+  const own = levels[wl.zone] || 1;
+  if (wl.zone !== 'endurance' || own >= wl.level) return own;
+  let sec = 0;
+  for (const r of rides || []){
+    if ((r.sport || 'ride') === 'ride' && OUTSIDE.has(r.source) && r.completed !== false) sec = Math.max(sec, Number(r.duration_sec) || 0);
+  }
+  if (sec <= EASY_SEC) return own;
+  const outside = workoutLevel({ category:'endurance', steps:[{ duration: sec - EASY_SEC, targetType:'ftp_pct', low:65, high:65 }] }).level;
+  return Math.max(own, Math.min(outside, wl.level));
+}
+
+// How a workout compares with the rider's current level in its zone. A session from the rider's own plan
+// is never "Not recommended": the plan is what recommends it.
+export function difficultyLabel(workoutLvl, riderLvl, planned){
   const d = workoutLvl - riderLvl;
   if (d <= -1)  return { key:'easy',         label:'Recovery-ish' };
   if (d <= 0.5) return { key:'achievable',   label:'Achievable' };
   if (d <= 1.5) return { key:'productive',   label:'Productive' };
   if (d <= 2.5) return { key:'stretch',      label:'Stretch' };
   if (d <= 3.5) return { key:'breakthrough', label:'Breakthrough' };
-  return { key:'too-hard', label:'Not recommended' };
+  return { key:'too-hard', label: planned ? 'Big step up' : 'Not recommended' };
 }
 
 export function fmtLevel(l){ return (Math.round(l*10)/10).toFixed(1); }

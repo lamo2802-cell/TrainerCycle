@@ -7,7 +7,7 @@
 // helpers as Today and Fitness & form (statusNow, formZone, goalProgress), so the pages can't disagree.
 import { isoDate, parseIso, addDays, daysBetween } from './plan-schedule.js?v=6';
 import { loadSeries, formLabel, FORM_ZONES } from './training-load.js?v=3';
-import { statusNow, trainingStatus } from './suggest.js?v=12';
+import { statusNow, trainingStatus } from './suggest.js?v=13';
 import { sessionZones, distribution, BANDS3 } from './zone-time.js?v=1';
 import { estimateFtp, shouldSuggest } from './ftp-estimate.js?v=1';
 import { paceFromRuns } from './run-plans.js?v=4';

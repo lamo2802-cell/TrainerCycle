@@ -446,8 +446,8 @@
 import { createSupabaseClient, requireAuth, renderSidebarUserBadge, requireSubscription } from './auth.js?v=25';
 import { rideWorkout } from './ride-where.js?v=1';
 import { notify, ask } from './sheet.js?v=3';
-import { computeLevels, workoutLevel, difficultyLabel, zoneInfo, fmtLevel, LEVEL_ZONES } from './levels.js?v=1';
-import { suggestRide, suggestRun, rideZone, RUN_TRY_KEY, loadFeel } from './suggest.js?v=12';
+import { computeLevels, riderLevelFor, workoutLevel, difficultyLabel, zoneInfo, fmtLevel, LEVEL_ZONES } from './levels.js?v=2';
+import { suggestRide, suggestRun, rideZone, RUN_TRY_KEY, loadFeel } from './suggest.js?v=13';
 import { loadGoals, guidesFor } from './goals.js?v=5';
 import { focusPoints, focusWeights } from './focus.js?v=2';
 import { computeRunLevels, runZoneInfo, runSessionLevel, RUN_LEVEL_ZONES } from './run-levels.js?v=1';
@@ -546,7 +546,7 @@ const supabase = createSupabaseClient();
     const wl = workoutLevel(w, ftp);
     if (!wl) return '';
     const z = zoneInfo(wl.zone);
-    const d = riderLevels ? difficultyLabel(wl.level, riderLevels[wl.zone]) : null;
+    const d = riderLevels ? difficultyLabel(wl.level, riderLevelFor(wl, riderLevels, riderRides)) : null;
     return '<span class="lvl-chip" style="--zc:'+z.color+'"'+(riderLevels ? ' title="Your '+z.name+' level is '+fmtLevel(riderLevels[wl.zone])+'"' : '')+'>'+z.short+' '+fmtLevel(wl.level)+'</span>'
       + (d ? '<span class="lvl-diff '+d.key+'">'+d.label+'</span>' : '');
   }
