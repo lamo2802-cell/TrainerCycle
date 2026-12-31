@@ -7,6 +7,7 @@
 // have, what they are planning, and how much the bunch cares about chasing. They never look at your watts or your tank,
 // only at what they could see from the saddle.
 import { stepSpeed, wattsFor } from './pace.js';
+import { circuit } from './circuits.js';
 
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x)), lerp = (a, b, t) => a + (b - a) * t;
 const WHEEL = 1.95, REACH = 12, SPLIT = 14; // metres: from wheel to wheel when sitting tight, how far shelter reaches, and the hole that makes two groups of one
@@ -36,6 +37,7 @@ export class Race {
     const r = this.rnd = seeded(seed); this.seed = seed; this.L = route.length; this.level = level; this.ftp = ftp; this.minutes = minutes; this.extra = laps; this.warm = warm; this.t = 0; this.clock = 0; this.phase = 'line'; this.toGo = null; this.final = null; this.events = []; this.log = []; this.moves = []; this.primes = []; this.calm = 0; this.thinkAt = 0; this.logAt = 0;
     const n = this.N = Math.round(this.L / 4), q = {}; this.g = new Float32Array(n); this.k = new Float32Array(n); for (let i = 0; i < n; i++) { route.lane((i + .5) * this.L / n, 1, q); this.g[i] = q.grade; this.k[i] = q.k; }
     this.hills = []; for (let i = 0; i < n; i++) { const up = this.g[i] > .034, h = this.hills[this.hills.length - 1], s = (i + .5) * this.L / n; if (up) { if (h && s - h[1] < 45) h[1] = s; else this.hills.push([s, s]); } } this.hills = this.hills.filter(h => h[1] - h[0] > 70);
+    const C = this.course = circuit(route.ride?.id), flat = !this.hills.length && !!C.hard; if (flat) this.hills = C.hard; // on the flat it gets hard out of the slow corners
     // the day: how lively, how hard the bunch rides, and how much it cares when somebody is away
     this.day = { lively: lerp(.55, 1.7, r()), tempo: lerp(.80, .98, r()), chase: lerp(.55, 1.35, r()), nerves: r(), split: r(), shrug: lerp(.05, .5, r()), company: lerp(.45, .92, r()) };
     // some days somebody strong rides so hard up a climb that the bunch comes apart: when, as a part of the race. Often never, at most three times
@@ -43,7 +45,7 @@ export class Race {
     rivals ||= 10 + Math.floor(r() * 6); // ten to fifteen of them, as it falls
     const T = tank > 0 ? tank : clamp(ftp * 78, 7000, 24000); this.me = { me: true, i: 0, name: name || 'You', ftp, W: T, w: T, mass, s: 0, v: 0, lat: .5, line: .5, p: 0, state: 'sit', air: 1, need: 0, plan: [] }; this.riders = [this.me];
     // who comes: always a sprinter or a wheelsucker and somebody who attacks, the rest by chance, no style more than a few times
-    const keys = Object.keys(STYLES), cast = [r() < .6 ? 'sprinter' : 'wheelsucker', r() < .6 ? 'attacker' : r() < .5 ? 'climber' : 'gambler']; while (cast.length < rivals) { const k = keys[Math.floor(r() * keys.length)]; if (cast.filter(c => c === k).length < Math.ceil(rivals / 6) + 1) cast.push(k); } this.mix(cast);
+    const keys = Object.keys(STYLES).filter(k => !flat || k !== 'climber'), cast = [r() < .6 ? 'sprinter' : 'wheelsucker', r() < .6 ? 'attacker' : r() < .5 && !flat ? 'climber' : 'gambler']; while (cast.length < rivals) { const k = keys[Math.floor(r() * keys.length)]; if (cast.filter(c => c === k).length < Math.ceil(rivals / 6) + 1) cast.push(k); } this.mix(cast);
     const clubs = this.mix(CLUBS.slice()), men = this.mix(NAMES.m.slice()), women = this.mix(NAMES.f.slice()), own = name.toLowerCase(), numbers = this.mix(Array.from({ length: 88 }, (_, i) => i + 11)); this.me.no = numbers.pop();
     const pair = r() < .5 ? [0, 1] : null; // in half of the races two of them ride for the same club, and work for each other
     cast.forEach((key, j) => {

@@ -1,7 +1,7 @@
 // A structured workout ridden in TrainerCycle World: the steps and their clock, and the panel that shows them over the
 // ride. The trainer holds each step's target power (ERG); the hills then change your speed and gears, not your effort.
 // The targets are worked out as in Live Ride (live.html): the middle of the step's range, times the intensity.
-import { ZONES, zoneOf, clock } from './world-hud.js?v=6';
+import { ZONES, zoneOf, clock } from './world-hud.js?v=7';
 
 export const flatten = steps => (steps || []).flatMap(s => s.type === 'repeat' ? Array.from({ length:s.repetitions || 0 }, () => flatten(s.steps)).flat() : +s.duration > 0 ? [s] : []);
 // what a step asks for as a percentage of FTP, or null when it goes by heart rate

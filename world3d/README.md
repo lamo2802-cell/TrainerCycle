@@ -1,4 +1,4 @@
-# TrainerCycle World: Mallorca and Broughton in 3D
+# TrainerCycle World: Mallorca, Broughton and Blyton Park in 3D
 
 A real-time WebGL2 world of the roads from Port de Pollença to Sa Calobra (47.6 km: Ma-2200, Ma-10 and Ma-2141), to Cap de Formentor
 (19.4 km: Ma-2210) and round the bay of Alcúdia and the plain (57.6 km: Alcúdia, Can Picafort, Muro, Sa Pobla), used by `world.html`. There is no build step: the browser loads these modules directly. The page itself is `world-page.js`, the numbers over the
@@ -30,6 +30,8 @@ picture are `world-hud.js` and the trainer and heart rate strap are `world-train
 | `sound.js` | everything you hear, made in code: freewheel, chain, tyres, wind, birds, sea, riders near you. The wind must stay under the bike, and nothing may beat evenly 20 to 200 times a second: that sounds like an engine |
 | `cars.js` | parked cars: eight shapes drawn by instances. `Cars.free()` leaves out any car near a line somebody rides, or close to a junction |
 | `junctions-britain.js` | every junction and roundabout on the Broughton roads: who gives way comes from the map (`land-broughton/junctions.json`), not from the way the ride goes |
+| `circuits.js` | what the race and the crowd's signs know of each circuit: names of its parts, where it gets hard, the words with the bell |
+| `blyton-park.js` | what stands round the Blyton Park circuit: corner boards, tyres, cones, control cabin, paddock, windsock. `track: true` on a ride makes the road a motor circuit (white edges, old concrete beside it, mown grass, no road signs or poles) |
 | `lines-britain.js` | the white lines of the Broughton roads, for every point of a ride: which kind (centre, warning, double, edge, cycle lane) follows the speed limit, the view ahead and the next junction, as the Traffic Signs Manual chapter 5 lays down; double lines and roads with no line come from the map. Limits and road types are in `street-*.json`, from OpenStreetMap's own tags |
 | `group.js` | the club riders who come along, changing places now and then: two abreast, one behind another when it is quick or something is coming |
 | `tandem.js` | the tandem on the Broughton rides: overtakes or comes the other way every few minutes. Its frame is put together from the pieces of the ordinary one; the back rider is a second rider hung in the first one's group. Loaded through `modules.tandem` of a place |
@@ -49,6 +51,14 @@ taken out. The files hold no recorded rides: the lines are the public roads. Coo
 House, shop and church shapes are generated from the real outlines and heights; materials, doors, gardens, walls and parked cars are our own choice. Shops carry plain words
 instead of their names, apart from the Co-op the rides start at; pubs keep their names. The middle of Broughton (Co-op, mini roundabout, Dog and Rat, St Mary's, white cottage) is `broughton-village.js`: plans and places from the map, shapes and colours modelled by hand to look like what is there, nothing measured or textured from photographs; bays, cars and small things made up. Garden plots share the land out between neighbouring houses; what stands between them is made up.
 The scripts are in the project files under `broughton-world/source/`: dem, net, coop -w (after copying net.pkl to net0.pkl), near -f, things, shops, far.
+
+## Blyton Park
+
+The outer circuit, anticlockwise, on the old airfield near Gainsborough: Jochen, The Ump, Lancaster, The Wiggler, Bishops, Bunga Bunga, Port Froid, Ushers, Twickers.
+The line is drawn on Copernicus Sentinel-2 pictures (10 m, 2026) where runway, perimeter road and link stand out; it comes to 2,290 m, while British Cycling's
+event page says 1.6 miles a lap. Heights: Environment Agency LIDAR east of the circuit and Copernicus GLO-30, smoothed, on it. Buildings and field edges from
+OpenStreetMap by way of Overture. The grain store, the clubhouse and the corner names are real; tyres, cones, boards, tents, the cabin's looks and the parked cars are
+made up. `land-blyton/` has its own land, as it lies outside the Broughton one, but shares the textures and herbs in `land-broughton/`.
 
 ## Sources and licences
 

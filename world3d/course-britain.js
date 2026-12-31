@@ -3,14 +3,28 @@
 // for crit.js. Every business on the boards is made up; the club and the app are not.
 import * as THREE from './lib/three.module.min.js';
 import { LOCAL, paint } from './adverts-britain.js';
+import { makeTrack } from './blyton-park.js';
 import { mat, COMMON, SHADOW, GROUND, LIGHT } from './glsl.js';
 
 // where, in metres from the line, on which side (1 is the right, the outside of every bend): barriers; and people, how many
 // to a metre, how loud, and whether they stand close enough to bang on them
-const RAILS = [[-80, 62, 1], [-80, 62, -1], [556, 640, 1], [585, 612, -1], [955, 1050, 1], [955, 1050, -1], [1158, 1246, 1], [1190, 1212, -1], [1560, 1610, 1], [1836, 1916, 1], [1866, 1890, -1], [2214, 2302, 1], [2236, 2256, -1]];
-const CROWD = [[-78, 60, 1, 1, 1, 1], [-78, 60, -1, 1, 1, 1], [558, 638, 1, .9, .7, .2], [958, 1048, 1, .8, .75, .25], [958, 1048, -1, .7, .75, .25], [826, 954, 1, .62, .75, 0], [830, 954, -1, .5, .7, 0], [1160, 1244, 1, .7, .6, .2], [1262, 1336, 1, .4, .5, 0], [1562, 1608, 1, .6, .5, .15], [1722, 1836, 1, .62, .75, 0], [1726, 1836, -1, .5, .7, 0], [1838, 1914, 1, .7, .6, .2], [2216, 2300, 1, .8, .7, .25], [2236, 2256, -1, .8, .7, .1]];
-const STREW = [[-470, -40, .05], [62, 556, .06], [640, 822, .035], [1050, 1158, .05], [1340, 1560, .03], [1610, 1718, .035]]; // a few on the pavements in between
-const BUNTING = [[-290, 590], [1250, 1590]], WIDE = 2.35, HIGH = 1.1, EDGE = .14;
+// straw: bales on the inside of the tight corners. strew: a few people on their own in between. head: the arch
+const COURSES = {
+  crit: {
+    head: 'BROUGHTON CRIT', bunting: [[-290, 590], [1250, 1590]],
+    rails: [[-80, 62, 1], [-80, 62, -1], [556, 640, 1], [585, 612, -1], [955, 1050, 1], [955, 1050, -1], [1158, 1246, 1], [1190, 1212, -1], [1560, 1610, 1], [1836, 1916, 1], [1866, 1890, -1], [2214, 2302, 1], [2236, 2256, -1]],
+    crowd: [[-78, 60, 1, 1, 1, 1], [-78, 60, -1, 1, 1, 1], [558, 638, 1, .9, .7, .2], [958, 1048, 1, .8, .75, .25], [958, 1048, -1, .7, .75, .25], [826, 954, 1, .62, .75, 0], [830, 954, -1, .5, .7, 0], [1160, 1244, 1, .7, .6, .2], [1262, 1336, 1, .4, .5, 0], [1562, 1608, 1, .6, .5, .15], [1722, 1836, 1, .62, .75, 0], [1726, 1836, -1, .5, .7, 0], [1838, 1914, 1, .7, .6, .2], [2216, 2300, 1, .8, .7, .25], [2236, 2256, -1, .8, .7, .1]],
+    strew: [[-470, -40, .05], [62, 556, .06], [640, 822, .035], [1050, 1158, .05], [1340, 1560, .03], [1610, 1718, .035]], straw: [[590, 607, -1], [1194, 1208, -1], [1870, 1885, -1], [2243, 2252, -1]],
+  },
+  // on the airfield most people stay near the clubhouse, between the last corner and the line; a few walk out to the others
+  'blyton-crit': {
+    head: 'BLYTON PARK CRIT', bunting: [], field: true,
+    rails: [[-96, 66, 1], [-96, 66, -1], [-168, -126, 1], [146, 184, 1], [1408, 1450, 1], [2006, 2040, -1]],
+    crowd: [[-94, 64, 1, 1, 1, 1], [-92, 64, -1, .55, .9, 1], [-166, -128, 1, .8, .7, .2], [148, 182, 1, .4, .5, .15], [1412, 1446, 1, .7, .65, .2], [2008, 2038, -1, .4, .45, .1]],
+    strew: [[-300, -170, .03], [66, 146, .05], [190, 420, .012], [760, 830, .03], [1190, 1240, .04], [1450, 1520, .03], [1640, 1720, .02]], straw: [[-146, -134, -1], [1420, 1434, -1]],
+  },
+};
+const WIDE = 2.35, HIGH = 1.1, EDGE = .14;
 
 // ---- the boards
 const INK = '#14181d', FONT = '"Overpass", "Arial Narrow", Arial, sans-serif', HEAVY = 'Oswald, "Arial Narrow", Arial, sans-serif';
@@ -25,11 +39,20 @@ const OWN = [ // name, line under it, board, letters, second colour
   ['HEADWIND HAIR', 'You’ll never need a blow-dry again', '#f4f4f2', '#d0217a', INK],
   ['WOBBLY WHEEL WINE BAR', 'Never drink and draft', '#4a1030', '#f7dfc0', '#e08a3a'],
   ['THE BONK BISTRO', 'All you can eat, five miles too late', '#e4572e', '#fff', '#ffe08a'],
-  ['TOWN HILL OXYGEN CO.', 'You’ll want us by lap ten', '#e9f4fb', '#0b4f8a', '#d3212c'],
 ];
-export const ADS = [...OWN, ...LOCAL];
-const TALL = Math.ceil((ADS.length + 2) / 2) * 194 + 870;
-function sheet(small) {
+const THERE = { // and those that belong to one circuit
+  crit: [['TOWN HILL OXYGEN CO.', 'You’ll want us by lap ten', '#e9f4fb', '#0b4f8a', '#d3212c']],
+  'blyton-crit': [
+    ['PORT FROID FRIDGES', 'So cold they named a corner after us', '#e9f4fb', '#0b4f8a', '#2a9fd6'],
+    ['THE WIGGLER WORM FARM', 'Happy worms. They never sit still', '#4b2a1a', '#ffd9a0', '#ff8a4c'],
+    ['LASHINGS OF GINGER GEAR', 'Orange kit for adventurous people', '#e4572e', '#fff', '#ffe08a'],
+    ['BUNGA BUNGALOWS', 'Single storey. Very tight corners', '#f6ead2', '#2f6b3a', '#c8791c'],
+    ['RUNWAY SUCCESS', 'Model agency for quite slow models', '#1a1238', '#fff', '#ffb3c7'],
+  ],
+};
+const adsFor = id => [...OWN, ...(THERE[id] || THERE.crit), ...LOCAL];
+function sheet(small, head, ADS) {
+  const TALL = Math.ceil((ADS.length + 2) / 2) * 194 + 870;
   const c = document.createElement('canvas'), S = c.width = small ? 1024 : 2048, x = c.getContext('2d'), k = S / 2048, cells = {}; c.height = S * TALL / 2048; x.scale(k, k); x.textBaseline = 'middle'; x.textAlign = 'center';
   const cell = (n, X, Y, w, h, draw) => { x.save(); x.beginPath(); x.rect(X, Y, w, h); x.clip(); x.translate(X, Y); draw(w, h); x.restore(); const e = 1.5; cells[n] = { u0: (X + e) / 2048, u1: (X + w - e) / 2048, v0: (Y + e) / TALL, v1: (Y + h - e) / TALL }; };
   const fit = (t, px, w, f) => { do { x.font = f.replace('$', px); px -= 2; } while (x.measureText(t).width > w && px > 10); }, say = (t, X, Y, px, w, col, f = `700 $px ${HEAVY}`) => { fit(t, px, w, f); x.fillStyle = col; x.fillText(t, X, Y); };
@@ -39,7 +62,7 @@ function sheet(small) {
   const all = [...ADS.map((a, i) => ['ad' + i, (w, h) => paint(x, a, i, w, h)]), ['logo', logo], ['club', club]];
   all.forEach(([n, d], i) => cell(n, (i & 1) * 1026, (i >> 1) * 194, W, H, d)); let Y = Math.ceil(all.length / 2) * 194;
   const chequer = (X, Y, w, h, q) => { for (let j = 0; j * q < h; j++) for (let i = 0; i * q < w; i++) { x.fillStyle = i + j & 1 ? '#fff' : '#111'; x.fillRect(X + i * q, Y + j * q, q, q); } };
-  cell('finish', 0, Y, 2048, 260, (w, h) => { x.fillStyle = '#0b1220'; x.fillRect(0, 0, w, h); chequer(0, 0, 260, h, 65); chequer(w - 260, 0, 260, h, 65); say('BROUGHTON CRIT', w / 2, 104, 190, 1440, '#fff'); say('START  ·  FINISH', w / 2, 222, 54, 1000, '#ff8a4c'); }); Y += 264;
+  cell('finish', 0, Y, 2048, 260, (w, h) => { x.fillStyle = '#0b1220'; x.fillRect(0, 0, w, h); chequer(0, 0, 260, h, 65); chequer(w - 260, 0, 260, h, 65); say(head, w / 2, 104, 190, 1440, '#fff'); say('START  ·  FINISH', w / 2, 222, 54, 1000, '#ff8a4c'); }); Y += 264;
   cell('back', 0, Y, 2048, 260, (w, h) => { x.fillStyle = '#f7f8f8'; x.fillRect(0, 0, w, h); x.fillStyle = '#0b8794'; x.fillRect(0, h - 40, w, 40); x.fillRect(0, 0, w, 16); x.textAlign = 'center'; say('BROUGHTON WHEELERS', 700, 122, 130, 1240, INK); say('TRAINERCYCLE', 1700, 122, 110, 600, '#d9480f'); }); Y += 264;
   cell('closed', 0, Y, 500, 340, (w, h) => { x.fillStyle = '#c1121c'; x.fillRect(0, 0, w, h); x.strokeStyle = '#fff'; x.lineWidth = 8; x.strokeRect(12, 12, w - 24, h - 24); say('ROAD', w / 2, 112, 130, w - 60, '#fff', `700 $px ${FONT}`); say('CLOSED', w / 2, 236, 130, w - 60, '#fff', `700 $px ${FONT}`); });
   cell('race', 504, Y, 500, 340, (w, h) => { x.fillStyle = '#f2c230'; x.fillRect(0, 0, w, h); x.strokeStyle = INK; x.lineWidth = 8; x.strokeRect(12, 12, w - 24, h - 24); say('CYCLE RACE', w / 2, 112, 96, w - 60, INK, `700 $px ${FONT}`); say('TODAY', w / 2, 232, 120, w - 60, INK, `700 $px ${FONT}`); });
@@ -80,14 +103,14 @@ function lapBoard() {
 }
 
 export function* makeCourse(world, kit, street) {
-  const { route, stream, land } = world, L = route.length, bang = { value: 0 }, small = world.q.level < 2, { t: tex, cells } = sheet(small), M1 = things(bang), [M2, D2] = steel(bang), M3 = board(bang, tex), lapB = lapBoard(), M4 = board({ value: 0 }, lapB.t), rnd = kit.rnd, H = (x, z) => land.height(x, z);
+  const { route, stream, land } = world, L = route.length, { rails: RAILS, crowd: CROWD, strew: STREW, straw: STRAW, bunting: BUNTING, head, field } = COURSES[route.id] || COURSES.crit, bang = { value: 0 }, small = world.q.level < 2, ADS = adsFor(route.id), { t: tex, cells } = sheet(small, head, ADS), M1 = things(bang), [M2, D2] = steel(bang), M3 = board(bang, tex), lapB = lapBoard(), M4 = board({ value: 0 }, lapB.t), rnd = kit.rnd, H = (x, z) => land.height(x, z);
   const hw = s => { const u = route.lap(s) / route.step, i = Math.floor(u); return route.hw[Math.min(route.n - 1, i)]; }, pt = (s, x, y = 0) => { const q = route.at(s, {}); return [q.x - q.fz * x, q.y + y, q.z + q.fx * x, q]; };
   const walk = (s, side) => { const i = Math.min(route.n - 1, Math.round(route.lap(s) / route.step)); return route.kerb[i] && !route.mouth[side < 0 ? 0 : 1][i]; }; // a pavement here
   const foot = (s, side, x) => { const p = pt(s, side * x), g = H(p[0], p[2]); p[1] = x > hw(s) ? walk(s, side) && x < hw(s) + 1.6 ? p[1] + .155 : Math.max(g, p[1] - 1.5) + .03 : p[1] + .05; return p; };
   const course = world.course = { bang, lap: lapB.show, folk: [], hard: [] /* [x, z, x, z, height, half thickness] of barriers and bales, for tools/bales.js */, zones: CROWD.map(([a, b, side, , loud, hit]) => ({ a, b, side, loud, hit })) }, chunks = new Map(), G = (p, r = 420) => { const k = Math.floor(p[0] / 90) + ',' + Math.floor(p[2] / 90); if (!chunks.has(k)) chunks.set(k, { x: p[0], z: p[2], r, more: [] }); return chunks.get(k).more; };
   // straw bales on the inside of the tight corners. They and the barrier behind them stand up on the pavement there, clear of
   // whoever cuts the corner; aside: how much further out than usual
-  const STRAW = [[590, 607, -1], [1194, 1208, -1], [1870, 1885, -1], [2243, 2252, -1]], aside = (s, side) => { let m = 0; for (const [a, b, sd] of STRAW) if (sd === side) { const d = Math.max(a - s, s - b, 0), t = Math.max(0, 1 - d / 7); m = Math.max(m, t * t * (3 - 2 * t)); } return m * .78; };
+  const aside = (s, side) => { let m = 0; for (const [a, b, sd] of STRAW) if (sd === side) { const d = Math.max(a - s, s - b, 0), t = Math.max(0, 1 - d / 7); m = Math.max(m, t * t * (3 - 2 * t)); } return m * .78; };
   // the sides that have barriers: the list above and every street that comes out onto the circuit
   const sides = { 1: [], [-1]: [] }; for (const [a, b, side] of RAILS) sides[side].push([a, b]); const mouths = [];
   for (const part of route.parts) for (const [s, side, cl, name] of street[part.id]?.side || []) if (cl < 6) { const w = cl < 5 ? 7 : 5.6, m = s > L / 2 + 900 && s > L - 90 ? s - L : s; mouths.push([m, side, cl, w, name]); if (!sides[side].some(([a, b]) => m - w > a && m + w < b)) sides[side].push([m - w, m + w]); }
@@ -134,8 +157,9 @@ export function* makeCourse(world, kit, street) {
   // ---- where people stand: two rows behind the barriers, the first against them, and a few along the pavements
   const many = [.4, .6, .9, 1, 1][small && world.q.lite ? 0 : world.q.level + 1], put = (s, side, x, o) => { const p = foot(s, side, x), q = p[3]; if (world.inside?.(p[0], p[2], -.2) || route.self(p[0], p[2], Math.round(route.lap(s) / route.step), .3)) return; course.folk.push({ x: p[0], y: p[1], z: p[2], fx: q.fz * side, fz: -q.fx * side, s, ...o }); };
   for (const [a, b, side, per, loud, hit] of CROWD) for (let r = 0; r < 2; r++) { const gap = (r ? 1.55 : .78) / per / many; for (let s = a + gap * .5, i = 0; s < b; s += gap, i++) { const u = rnd(s + r * 7, side), S = s + (u - .5) * gap * .55; if (!hit && route.mouth[side < 0 ? 0 : 1][Math.min(route.n - 1, Math.round(route.lap(S) / route.step))]) continue; /* not across the end of a street */ put(S, side, hw(S) - EDGE + aside(S, side) + (hit ? 0 : .14) + (r ? 1.12 + u * .3 : .50), { loud, hit: r ? 0 : hit, row: r }); } yield; }
-  for (const [a, b, per] of STREW) for (let s = a; s < b; s += 1 / per / Math.max(.6, many)) { const u = rnd(s, 5), side = u < .5 ? 1 : -1, S = s + u * 9; if (!walk(S, side)) continue; for (let k = 0; k < 1 + Math.floor(rnd(s, 9) * 2.6); k++) put(S + k * .72, side, hw(S) + .55 + rnd(S, k) * .3, { loud: .25, hit: 0 }); }
+  for (const [a, b, per] of STREW) for (let s = a; s < b; s += 1 / per / Math.max(.6, many)) { const u = rnd(s, 5), side = u < .5 ? 1 : -1, S = s + u * 9; if (!walk(S, side) && !field) continue; for (let k = 0; k < 1 + Math.floor(rnd(s, 9) * 2.6); k++) put(S + k * .72, side, hw(S) + .55 + rnd(S, k) * .3, { loud: .25, hit: 0 }); }
   yield;
+  if (route.ride.track) { yield* makeTrack(world, kit, { G, pt, foot, hw, rnd, course, Build, board }); }
   for (const c of chunks.values()) stream.add({ x: c.x, z: c.z, r: c.r, ground: 1, into: kit.solid, *make() {
     const B = { solid: new Build(), steel: new Build(), board: new Build(), lap: new Build(), wires: new kit.Wires() }, O = new THREE.Group(); let i = 0; for (const f of c.more) { f(B); if (++i % 12 === 0) yield; }
     for (const [k, m] of [['solid', M1], ['board', M3], ['lap', M4]]) { const o = B[k].mesh(m); if (o) O.add(o); } const s = B.steel.mesh(M2); if (s) { s.renderOrder = 5; s.userData.depth = D2; O.add(s); } const w = B.wires.mesh(kit.wm); if (w) O.add(w); return O;
