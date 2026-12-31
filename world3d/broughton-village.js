@@ -99,7 +99,7 @@ export function makeVillage(world, kit, made) {
   if (shop) stream.add({ x: -129, z: -3046, r: 1500, ground: 1, into: kit.solid, *make() {
     const M = new Mesher(4), B = new Mesher(4), G = new THREE.Group(), rs = shop[3], R = kit.rect(rs), W = rs.length > 5 ? kit.rect(rs.slice(5, 10)) : null, sd = .023, top = 9.2, y0 = Math.min(...[[0, 0], [28, 0], [0, -17], [28, -17]].map(p => H(...P(...p)))), base = H(...P(14, 1)) + .17;
     walls(M, R, y0 - .8, base + 5.3, base, sd, 1, 1); roof(M, R, base + 5.3, (top - 5.3) / (R.w / 2), .35, .2, 2, 1); if (W) { walls(M, W, y0 - .8, base + 3.2, base, sd, 1, 1); bx(M, W, -W.l / 2 - .15, W.l / 2 + .15, -W.w / 2 - .15, W.w / 2 + .15, base + 3.2, base + 3.45, [3, .2, 0, 0]); } yield;
-    const F = { X: O[0], Z: O[1], x: T[0], z: T[1] }, f = (u0, u1, v0, v1, a, b, e) => bx(M, F, u0, u1, v0, v1, base + a, base + b, e), glass = [9, .8, 0, 0], frame = [4, .85, 1, 1];
+    const F = { X: O[0], Z: O[1], x: T[0], z: T[1] }, f = (u0, u1, v0, v1, a, b, e) => bx(M, F, u0, u1, v0, v1, base + a, base + b, e), glass = [9, .8, 1, 0], frame = [4, .85, 1, 1];
     // glass all along the front in grey frames, sliding doors under a flat porch, the sign above
     f(3.5, 24.5, -.05, .22, 0, .45, [1, sd, 0, 0]); f(3.5, 24.5, -.05, .20, .45, 2.75, glass); for (let u = 3.5; u <= 24.6; u += 1.5) f(u - .04, u + .04, 0, .26, .45, 2.8, frame); for (const y of [.45, 2.1, 2.75]) f(3.5, 24.5, 0, .25, y - .035, y + .035, frame);
     f(14.4, 18.8, 0, 1.5, 2.85, 3.05, frame); for (const u of [14.5, 18.7]) f(u - .07, u + .07, 1.3, 1.44, -.05, 2.85, frame); f(15.1, 18.1, .05, .27, 0, 2.55, glass); for (const u of [15.1, 16.6, 18.1]) f(u - .05, u + .05, .05, .33, 0, 2.6, frame); f(15.1, 18.1, .05, .33, 2.5, 2.62, frame);

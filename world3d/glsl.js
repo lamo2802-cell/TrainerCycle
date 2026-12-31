@@ -156,6 +156,34 @@ vec3 shade(vec3 alb,vec3 n,vec3 v,float rough,float metal,float sun,float ao){
   col+=Fr*mix(skyLod(r,rough*8.),skyIrr(n)/PI,smoothstep(.5,1.,rough))*ao*mix(1.,.6,rough);
   return col; }`;
 
+// What stands behind a window. There is no real room: the ray that looks through the glass is followed until it meets a
+// wall, the floor or the ceiling of a box, or something standing in it. pane() adds what the glass itself mirrors.
+export const ROOM = /* glsl */`
+// p: the spot on the glass, from the middle of the room and up from its floor; e: the ray, z into the room; s: half the width, height, depth
+vec3 goods(float h){ return h<.22?vec3(.46,.43,.38):h<.38?vec3(.30,.06,.045):h<.52?vec3(.20,.13,.07):h<.64?vec3(.42,.30,.09):h<.76?vec3(.06,.13,.25):h<.88?vec3(.08,.17,.09):vec3(.10,.09,.09); }
+vec3 room(vec2 p,vec3 e,vec3 s,float sd,float shop,float blur){
+#ifdef LITE
+  float g=p.y/s.y; return mix(vec3(.028,.026,.024),vec3(.050,.043,.036)*(1.+1.6*smoothstep(.62,.66,g)-.4*step(.5,fract(p.y/.4))*step(g,.62)*step(.15,g)),shop)*(1.15-.4*g); // too slow to look into: shelves as stripes
+#else
+  e.z=max(e.z,.03); vec3 a=vec3(e.x>0.?s.x-p.x:-s.x-p.x,e.y>0.?s.y-p.y:-p.y,s.z)/(vec3(abs(e.x)<1e-3?1e-3:e.x,abs(e.y)<1e-3?1e-3:e.y,e.z)); a.xy=abs(a.xy);
+  float t=min(a.x,min(a.y,a.z)),k=fract(sd*47.3),z=t*e.z; vec3 q=vec3(p,0.)+e*t; vec3 wc=shop>.5?vec3(.62,.60,.55):k<.4?vec3(.58,.53,.44):k<.6?vec3(.40,.46,.42):k<.8?vec3(.55,.42,.33):vec3(.36,.40,.48),c;
+  if(t==a.y) c=e.y>0.?vec3(.66):shop>.5?vec3(.30,.28,.25):mix(vec3(.24,.15,.085),vec3(.30,.27,.24),step(.5,k)); 
+  else { float x=t==a.z?q.x:q.z; c=wc*(t==a.z?1.:.82);
+    if(shop>.5&&k<.88){ vec2 g=vec2(x/.15,q.y/.40); float h=hash12(floor(g)+sd*71.),m=fract(g.y),b=hash12(vec2(floor(g.x/5.),floor(g.y))+sd*19.); vec3 gd=goods(b)*(.65+.5*h); gd=mix(gd,vec3(.22,.18,.14),blur); float on=step(q.y,1.95)*step(.12,q.y)*step(.06,abs(fract(x/1.25)-.5)*-1.+.5+.03); c=mix(c,mix(vec3(.07,.06,.05),gd,mix(step(m,.55+.25*h)*step(.08,m),.5,blur)),on); }
+    else if(shop>.5){ float i=floor(x/1.15); vec2 f=abs(vec2(x-(i+.5)*1.15,q.y-1.55)),h=vec2(.26,.34); c=mix(c,mix(vec3(.12),goods(hash12(vec2(i,sd*7.))),step(max(f.x-h.x,f.y-h.y),0.)),step(max(f.x-h.x-.03,f.y-h.y-.03),0.)); c*=q.y<.9?.6:1.; }
+    else { vec2 f=abs(vec2(x-(k-.5)*s.x*.9,q.y-1.55)); c=mix(c,mix(vec3(.10,.07,.05),vec3(.18+.3*k,.26,.34-.2*k),step(max(f.x-.34,f.y-.22),0.)),step(max(f.x-.40,f.y-.28),0.)); } }
+  // something near the glass: what the shop shows, or the back of a settee and a lamp
+  float d=shop>.5?.55:1.7; vec2 o=p+e.xy*(d/e.z); if(d<z&&abs(o.x)<s.x){
+    if(shop>.5){ float u=o.x/.42+sd*13.,h=hash12(vec2(floor(u),sd*9.)),b=.55+.75*h; if(o.y<.50){ c=vec3(.30,.25,.19); z=d; } else if(h>.6&&o.y<b&&abs(fract(u)-.5)<.12+.25*fract(h*5.)){ c=goods(fract(h*23.))*(.8+.25*step(.5,fract(o.y/.21+h))); z=d; } }
+    else { float w=s.x*(.45+.2*k),m=o.x-(k-.5)*s.x*.6; if(o.y<.86-.06*step(w-.18,abs(m))*0.+.0&&abs(m)<w){ c=mix(vec3(.13,.16,.20),vec3(.30,.18,.13),step(.5,fract(k*7.)))*(.8+.2*step(.03,abs(m))); z=d; } else if(length((o-vec2((k<.5?1.:-1.)*s.x*.72,1.32))*vec2(1.,1.2))<.19){ c=vec3(.80,.70,.52); z=d; } } }
+  float day=.03+.24*exp(-z*.6); if(shop>.5){ day=.17+.24*exp(-z*.6); if(t==a.y&&e.y>0.) c+=2.6*step(abs(fract(q.z/1.7)-.5),.07)*step(abs(q.x),s.x*.7); }
+  return c*day;
+#endif
+}
+vec3 inward(vec3 n,vec3 v,vec3 T){ vec3 e=-v; return vec3(dot(e,T),e.y,-dot(e,n)); }
+// what a pane mirrors: the sky high up, the other side of the street lower down
+vec3 mirrored(vec3 n,vec3 v,vec3 p){ vec3 R=reflect(-v,n); float F=.05+.95*pow(1.-max(dot(n,v),0.),5.); float roofs=.13+.10*vnoise(vec2(dot(p.xz,vec2(n.z,-n.x))*.35,3.)); vec3 low=vec3(.115,.095,.080)*(skyIrr(vec3(0,1,0))+uSunCol*.25)/PI; return F*mix(low,skyLod(vec3(R.x,abs(R.y)+.02,R.z),2.6),smoothstep(roofs-.02,roofs+.03,R.y)); }`;
+
 // Rain on tarmac and paving: darker, smooth, with puddles where the surface dips. n: the level of the ground without its grain
 export const WET = /* glsl */`
 void wetten(inout vec3 c,inout float r,inout vec3 N,vec3 n,vec2 p,float deep){ if(uWet<=0.) return; float f=fbm2(p*.42+3.),pud=smoothstep(.60,.70,f+deep*.16)*step(.5,uWet); c*=mix(1.,mix(.58,.42,pud),uWet); r=mix(r,mix(.30+.22*f,.05,pud),uWet); N=normalize(mix(N,n,uWet*mix(.55,.985,pud))); }

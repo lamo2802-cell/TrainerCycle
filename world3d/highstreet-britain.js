@@ -15,7 +15,7 @@ export function along(x, z, far = 40) { if (x < -190 || x > 1030 || z < -3780 ||
 
 // walls [kind, seed] and roofs [kind, seed]
 const CREAM = [1, .2546], STONE = [1, .2228], RED = [1, .07], BROWN = [1, .115], WHITE = [4, .05], PALE = [1, .24], PAN = [2, .02], TILE = [2, .05], DARK = [2, .065], SLATE = [2, .085], FELT = [3, .2];
-const ink = [4, .35, 1, 1], white = [4, .05, 1, 1], rust = [4, .25, 1, 1], grey = [4, .65, 1, 1], yellow = [4, .15, 1, 1], navy = [4, .45, 1, 1], oak = [4, .75, 1, 1], glass = [9, .8, 0, 0], tar = [5, .6, 1, 1], cope = [5, .9, 1, 1];
+const ink = [4, .35, 1, 1], white = [4, .05, 1, 1], rust = [4, .25, 1, 1], grey = [4, .65, 1, 1], yellow = [4, .15, 1, 1], navy = [4, .45, 1, 1], oak = [4, .75, 1, 1], glass = [9, .8, 1, 0], tar = [5, .6, 1, 1], cope = [5, .9, 1, 1];
 
 // what the photographs show of the houses that stay as the map has them: [x, z, { wall, roof, h }]
 const LOOK = [[298.4, -3056.5, { sd: .2228, rf: .05, h: 4.8 }], [344.2, -3070, { sd: .07, rf: .065, h: 5 }], [339.9, -3068.7, { sd: .07, rf: .065, h: 5 }], [319.5, -3028, { sd: .07, rf: .065, h: 3 }], [314.7, -3026.3, { sd: .07, rf: .065, h: 3 }],

@@ -1,6 +1,6 @@
 // Everything people have put along the road: houses, side roads, field walls, signs and the landmarks riders know.
 import * as THREE from './lib/three.module.min.js';
-import { mat, COMMON, SHADOW, GROUND, LIGHT } from './glsl.js';
+import { mat, COMMON, SHADOW, GROUND, LIGHT, ROOM } from './glsl.js';
 import { Mesher } from './stream.js';
 import { car } from './cars.js';
 import { makeGap } from './tunnel.js';
@@ -23,9 +23,9 @@ const VS = `in vec4 info; out vec3 vP; out vec3 vQ; out vec3 vN; out vec2 vU; fl
 function houseMat(tex, vs = VS) {
   return mat({
     uniforms: { uC: { value: tex.wall_c }, uN: { value: tex.wall_n } }, side: THREE.DoubleSide, vertexShader: vs,
-    fragmentShader: COMMON + SHADOW + GROUND + LIGHT + /* glsl */`in vec3 vP; in vec3 vQ; in vec3 vN; in vec2 vU; flat in vec4 vI; uniform sampler2D uC,uN;
+    fragmentShader: COMMON + SHADOW + GROUND + LIGHT + ROOM + /* glsl */`in vec3 vP; in vec3 vQ; in vec3 vN; in vec2 vU; flat in vec4 vI; uniform sampler2D uC,uN;
 float box(vec2 p,vec2 c,vec2 h,vec2 w){ vec2 d=(h-abs(p-c))/max(w,1e-4)+.5; d=clamp(d,0.,1.); return d.x*d.y; }
-void main(){ vec3 n=normalize(vN),v=normalize(uCam-vP); if(dot(n,v)<0.) n=-n; float k=vI.x,sd=vI.y,H=vI.z,W=vI.w; vec2 u=vU,ux=dFdx(u),uy=dFdy(u),w=abs(ux)+abs(uy); float d=distance(vP,uCam),r=.88,ao=1.; vec3 c; vec3 N=n; float far=smoothstep(60.,220.,d);
+void main(){ vec3 n=normalize(vN),v=normalize(uCam-vP); if(dot(n,v)<0.) n=-n; float k=vI.x,sd=vI.y,H=vI.z,W=vI.w; vec2 u=vU,ux=dFdx(u),uy=dFdy(u),w=abs(ux)+abs(uy); float d=distance(vP,uCam),r=.88,ao=1.; vec3 c; vec3 N=n,in_side=vec3(0.); float gls=0.,far=smoothstep(60.,220.,d);
   vec3 up=vec3(0,1,0),T=normalize(cross(up,n)+1e-5);
   if(k<1.5){ // rendered or stone walls
     float a=fract(sd*7.31); vec3 pl=a<.30?vec3(.66,.63,.56):a<.46?vec3(.62,.52,.36):a<.58?vec3(.60,.42,.25):a<.68?vec3(.64,.60,.50):a<.76?vec3(.60,.35,.25):a<.84?vec3(.66,.56,.34):a<.91?vec3(.55,.50,.42):vec3(.68,.66,.62); pl*=.82+.3*fract(sd*3.7); if(sd<0.) pl=vec3(.80,.79,.755); // whitewash
@@ -48,7 +48,7 @@ void main(){ vec3 n=normalize(vN),v=normalize(uCam-vP); if(dot(n,v)<0.) n=-n; fl
       float gl=box(p,ce,hs,w)*on*cut; vec3 inside=vec3(.018,.021,.024); if(shop){ float q=hash12(floor(vec2(p.x/.31+sd*77.,p.y/.42))); inside=mix(vec3(.026,.023,.019),vec3(.11,.085,.06),vnoise(vec2(p.x*2.1+sd*77.,p.y*3.))*step(p.y,1.7)*.6*near2+q*0.); } float slat=.72+.28*step(.35,fract(p.y/.075)); slat=mix(slat,.85,clamp(w.y*18.,0.,1.));
       float shut=door||garage?1.:1.-open; vec3 wn=mix(inside,sh*slat,shut); if(wide){ float dn=ce.y+hs.y-2.*hs.y*floor(hash12(id+sd*53.)*4.)/3.2; float bl=smoothstep(-w.y,w.y,p.y-dn); wn=mix(inside,vec3(.52,.50,.45)*(sq>.7?vec3(.45,.30,.20):vec3(1.))*(.80+.20*step(.25,fract(p.y/.055))*(1.-clamp(w.y*22.,0.,1.))),bl); shut=bl; }
       if(garage) wn=(fract(sd*83.)<.5?vec3(.42,.42,.40):sh*1.1)*(.84+.16*step(.10,fract(p.y/.28))); float bar=1.-box(vec2(abs(p.x),p.y),vec2(hs.x*.5,ce.y),vec2(hs.x*.5-.03,hs.y-.05),w); if(!door&&!garage&&(open>.5||wide)) wn=mix(wn,sq>.62&&!shop?vec3(.16,.09,.05):vec3(.45,.43,.38),bar*(wide?1.-shut:1.)); if(door){ wn=(arch?mix(sh,vec3(.13,.065,.03),.75):sh)*(.8+.2*step(.5,fract(p.x/.17))); wn*=1.-.5*near2*(1.-smoothstep(.008,.02,abs(p.x))); if(!arch&&fs>.5&&p.y>1.72&&p.y<2.02) wn=mix(wn,vec3(.02),box(p,vec2(0.,1.87),vec2(.42,.12),w)); }
-      c=mix(c,wn,gl); r=mix(r,mix(.12,.6,shut),gl); 
+      c=mix(c,wn,gl); r=mix(r,.62,gl); if(!door&&!garage&&(open>.5||wide)){ gls=gl*(1.-shut)*(1.-bar); if(gls>.01) in_side=room(p,inward(n,v,T),vec3(max(bw*.5,hs.x+.3),2.65,3.6),hash12(id+sd*53.),shop?1.:0.,smoothstep(20.,60.,d))*gls; } 
       float sp=open*step(.3,h)*(door||shop||wide||garage?0.:1.); if(!door&&!shop&&!garage){ float sl=box(p,vec2(0.,ce.y-hs.y-.10),vec2(hs.x+.18,.05),w)*on; c=mix(c,vec3(.62,.58,.50),sl); c*=1.-.35*box(p,vec2(0.,ce.y-hs.y-.21),vec2(hs.x+.16,.06),w)*on*(1.-far); } float s2=box(vec2(abs(p.x),p.y),vec2(ce.x+hs.x*1.5+.08,ce.y),vec2(hs.x*.46,hs.y),w)*on*sp; c=mix(c,sh*slat,s2); 
       { float m=max(gl,max(fr*.8,s2)); N=normalize(mix(N,n,m)); ao=mix(ao,1.,m); } // glass and wood are smooth, whatever the wall is
       // a rain pipe down one side, the cables Spanish fronts carry, a cooling unit under a window
@@ -74,7 +74,7 @@ void main(){ vec3 n=normalize(vN),v=normalize(uCam-vP); if(dot(n,v)<0.) n=-n; fl
   else if(k>4.5){ vec2 q=u/.4; vec2 f=abs(fract(q)-.5); float j=smoothstep(.5-.03,.49,max(f.x,f.y))*(1.-smoothstep(10.,40.,d)); c=vec3(.40,.37,.33)*(.78+.4*fbm2(vP.xz*.6))*(.93+.14*hash12(floor(q))); c*=sd>.7?1.15:1.-.4*j; }
   else { c=sd<.1?vec3(.78,.78,.76):sd<.2?vec3(.80,.16,.020):sd<.3?vec3(.60,.016,.016):sd<.4?vec3(.10,.11,.12):sd<.5?vec3(.015,.05,.10):sd<.6?vec3(.02,.34,.36):sd<.7?vec3(.70,.47,.10):sd<.8?vec3(.30,.19,.10):vec3(.36,.36,.36); r=sd>.7?.8:.4; }
   vec3 L=groundL(vP.xz,nearW(vP.xz)); L.x=max(L.x,smoothstep(1.,5.,vP.y-groundH(vP.xz))*.7*step(.02,L.x)); float s=d<420.&&FACING(n)?castShadow(vP,n):1.; 
-  outColor=vec4(haze(shade(c,N,v,r,0.,L.x*s,ao*mix(1.,L.y,.7))*daylight(vP),vP),1.); }`,
+  outColor=vec4(haze(shade(c,N,v,r,0.,L.x*s,ao*mix(1.,L.y,.7))*daylight(vP)+(gls>0.?in_side*(skyIrr(n)+uSunCol*.10)/PI+gls*mirrored(n,v,vP):vec3(0.)),vP),1.); }`,
   });
 }
 

@@ -1,7 +1,7 @@
 // What people have built around Broughton: brick houses with pantile roofs, farm sheds, stone churches, side roads,
 // pavements, garden walls, telegraph poles and power lines. Signs are in signs-britain.js, landmarks in landmarks-britain.js.
 import * as THREE from './lib/three.module.min.js';
-import { mat, mode, COMMON, SHADOW, GROUND, LIGHT, WET } from './glsl.js';
+import { mat, mode, COMMON, SHADOW, GROUND, LIGHT, WET, ROOM } from './glsl.js';
 import { Mesher, drain } from './stream.js';
 import { box, post, rnd, boardMat } from './places.js';
 import { makeCourse } from './course-britain.js';
@@ -23,12 +23,12 @@ const TILE = 576, VS = `in vec4 info; out vec3 vP; out vec3 vQ; out vec3 vN; out
 function brickMat(tex) {
   return mat({
     uniforms: { uC: { value: tex.wall_c }, uN: { value: tex.wall_n } }, side: THREE.DoubleSide, vertexShader: VS,
-    fragmentShader: COMMON + SHADOW + GROUND + LIGHT + WET + /* glsl */`in vec3 vP; in vec3 vQ; in vec3 vN; in vec2 vU; flat in vec4 vI; uniform sampler2D uC,uN;
+    fragmentShader: COMMON + SHADOW + GROUND + LIGHT + WET + ROOM + /* glsl */`in vec3 vP; in vec3 vQ; in vec3 vN; in vec2 vU; flat in vec4 vI; uniform sampler2D uC,uN;
 float box(vec2 p,vec2 c,vec2 h,vec2 w){ vec2 d=(h-abs(p-c))/max(w,1e-4)+.5; d=clamp(d,0.,1.); return d.x*d.y; }
 vec3 brick(vec2 u,float sd,vec2 w,float d,out float ao){ float a=fract(sd*7.31); vec3 b=a<.40?vec3(.150,.043,.027):a<.68?vec3(.205,.062,.033):a<.77?vec3(.29,.195,.110):vec3(.112,.045,.031);
   float ro=floor(u.y/.075); vec2 q=vec2(u.x/.225+.5*mod(ro,2.),u.y/.075),id=floor(q),f=fract(q); float h=hash12(id+sd*71.),near=1.-smoothstep(10.,45.,d); vec2 m=smoothstep(vec2(0.),vec2(.045,.13)+w/vec2(.225,.075),f)*smoothstep(vec2(0.),vec2(.045,.13)+w/vec2(.225,.075),1.-f); float mo=m.x*m.y;
   vec3 c=b*mix(1.,mix(.55,1.45,h),near*.8+.1); c=mix(c,c*vec3(.55,.5,.55),step(.90,hash12(id*1.7+3.))*near*.7); vec3 mt=vec3(.20,.18,.15); c=mix(mix(mt,c,.80),mix(mt,c,mo),near); ao=mix(1.,.8+.2*mo,near); if(sd>1.5) c*=.66; c=mix(c,c*vec3(1.35,1.45,1.5)+.012,smoothstep(.62,.80,fbm2(u*vec2(.5,.32)+sd*17.))*.5); return c*(.70+.58*fbm2(u*.45+sd*30.)); }
-void main(){ vec3 n=normalize(vN),v=normalize(uCam-vP); if(dot(n,v)<0.) n=-n; float k=vI.x,sd=vI.y,H=vI.z,W=vI.w; vec2 u=vU,ux=dFdx(u),uy=dFdy(u),w=abs(ux)+abs(uy); float d=distance(vP,uCam),r=.9,ao=1.; vec3 c,N=n; float far=smoothstep(60.,220.,d); vec3 glow_=vec3(0.);
+void main(){ vec3 n=normalize(vN),v=normalize(uCam-vP); if(dot(n,v)<0.) n=-n; float k=vI.x,sd=vI.y,H=vI.z,W=vI.w; vec2 u=vU,ux=dFdx(u),uy=dFdy(u),w=abs(ux)+abs(uy); float d=distance(vP,uCam),r=.9,ao=1.; vec3 c,N=n; float far=smoothstep(60.,220.,d); vec3 glow_=vec3(0.),in_side=vec3(0.); float gls=0.;
   vec3 up=vec3(0,1,0),T=normalize(cross(up,n)+1e-5);
   if(k<1.5||k>11.5){
     float ty=fract(sd*3.77),dirt=fbm2(u*.55+sd*40.); c=brick(u,sd,w,d,ao);
@@ -43,7 +43,7 @@ void main(){ vec3 n=normalize(vN),v=normalize(uCam-vP); if(dot(n,v)<0.) n=-n; fl
       float op=box(p,ce,hs,w)*on; vec3 fr=vec3(.72,.72,.70); if(fract(sd*41.)>.9) fr=vec3(.10,.11,.12); vec3 wn;
       if(door){ vec3 dc=fract(sd*5.3)<.3?vec3(.02,.06,.13):fract(sd*5.3)<.5?vec3(.24,.02,.02):fract(sd*5.3)<.65?vec3(.02,.09,.05):fract(sd*5.3)<.85?vec3(.70):vec3(.03); wn=mix(fr,dc,box(p,ce,hs-.06,w)); float g1=box(p,vec2(0.,1.55),vec2(.26,.26),w); wn=mix(wn,vec3(.03,.035,.04),g1); r=mix(r,.35,op); }
       else if(gar){ wn=mix(vec3(.62),vec3(.10,.13,.11),step(.7,fract(sd*8.8)))*(.82+.18*step(.12,fract(p.y/.24))); r=mix(r,.5,op); }
-      else { float nb=hs.x>.9?3.:2.,px=fract((p.x+hs.x)/(2.*hs.x)*nb),cw=2.*hs.x/nb; float pane=box(vec2((px-.5)*cw,p.y),ce,vec2(cw*.5-.045,hs.y-.055),w); float top=box(p,vec2(0.,ce.y+hs.y*.42),vec2(hs.x,.022),w)*step(.5,fract(sd*23.)); vec3 ins=vec3(.020,.022,.025); float cu=step(.55,hash12(id+sd*37.)); ins=mix(ins,vec3(.34,.31,.27)*(.7+.3*sin(p.x*46.)),cu*step(hs.x*.62,abs(p.x))); ins=mix(ins,vec3(.40,.38,.34),step(.86,h)*step(ce.y-hs.y*.1,p.y)); wn=mix(fr,ins,pane*(1.-top)); r=mix(r,mix(.4,.08,pane),op); }
+      else { float nb=hs.x>.9?3.:2.,px=fract((p.x+hs.x)/(2.*hs.x)*nb),cw=2.*hs.x/nb; float pane=box(vec2((px-.5)*cw,p.y),ce,vec2(cw*.5-.045,hs.y-.055),w); float top=box(p,vec2(0.,ce.y+hs.y*.42),vec2(hs.x,.022),w)*step(.5,fract(sd*23.)); vec3 ins=vec3(.010); float see=1.; float cu=step(.55,hash12(id+sd*37.)); ins=mix(ins,vec3(.34,.31,.27)*(.7+.3*sin(p.x*46.)),cu*step(hs.x*.62,abs(p.x))); see*=1.-cu*step(hs.x*.62,abs(p.x)); ins=mix(ins,vec3(.40,.38,.34),step(.86,h)*step(ce.y-hs.y*.1,p.y)); see*=1.-step(.86,h)*step(ce.y-hs.y*.1,p.y); wn=mix(fr,ins,pane*(1.-top)); r=mix(r,mix(.4,.62,pane),op); gls=pane*(1.-top)*op; if(gls>.01) in_side=room(vec2(p.x,p.y),inward(n,v,T),vec3(max(bw*.5,hs.x+.3),2.4,3.6),fract(hash12(id+sd*53.)),0.,smoothstep(20.,60.,d))*see*gls; }
 #ifdef NIGHT
       // somebody is at home: a warm room behind the glass, brighter through a gap in the curtains, and a lamp over some doors
       if(!gar){ float in_=step(hash12(id+sd*57.),id.y<.5?.46:.30),cl=step(.45,hash12(id+sd*37.)); vec2 g=p-ce; float room=door?box(p,vec2(0.,1.55),vec2(.26,.26),w)*.5:box(p,ce,hs-.05,w)*(cl>.5?.30+.75*smoothstep(.10,.02,abs(g.x))+.12*sin(p.x*46.):.75+.35*smoothstep(-.3,.5,g.y))*(1.-.75*step(abs(fract((p.x+hs.x)/(2.*hs.x)*(hs.x>.9?3.:2.))-.5)*-1.,-.46)); glow_=mix(vec3(1.,.60,.28),vec3(1.,.80,.58),hash12(id+sd*11.))*room*in_*on*(.35+.9*hash12(id+sd*19.)); }
@@ -68,11 +68,11 @@ void main(){ vec3 n=normalize(vN),v=normalize(uCam-vP); if(dot(n,v)<0.) n=-n; fl
   else if(k<8.5){ c=sd<.26?vec3(.74,.75,.75):sd<.46?vec3(.34,.35,.37):sd<.66?vec3(.05,.055,.06):sd<.78?vec3(.38,.02,.02):sd<.92?vec3(.03,.085,.22):vec3(.22,.24,.20); r=.24;
     float nf=abs(dot(n,vec3(cos(H),0.,sin(H)))),side=1.-step(.27,nf); float gl=smoothstep(.955,.975,u.y)*(1.-smoothstep(1.345,1.365,u.y))*step(n.y,.95); gl*=1.-side*(step(abs(u.x+.42),.045)+step(1.52,-u.x)); gl*=1.-step(.27,nf)*step(nf,.38);
     c*=1.-.85*side*step(u.y,.93)*(step(abs(u.x+.42),.008)+step(abs(u.x-.68),.008)+step(abs(u.x+1.36),.008)*step(.6,u.y)); vec2 wh=vec2(min(abs(u.x+1.26),abs(u.x-1.28)),u.y-.31); float dk=max(side*step(length(wh),.385),step(u.y,.30)); c=mix(c,vec3(.012),dk); r=mix(r,.9,dk); if(gl>.5){ c=vec3(.010,.012,.014); r=.06; } }
-  else if(k<9.5){ c=vec3(.012,.014,.016); r=.07; if(sd>.5) glow_=vec3(1.,.66,.36)*(.22+.30*vnoise(vP.xy*1.7+vP.zz)); }
+  else if(k<9.5){ c=vec3(.010,.011,.012); r=.62; gls=step(abs(n.y),.5); if(H>.5&&gls>.5){ float x=dot(vP.xz,T.xz),y=vP.y-groundH(vP.xz)-.05; if(y>2.7) y=mod(y,2.45); in_side=room(vec2(mod(x,7.2)-3.6,max(y,.05)),inward(n,v,T),vec3(3.6,H<1.5?2.75:2.45,H<1.5?5.2:3.4),hash12(vec2(floor(x/7.2),3.)),step(H,1.5),smoothstep(20.,60.,d)); } if(sd>.5) glow_=H>.5?vec3(1.,.78,.54)*(.03+3.6*in_side):vec3(1.,.66,.36)*(.22+.30*vnoise(vP.xy*1.7+vP.zz)); }
   else if(k<10.5){ vec2 q=abs(fract(u/vec2(1.05,1.72))-.5),f=abs(fract(u/.172)-.5); float near=1.-smoothstep(12.,45.,d); c=mix(vec3(.010,.013,.024),vec3(.08,.09,.11),step(.47,max(f.x,f.y))*.3*near); c=mix(c,vec3(.32),step(.482,max(q.x,q.y))*(1.-smoothstep(60.,160.,d))); r=.12; }
   else { c=mix(vec3(.098,.068,.045),vec3(.165,.135,.105),vnoise(vec2(u.x*20.,u.y*.8)+sd*30.))*(.8+.35*sd); r=.9; }
   vec3 L=groundL(vP.xz,nearW(vP.xz)); L.x=max(L.x,smoothstep(1.,5.,vP.y-groundH(vP.xz))*.7*step(.02,L.x)); float s=d<420.&&FACING(n)?castShadow(vP,n):1.; if(k>4.5&&k<5.5&&n.y>.5) wetten(c,r,N,n,vP.xz,-.35); else if(k>1.5&&k<3.5) c*=1.-.35*uWet;
-  outColor=vec4(haze(shade(c,N,v,r,0.,L.x*s,ao*mix(1.,L.y,.7))+(k>4.5&&k<5.5?lampShine(N,v,r):vec3(0.))+glow_*uNight*.42,vP),1.); }`,
+  outColor=vec4(haze(shade(c,N,v,r,0.,L.x*s,ao*mix(1.,L.y,.7))+(k>4.5&&k<5.5?lampShine(N,v,r):vec3(0.))+glow_*uNight*.42+(gls>0.?in_side*(skyIrr(n)+uSunCol*.10)/PI+gls*mirrored(n,v,vP):vec3(0.)),vP),1.); }`,
   });
 }
 function laneMat(tex) {
@@ -120,7 +120,7 @@ let glows = new Map(), ahead = { side: () => 1, far: () => 99 }; // small lamps 
 function bay(M, R, s, u, w, dp, y0, base, floors, sd, rf, lit) {
   const b = R.w / 2, c = w * .42, P = (q, y, o = 0) => { const [x, v] = [[-w - o, 0], [c - w - o * .5, dp + o], [w - c + o * .5, dp + o], [w + o, 0]][q]; return at(R, u + x, s * (b + v), y); }, L = [Math.hypot(c, dp), 2 * (w - c), Math.hypot(c, dp)];
   const face = (q, a, z, e, o = 0) => { const l = L[q]; M.quad(P(q, a, o), P(q + 1, a, o), P(q + 1, z, o), P(q, z, o), [q * 2, a - base], [q * 2 + l, a - base], [q * 2 + l, z - base], [q * 2, z - base], e); }, mix = (A, B, k) => A.map((x, i) => x + (B[i] - x) * k);
-  for (let f = 0; f < floors; f++) { const lo = base + f * 2.45, a = lo + .75, z = lo + 2.08; for (let q = 0; q < 3; q++) { face(q, f ? lo - .37 : y0, a, [1, sd, 0, 0]); face(q, a, z, [4, .05, 1, 1]); const n = q === 1 ? 2 : 1; for (let i = 0; i < n; i++) { const m = .06 / L[q] * 1, k0 = i / n + m, k1 = (i + 1) / n - m, A = P(q, 0, .012), B = P(q + 1, 0, .012), at2 = (k, y) => { const g = mix(A, B, k); g[1] = y; return g; }; for (const [ya, yb] of [[a + .07, a + .92], [a + .98, z - .07]]) M.quad(at2(k0, ya), at2(k1, ya), at2(k1, yb), at2(k0, yb), [0, 0], [1, 0], [1, 1], [0, 1], [9, lit >> f & 1 ? .8 : 0, 0, 0]); } } }
+  for (let f = 0; f < floors; f++) { const lo = base + f * 2.45, a = lo + .75, z = lo + 2.08; for (let q = 0; q < 3; q++) { face(q, f ? lo - .37 : y0, a, [1, sd, 0, 0]); face(q, a, z, [4, .05, 1, 1]); const n = q === 1 ? 2 : 1; for (let i = 0; i < n; i++) { const m = .06 / L[q] * 1, k0 = i / n + m, k1 = (i + 1) / n - m, A = P(q, 0, .012), B = P(q + 1, 0, .012), at2 = (k, y) => { const g = mix(A, B, k); g[1] = y; return g; }; for (const [ya, yb] of [[a + .07, a + .92], [a + .98, z - .07]]) M.quad(at2(k0, ya), at2(k1, ya), at2(k1, yb), at2(k0, yb), [0, 0], [1, 0], [1, 1], [0, 1], [9, lit >> f & 1 ? .8 : 0, 2, 0]); } } }
   const y = base + (floors - 1) * 2.45 + 2.08, e = floors > 1 ? [3, .2, 0, 0] : [2, rf, 0, 0], h = floors > 1 ? .16 : .5; for (let q = 0; q < 3; q++) face(q, y, y + .12, [4, .05, 1, 1], .08);
   const T = [at(R, u - w * .8, s * b, y + h), at(R, u + w * .8, s * b, y + h)]; M.quad(P(1, y + .1, .12), P(2, y + .1, .12), T[1], T[0], [0, .7], [L[1], .7], [L[1], 0], [0, 0], e); M.tri(P(0, y + .1, .12), P(1, y + .1, .12), T[0], [0, .7], [L[0], .7], [.4, 0], e); M.tri(P(2, y + .1, .12), P(3, y + .1, .12), T[1], [0, .7], [L[0], .7], [.4, 0], e);
 }
