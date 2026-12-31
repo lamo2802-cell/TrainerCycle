@@ -3,7 +3,7 @@
 // window.TC_PREVIEW = true runs it without an account: the power slider only, and nothing is saved.
 import { Route, RIDES, PLACES } from './world3d/route.js';
 import { Hud, section, drawProfile, km, clock, ago } from './world-hud.js?v=7';
-import { Climbs, Attempt } from './world-climbs.js?v=3';
+import { Climbs, Attempt } from './world-climbs.js?v=4';
 import { TurnPanel } from './world-turn.js?v=1';
 import { RideMap, MAPS, MAPNAME } from './world-map.js?v=1';
 import { createDevices } from './world-trainer.js?v=2';
@@ -74,7 +74,7 @@ function aboutLaps(){
 // your times on the climbs still ahead
 function showTimes(){
   const a = along(from), list = climbs ? route.climbsFor(dir).filter(c => (c.a - a) * dir >= -30).map(c => ({ c, all:climbs.of(c.id) })) : []; $('times').hidden = !list.some(x => x.all.length); if ($('times').hidden) return;
-  const ul = $('times').querySelector('ul'); ul.innerHTML = ''; for (const { c, all } of list){ const li = document.createElement('li'), best = climbs.best(c.id), last = all[all.length - 1]; li.innerHTML = '<b></b><i></i><span></span>'; li.children[0].textContent = c.name; li.children[1].textContent = best ? clock(best.t) : '–'; li.children[2].textContent = !best ? 'Not ridden yet' : all.length < 2 ? 'Ridden '+ago(best.at) : 'PB '+ago(best.at)+' · '+(last === best ? all.length+' attempts' : 'last '+clock(last.t)+' · '+all.length+' attempts'); ul.append(li); }
+  const ul = $('times').querySelector('ul'); ul.innerHTML = ''; for (const { c, all } of list){ const li = document.createElement('li'), best = climbs.best(c.id), last = all[all.length - 1]; li.innerHTML = '<b></b><i></i><span></span>'; li.children[0].textContent = c.name; li.children[1].textContent = best ? clock(best.t) : '–'; li.children[2].textContent = !best ? 'Not ridden yet' : all.length < 2 ? 'Ridden '+ago(best.at) : 'PB '+ago(best.at)+' · '+(last.at === best.at ? all.length+' attempts' : 'last '+clock(last.t)+' · '+all.length+' attempts'); ul.append(li); }
 }
 // every climb of the world, once, for finding them in saved rides
 const everyClimb = () => [...new Map(routes.flatMap(r => r.climbs.map(c => { const at = s => { const p = r.at(s, {}); return r.lonlat(p.x, p.z); }; return [c.id, { id:c.id, name:c.name, a:at(c.a), b:at(c.b), length:Math.abs(c.b - c.a) }]; }))).values()];
@@ -348,12 +348,14 @@ async function recover(){
 }
 
 // ---- opened from a card or the Start menu ----
-// ?ride=<id> picks the ride, &race=1 or 0 a race or laps on the circuit, &now=1 the hour and weather as they are there.
+// ?ride=<id> picks the ride, &race=1 or 0 a race or laps on the circuit, &now=1 the hour and weather as they are there,
+// &climb=<id> starts just below the foot of a climb on that ride.
 // The link is used once and then taken out of the address, so what you pick yourself afterwards stays picked
 function fromLink(){
   const id = query.get('ride'), r = query.get('race'), url = new URL(location.href); if (routes.some(x => x.id === id)) pref.set('ride', id); if (r !== null && !asked) pref.set('race', r === '1' ? '1' : '');
-  for (const k of ['ride', 'race', 'now']) url.searchParams.delete(k); if (url.href !== location.href) history.replaceState(history.state, '', url); return query.get('now') === '1';
+  for (const k of ['ride', 'race', 'now', 'climb']) url.searchParams.delete(k); if (url.href !== location.href) history.replaceState(history.state, '', url); return query.get('now') === '1';
 }
+function toClimb(id){ const c = id && route.climbs.find(c => c.id === id); if (c){ setDir(Math.sign(c.b - c.a)); setFrom(Math.floor((along(c.a) - 100) / 50) * 50); } }
 function asItIs(){ for (const id of ['oTime', 'oSky', 'oSeason', 'oFest']) $(id).value = 'now'; } // for this visit only: your own settings are kept
 
 // ---- account ----
@@ -371,7 +373,7 @@ async function signIn(){
 }
 (async () => {
   try {
-    const loading = Promise.all(RIDES.map(r => Route.load(BASE, r.id))); if (!preview) await signIn(); climbs = new Climbs(preview ? 'tc_world_tries' : 'tc_climbs_'+user.id); routes = await loading; listPlaces(); const now = fromLink(); setRide(pref.get('ride', '')); if (now) asItIs(); ready(); if (preview){ document.querySelectorAll('.dev').forEach(e => e.closest('section').hidden = true); $('back').hidden = true; return; }
+    const loading = Promise.all(RIDES.map(r => Route.load(BASE, r.id))); if (!preview) await signIn(); climbs = new Climbs(preview ? 'tc_world_tries' : 'tc_climbs_'+user.id); routes = await loading; listPlaces(); const now = fromLink(); setRide(pref.get('ride', '')); toClimb(query.get('climb')); if (now) asItIs(); ready(); if (preview){ document.querySelectorAll('.dev').forEach(e => e.closest('section').hidden = true); $('back').hidden = true; return; }
     devices.auto(); recover(); import('./world-picker.js?v=3').then(async m => { picker = m; choices = await m.loadChoices(supabase, user, ftp); if (asked) chooseAsked(); else showWorkout(); }).catch(e => { console.warn('workouts', e); if (asked) chooseAsked(); }); climbs.read(supabase, user.id, everyClimb(), Object.values(PLACES).map(p => p.name), showTimes).catch(() => {});
   } catch(e){ console.error(e); $('msg').textContent = 'The route couldn\'t load. Check your connection and reload the page.'; $('go').textContent = 'Not ready'; }
 })();

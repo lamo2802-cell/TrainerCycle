@@ -17,6 +17,7 @@ import { runGoalStatus, rideGoalStatus, goalsCardHtml, goalLabel } from './goals
 import { liftSummary, fmtLoad } from './strength-kit.js?v=7';
 import { PB_DURS, pbLabel } from './motion.js?v=1';
 import { racesIn, raceCard, RACE_HREF } from './races.js?v=2';
+import { climbCard } from './climb-bests.js?v=1';
 
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;' }[c]));
 const dayOf = r => isoDate(new Date(r.started_at));
@@ -230,7 +231,8 @@ function goalsPart(ctx, today){
 
 // ---- The page ----
 // ctx: loadHistory()'s { acts, planned, library, ftp, runPace, goals, details } plus rides (the whole history, for
-// records), byRide (computeLevels), feel, restDay, hasSession, lifts (strength history) and raceFacts (levels and laps of crit races), both once loaded.
+// records), byRide (computeLevels), feel, restDay, hasSession, lifts (strength history) raceFacts (levels and laps of crit races) and climbs
+// (climb-bests.js), each once loaded.
 export function renderMyFitness(el, ctx, today){
   const { acts } = ctx;
   if (!acts.length){
@@ -246,7 +248,7 @@ export function renderMyFitness(el, ctx, today){
   const g = goalsPart(ctx, today), all = latestBests(ctx.rides, ctx.lifts), bests = all.slice(0, 4);
   const fresh = all.filter(x => x.date > addDays(today, -28)).length;
   const est = estimateFtp(acts), detected = ftp && ctx.ftp && shouldSuggest(est, ctx.ftp) ? 'Your rides suggest ' + est.ftp + ' W' : '';
-  const race = raceCard(racesIn(ctx.rides), ctx.raceFacts);
+  const race = raceCard(racesIn(ctx.rides), ctx.raceFacts), climb = ctx.climbs && climbCard(ctx.climbs);
   const card = (cls, view, q, title, body) => '<section class="panel mf-card ' + cls + '"><div class="mf-q">' + q + '</div><h2><a data-view="' + view.split('#')[0] + '" href="?view=' + view + '">' + esc(title) + '</a></h2>' + body + '</section>';
   el.innerHTML = '<div class="mf">'
     + card('mf-fit k-' + v1.key, 'fitness', 'Am I getting fitter?', v1.title, '<p>' + esc(v1.text) + '</p><div class="mf-trends">'
@@ -264,6 +266,7 @@ export function renderMyFitness(el, ctx, today){
       bests.length ? '<div class="mf-bests">' + bests.map(x => '<button type="button" class="mf-best" data-ride="' + esc(x.ride) + '"><span>' + esc(x.label) + '<small>' + shortDay(x.date) + '</small></span><span><b>' + esc(x.value) + '</b>' + (x.gain ? '<small>' + esc(x.gain) + '</small>' : '') + '</span></button>').join('') + '</div>'
         : '<p>Beat an earlier best for power, a run distance or a lift and it shows here.</p>')
     + (acts.some(r => sportOf(r) === 'ride') ? '<section class="panel mf-card mf-race"><div class="mf-q">Crit racing</div><h2><a href="' + RACE_HREF + '">' + race.title + '</a></h2>' + race.html + '</section>' : '')
+    + (climb && acts.some(r => sportOf(r) === 'ride') ? card('mf-climbs', 'records#climbs', 'Climbs in 3D', climb.title, climb.html) : '')
     + '</div></div>';
 }
 
@@ -316,6 +319,7 @@ export const MY_FITNESS_CSS = `
   .mf-bests{ margin-top:10px; }
   .mf-best{ position:relative; z-index:1; display:flex; justify-content:space-between; align-items:center; gap:12px; width:100%; margin:0; padding:9px 0; border:0; border-top:1px solid var(--line); border-radius:0; background:none; color:var(--text); font:inherit; font-size:14px; text-align:left; cursor:pointer; }
   .mf-best:hover{ color:var(--accent); } .mf-best span:last-child{ text-align:right; } .mf-best small{ display:block; font-size:12px; color:var(--text-dim); } .mf-best b{ font-family:var(--mono); font-weight:600; }
+  .mf-climbs .mf-best span:last-child{ flex:none; }
   .mf-empty{ padding:26px 22px; } .mf-empty h2{ font-size:22px; margin:0; } .mf-empty p{ font-size:14.5px; line-height:1.55; color:var(--text-dim); max-width:560px; margin:8px 0 18px; }
   .mf-btns{ display:flex; flex-wrap:wrap; gap:10px; } .mf-btns > *{ display:inline-flex; align-items:center; width:auto; margin:0; min-height:42px; padding:8px 16px; border-radius:8px; border:1px solid var(--line); background:var(--panel-2); color:var(--text); font:inherit; font-weight:600; text-decoration:none; } .mf-btns .go{ background:var(--accent); border-color:var(--accent); color:#08211E; }
 `;

@@ -116,3 +116,5 @@ A ride can use part of a line: `[line, direction, from, to]`. `plain` on a line 
 ## Climbs, signs and times
 
 Each climb in `route-info.js` gets a brown board and a dotted line on the road at its foot and top (`signs.js`, `places.js`). `../world-climbs.js` times riders between those lines and reads earlier attempts out of saved rides, by the climb's name and end points, so changing either makes old attempts disappear from the list.
+
+Progress shows the best time on every climb (`../climb-bests.js`). It doesn't load the roads: it uses `../world-climb-list.js`, so after adding or changing a climb run `node world3d/make-climb-list.mjs` and raise that file's `?v=` where it is imported.
