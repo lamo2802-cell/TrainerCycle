@@ -591,8 +591,8 @@ html select option{ background:#1D242D; color:#E7ECF2; }
 <script type="module">
 import { createSupabaseClient, requireAuth, renderSidebarUserBadge, requireSubscription, canStartSession, checkBluetoothSupport } from './auth.js?v=25';
 import { notify, ask, showSheet } from './sheet.js?v=3';
-import { computeLevels, workoutLevel, difficultyLabel, zoneInfo, fmtLevel, FEEL_OPTIONS } from './levels.js?v=1';
-import { suggestRide, rideZone, loadFeel, loadLength } from './suggest.js?v=12';
+import { computeLevels, riderLevelFor, workoutLevel, difficultyLabel, zoneInfo, fmtLevel, FEEL_OPTIONS } from './levels.js?v=2';
+import { suggestRide, rideZone, loadFeel, loadLength } from './suggest.js?v=13';
 import { loadGoals, guidesFor } from './goals.js?v=5';
 import { focusPoints, focusWeights } from './focus.js?v=2';
 import { powerBests } from './ftp-estimate.js?v=1';
@@ -839,7 +839,7 @@ const supabase = createSupabaseClient();
       + (intervals ? ' · '+intervals+' hard '+(intervals===1?'interval':'intervals') : '');
     const wl = workoutLevel(w, ftp);
     if (wl){
-      const z = zoneInfo(wl.zone), d = riderLevels ? difficultyLabel(wl.level, riderLevels[wl.zone]) : null;
+      const z = zoneInfo(wl.zone), d = riderLevels ? difficultyLabel(wl.level, riderLevelFor(wl, riderLevels, riderRides), !!planLink) : null;
       meta.innerHTML += ' <span class="lvl-chip" style="--zc:'+z.color+'">'+z.short+' '+fmtLevel(wl.level)+(d ? ' · '+d.label : '')+'</span>';
     }
   }
