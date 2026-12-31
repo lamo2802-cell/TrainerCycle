@@ -100,7 +100,7 @@ export class Race {
     // acc: a wheel that slows down costs less than its speed says, as you roll too
     this.order(); for (const o of R) { o.air = this.wind(o); o.acc = lerp(o.acc || 0, clamp((o.v - (o.v0 ?? o.v)) / Math.max(dt, 1e-3), -2, 2), Math.min(1, dt / .8)); o.v0 = o.v; } if ((this.thinkAt -= dt) <= 0) { this.think(.25); this.thinkAt = .25; }
     const sorted = this.sorted; for (const o of sorted) if (!o.me) this.ride(o, dt); this.steer(M, dt); for (const o of R) { const e = o.line - o.lat; o.lat += clamp(e * 1.6, -1.0, 1.0) * Math.min(1, o.v / 4) * dt; }
-    this.over(); this.lanes(); if ((this.logAt -= dt) <= 0 && this.racing) { this.logAt = 2; this.log.push([this.clock, ...R.map(o => o.done ? NaN : o.s)]); }
+    this.over(dt); this.lanes(); if ((this.logAt -= dt) <= 0 && this.racing) { this.logAt = 2; this.log.push([this.clock, ...R.map(o => o.done ? NaN : o.s)]); }
   }
   base0(me) { return this.off ??= me.s - this.me.s; } // your place on the line is where the ride begins
   // power to speed for one of them, with whoever is right in front as the limit
@@ -223,14 +223,16 @@ export class Race {
   }
 
   // ---- the line: laps, primes, the last two laps, and who finishes where
-  cross(o, over) {
-    const n = Math.floor(o.s / this.L); if (n <= o.laps) return; o.laps = n; const t = this.clock - over, zero = this.warm ? 1 : 0; if (n - zero < 1) return; if (o.lapAt || !this.warm) { const l = t - o.lapAt; if (o.pos === 1 || !this.lapTime) this.lapTime = l; } o.lapAt = t;
+  cross(o, over, s = o.s) {
+    const n = Math.floor(s / this.L); if (n <= o.laps) return; o.laps = n; const t = this.clock - over, zero = this.warm ? 1 : 0; if (n - zero < 1) return; if (o.lapAt || !this.warm) { const l = t - o.lapAt; if (o.pos === 1 || !this.lapTime) this.lapTime = l; } o.lapAt = t;
     if (this.phase === 'race' && !this.top.done && (!this.led || n > this.led)) { this.led = n; const pr = this.prime; if (pr && pr.lap === n) { pr.by = o; o.stat.prime = (o.stat.prime || 0) + 1; this.say('primewon', o); this.prime = null; }
       if (this.final === null && t >= this.minutes * 60) { this.final = n + this.extra; this.say('togo', o, { n: this.extra }); } else if (this.final !== null && n < this.final) this.say(this.final - n === 1 ? 'bell' : 'togo', o, { n: this.final - n });
       const nx = this.primes.find(p => p.lap === n + 1 && !p.by); if (nx && this.final === null && this.clock < this.minutes * 60 - 60) { this.prime = nx; nx.want = new Set(this.riders.filter(x => !x.me && this.rnd() < (x.S.sprint > 3.8 ? .75 : x.S.go > 1 ? .5 : .15)).map(x => x.i)); this.say('prime', o); } }
     if (this.final !== null && (n >= this.final || this.phase === 'end')) { o.done = { t, laps: n, down: this.final - n }; o.state = 'done'; if (this.phase !== 'end') { this.phase = 'end'; this.say('won', o); } if (o.me) this.say('finish', o); }
   }
-  over() { for (const o of this.sorted) if (!o.done && Math.floor(o.s / this.L) > o.laps) this.cross(o, (o.s % this.L) / Math.max(1, o.v)); }
+  // The others have moved in this step already and you have not yet (ride.js does that next): without that bit you would be timed
+  // a step late, which is enough to lose a close sprint you won. Whoever crossed first in it goes first
+  over(dt) { const l = []; for (const o of this.sorted) { const s = o.me ? o.s + o.v * dt : o.s; if (!o.done && Math.floor(s / this.L) > o.laps) l.push([(s % this.L) / Math.max(1, o.v), o, s]); } for (const [late, o, s] of l.sort((a, b) => b[0] - a[0])) this.cross(o, late, s); }
 
   // ---- what is worth telling you
   notice() {
