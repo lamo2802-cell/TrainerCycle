@@ -69,6 +69,8 @@ export class RideWorld {
   }
   // The same ride at another picture setting, on a fresh canvas. halt() first: the old one stops drawing, but advance() still
   // moves it along, so nothing of the ride is lost while the new one loads. Then again() hands everything over.
+  // a time trial: from wherever the warm-up ended to just before the start line, with the land loaded before you see it
+  async toStart(away = 90) { const T = this.tt; T.phase = 'wait'; this.v = 0; this.s = T.a - away; this.cam.init = false; /* at once, or the land would go on loading round the old place */ if (!this.still) { const draw = this.w.draw; this.w.draw = () => {}; try { await Promise.race([this.w.jump(this.s), new Promise(r => setTimeout(r, 20000))]); } finally { this.w.draw = draw; } } this.cam.init = false; T.phase = 'roll'; this.v = 5; }
   halt() { if (this.still) return; this.still = true; this.show?.close(); this.stop(); this.onLost = null; this.quiet = !this.snd; this.setSound(false); this.crit?.dispose(); this.solo?.dispose(); this.others = this.life = this.goats = this.group = this.solo = this.crit = this.tandem = this.turns = this.cross = this.back = null; this.turn = 0; window.removeEventListener('resize', this._rz); this.w.dispose(); this.w.renderer.dispose(); this.w.renderer.forceContextLoss(); }
   static async again(old, opt) {
     const r = await RideWorld.create({ ...opt, ride: old.w.route, start: old.s, dir: old.dir, race: old.race, no: old.no, tt: old.tt }), take = () => { for (const k of ['s', 'dir', 'v', 'dist', 'climbed', 'laps', 'phase', 'watts', 'cad', 'cadS', 'moving', 'view', 'from', 'thirst', 'load', 'lapT', 'times', 'best']) if (old[k] !== undefined) r[k] = old[k]; r.t = 1; };
@@ -114,7 +116,7 @@ export class RideWorld {
   // the climb the rider is on: how far in, how far to go, metres left to climb
   get climb() { const c = this.w.route.climbAt(this.s, this.dir); if (!c) return null; const R = this.w.route, top = R.at(c.b, this.ahead).y; return { ...c, length: Math.abs(c.b - c.a), done: Math.abs(this.s - c.a), left: Math.abs(c.b - this.s), up: Math.max(0, top - this.altitude) }; }
   get coming() { const c = this.w.route.nextClimb(this.s, this.dir); return c && { ...c, length: Math.abs(c.b - c.a), away: Math.abs(c.a - this.s) }; }
-  get toGo() { const R = this.w.route; if (this.tt && !this.tt.done) return Math.max(0, this.tt.m - (this.tt.d || 0)); if (R.circuit) return this.L - R.lap(this.s); return this.dir > 0 ? this.L - this.end * .83 - this.s : this.s - this.end * .83; }
+  get toGo() { const R = this.w.route; if (this.tt?.warming) return Math.max(0, this.tt.a - this.s); if (this.tt && !this.tt.done) return Math.max(0, this.tt.m - (this.tt.d || 0)); if (R.circuit) return this.L - R.lap(this.s); return this.dir > 0 ? this.L - this.end * .83 - this.s : this.s - this.end * .83; }
   // wave back, unless out of the saddle, going fast or in a bend
   hello(wait) { if (this.tt || this.sip >= 0 || this.nod > 0 || this.stand > .2 || this.low > .05 || this.v > 11 || Math.abs(this.roll) > .2 || !this.moving) return; this.nod = 1e-3 - wait; this.waves = true; }
   // Now and then a drink: every few minutes on an easy stretch, and soon after a hard effort, but never during one.
@@ -155,7 +157,7 @@ export class RideWorld {
     if (b.over) { this.back = null; this.lat = this.base; this.spin = 0; }
   }
   advance(dt) {
-    const g = this.grade, race = this.race, tt = this.tt; if (tt && !this.moving && !tt.done) { this.cadS = Math.max(0, (this.cadS || 0) - 90 * dt); if (tt.held) { this.v = 0; tt.phase = 'line'; tt.count = 10; } return; } if (race && !this.moving && race.phase !== 'line') { this.cadS = Math.max(0, (this.cadS || 0) - 90 * dt); return; } // paused with the button, or the trainer has gone: the race waits, at the speed it had
+    const g = this.grade, race = this.race, tt = this.tt; if (tt && !this.moving && !tt.done && !tt.warming) { this.cadS = Math.max(0, (this.cadS || 0) - 90 * dt); if (tt.held) { this.v = 0; if (tt.phase !== 'wait') { tt.phase = 'line'; tt.count = tt.from; } } return; } if (race && !this.moving && race.phase !== 'line') { this.cadS = Math.max(0, (this.cadS || 0) - 90 * dt); return; } // paused with the button, or the trainer has gone: the race waits, at the speed it had
     if (race && this.moving) { const was = this.v; race.step(dt, this); this.v = Math.min(stepSpeed(this.v, this.watts, g, this.mass, dt, 25, 3.2, race.me.air), Math.max(race.limit, was - 5 * dt)); this.lat = race.me.lat; } // no brakes for bends here: nobody uses them
     else if (tt && this.moving) { if (tt.step(dt, this)) this.v = 0; else { this.v = stepSpeed(this.v, this.watts, g, this.mass + tt.B.more, dt, this.bends(dt), BRAKE + 1.5, tt.air); this.lat = tt.lat; } } // against the clock, all alone in the wind
     else if (this.moving) { this.v = stepSpeed(this.v, this.watts, g, this.mass, dt, this.bends(dt), BRAKE + 1.5); } else this.v = Math.max(0, this.v - 2.5 * dt);

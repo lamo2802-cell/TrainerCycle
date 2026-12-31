@@ -3,7 +3,8 @@
 import { clock } from './world-hud.js?v=7';
 import { nth } from './world-race.js?v=4';
 import { showSheet } from './sheet.js?v=3';
-import { MILE, TTS } from './world3d/tt-courses.js';
+import { MILE, TTS, withLead, startOf } from './world3d/tt-courses.js';
+import { WARM, warmStart } from './world3d/tt.js';
 
 export const BIKE = { tt:'TT bike', road:'road bike' };
 const css = c => 'rgb('+c.map(v => Math.round(255 * Math.min(1, Math.max(0, v)) ** (1 / 2.2) * .96)).join(' ')+')';
@@ -39,7 +40,7 @@ export class TTPanel {
   text(k, v){ if (this.last[k] !== v){ this.last[k] = v; this.k[k].textContent = v; } }
   update(ride, now, say, beep){
     this.call(now, say, beep); if (now < this.next) return; this.next = now + 100; const T = this.T, d = T.done, box = this.k.box;
-    this.text('time', T.held ? '0:00' : clock(d ? d.t : T.t)); this.text('left', miles(Math.max(0, T.m - (d ? T.m : T.d || 0)))); this.text('avg', String(Math.round(d ? d.w : T.avg))); this.text('est', d ? (d.v * 3.6).toFixed(1) : T.est ? clock(T.est) : '–'); this.text('estn', d ? 'average km/h' : 'est. finish');
+    this.text('time', T.held ? '0:00' : clock(d ? d.t : T.t)); this.text('left', miles(Math.max(0, T.m - (d ? T.m : Math.max(0, T.d || 0))))); this.text('avg', String(Math.round(d ? d.w : T.avg))); this.text('est', d ? (d.v * 3.6).toFixed(1) : T.est ? clock(T.est) : '–'); this.text('estn', d ? 'average km/h' : 'est. finish');
     let gap = '', how, mood = ''; const g = d ? d.t - (T.best?.t ?? d.t) : T.d > T.m / 100 ? T.gap() : null;
     if (T.best){ how = 'on your best, '+clock(T.best.t); if (g != null){ gap = updown(g); mood = Math.abs(g) < .5 ? 'warn' : g < 0 ? 'good' : 'bad'; } else gap = clock(T.best.t); if (g == null) how = 'is your best here'; } else how = d ? 'Your first time here is on the board' : 'Your first one here: a steady effort beats a fast start';
     this.text('gap', gap); this.text('how', how); if (this.mood !== mood){ this.mood = mood; box.className = 'rc-w '+mood; }
@@ -60,7 +61,7 @@ export class TTPanel {
   }
   words({ kind, who, n, t, gap, by }){
     const T = this.T, min = by === 1 ? 'a minute' : by+' minutes'; switch (kind){
-      case 'go': return { t:'Go!', n:'Build up to it. The first mile always feels easy', big:1 };
+      case 'go': return { t:'Go!', n:T.tilt > .17 ? 'Find a rhythm you can hold to the top' : 'Build up to it. The first mile always feels easy', big:1 };
       case 'split': return { t:(m => m === '1' ? '1 mile' : m+' miles')(miles(T.m * n / 5).replace('.0', ''))+' in '+clock(t), n:gap == null ? Math.round(T.avg)+' W so far' : (Math.abs(gap) < .5 ? 'Level with' : secs(gap)+(gap < 0 ? ' up on' : ' down on'))+' your best', big:1 };
       case 'catch': return { t:'You catch '+who.name, n:who.slot < T.slot ? 'Started '+min+' before you' : 'Past you earlier, and now behind you again' };
       case 'caught': return { t:who.name+' comes past', n:who.slot > T.slot ? 'Started '+min+' after you. Let them go and ride your own ride' : 'Back in front of you' };
@@ -92,4 +93,7 @@ export function ttResults(T, { real, onSave, onAgain }){
   if (s.st){ box.append(el('h3', '', 'Result sheet')); const table = el('table'), body = el('tbody'); table.innerHTML = '<thead><tr><th>Place</th><th>Rider</th><th>Time</th></tr></thead>'; s.st.forEach((x, i) => { const tr = el('tr', x.me ? 'me' : ''), b = el('td'), dot = el('i'); dot.style.background = x.me ? 'var(--accent)' : css(x.o.jersey); b.append(dot, el('b', '', x.me ? 'You · '+T.no : x.o.name+' · '+x.o.no), el('span', '', x.w+' W'+(x.me ? '' : ' · '+x.o.club))); tr.append(el('td', '', String(i + 1)), b, el('td', '', clock(x.t))); body.append(tr); }); table.append(body); box.append(table); }
   const v = showSheet({ title:s.pb && s.was ? 'New best: '+clock(d.t) : clock(d.t)+' for '+T.miles+' miles', content:box, buttons:real ? [{ label:'Save ride', value:'save', kind:'primary' }, { label:'Keep riding', value:'on' }] : [{ label:'Ride it again', value:'again', kind:'primary' }, { label:'Keep riding', value:'on' }], dismissValue:'on' }); v.then(x => { if (x === 'save') onSave(); else if (x === 'again') onAgain(); });
 }
-export { TTS };
+// ---- before it: the course with ten minutes of road in front of the start line
+// loading: the function that makes a route of a ride. Gives that route and where on it to begin
+export async function warmRoute(short, load, rider){ const route = await load(withLead(short.ride)); startOf(route, short); return { route, start:warmStart(route, rider) }; }
+export { TTS, WARM };
