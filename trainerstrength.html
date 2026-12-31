@@ -647,6 +647,8 @@ const supabase = createSupabaseClient();
     hip_abduction:'standing-hip-abduction', standing_hip_abduction:'standing-hip-abduction', cable_abduction:'cable-hip-abduction',
     straight_leg_raise:'straight-leg-raise'
   };
+  // Raise the number when the loops are made again, so devices that saved the old ones fetch the new ones.
+  const file3d = (loop, ext) => 'strength-3d/'+loop+'.'+ext+'?v=2';
   const no3d = new Set(); // loops that failed to load this session
   let demoTimer = null, demoShown = '';
   function renderPositions(key, container, base){
@@ -661,7 +663,7 @@ const supabase = createSupabaseClient();
     const name = ((VARIANTS[key] && VARIANTS[key].name) || String(base || key).replace(/_/g,' '));
     if (loop){
       container.innerHTML = '<div class="position-box single"><div class="exercise-demo d3" role="img" aria-label="'+esc(name)+' demonstration">'
-        + '<video src="strength-3d/'+loop+'.mp4" poster="strength-3d/'+loop+'.jpg" muted loop playsinline disablepictureinpicture preload="auto"></video></div></div>';
+        + '<video src="'+file3d(loop,'mp4')+'" poster="'+file3d(loop,'jpg')+'" muted loop playsinline disablepictureinpicture preload="auto"></video></div></div>';
       const vid = container.querySelector('video');
       vid.muted = true;
       vid.addEventListener('error', () => { no3d.add(loop); if (demoShown === shown) renderPositions(key, container, base); });
@@ -872,7 +874,7 @@ const supabase = createSupabaseClient();
     document.getElementById('scFilters').innerHTML = filters.map(([id, label]) => '<button type="button" data-sc="'+id+'" class="'+(id === scFilter ? 'on' : '')+'" aria-pressed="'+(id === scFilter)+'">'+label+'</button>').join('');
     const hits = cards.filter(filters.find(f => f[0] === scFilter)[2]), shown = scAll ? hits : hits.slice(0, SC_FIRST);
     document.getElementById('scGrid').innerHTML = shown.map(c => '<a class="sc-card" href="trainerstrength.html?load='+encodeURIComponent(c.w.id)+'">'
-      + '<div class="sc-pic"'+(c.pic ? ' data-loop="'+c.pic+'"' : '')+'>'+(c.pic ? '<img src="strength-3d/'+c.pic+'.jpg" alt="" loading="lazy" decoding="async">' : '')+'</div>'
+      + '<div class="sc-pic"'+(c.pic ? ' data-loop="'+c.pic+'"' : '')+'>'+(c.pic ? '<img src="'+file3d(c.pic,'jpg')+'" alt="" loading="lazy" decoding="async">' : '')+'</div>'
       + '<div class="sc-body"><b>'+esc(c.w.name)+'</b><div class="sc-meta">'+c.mins+' min · '+(c.kit.length ? c.kit.map(k => KIT_NAME[k]).join(', ') : 'No kit needed')+'</div>'
       + '<div class="sc-moves">'+esc(c.moves.join(', '))+'</div></div></a>').join('') || '<p class="sc-none">The sessions couldn\'t be loaded. Check your connection.</p>';
     const more = document.getElementById('scMore');
@@ -891,7 +893,7 @@ const supabase = createSupabaseClient();
       if (p.querySelector('video')) return;
       pics.forEach(stop);
       const v = document.createElement('video');
-      v.muted = true; v.loop = true; v.playsInline = true; v.poster = 'strength-3d/'+p.dataset.loop+'.jpg'; v.src = 'strength-3d/'+p.dataset.loop+'.mp4';
+      v.muted = true; v.loop = true; v.playsInline = true; v.poster = file3d(p.dataset.loop,'jpg'); v.src = file3d(p.dataset.loop,'mp4');
       v.addEventListener('error', () => v.remove());
       p.prepend(v); v.play().catch(() => v.remove());
     };
@@ -909,7 +911,7 @@ const supabase = createSupabaseClient();
   setTimeout(() => {
     if (!('serviceWorker' in navigator) || navigator.onLine === false || (navigator.connection && navigator.connection.saveData)) return;
     const loops = [...new Set(Object.values(EXERCISE_3D))];
-    navigator.serviceWorker.ready.then(reg => reg.active && reg.active.postMessage({ type:'keep', urls: loops.flatMap(l => ['strength-3d/'+l+'.jpg', 'strength-3d/'+l+'.mp4']) })).catch(() => {});
+    navigator.serviceWorker.ready.then(reg => reg.active && reg.active.postMessage({ type:'keep', urls: loops.flatMap(l => [file3d(l,'jpg'), file3d(l,'mp4')]) })).catch(() => {});
   }, 10000);
 
   async function loadData(){

@@ -146,10 +146,11 @@ function links(text, html){
   if (html) { add(/<script[^>]+src="([^"]+)"/g); add(/<link[^>]+rel="(?:stylesheet|manifest|icon)"[^>]*href="([^"]+)"/g); add(/<img[^>]+src="([\w./-]+)"/g); }
   return out.filter((r) => /^(https?:|\.|\/)|\.(jpg|png|svg|webp|woff2|css|js|json)(\?|$)/.test(r));
 }
+// Kept once per address: a new ?v= fetches the file again and drops the older copy.
 async function keep(urls){
   const cache = await caches.open(STATIC);
   for (const href of urls) {
-    try { if (!(await cache.match(href))) { const r = await fetch(href); if (r.status === 200) await cache.put(href, r); } } catch (_) { return; }
+    try { if (!(await cache.match(href))) { const r = await fetch(href); if (r.status === 200) { await cache.delete(href, { ignoreSearch: true }); await cache.put(href, r); } } } catch (_) { return; }
   }
 }
 
