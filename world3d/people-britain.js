@@ -1,5 +1,5 @@
 // The people of Broughton: life.js, and what the hour and the weather do to them. Few are about early and late, some have an
-// umbrella when it rains, and now and then somebody comes by on a run or with a dog. Their extra poses are in data/village*.bin (made by move.py).
+// umbrella when it rains, and now and then somebody comes by on a run or with a dog. Their extra poses are in data/village*.bin (made by people.py).
 import * as THREE from './lib/three.module.min.js';
 import { mat, mode, COMMON, SHADOW, LIGHT } from './glsl.js';
 import { People, read } from './life.js';
