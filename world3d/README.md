@@ -39,7 +39,7 @@ picture are `world-hud.js` and the trainer and heart rate strap are `world-train
 | `lines-britain.js` | the white lines of the Broughton roads, for every point of a ride: which kind (centre, warning, double, edge, cycle lane) follows the speed limit, the view ahead and the next junction, as the Traffic Signs Manual chapter 5 lays down; double lines and roads with no line come from the map. Limits and road types are in `street-*.json`, from OpenStreetMap's own tags |
 | `group.js` | the club riders who come along, changing places now and then: two abreast, one behind another when it is quick or something is coming |
 | `tandem.js` | the tandem on the Broughton rides: overtakes or comes the other way every few minutes. Its frame is put together from the pieces of the ordinary one; the back rider is a second rider hung in the first one's group. Loaded through `modules.tandem` of a place |
-| `glsl.js` | shared lighting, shadows, ground and haze |
+| `glsl.js` | shared lighting, shadows, ground and haze; `cloudSun` is the shade of drifting clouds (`uCloud`: drift, and how dark; off in fog, at night and under a closed sky). It is part of `castShadow`; what is too far off for shadow maps calls it by itself |
 | `shadows.js` `post.js` | sun shadow maps; contact shadows, bloom, tone curve, edge smoothing |
 | `land/` | the land: `n/` detailed tiles (576 m, 2.25 m apart) along the road, `f/` wide tiles (3456 m, 13.5 m apart), the road and the places |
 | `land-broughton/` | the same for Broughton, with `places-*.json` and `street-*.json` per ride |
@@ -86,6 +86,7 @@ tarmac from Poly Haven asphalt_pit_lane and asphalt_floor (CC0). The club jersey
 - **Rider body:** MakeHuman data (CC0), through the `anny` package. Skin pictures are MakeHuman's too (CC0), from the npm package
   `ara3d-data`, cut down to the parts that show. The bike, clothing, helmet and hair are our own.
 - **People in the towns:** four MakeHuman bodies (CC0), dressed and posed by us, baked into `data/folk.bin` (from afar) and `data/folk-fine.bin` (close by). `life.js` says where they walk and sit and how many there are; `traffic.js` drives the cars. How busy a road is, and who stands where, is made up.
+- **Far mountains:** past about 5.8 km the heights are too coarse for gullies and ledges, so the cliff scan, stretched over hundreds of metres, stands in for them (`makeBackdrop` in `skysea.js`). That detail is made up; the shapes are real.
 - **House fronts:** the plan of each house is real (map data); its colour, windows, doors and shops are made up in the manner of Mallorcan towns.
 - **Leaves, twigs and grass:** photographed from Poly Haven plant scans (CC0): pine_sapling_small, island_tree_02,
   searsia_lucida, wild_rooibos_bush, grass_medium_02. `leaf` is the smaller set, `leaf-hi` is for High and Ultra; `_n` holds leaf directions.
