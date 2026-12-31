@@ -2,13 +2,13 @@
 // The 3D world is in world3d/, the numbers over it in world-hud.js, Bluetooth in world-trainer.js.
 // window.TC_PREVIEW = true runs it without an account: the power slider only, and nothing is saved.
 import { Route, RIDES, PLACES } from './world3d/route.js';
-import { Hud, section, drawProfile, km, clock, ago } from './world-hud.js?v=6';
+import { Hud, section, drawProfile, km, clock, ago } from './world-hud.js?v=7';
 import { Climbs, Attempt } from './world-climbs.js?v=3';
 import { TurnPanel } from './world-turn.js?v=1';
 import { RideMap, MAPS, MAPNAME } from './world-map.js?v=1';
 import { createDevices } from './world-trainer.js?v=2';
-import { Workout, WorkoutPanel, pctOf, zoneColour, blocks, stepName, stepLine, total, wakeSound, beep, sayNext } from './world-workout.js?v=2';
-import { RacePanel, results, ring, LEVELS, nth } from './world-race.js?v=2';
+import { Workout, WorkoutPanel, pctOf, zoneColour, blocks, stepName, stepLine, total, wakeSound, beep, sayNext } from './world-workout.js?v=3';
+import { RacePanel, results, ring, LEVELS, nth } from './world-race.js?v=3';
 import { rideTime } from './world3d/pace.js';
 import { notify, ask, showSheet } from './sheet.js?v=3';
 import { shareRide } from './ride-remote.js?v=2';
@@ -91,13 +91,13 @@ function drawMap(){
 }
 const lead = () => { $('lead').textContent = asked || chosen ? 'Pick the road for your workout. Your trainer holds each target, whatever the slope.' : route.place.lead; };
 function setRide(id){
-  const was = route?.place; route = routes.find(r => r.id === id) || routes[0]; L = route.length; pref.set('ride', route.id); pref.set('ride_'+route.place.kit, route.id); if (route.place !== was) listRides(route.place); for (const b of $('places').children) b.setAttribute('aria-checked', String(b.place === route.place)); for (const b of $('rides').children){ const on = b.dataset.ride === route.id; b.setAttribute('aria-checked', String(on)); b.tabIndex = on ? 0 : -1; }
+  const was = route?.place; route = routes.find(r => r.id === id) || routes[0]; L = route.length; pref.set('ride', route.id); pref.set('ride_'+(route.place.id || route.place.kit), route.id); if (route.place !== was) listRides(route.place); for (const b of $('places').children) b.setAttribute('aria-checked', String(b.place === route.place)); for (const b of $('rides').children){ const on = b.dataset.ride === route.id; b.setAttribute('aria-checked', String(on)); b.tabIndex = on ? 0 : -1; }
   $('about').textContent = route.ride.text; $('oKit').value = pref.get(kitKey(), '') || route.place.kit; $('oGroup').parentElement.hidden = !route.place.modules?.group; for (const id of ['oTime', 'oSky', 'oSeason', 'oFest']) $(id).parentElement.hidden = !route.place.live; lead();
   for (const b of document.querySelectorAll('[data-dir]')) b.textContent = route.ride.loop ? route.ride.loop[+b.dataset.dir > 0 ? 0 : 1] : 'To '+route.ends[+b.dataset.dir > 0 ? 1 : 0]; drawMap(); for (const e of [document.querySelector('[data-dir]').parentElement, $('place').parentElement, $('from'), $('pin')]) e.hidden = route.circuit; setDir(route.circuit ? 1 : pref.get('dir') === '-1' ? -1 : 1);
 }
 // one button for each place, then the rides of the place that is picked
 function listPlaces(){
-  for (const p of new Set(routes.map(r => r.place))){ const b = document.createElement('button'); b.type = 'button'; b.setAttribute('role', 'radio'); b.textContent = p.name; b.place = p; b.addEventListener('click', () => { if (route.place !== p) setRide(pref.get('ride_'+p.kit, '') || routes.find(r => r.place === p).id); }); $('places').append(b); }
+  for (const p of new Set(routes.map(r => r.place))){ const b = document.createElement('button'); b.type = 'button'; b.setAttribute('role', 'radio'); b.textContent = p.name; b.place = p; b.addEventListener('click', () => { if (route.place !== p) setRide(pref.get('ride_'+(p.id || p.kit), '') || routes.find(r => r.place === p).id); }); $('places').append(b); }
 }
 const rideFacts = r => r.circuit ? 'Laps of '+km(r.length)+' km, '+Math.round(r.gain(0, r.length))+' m up, about '+Math.max(1, Math.round(lapTime(r) / 60))+' min each' : km(r.length, 0)+' km, '+Math.round(r.gain(0, r.length) / 10) * 10+' m up, '+about(rideTime(r, 0, r.length, steady(), mass()));
 function listRides(place){
@@ -364,6 +364,6 @@ async function signIn(){
 (async () => {
   try {
     const loading = Promise.all(RIDES.map(r => Route.load(BASE, r.id))); if (!preview) await signIn(); climbs = new Climbs(preview ? 'tc_world_tries' : 'tc_climbs_'+user.id); routes = await loading; listPlaces(); const now = fromLink(); setRide(pref.get('ride', '')); if (now) asItIs(); ready(); if (preview){ document.querySelectorAll('.dev').forEach(e => e.closest('section').hidden = true); $('back').hidden = true; return; }
-    devices.auto(); recover(); import('./world-picker.js?v=2').then(async m => { picker = m; choices = await m.loadChoices(supabase, user, ftp); if (asked) chooseAsked(); else showWorkout(); }).catch(e => { console.warn('workouts', e); if (asked) chooseAsked(); }); climbs.read(supabase, user.id, everyClimb(), Object.values(PLACES).map(p => p.name), showTimes).catch(() => {});
+    devices.auto(); recover(); import('./world-picker.js?v=3').then(async m => { picker = m; choices = await m.loadChoices(supabase, user, ftp); if (asked) chooseAsked(); else showWorkout(); }).catch(e => { console.warn('workouts', e); if (asked) chooseAsked(); }); climbs.read(supabase, user.id, everyClimb(), Object.values(PLACES).map(p => p.name), showTimes).catch(() => {});
   } catch(e){ console.error(e); $('msg').textContent = 'The route couldn\'t load. Check your connection and reload the page.'; $('go').textContent = 'Not ready'; }
 })();

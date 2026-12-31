@@ -1,6 +1,6 @@
 // The crit race on the page: how it is set up, the panel over the ride, what is called out, and the results.
 // The race itself is world3d/race.js.
-import { clock } from './world-hud.js?v=6';
+import { clock } from './world-hud.js?v=7';
 import { showSheet } from './sheet.js?v=3';
 
 export const nth = n => n+(n % 100 > 10 && n % 100 < 14 ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] || 'th');
@@ -8,8 +8,6 @@ export const LEVELS = { easy:'Easier', club:'Even', hard:'Tough' };
 const css = c => 'rgb('+c.map(v => Math.round(255 * Math.min(1, Math.max(0, v)) ** (1 / 2.2) * .96)).join(' ')+')';
 const names = l => l.length < 3 ? l.join(' and ') : l.length === 3 ? l[0]+', '+l[1]+' and '+l[2] : l.length+' riders';
 const who = o => o.me ? 'You' : o.name, secs = s => s < 60 ? Math.max(1, Math.round(s))+' s' : clock(s);
-// the streets of the circuit, in metres from the line
-const where = m => m < 620 || m >= 2260 ? 'on the High Street' : m < 800 ? 'on the way down Town Hill' : m < 1060 ? 'on the climb of Town Hill' : m < 1220 ? 'at the top of Town Hill' : m < 1720 ? 'on South View' : m < 1880 ? 'on the rise at the end of South View' : 'on Appleby Lane';
 
 // ---- over the ride
 const HTML = `<div class="rc-t"><div><b data-k="pos"></b><span data-k="of"></span></div><div><b data-k="left"></b><span data-k="more"></span></div></div>
@@ -57,7 +55,7 @@ export class RacePanel {
       case 'roll': return { t:'Rolling out', n:'Find a wheel. The race is on in a moment', big:1 };
       case 'on': return { t:'Race on!', n:this.r.minutes+' minutes, then '+this.r.extra+' laps. Good luck', big:1, sound:'on' };
       case 'attack': return { t:n+' attacks!', n:tag };
-      case 'drive': return { t:n+' drives it up the climb', n:'Stay near the front. This is where it can split' };
+      case 'drive': return { t:n+' '+this.r.course.drive, n:'Stay near the front. This is where it can split' };
       case 'goes': return o.me ? null : { t:n+' goes '+(e.with.me ? 'with you' : 'after '+e.with.name), n:tag };
       case 'away': return M.g > 0 ? { t:names(e.who2.map(who))+' '+(e.who2.length > 1 ? 'are' : 'is')+' away', n:secs(e.secs)+' ahead. Chase, or let the others do it?' } : null;
       case 'clear': return { t:e.who2.length > 1 ? 'You are away with '+names(e.who2.filter(x => !x.me).map(who)) : 'You have a gap', n:secs(e.secs)+' on the rest' };
@@ -66,7 +64,7 @@ export class RacePanel {
       case 'prime': return { t:'Prime next time round', n:'A prize for whoever is first over the line. It costs energy', big:1, sound:'bell' };
       case 'primewon': return { t:o.me ? 'You take the prime!' : n+' takes the prime', n:o.me ? 'Now get your breath back' : tag };
       case 'togo': return { t:e.n+' laps to go', n:'Think about where you want to be', big:1 };
-      case 'bell': return { t:'Last lap!', n:'Last time up Town Hill', big:1, sound:'bell' };
+      case 'bell': return { t:'Last lap!', n:this.r.course.last, big:1, sound:'bell' };
       case 'sprint': return { t:n+' goes for the line!', n:'', big:1 };
       case 'won': return o.me ? null : { t:n+' wins', n:tag+(M.done ? '' : '. You finish next time over the line'), big:1 };
       default: return null; // finish: the results say it
@@ -84,15 +82,15 @@ export function ring(A, kind){
 export function raceSummary(race){
   const s = race.story(), M = race.me, st = s.st, N = st.length, t = M.stat, total = race.clock || 1, mine = st[s.place - 1], won = s.won, gap = mine.t - st[0].t, down = st[0].laps - mine.laps, second = st[1]; let how;
   const togo = s.left > race.L * 1.05 ? Math.round(s.left / race.L)+' laps to go' : Math.round(s.left / 100) * 100+' m to go';
-  if (s.place === 1) how = s.when == null || s.left < 420 ? 'You beat '+second.o.name+' in the sprint, by '+(second.t - mine.t).toFixed(1)+' seconds.' : 'You got away from '+s.rival.name+' '+where(s.m)+' with '+togo+', and nobody saw you again.';
-  else if (s.when == null) how = won.name+' was gone from the start.'; else if (s.left < 420 && !down) how = won.name+' beat you in the sprint, by '+gap.toFixed(1)+' seconds.'; else how = 'The race was lost to '+won.name+' on lap '+Math.max(1, s.lap)+', '+where(s.m)+', with '+togo+'. That was the last time you were together.';
+  if (s.place === 1) how = s.when == null || s.left < 420 ? 'You beat '+second.o.name+' in the sprint, by '+(second.t - mine.t).toFixed(1)+' seconds.' : 'You got away from '+s.rival.name+' '+race.course.where(s.m)+' with '+togo+', and nobody saw you again.';
+  else if (s.when == null) how = won.name+' was gone from the start.'; else if (s.left < 420 && !down) how = won.name+' beat you in the sprint, by '+gap.toFixed(1)+' seconds.'; else how = 'The race was lost to '+won.name+' on lap '+Math.max(1, s.lap)+', '+race.course.where(s.m)+', with '+togo+'. That was the last time you were together.';
   const most = race.riders.every(o => o.me || o.stat.front <= t.front), end = M.w / M.W; let tip;
   if (s.place === 1) tip = 'Now try it a level up, or win it another way.';
   else if (most && t.front > 150) tip = 'You were on the front for '+clock(t.front)+', longer than anybody. Ease off there and make the others come through.';
   else if (t.low < .06) tip = 'You ran your tank dry. Pick one or two efforts, and sit in between them.';
   else if (end > .4) tip = 'You finished with '+Math.round(end * 100)+'% of your tank left. Go earlier, or go harder at the end.';
   else if (t.sit / total < .45) tip = 'You had shelter for only '+Math.round(t.sit / total * 100)+'% of the race. Closer to the wheels, the same speed costs far less.';
-  else tip = { sprinter:won.name+' is a sprinter. Next time, make it hard on Town Hill before the finish.', wheelsucker:won.name+' is a wheelsucker. Go early, when nobody wants to lead.', attacker:won.name+' is an attacker. When one like that goes, go along.', climber:won.name+' is a climber. Be near the front at the foot of Town Hill.', diesel:won.name+' is a diesel. Riders like that make the best wheels to sit on.', gambler:won.name+' is a gambler, who goes when it slows down. That is when to watch the others.' }[won.key];
+  else tip = { sprinter:won.name+' is a sprinter. '+race.course.tips.sprinter, wheelsucker:won.name+' is a wheelsucker. Go early, when nobody wants to lead.', attacker:won.name+' is an attacker. When one like that goes, go along.', climber:won.name+' is a climber. '+race.course.tips.climber, diesel:won.name+' is a diesel. Riders like that make the best wheels to sit on.', gambler:won.name+' is a gambler, who goes when it slows down. That is when to watch the others.' }[won.key];
   return { place:s.place, of:N, how, tip, st, title:'Crit race, '+nth(s.place)+' of '+N, winner:won.me ? 'me' : won.key };
 }
 export function results(race, { real, onSave, onAgain }){

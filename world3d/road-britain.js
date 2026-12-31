@@ -37,8 +37,15 @@ export function makeRoad(route, tex, stream, scene, land, street, paved) {
   const m = mat({
     uniforms: { uAspC: { value: tex.tarmac_c }, uAspN: { value: tex.tarmac_n }, uGndC: { value: tex.grass_c }, uGndN: { value: tex.grass_n } }, side: THREE.DoubleSide,
     vertexShader: COMMON + GROUND + `in vec4 info; in vec4 more; out vec3 vP; out vec3 vQ; out vec3 vN; out vec2 vU; out vec2 vF; out vec4 vM; flat out float vC; flat out float vS0; void main(){ vP=position; vC=info.w; vM=more; float d=distance(vP.xz,uCam.xz); if(d>1100.) vP.y=max(vP.y,groundH(vP.xz)+d*.0007); vQ=near_(vP); vN=normal; vU=uv; vF=info.xy; vS0=info.z; gl_Position=projectionMatrix*toEye(vP); }`,
-    fragmentShader: COMMON + SHADOW + GROUND + LIGHT + WET + /* glsl */`in vec3 vP; in vec3 vQ; in vec3 vN; in vec2 vU; in vec2 vF; in vec4 vM; flat in float vC; flat in float vS0; uniform sampler2D uAspC,uAspN,uGndC,uGndN;
+    fragmentShader: (route.ride.track ? '#define TRACK\n' : '') + COMMON + SHADOW + GROUND + LIGHT + WET + /* glsl */`in vec3 vP; in vec3 vQ; in vec3 vN; in vec2 vU; in vec2 vF; in vec4 vM; flat in float vC; flat in float vS0; uniform sampler2D uAspC,uAspN,uGndC,uGndN;
 float dash(float s,float on,float gap,float d){ float p=mod(s,on+gap); return mix(smoothstep(-.03,.03,p)*smoothstep(on+.03,on-.03,p),on/(on+gap),smoothstep(60.,220.,d)); }
+#ifdef TRACK
+#define ROADY 0.
+#define GRASSY .04
+#else
+#define ROADY 1.
+#define GRASSY .18
+#endif
 void main(){ float C=mod(vC,8.),edge=step(8.,mod(vC,16.)),cyc=step(16.,vC),u=vU.x,sl=vU.y,s=sl+vS0,au=abs(u),hw=vM.x,J=step(1.5,vM.y),kb=step(.5,vM.y-2.*J); // J: the middle of a junction, where it has no edges
   vec2 p=vP.xz; vec3 v=normalize(uCam-vP); vec3 n=normalize(vN); if(n.y<0.) n=-n; float d=distance(uCam,vP),near=1.-smoothstep(25.,90.,d);
   vec3 t=normalize(vec3(vF.x,0.,vF.y)-n*dot(n,vec3(vF.x,0.,vF.y))),rt=normalize(cross(t,n));
@@ -46,6 +53,9 @@ void main(){ float C=mod(vC,8.),edge=step(8.,mod(vC,16.)),cyc=step(16.,vC),u=vU.
   // into tar, which most lanes have, and machine-laid tarmac, dark when it is new
   vec2 q=vec2(u,sl)/2.; vec3 a1=texture(uAspC,q).rgb,a2=texture(uAspC,q.yx*.71+.37).rgb; vec4 n1=texture(uAspN,q),n2=texture(uAspN,q.yx*.71+.37);
   float len=mix(430.,170.,kb),part=floor(s/len),yr=hash12(vec2(part,7.+kb)),lay=step(mix(.68,.42,kb),yr),age=hash12(vec2(part,31.));
+#ifdef TRACK
+  len=620.; part=floor(s/len); lay=1.; age=.62+.25*hash12(vec2(part,31.)); edge=1.; kb=0.; // a motor circuit: one laid surface, white lines along both edges and nothing else on it
+#endif
   float chip=mix(a1.g*.6+a2.g*.4,a1.r*.62+a2.r*.38,lay)-.5; vec2 nn=(mix(n1.zw*.6+n2.wz*.4,n1.xy*.62+n2.yx*.38,lay)-.5)*2.;
   float tone=mix(mix(.105,.150,age),mix(.034,.115,age*age*.6+age*.4),lay); vec3 hue=mix(mix(vec3(1.05,1.,.93),vec3(1.0,1.,1.0),hash12(vec2(part,3.))),vec3(.98,1.,1.03),lay);
   float mac=fbm2(vec2(u*.9,s*.045)),big=fbm2(vec2(u*.8+9.,s*.21)),fine=fbm2(p*1.7); vec3 col=hue*tone*(1.+chip*mix(3.3,2.8,lay)*mix(.75,1.,near))*(.86+.28*mac)*(.93+.14*fine);
@@ -57,9 +67,17 @@ void main(){ float C=mod(vC,8.),edge=step(8.,mod(vC,16.)),cyc=step(16.,vC),u=vU.
   float jx=min(fract(s/len),1.-fract(s/len))*len; col*=1.-.55*smoothstep(.035,.012,jx)*near; float seam=smoothstep(.022,.006,abs(u-.05-.05*(vnoise(vec2(s*.7,2.))-.5)))*smoothstep(.35,.55,fbm2(vec2(s*.05,8.)))*lay; col*=1.-.55*seam*near*step(C,.5);
   // trenches and patches cut for pipes and pot holes: newer, darker, straight edged, sealed with a black band
   float cl=floor(sl/23.),cell=cl+floor(vS0/23.+.5),h1=hash12(vec2(cell,3.)),h2=hash12(vec2(cell,5.)),h3=hash12(vec2(cell,7.)),h4=hash12(vec2(cell,9.)); bool tren=h1>.90; vec2 c0=vec2(tren?sign(h2-.5)*(hw*.62):(h2-.5)*hw*1.3,(cl+.5)*23.+(h3-.5)*8.),pw=tren?vec2(.30,11.4):h1>.82&&kb>.5?vec2(hw*1.02,.32):vec2(.35+h3*.7,.4+h4*1.7);
-  vec2 e=pw-abs(vec2(u,sl)-c0+(vnoise(p*1.3)-.5)*.035); float pe=min(e.x,e.y),in_=smoothstep(-.008,.008,pe)*step(mix(.72,.60,kb),h1); col=mix(col,vec3(.055+.05*h4)*(1.+(a2.r-.5)*2.),in_*.9); col=mix(col,vec3(.013),smoothstep(.042,.030,abs(pe))*step(mix(.72,.60,kb),h1)*step(.35,h4)*.85); rough=mix(rough,.86,in_);
+  vec2 e=pw-abs(vec2(u,sl)-c0+(vnoise(p*1.3)-.5)*.035); float pe=min(e.x,e.y),in_=smoothstep(-.008,.008,pe)*step(mix(.72,.60,kb),h1);
+#ifdef TRACK
+  in_=0.; pe=1.;
+#endif
+  col=mix(col,vec3(.055+.05*h4)*(1.+(a2.r-.5)*2.),in_*.9); col=mix(col,vec3(.013),smoothstep(.042,.030,abs(pe))*step(mix(.72,.60,kb),h1)*step(.35,h4)*.85); rough=mix(rough,.86,in_);
   // fine cracks along the wheel tracks and at the edge of old tarmac
   vec2 cu=vec2(u*2.4,s*.9)+(vec2(vnoise(p*1.9),vnoise(p.yx*1.9+7.))-.5)*.9+(vec2(vnoise(p*9.),vnoise(p.yx*9.+7.))-.5)*.35; float cr=smoothstep(.014,.002,abs(vnoise(cu)-.5))*smoothstep(.55,.72,fbm2(vec2(s*.045,21.+sign(u))))*max(tr,smoothstep(hw-.9,hw-.4,au))*step(.35,age); col*=1.-.50*cr*(1.-smoothstep(7.,22.,d));
+#ifdef TRACK
+  // rubber on the line cars take through the bends, and a few long sealed cracks
+  col*=1.-.20*smoothstep(1.6,.2,abs(u+1.1*(vnoise(vec2(s*.011,4.))-.5)*3.))*(.6+.4*mac);
+#endif
   // iron covers and gully grates in the villages
   if(kb>.5&&d<90.&&J<.5){ float gs=floor(sl/32.),gc=(gs+.5)*32.; vec2 g=vec2(au-hw+.27,sl-gc); vec2 ga=vec2(.215,.225)-abs(g); if(min(ga.x,ga.y)>0.){ float bar=step(.45,fract(g.y/.062)); col=mix(vec3(.010),vec3(.060,.052,.046),bar*step(.03,min(ga.x,ga.y))+step(min(ga.x,ga.y),.03)); rough=.85; nn=vec2(0.); }
     float ms=floor(sl/46.),mh=hash12(vec2(ms+vS0/92.,13.)); vec2 m=vec2(u-(mh-.5)*hw,sl-(ms+.3+mh*.4)*46.); float r=length(m); if(mh>.35&&r<.36){ float st=step(.5,fract((m.x+m.y)/.075))*step(.5,fract((m.x-m.y)/.075)); col=r>.31?vec3(.020):vec3(.062,.054,.048)*(.75+.5*st); rough=.82; nn=vec2(0.); } }
@@ -72,8 +90,12 @@ void main(){ float C=mod(vC,8.),edge=step(8.,mod(vC,16.)),cyc=step(16.,vC),u=vU.
   if(hw>3.15&&C>.5&&d<160.){ float per=C>2.5?9.:6.,gm=C>4.5?0.:C>3.5?7.5:C>2.5?6.:C>1.5?5.:4.,e=C>3.5||C>1.5&&C<2.5?per:per*2.; vec2 k=abs(vec2(u,mod(s-gm+e*.5,e)-e*.5)); if(k.x<.085&&k.y<.105){ col=k.x<.05&&abs(k.y-.07)<.03?vec3(.55):vec3(.10,.10,.095); nn=vec2(0.); rough=.4; } }
   float ao=1.-.35*max(0.,-chip*2.)*near; nn*=1.-smoothstep(10.,45.,d);
   // the edge: broken away in places and overgrown on the lanes, straight against a kerb in the villages
-  float ed=hw+mix((vnoise(vec2(s*.55,sign(u)*4.))-.5)*.26+(vnoise(vec2(s*2.9,sign(u)*9.))-.5)*.18-.04,0.,kb); vec4 gc=texture(uGndC,p/2.1),gn=texture(uGndN,p/2.1); float k=smoothstep(ed-.05,ed+.05,au+(gc.a-.5)*.18*(1.-kb))*(1.-smoothstep(.3,.7,u<0.?vM.z:vM.w));
-  float mud=smoothstep(hw-.55,hw-.02,au)*smoothstep(.36,.66,big+gc.a*.25)*(1.-J); col=mix(col,vec3(.085,.068,.048)*(1.+chip),mud*mix(.70,.35,kb));
+  float ed=hw+mix((vnoise(vec2(s*.55,sign(u)*4.))-.5)*.26+(vnoise(vec2(s*2.9,sign(u)*9.))-.5)*.18-.04,0.,kb);
+#ifdef TRACK
+  ed=hw+.03*(vnoise(vec2(s*.8,sign(u)*4.))-.5);
+#endif
+  vec4 gc=texture(uGndC,p/2.1),gn=texture(uGndN,p/2.1); float k=smoothstep(ed-.05,ed+.05,au+(gc.a-.5)*GRASSY*(1.-kb))*(1.-smoothstep(.3,.7,u<0.?vM.z:vM.w));
+  float mud=ROADY*smoothstep(hw-.55,hw-.02,au)*smoothstep(.36,.66,big+gc.a*.25)*(1.-J); col=mix(col,vec3(.085,.068,.048)*(1.+chip),mud*mix(.70,.35,kb));
   // what collects at the edge: silt and leaves in the gutter with weeds along the kerb, earth washed off the verge on the lanes, and mud from tractor tyres near the farms
 #ifdef WINTER
   float win=1.;
@@ -82,13 +104,17 @@ void main(){ float C=mod(vC,8.),edge=step(8.,mod(vC,16.)),cyc=step(16.,vC),u=vU.
 #endif
   float gut=smoothstep(hw-.30,hw-.04,au)*kb*(1.-J)*smoothstep(.2,.7,fbm2(vec2(s*.16,sign(u)*3.+u))+.18); col=mix(col,vec3(.040,.034,.027)*(1.+chip),gut*.62);
   float wd_=smoothstep(hw-.09,hw-.01,au)*kb*(1.-J)*smoothstep(.56,.66,vnoise(vec2(s*1.7,sign(u)*5.))*.6+fbm2(vec2(s*.09,sign(u)*8.))*.5); col=mix(col,vec3(.050,.070,.020)*(.5+1.1*gc.a),wd_*.85);
-  float farm=(1.-kb)*smoothstep(.60,.76,vnoise(vec2(s*.0085,3.7)))*win; float tyre=farm*(1.-J)*clamp(tr*1.25,0.,1.)*smoothstep(.30,.62,vnoise(vec2(s*2.6,u*3.))*.55+fbm2(vec2(s*.12,u*1.3))*.6); col=mix(col,vec3(.115,.082,.052)*(.85+chip),tyre*.72); rough=mix(rough,.95,tyre);
-  float wash=(1.-kb)*(1.-J)*win*smoothstep(hw-.95,hw-.10,au)*smoothstep(.46,.66,fbm2(vec2(s*.07,sign(u)*6.+u*.3))+farm*.2); col=mix(col,vec3(.100,.074,.049)*(.75+.5*gc.a+chip),wash*.75);
+  float farm=ROADY*(1.-kb)*smoothstep(.60,.76,vnoise(vec2(s*.0085,3.7)))*win; float tyre=farm*(1.-J)*clamp(tr*1.25,0.,1.)*smoothstep(.30,.62,vnoise(vec2(s*2.6,u*3.))*.55+fbm2(vec2(s*.12,u*1.3))*.6); col=mix(col,vec3(.115,.082,.052)*(.85+chip),tyre*.72); rough=mix(rough,.95,tyre);
+  float wash=ROADY*(1.-kb)*(1.-J)*win*smoothstep(hw-.95,hw-.10,au)*smoothstep(.46,.66,fbm2(vec2(s*.07,sign(u)*6.+u*.3))+farm*.2); col=mix(col,vec3(.100,.074,.049)*(.75+.5*gc.a+chip),wash*.75);
 #ifndef LITE
-  if(d<45.){ vec2 lq=p/.075,li_=floor(lq); float lh=hash12(li_),lf=smoothstep(45.,18.,d)*win*step(1.-.42*smoothstep(hw-.75,hw-.05,au)*smoothstep(.40,.62,fbm2(vec2(s*.10,sign(u)*4.+2.)))*(1.-J*.6)-.006*win,lh)*step(length((fract(lq)-.5-(vec2(hash12(li_+5.),hash12(li_+9.))-.5)*.4)*vec2(1.,1.5)),.40); col=mix(col,mix(vec3(.16,.075,.026),vec3(.20,.125,.045),hash12(li_+3.))*mix(.45,1.1,hash12(li_+7.)),lf*.85); }
+  if(ROADY>.5&&d<45.){ vec2 lq=p/.075,li_=floor(lq); float lh=hash12(li_),lf=smoothstep(45.,18.,d)*win*step(1.-.42*smoothstep(hw-.75,hw-.05,au)*smoothstep(.40,.62,fbm2(vec2(s*.10,sign(u)*4.+2.)))*(1.-J*.6)-.006*win,lh)*step(length((fract(lq)-.5-(vec2(hash12(li_+5.),hash12(li_+9.))-.5)*.4)*vec2(1.,1.5)),.40); col=mix(col,mix(vec3(.16,.075,.026),vec3(.20,.125,.045),hash12(li_+3.))*mix(.45,1.1,hash12(li_+7.)),lf*.85); }
 #endif
-  float mid=(1.-step(.5,C))*smoothstep(.40,.05,au)*smoothstep(.55,.72,fbm2(vec2(s*.11,5.)))*step(hw,2.35)*(1.-J); col=mix(col,vec3(.085,.075,.050)*(.7+.6*gc.a),mid*.6);
-  float f1=fbm2(p*.21),f2=fbm2(p*.037+4.); vec3 g=mix(vec3(.060,.092,.022),vec3(.096,.118,.034),smoothstep(.3,.7,f2+(f1-.5)*.4))*clamp(.35+dot(gc.rgb*gc.rgb,vec3(.3,.6,.1))/.11*.65,.3,1.8); g=mix(g,vec3(.10,.08,.055),smoothstep(.45,.0,au-ed)*.45); float trod=win*smoothstep(.42,.60,fbm2(vec2(s*.055,sign(u)*7.))+farm*.25)*(1.-smoothstep(.35,1.05,au-ed)); g=mix(g,vec3(.088,.064,.042)*(.55+.9*gc.a),trod*.85); col=mix(col,g,k); rough=mix(rough,.95,k); ao=mix(ao,gn.w,k); nn=mix(nn,(gn.xy*2.-1.),k);
+  float mid=ROADY*(1.-step(.5,C))*smoothstep(.40,.05,au)*smoothstep(.55,.72,fbm2(vec2(s*.11,5.)))*step(hw,2.35)*(1.-J); col=mix(col,vec3(.085,.075,.050)*(.7+.6*gc.a),mid*.6);
+  float f1=fbm2(p*.21),f2=fbm2(p*.037+4.); vec3 g=mix(vec3(.060,.092,.022),vec3(.096,.118,.034),smoothstep(.3,.7,f2+(f1-.5)*.4))*clamp(.35+dot(gc.rgb*gc.rgb,vec3(.3,.6,.1))/.11*.65,.3,1.8); g=mix(g,vec3(.10,.08,.055),smoothstep(.45,.0,au-ed)*.45); float trod=win*smoothstep(.42,.60,fbm2(vec2(s*.055,sign(u)*7.))+farm*.25)*(1.-smoothstep(.35,1.05,au-ed)); g=mix(g,vec3(.088,.064,.042)*(.55+.9*gc.a),trod*.85);
+#ifdef TRACK
+  { float c=smoothstep(.35,.65,groundU(p,1.).x); g=mix(g,vec3(.094,.086,.075)*(.72+.38*fbm2(p*.9)+.22*f1)*(1.-.45*smoothstep(.03,.008,abs(fract(p.x*.16+p.y*.05)-.5)*6.)),c); } // the old airfield's concrete
+#endif
+  col=mix(col,g,k); rough=mix(rough,.95,k); ao=mix(ao,gn.w,k); nn=mix(nn,(gn.xy*2.-1.),k);
   // damp in the dips beside the edge
   vec3 N=normalize(n+rt*nn.x*.9+t*nn.y*.9),L=groundL(p,1.); float sh=castShadow(vP,n); if(k<.5) wetten(col,rough,N,n,p,smoothstep(hw-.8,hw-.1,au)+tr*.5-.5);
   outColor=vec4(haze(shade(col,N,v,rough,0.,L.x*sh,ao*mix(1.,L.y,.8))+lampShine(N,v,rough),vP),1.); }`,
