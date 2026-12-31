@@ -38,4 +38,12 @@ export function ways(m, dt, t, { hard = .7, v = 0, tow = 0, race = false, sprint
   const p = m.peek < 0 ? 0 : Math.sin(Math.min(1, m.peek / 1.5) * Math.PI) ** .7, to = still ? 0 : p * m.side * m.far * (1 - .8 * Math.min(1, Math.abs(bend) * 4)) + .045 * Math.sin(t * .9 + k * 1.7) + bend * .55; m.head += (to - m.head) * Math.min(1, dt * 7);
   return m;
 }
+// Is the rider sprinting? A sprint is a quick acceleration, not a high power: who builds up slowly or holds high watts stays
+// in the saddle. p is power over FTP. Compared with the last few seconds the power has to leap, and by less when the legs speed up too
+export function jumps(m, dt, p, cad) {
+  m.p ??= p; m.c ??= cad; const rise = p - Math.max(.4, m.p), legs = m.c > 50 ? Math.max(0, Math.min(25, cad - m.c)) / 25 : 0;
+  if (!m.up) { if (p > 1.2 && rise > .5 && rise + legs > 1) { m.up = true; m.top = p; m.t = 0; } }
+  else { m.t += dt; if (p > m.top * 1.05) { m.top = p; m.t = 0; } if (p < m.top * .7 || p < 1.1 || m.t > 12) m.up = false; } // down when it fades, or after 12 seconds with nothing more to come
+  const k = Math.min(1, dt / 4); m.p += (p - m.p) * k; if (cad > 40) m.c += (cad - m.c) * k; return !!m.up; // legs that start again after coasting are not speeding up
+}
 export const smooth = x => { x = Math.max(0, Math.min(1, x)); return x * x * (3 - 2 * x); };
