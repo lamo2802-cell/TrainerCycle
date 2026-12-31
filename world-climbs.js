@@ -2,6 +2,7 @@
 // compares it with your best. Nothing extra is stored in the account: every attempt is in the ride it belongs to.
 // An attempt is { c: climb id, at: when it started (ms), t: seconds, w: average watts, sp: seconds at each 40th of the climb }
 
+import { SAME } from './world-climb-list.js?v=1';
 export const PARTS = 40;
 const metres = (a, b) => Math.hypot((a[0] - b[0]) * 111000, (a[1] - b[1]) * 85300);
 
@@ -31,14 +32,15 @@ export class Climbs {
   constructor(key){ this.key = key; this.rides = {}; try { this.rides = JSON.parse(localStorage.getItem(key) || '{}') || {}; } catch(_){} }
   keep(){ try { localStorage.setItem(this.key, JSON.stringify(this.rides)); } catch(_){} }
   add(ride, list){ (this.rides[ride] ||= []).push(...list); this.keep(); }
-  // reads the rides this device has not seen yet, newest first. Their names start with the place they were ridden in
+  // reads the rides this device has not seen yet, newest first, and says whether it could read them all. Their names start with the place they were ridden in
   async read(supabase, user, climbs, places, changed){
-    const { data, error } = await supabase.from('completed_rides').select('id,started_at,workout_name').eq('user_id', user).or(places.map(n => 'workout_name.ilike."'+n+':%"').join(',')).order('started_at', { ascending:false }).limit(300); if (error || !data) return;
+    const { data, error } = await supabase.from('completed_rides').select('id,started_at,workout_name').eq('user_id', user).or(places.map(n => 'workout_name.ilike."'+n+':%"').join(',')).order('started_at', { ascending:false }).limit(1000); if (error || !data) return false;
     const has = new Set(data.map(r => r.id)); let gone = false; for (const k of Object.keys(this.rides)) if (!has.has(k)){ delete this.rides[k]; gone = true; } if (gone){ this.keep(); changed(); } // deleted from history
-    for (const r of data){ if (this.rides[r.id]) continue; const { data:d, error:e } = await supabase.from('completed_rides').select('samples').eq('id', r.id).eq('user_id', user).maybeSingle(); if (e) return; const list = d ? findClimbs(d.samples || [], Date.parse(r.started_at), climbs) : []; this.rides[r.id] = list; this.keep(); if (list.length) changed(); }
+    for (const r of data){ if (this.rides[r.id]) continue; const { data:d, error:e } = await supabase.from('completed_rides').select('samples').eq('id', r.id).eq('user_id', user).maybeSingle(); if (e) return false; const list = d ? findClimbs(d.samples || [], Date.parse(r.started_at), climbs) : []; this.rides[r.id] = list; this.keep(); if (list.length) changed(); }
+    return true;
   }
-  // attempts on one climb, oldest first
-  of(id){ return Object.values(this.rides).flat().filter(a => a.c === id).sort((a, b) => a.at - b.at); }
+  // attempts on one climb, oldest first, each with the id of its ride
+  of(id){ const one = c => SAME[c] || c; return Object.entries(this.rides).flatMap(([ride, l]) => l.filter(a => one(a.c) === one(id)).map(a => ({ ...a, ride }))).sort((a, b) => a.at - b.at); }
   best(id){ return this.of(id).reduce((m, a) => !m || a.t < m.t ? a : m, null); }
 }
 
