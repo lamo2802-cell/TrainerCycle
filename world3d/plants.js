@@ -96,6 +96,20 @@ function orchard(seed, orange) { // an old olive with a split trunk, or a round 
   const k = orange ? 12 : 15; for (let i = 0; i < k; i++) { const y = 1 - 1.5 * (i + .5) / k, s = Math.sqrt(Math.max(.05, 1 - y * y)), a = i * 2.4 + R() * .5, q = orange ? .8 : .7 + R() * .35; puff(B, R, V(Math.cos(a) * s * H * .42 * q, H * .62 + y * H * .34 * q, Math.sin(a) * s * H * .42 * q), orange ? .75 : .8 + R() * .25, orange ? 22 : 17, .66, orange ? [2, 2, 3] : [10, 11], crown, H * .45, .8, .5); } return { geo: B.geo(), h: H * 1.12, r: H * .62 };
 }
 
+// bougainvillea or jasmine against a wall: taller than it is deep, bushy at the top, a few bare stems at the foot
+function climber(seed) {
+  const R = rng(seed), B = new Build(), crown = V(0, 1.5, 0); for (let i = 0; i < 4; i++) { const x = (R() - .5) * .3, X = (R() - .5) * 1.7; B.limb([V(x, -.3, 0), V(x + (X - x) * .3, .8, .04), V(X, 1.9, 0)], .035, .012, 4); }
+  for (let i = 0; i < 18; i++) { const y = .30 + 2.3 * Math.pow((i + .5) / 18, .7), w = .45 + .75 * Math.min(1, y / 1.7), c = V((R() - .5) * 2 * w, y, (R() - .5) * .22); puff(B, R, c, .42 + R() * .14, 13, .42, [2, 2, 3, 4], crown, 1.3, .8, .7); }
+  return { geo: B.geo(), h: 3, r: 1.35 };
+}
+// geraniums in a clay pot
+function potted(seed, cell) { const R = rng(seed), B = new Build(); B.limb([V(0, 0, 0), V(0, .15, 0), V(0, .30, 0)], .13, .19, 7); for (let i = 0; i < 4; i++) { const a = i * 1.7 + R(); puff(B, R, V(Math.cos(a) * .13, .42 + R() * .1, Math.sin(a) * .13), .17, 8, .27, cell, V(0, .34, 0), .3, .85, .4); } return { geo: B.geo(), h: .75, r: .36 }; }
+// what flowers on them: every plant has its own colour, in clumps
+const bloom = (a, b, c, cut, n) => ` { vec3 q=vP*vec3(1.,1.,1.); float s=vnoise(vec2(q.x+q.z*.7,q.y)*${n})*.55+vnoise(vec2(q.x-q.z*.6,q.y*1.1)*${n * 3.7}+7.)*.45; vec3 f=vT.x<.55?vec3(${a}):vT.x<.8?vec3(${b}):vec3(${c}); float l=dot(col,vec3(.3,.6,.1))/.05; col=mix(col,f*clamp(l,.45,1.5),smoothstep(${cut},${cut}+.10,s)*smoothstep(.1,.35,vP.y-groundH(vP.xz))); }`;
+// long summer grass beside the road: straw with some green left in it, and here and there a drift of poppies, yellow daisies or mallow
+const STRAW = ` { vec2 q=vP.xz; float a=dot(col,vec3(.3,.6,.1)),g=smoothstep(.40,.66,fbm2(q*.09+3.)+(vT.x-.5)*.35),h=vP.y-groundH(q); col=a*mix(vec3(1.75,1.40,.80),vec3(.95,1.12,.42),g)*mix(.75,1.15,smoothstep(0.,.3,h));
+      float d=vnoise(q*.11+41.),k=vnoise(q*.031+17.); vec3 f=k<.42?vec3(.55,.035,.015):k<.60?vec3(.62,.42,.03):vec3(.36,.12,.34); col=mix(col,f,smoothstep(.56,.66,d)*smoothstep(.15,.23,h)*smoothstep(.66,.74,vnoise(vU*vec2(64.,130.)+vT.x*50.))*(1.-.6*smoothstep(8.,30.,vD))); }`;
+
 export { V, rng, h2, Build, puff, tuft };
 export class Plants {
   // kinds: another set of layers, for a place where other things grow (plants-britain.js)
@@ -120,6 +134,10 @@ export class Plants {
     if (has(1)) this.layers.push({ name: 'vine', kind: 1, row: 2.6, step: 1.25, jit: .1, reach: 1.4, models: [shrub(41, 5, 1.2, 1.05)], gap: 1.8, r0: bush, r1: [110, 180, 280, 380][l], cell: 32, tint: [1.05, 1.1, .8], trans: .8, size: r => .85 + r * .3, cast: 1 });
     if (has(2)) this.layers.push({ name: 'reed', kind: 2, row: 1.25 / Math.sqrt(D), step: 1.25 / Math.sqrt(D), jit: 1.2, reach: 1.6, wet: 1, models: [tuft(52, [7, 8], 7, 1.25, 2.5), tuft(57, [8, 7], 7, 1.2, 2.2)], gap: 1.25 / Math.sqrt(D), r0: [28, 40, 55, 70][l], r1: [160, 260, 420, 600][l], cell: 32, tint: [1.15, 1.02, .8], trans: 1, size: r => .7 + r * .45, thin: 1, cast: 1 });
     if (has(3) && l) this.layers.push({ name: 'crop', kind: 3, row: .95, step: .38, jit: .12, reach: .6, models: [tuft(63, [4, 5], 3, .46, .36)], gap: .58, r0: [0, 24, 36, 46][l], r1: 0, cell: 12, tint: [.85, .95, .62], trans: 1, size: r => .7 + r * .5 });
+    if (!kinds) this.layers.push( // last, so that everything above keeps its place
+      { name: 'straw', models: [tuft(33, [9, 8, 9], 3, .98, .62), tuft(39, [8, 9], 3, .9, .54)], gap: .42 / Math.sqrt(D), r0: [0, 20, 32, 42][q.level], r1: 0, cell: 8, off: .15, tint: [1, 1, 1], trans: 1, blend: STRAW, size: r => .45 + r * .7, want: c => c.d < 3.55 || c.d > 9 || c.lawn > .3 ? 0 : (c.d < 4.3 ? .45 : c.d < 6.2 ? .85 : .40) * (1 - c.r * .8) * (1 - c.t * .5) * Math.min(1, .25 + c.patch) },
+      { name: 'climber', at: 'climb', models: [climber(5), climber(15)], gap: 4, r0: [45, 70, 110, 140][q.level], r1: 0, cell: 32, tint: [.95, 1, .9], trans: .7, blend: bloom('.46,.015,.17', '.50,.10,.02', '.55,.53,.47', '.47', 2.6), cast: 1 },
+      { name: 'potted', at: 'pot', models: [potted(44, 4), potted(49, 5)], clay: 1, gap: 4, r0: [18, 32, 50, 65][q.level], r1: 0, cell: 32, tint: [1, 1.05, .9], trans: .6, blend: bloom('.52,.02,.02', '.50,.06,.20', '.60,.56,.50', '.55', 9.1), cast: 1 });
     this.group = new THREE.Group(); world.scene.add(this.group); this.group.userData.cast = true; this.group.userData.castMax = 9;
     for (const L of this.layers) { L.cells = new Map(); L.meshes = L.models.map((m, i) => this.solid(L, m, i)); if (L.r1) { this.photograph(L); L.card = this.cards(L); } }
     this.last = null;
@@ -146,9 +164,9 @@ export class Plants {
     return out;
   }
   cell(L, i, j, li) {
-    const key = i * 65536 + j; let c = L.cells.get(key); if (c) return c; if (L.kind !== undefined) { c = new Float32Array(this.rows(L, i, j, li)); L.cells.set(key, c); return c; } const tilled = this.fields && L.reach && !L.rock ? this.fields.near(i * L.cell, j * L.cell, (i + 1) * L.cell, (j + 1) * L.cell).filter(f => f.kind !== 2 && (f.kind !== 3 || L.reach < 3)) : null; const n = Math.round(L.cell / L.gap), g = L.cell / n, out = [];
+    const key = i * 65536 + j; let c = L.cells.get(key); if (c) return c; if (L.at) { const p = this.w.potted?.[L.at]?.get(key); L.cells.set(key, c = new Float32Array(p || [])); return c; } if (L.kind !== undefined) { c = new Float32Array(this.rows(L, i, j, li)); L.cells.set(key, c); return c; } const tilled = this.fields && L.reach && !L.rock ? this.fields.near(i * L.cell, j * L.cell, (i + 1) * L.cell, (j + 1) * L.cell).filter(f => f.kind !== 2 && (f.kind !== 3 || L.reach < 3)) : null; const n = Math.round(L.cell / L.gap), g = L.cell / n, out = [];
     for (let b = 0; b < n; b++) for (let a = 0; a < n; a++) { const X = i * n + a, Z = j * n + b, r1 = h2(X, Z, li * 7 + 1), r2 = h2(X, Z, li * 7 + 2), r3 = h2(X, Z, li * 7 + 3), r4 = h2(X, Z, li * 7 + 4), r5 = h2(X, Z, li * 7 + 5); const x = (X + .1 + r1 * .8) * g + (L.off || 0), z = (Z + .1 + r2 * .8) * g + (L.off || 0); if (this.bare(x, z) || tilled && tilled.some(f => this.fields.in(f, x, z))) continue;
-      const c = this.look(x, z); if (c.y < .9 || c.s > (L.rock ? 2.2 : 1.7) || c.s > 1.0 && r1 > .5) continue; const yard = 1 - Math.min(1, c.paved * 1.4 + c.sand * 2); if (r3 >= L.want(c, r5) * (L.reach > 3 ? 1 - Math.min(1, c.sand * 2) : yard * (1 - (L.name === 'grass' || L.lawn ? 0 : Math.min(1, c.lawn * 1.6))))) continue; const size = L.size(r4); if (L.reach && c.d < 3.2 + L.reach * size) continue; if (L.rock && size > .45 && c.d < 6.5) continue; out.push(x, c.y - (L.rock ? size * .25 : c.s * .18 * size), z, size, r5 * 6.283, r2, L.rock ? c.s : r1, r4); }
+      const c = this.look(x, z); if (c.y < .9 || c.s > (L.rock ? 2.2 : 1.7) || c.s > 1.0 && r1 > .5) continue; const yard = 1 - Math.min(1, c.paved * 1.4 + c.sand * 2); if (r3 >= L.want(c, r5) * (L.reach > 3 ? 1 - Math.min(1, c.sand * 2) : yard * (1 - (L.name === 'grass' || L.name === 'straw' || L.lawn ? 0 : Math.min(1, c.lawn * 1.6))))) continue; const size = L.size(r4); if (L.reach && c.d < 3.2 + L.reach * size) continue; if (L.rock && size > .45 && c.d < 6.5) continue; out.push(x, c.y - (L.rock ? size * .25 : c.s * .18 * size), z, size, r5 * 6.283, r2, L.rock ? c.s : r1, r4); }
     if (L.name === 'oak') for (const q of this.w.planted || []) if (Math.floor(q[0] / L.cell) === i && Math.floor(q[1] / L.cell) === j) out.push(q[0], q[3] ?? this.w.terrain.height(q[0], q[1]), q[1], q[2], q[0] % 6.28, .5, .5, .5);
     c = new Float32Array(out); L.cells.set(key, c); return c;
   }
@@ -170,7 +188,7 @@ void main(){ if(vT.y<dth(gl_FragCoord.xy)) discard; vec3 v=normalize(uCam-vP); v
 #endif
     float sl=sliver(vQ,v); ${soft(this.q) ? 'cov=cover(a,mix(1.3,.42,smoothstep(.08,.34,sl))); if(cov<.1) discard;' : 'if(a<.42||sl<.18) discard;'} n=leafN(n,vQ,vU);
     vec3 col=vary(c.rgb*c.rgb*uTint,vT.x);${L.blend || ''} float b=sunBase(L.x,vP.y-groundH(vP.xz)),far=${L.r1 ? `smoothstep(uFar*.3,uFar*${FADE},vD)` : '0.'}; float s=0.; if(far<1.) s+=(1.-far)*castShadow(vP+v*.05,n)*b; if(far>0.) s+=far*farSun(vP,n,vE.y,uSelf*vS,b); o=leafLit(col,n,v,s,vE.y*mix(1.,L.y,.6),uTrans); }
-  else { vec4 b=texture(uBarkC,vU); float s=castShadow(vP,n)*L.x; vec3 col=b.rgb*b.rgb; col=mix(vec3(dot(col,vec3(.3,.6,.1))),col,.55)*1.15; o=col/PI*(uSunCol*max(dot(n,uSun),0.)*s+skyIrr(n)*vE.y*.8); }
+  else { vec4 b=texture(uBarkC,vU); float s=castShadow(vP,n)*L.x; vec3 col=b.rgb*b.rgb; col=${L.clay ? 'vec3(.34,.135,.065)*(.75+b.g)' : 'mix(vec3(dot(col,vec3(.3,.6,.1))),col,.55)*1.15'}; o=col/PI*(uSunCol*max(dot(n,uSun),0.)*s+skyIrr(n)*vE.y*.8); }
   outColor=vec4(haze(o,vP),cov); }`;
     const mt = mat({ uniforms: { ...this.S, ...R, uTint: { value: new THREE.Vector3(...(L.tint || [1, 1, 1])) }, uTrans: { value: L.trans || 0 } }, alphaToCoverage: !L.rock && !!soft(this.q), side: L.rock ? THREE.FrontSide : THREE.DoubleSide, vertexShader: vs, fragmentShader: fs });
     const o = new THREE.Mesh(m.geos[0], mt); o.frustumCulled = false; o.renderOrder = 2; o.userData.depth = L.rock ? mat({ uniforms: R, vertexShader: vs, fragmentShader: 'void main(){ outColor=vec4(1.); }' }) : mat({ uniforms: { ...this.S, ...R }, side: THREE.DoubleSide, vertexShader: vs, fragmentShader: 'in vec2 vU; in vec3 vE; uniform sampler2D uLeaf; void main(){ if(vE.x>.5&&texture(uLeaf,vU).a<.42) discard; outColor=vec4(1.); }' });
