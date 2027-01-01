@@ -326,6 +326,11 @@
   .adapt-body p{ margin:3px 0 10px; font-size:13px; color:var(--text-dim); line-height:1.45; }
   .adapt-actions{ display:flex; gap:8px; flex-wrap:wrap; }
   .sg-opts{ display:flex; flex-direction:column; gap:8px; margin:2px 0 14px; }
+  .sg-line{ display:flex; align-items:center; gap:8px; width:100%; max-width:460px; min-height:40px; margin:2px 0 14px; padding:8px 12px; background:var(--panel-2); border:1px solid var(--line); border-radius:9px; color:var(--text-dim); font:600 13px var(--sans); text-align:left; cursor:pointer; }
+  .sg-line:hover{ border-color:#3A4452; }
+  .sg-line .v{ flex:1; min-width:0; } .sg-line .v b{ color:var(--accent); font-weight:600; }
+  .sg-line .c{ color:var(--accent); flex-shrink:0; }
+  .sg-line[aria-expanded="true"]{ margin-bottom:8px; }
   .sg-row{ display:flex; align-items:center; gap:10px; }
   .sg-row > span{ font-size:12px; color:var(--text-dim); width:52px; flex-shrink:0; }
   .sg-seg{ display:inline-flex; flex-wrap:wrap; gap:2px; background:var(--panel-2); border:1px solid var(--line); border-radius:9px; padding:3px; }
@@ -709,7 +714,17 @@ const supabase = createSupabaseClient();
       if (sgMode === 'shorter' && maxMin === 'auto') maxMin = MAX_CHOICES.filter(m => m*60 < (rideToday.durationSec || 0) - 60).pop() || MAX_CHOICES[0];
       const restDay = !!(plan && !todoToday && sessions.some(s => s.date > today && !s.skipped));
       const maxLabel = m => m < 60 ? m+'m' : Math.floor(m/60)+'h'+(m%60 ? String(m%60).padStart(2,'0') : '');
-      const segs = (beginner = false) => '<div class="sg-opts">'
+      // The choices fold into one line, so the session comes first. A tap opens them; what you've changed is picked out.
+      let optsOpen = false;
+      const segs = (beginner = false) => {
+        if (sgMode !== 'suggest') return segRows(beginner);
+        const len = sport === 'run' ? runMin : maxMin, mark = (on, t) => on ? '<b>'+t+'</b>' : t;
+        const parts = [hasRuns || tryOn ? (sport === 'run' ? 'Run' : 'Ride') : '', sport === 'run' && beginner ? '' : mark(len !== 'auto', len === 'auto' ? 'Auto length' : maxLabel(len)),
+          mark(feel, feel === 'tired' ? 'Feeling tired' : feel === 'fresh' ? 'Feeling fresh' : 'Feeling normal')].filter(Boolean);
+        return '<button type="button" class="sg-line" data-sg-opts aria-expanded="'+optsOpen+'"><span class="v">'+parts.join(' · ')+'</span><span class="c">'+(optsOpen ? 'Done' : 'Change')+'</span></button>'
+          + (optsOpen ? segRows(beginner) : '');
+      };
+      const segRows = (beginner = false) => '<div class="sg-opts">'
         + (sgMode === 'suggest' && (hasRuns || tryOn) ? '<div class="sg-row"><span>Sport</span><div class="sg-seg" role="group" aria-label="Ride or run">'
           + [['ride','Ride'],['run','Run']].map(([k, t]) => '<button data-sg-sport="'+k+'" class="'+(sport === k ? 'on' : '')+'" aria-pressed="'+(sport === k)+'">'+t+'</button>').join('')+'</div></div>' : '')
         + (sport === 'run' && sgMode === 'suggest' ? (beginner ? '' : '<div class="sg-row"><span>Time</span><div class="sg-seg" role="group" aria-label="How long to run">'
@@ -786,10 +801,11 @@ const supabase = createSupabaseClient();
           + (res.picks.length > 1 ? '<button class="t-btn" data-sg-next>Something else</button>' : '')+'</div>';
       }
       box.addEventListener('click', async e => {
-        const t = e.target.closest('[data-sg-anyway],[data-sg-max],[data-sg-feel],[data-sg-next],[data-sg-sport],[data-sg-try],[data-sg-try-no],[data-sg-log],[data-sg-export]');
+        const t = e.target.closest('[data-sg-opts],[data-sg-anyway],[data-sg-max],[data-sg-feel],[data-sg-next],[data-sg-sport],[data-sg-try],[data-sg-try-no],[data-sg-log],[data-sg-export]');
         if (!t) return;
         const setSport = v => { sport = v; pick = 0; try { localStorage.setItem('tc_suggest_sport', JSON.stringify({ date: today, v })); } catch(_){} draw(); };
-        if (t.dataset.sgAnyway){ anyway = true; sport = t.dataset.sgAnyway; pick = 0; draw(); }
+        if (t.hasAttribute('data-sg-opts')){ optsOpen = !optsOpen; draw(); box.querySelector('[data-sg-opts]').focus({ preventScroll:true }); }
+        else if (t.dataset.sgAnyway){ anyway = true; sport = t.dataset.sgAnyway; pick = 0; draw(); }
         else if (t.dataset.sgSport) setSport(t.dataset.sgSport);
         else if (t.hasAttribute('data-sg-try')){ tryOn = true; setSport('run'); }
         else if (t.hasAttribute('data-sg-try-no')){

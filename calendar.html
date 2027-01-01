@@ -115,6 +115,9 @@
   .day.today{ border-color:var(--accent); }
   .day.drop-ok{ border-color:var(--accent); border-style:dashed; background:color-mix(in srgb, var(--accent) 10%, var(--panel-2)); }
   .day .dnum{ font-size:12px; color:var(--text-dim); font-family:var(--mono); }
+  .day.picked{ background:color-mix(in srgb, var(--accent) 14%, var(--panel-2)); box-shadow:inset 0 0 0 1px color-mix(in srgb, var(--accent) 55%, transparent); }
+  .day-below{ margin-top:14px; padding-top:14px; border-top:1px solid var(--line); }
+  .db-head{ display:flex; align-items:baseline; gap:8px; margin-bottom:10px; font-size:15px; } .db-head span{ font-size:12.5px; color:var(--accent); font-weight:600; }
   .day.today .dnum{ color:var(--accent); font-weight:700; }
   .wk-total{ border-radius:8px; padding:6px 8px; font-size:12px; color:var(--text-dim); display:flex; flex-direction:column; justify-content:center; gap:2px; font-family:var(--mono); }
   .wk-total b{ color:var(--text); font-size:15px; }
@@ -182,6 +185,7 @@
     .month{ grid-template-columns:repeat(7, minmax(0,1fr)); gap:3px; }
     .month .wk-total, .month .dow.wk{ display:none; }
     .day{ min-height:64px; padding:4px; }
+    .month .day{ min-height:50px; }
     .month .chip{ padding:3px 4px; }
     .month .chip .mt, .month .chip .nm span:not(.tick){ display:none; }
     /* dates and arrows on one row, what to show and add on the next */
@@ -390,6 +394,8 @@ const supabase = createSupabaseClient();
   // ---- calendar ----
   let view = window.matchMedia('(max-width:760px)').matches ? 'week' : 'month';
   let anchor = todayIso();
+  // On a phone the month is dots only, so the day you tap is written out below it. The picked day is the anchor.
+  const dayBelow = () => view === 'month' && window.matchMedia('(max-width:760px)').matches;
 
   function chipHtml(item){
     if (item.kind === 'ride'){
@@ -453,7 +459,7 @@ const supabase = createSupabaseClient();
     const fine = window.matchMedia('(pointer:fine)').matches;
     document.getElementById('calHint').textContent = fine
       ? 'Click a day to add a note, log an activity or plan a workout.' + (plan || diary.some(it => it.kind === 'planned') ? ' Drag a planned session to move it.' : '')
-      : 'Tap a day to add to it. Swipe for the next '+(view === 'month' ? 'month' : 'week')+'.';
+      : dayBelow() ? 'Tap a day to see it below. Swipe for the next month.' : 'Tap a day to add to it. Swipe for the next '+(view === 'month' ? 'month' : 'week')+'.';
     const body = document.getElementById('calBody');
     if (view === 'month'){
       const a = parseIso(anchor);
@@ -466,14 +472,22 @@ const supabase = createSupabaseClient();
           const d = addDays(mon, i);
           const inMonth = d >= first && d <= lastDay;
           const hol = holidayOn(d, holidays);
-          html += '<div class="day'+(inMonth ? '' : ' other')+(d === today ? ' today' : '')+(hol ? ' holiday' : '')+'" data-date="'+d+'">'
+          html += '<div class="day'+(inMonth ? '' : ' other')+(d === today ? ' today' : '')+(hol ? ' holiday' : '')+(dayBelow() && d === anchor ? ' picked' : '')+'" data-date="'+d+'">'
             + '<div class="dnum">'+parseIso(d).getDate()+'<button class="day-add" data-add="'+d+'" aria-label="Add to '+longDate(d)+'">+</button></div>' + holPill(d, hol, i === 0)
             + itemsFor(d, byDate).map(chipHtml).join('') + '</div>';
         }
         const t = weekTotals(mon, byDate);
         html += '<div class="wk-total"><b>'+t.done+'</b>'+(t.planned ? 'of '+t.planned+' TSS' : 'TSS')+'<span>'+fmtMins(t.mins*60)+(t.plannedMins ? ' of '+fmtMins(t.plannedMins*60) : '')+'</span>'+matchHtml(mon, byDate)+'</div>';
       }
-      body.innerHTML = html + '</div>';
+      html += '</div>';
+      if (dayBelow()){
+        const hol = holidayOn(anchor, holidays), items = itemsFor(anchor, byDate);
+        html += '<div class="day-below" data-below><div class="db-head"><b>'+parseIso(anchor).toLocaleDateString('en-GB', { weekday:'long', day:'numeric', month:'long' })+'</b>'+(anchor === today ? '<span>Today</span>' : '')+'</div>'
+          + '<div class="week-list"><div class="day'+(hol ? ' holiday' : '')+'" data-date="'+anchor+'"><div class="items">'+holPill(anchor, hol, true)
+          + (items.length ? items.map(chipHtml).join('') : (hol ? '' : '<div class="rest">Nothing on this day</div>'))+'</div>'
+          + '<button class="day-add" data-add="'+anchor+'" aria-label="Add to '+longDate(anchor)+'">+</button></div></div></div>';
+      }
+      body.innerHTML = html;
     } else {
       const mon = mondayOf(anchor);
       const sun = addDays(mon, 6);
@@ -494,7 +508,7 @@ const supabase = createSupabaseClient();
   }
 
   function shift(dir){
-    if (view === 'month'){ const a = parseIso(anchor); anchor = isoDate(new Date(a.getFullYear(), a.getMonth()+dir, 1)); }
+    if (view === 'month'){ const a = parseIso(anchor); anchor = isoDate(new Date(a.getFullYear(), a.getMonth()+dir, 1)); if (todayIso().slice(0,7) === anchor.slice(0,7)) anchor = todayIso(); }
     else anchor = addDays(anchor, 7*dir);
     render();
     turn(dir);
@@ -582,7 +596,7 @@ const supabase = createSupabaseClient();
       if (saved) addRide(saved);
     } else window.location.href = diaryHref(s);
   }
-  document.getElementById('addBtn').addEventListener('click', ()=> addOn(anchor > todayIso() && view === 'week' ? anchor : todayIso()));
+  document.getElementById('addBtn').addEventListener('click', ()=> addOn((dayBelow() || anchor > todayIso() && view === 'week') ? anchor : todayIso()));
 
   const calBody = document.getElementById('calBody');
   // Swipe left or right for the next or previous week (or month). The page follows the finger.
@@ -644,6 +658,8 @@ const supabase = createSupabaseClient();
   }
   document.getElementById('holAddBtn').addEventListener('click', ()=> editHolidays({ date: anchor > todayIso() ? anchor : todayIso() }));
   calBody.addEventListener('click', e=>{
+    const inMonth = dayBelow() && e.target.closest('.month .day[data-date]');
+    if (inMonth){ const was = anchor; anchor = inMonth.dataset.date; render(); if (was.slice(0,7) !== anchor.slice(0,7)) turn(anchor > was ? 1 : -1); return; }
     const pill = e.target.closest('.hol-pill');
     if (pill){ editHolidays({ existing: holidays.find(h => h.id === pill.dataset.hol) }); return; }
     const rideChip = e.target.closest('.chip.done');
