@@ -3,6 +3,7 @@
 import * as THREE from './lib/three.module.min.js';
 import { drain } from './stream.js';
 import { mode } from './glsl.js';
+import { GOLD, YOUNG } from './ground-britain.js';
 import { Plants as Base, V, rng, h2, Build, puff, tuft } from './plants.js';
 
 // a spreading broadleaved tree: a trunk that forks, and clumps of leaf round the outside of a domed crown
@@ -30,6 +31,12 @@ function hedgeBit(seed, wild, bare) {
 }
 // stems with flat white flower heads, or broad leaves, for the verge
 const sprig = (seed, cells, n, w, h) => tuft(seed, cells, n, w, h);
+
+// a round bale of straw on its side
+function bale(seed) {
+  const R = rng(seed), B = new Build(), r = .64 + R() * .04, x = [-.62, -.615, -.56, .56, .615, .62]; B.limb(x.map(v => V(v, r * .95, 0)), [.02, r * .95, r, r, r * .95, .02], 0, 16);
+  for (let i = 0; i < B.p.length; i += 3) { const k = i / 51 | 0; if (k < 2 || k > 3) { B.n[i] = k < 2 ? -1 : 1; B.n[i + 1] = B.n[i + 2] = 0; const q = i / 3; B.u[q * 2] = k % 5 ? 2.2 : 0; B.u[q * 2 + 1] = q % 17 / 16; /* wound up, as the baler leaves it */ } B.e[i + 1] = Math.min(1, .5 + B.p[i + 1] * .55); } return { geo: B.geo(), h: r * 2, r: .95 };
+}
 
 // A field of wheat is only drawn plant by plant close to the rider, so each plant takes on the colour that the ground gives
 // the field (ground-britain.js), fully so where the plants end: nobody should see where that is. None stand
@@ -92,6 +99,11 @@ export class Plants extends Base {
       { name: 'nettles', models: [sprig(73, [6, 3], 3, .5, .5), sprig(79, [3, 6], 3, .55, .55)], gap: 1.0 / Math.sqrt(D), r0: [12, 22, 34, 46][q.level], r1: 0, cell: 8, off: .3, tint: [.64, .72, .5], trans: .9, size: r => .4 + r * .6, want: c => open(c) && c.edge < 1.5 ? .5 : open(c) && c.d < 8 && c.d > c.hw + 2 ? .12 * (1 - c.patch) : 0, cast: 1 },
       { name: 'garden shrub', at: 'shrub', models: [hedgeBit(83, 1), sprig(85, [6, 3, 2], 4, 1.2, 1.1)], gap: 3, r0: bush, r1: [90, 160, 240, 320][q.level], cell: 32, tint: [.68, .74, .6], trans: .6, cast: 1 },
     ];
+    // the wheat through the year: short in spring, golden in high summer; then straw in bales, and little left in flower on the verge
+    const wheat = list.find(L => L.name === 'crop'), tone = ([a, b]) => ` { if(textureLod(uNearS,nearUV(vP.xz),4.).b<.36) discard; float a0=dot(col,vec3(.3,.6,.1));${wheat.blend} vec2 q=vP.xz; vec3 g=mix(${a},${b},smoothstep(.3,.7,fbm2(q*.037+4.)+(fbm2(q*.21)-.5)*.3)); col=g*mix(clamp(a0/.085,.35,1.6),1.,smoothstep(uFar*.35,uFar*.9,vD)*.6); }`;
+    if (mode.crop === 'YOUNG') Object.assign(wheat, { models: list.find(L => L.name === 'verge').models, blend: tone(YOUNG), size: r => .50 + r * .16 }); if (mode.crop === 'RIPE') { const f = wheat.want, o = {}, sown = (x, z) => this.w.land.sample(x, z, o) && o.so > .5; Object.assign(wheat, { trans: .7, blend: tone(GOLD), want: (c, r) => !this.w.route.ride.track || f(c, r) && [[3, 3], [-3, -3], [3, -3], [-3, 3]].every(([u, v]) => sown(c.x + u, c.z + v)) ? f(c, r) : 0 }); } // gold shows up beside the concrete of a circuit: none astray
+    if (mode.crop === 'RIPE' || mode.crop === 'STUBBLE') { const c = list.find(L => L.name === 'cow parsley'), f = c.want; c.want = (c, r) => f(c, r) * .3; }
+    if (mode.crop === 'STUBBLE') { list.splice(list.indexOf(wheat), 1); list.push({ name: 'bale', models: [bale(3), bale(8)], gap: 21.6, r0: bush * 1.4, r1: [180, 300, 460, 600][q.level], cell: 108, reach: 1.2, tint: [1, 1, 1], trans: 0, bark: '.34,.26,.13', size: r => .95 + r * .12, cast: 1, want: c => c.ar > .5 && c.edge > 1.6 && c.d > 15 ? this.baled(c) : 0 }); }
     // a motor circuit is mown: short grass, and no wheat, flowers or nettles beside the track
     if (this.w.route.ride.track) for (const L of list) { if (L.name === 'verge') L.size = r => .16 + r * .22; if (L.name === 'oak' || L.name === 'ash') { const f = L.want; L.want = (c, r) => c.d < 45 ? 0 : f(c, r); } if (L.name === 'cow parsley' || L.name === 'nettles' || L.name === 'crop') { const f = L.want; L.want = (c, r) => c.d < (L.name === 'crop' ? 13.5 : 20) ? 0 : f(c, r); } }
     if (!cold) return q.level ? list : list.filter(L => L.name !== 'crop'); // too few ears to pass for a field; the ground shows it
@@ -128,6 +140,15 @@ export class Plants extends Base {
     return this.wide.get(Math.floor(x / 12) * 65536 + Math.floor(z / 12)) || 2.9;
   }
   look(x, z) {
-    const o = super.look(x, z), w = this.w; o.u = o.lawn; o.w = o.t; o.ar = o.so; o.hw = this.halfAt(x, z); o.edge = 9; for (let v = -1; v <= 1; v++) for (let u = -1; u <= 1; u++) if (this.near.has(Math.floor(x / 2 + u) * 262144 + Math.floor(z / 2 + v))) o.edge = 1; o.gr = 1; return o;
+    const o = super.look(x, z), w = this.w; o.u = o.lawn; o.w = o.t; o.ar = o.so; o.hw = this.halfAt(x, z); o.edge = 9; for (let v = -1; v <= 1; v++) for (let u = -1; u <= 1; u++) if (this.near.has(Math.floor(x / 2 + u) * 262144 + Math.floor(z / 2 + v))) o.edge = 1; o.gr = 1; o.x = x; o.z = z; return o;
   }
+  // whether there was green wheat here on the picture from May (`gr` in ground-britain.js)
+  wheat(x, z) {
+    const w = this.w.land.near; for (const [u, v] of [[0, 0], [7, 0], [-7, 0], [0, 7], [0, -7]]) { const t = w.tile(x + u, z + v); if (!t) return false; const n = Math.sqrt(t.C.length / 4), f = a => Math.floor((a / w.file - Math.floor(a / w.file)) * n), k = (f(z + v) * n + f(x + u)) * 4, c = [0, 1].map(i => { const a = t.C[k + i] / 255; return a * a * (a * .2 + .8); }); if ((c[1] - c[0] * .82) / Math.max(c[0] + c[1], .004) * 5 + .1 < .5) return false; }
+    return true;
+  }
+  // straw lies in bales in some of the fields that had wheat
+  baled({ x, z }) { return h2(Math.floor(x / 380), Math.floor(z / 380), 77) < .2 || !this.wheat(x, z) ? 0 : .8; }
+  // for the tractor: whether a place is in the way, with bales on it or wheat that is ripe
+  kept(x, z) { return mode.crop === 'RIPE' ? this.wheat(x, z) : mode.crop === 'STUBBLE' && !!this.baled({ x, z }); }
 }

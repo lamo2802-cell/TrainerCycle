@@ -46,12 +46,13 @@ const DRAW = /* glsl */`void main(){ float e=1.-vU.y; e=e*e*1.5708; float a=vU.x
 const LOOK = /* glsl */`void main(){ float y=vU.y,a=vU.x*6.28319; vec2 u=vec2(vU.x,1.-sqrt(asin(y)/1.5708)); vec3 e=textureLod(uSky,u,5.).rgb; e*=e; vec3 c=e*2./max(1.-e,.004); o=vec4(sqrt(clamp(c*uK,0.,1.)),1.); }`;
 
 export class Daylight {
-  // when: { time: now | day | morning | midday | evening | night, weather: a Weather, season: now | summer | winter, fest: now | christmas | halloween | none }
+  // when: { time: now | day | morning | midday | evening | night, weather: a Weather, season: now | spring | summer | harvest | autumn | winter, fest: now | christmas | halloween | none }
   constructor(renderer, place, when, small) {
     this.r = renderer; this.lat = place.live[0]; this.lon = place.live[1]; const now = Date.now(); this.skip = moment(when.time, this.lat, this.lon, now) - now; this.hold = when.time === 'night'; this.until = when.time === 'day' ? now + 54e5 : Infinity; this.wx = when.weather; this.seen = { ...this.wx.now }; this.W = small ? 1024 : 2048; this.H = small ? 256 : 512;
-    const m = new Date(now + this.skip).getMonth(); this.winter = mode.winter = when.season === 'winter' || when.season !== 'summer' && (m > 9 || m < 3);
+    const D = new Date(now + this.skip), m = D.getMonth() + D.getDate() / 32, year = m < 3 || m >= 10 ? 'winter' : m < 5.1 ? 'spring' : m < 6.2 ? 'summer' : m < 7.7 ? 'harvest' : 'autumn', now_ = !when.season || when.season === 'now', season = now_ ? year : when.season; this.winter = mode.winter = season === 'winter';
+    mode.crop = { spring: 'YOUNG', harvest: 'RIPE', autumn: 'STUBBLE' }[season] || ''; // the wheat: in ear in June, golden from early July, cut from late August
     // cold: people wear a coat, riders long sleeves and leggings
-    const t = this.wx.pick || when.season === 'winter' || when.season === 'summer' ? undefined : this.seen.temp; mode.cold = t === undefined ? this.winter : t < (this.winter ? 15 : 11);
+    const t = this.wx.pick || !now_ ? undefined : this.seen.temp; mode.cold = t === undefined ? this.winter : t < (this.winter ? 15 : 11);
     mode.fest = ['christmas', 'halloween'].includes(when.fest) ? when.fest : when.fest === 'none' ? '' : festival(now);
     // lamps are put into the shaders when they will be needed: it is dark, or will be before a long ride is over
     let low = 90; for (let h = 0; h < (when.time === 'day' ? 1.5 : 4); h += .25) low = Math.min(low, sunAt(this.time + (this.hold ? 0 : h * 36e5), this.lat, this.lon).el); mode.night = low < 3 || this.seen.cover > .5 && low < 6;

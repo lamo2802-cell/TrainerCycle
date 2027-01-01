@@ -80,7 +80,7 @@ void main(){ float k=floor(vA.z+.5),big=fbm2(vP.xz*.35),d=distance(vP,uCam); if(
   plan(s, dir) { const L = this.w.route.length; this.spots = []; for (let p = s + dir * R0(60, 1500); p > 150 && p < L - 150; p += dir * R0(1900, 5200)) this.spots.push(p); }
   follow() { this.spots = null; this.look = null; }
   // whether x, z is open arable land. NaN: the land there has not come yet
-  open(x, z) { const o = this.o ||= {}, w = this.w; if (!w.land.sample(x, z, o)) return NaN; return o.so > .3 && o.t < .15 && o.paved < .1 && o.d > 11 && !w.inside?.(x, z, 6); }
+  open(x, z) { const o = this.o ||= {}, w = this.w; if (!w.land.sample(x, z, o)) return NaN; return o.so > .3 && o.t < .15 && o.paved < .1 && o.d > 11 && !w.inside?.(x, z, 6) && !w.plants?.kept?.(x, z); }
   // a field to the side of the ride at s
   field(s) {
     const { route, land } = this.w, q = route.at(s, {}), need = [LONG / 2 + 13, ROWS * WIDE / 2 + 2];
