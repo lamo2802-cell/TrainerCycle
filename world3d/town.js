@@ -154,7 +154,8 @@ export function makeTown(world, kit, data, tiles, walk) {
   boats.forEach((l, k) => strew('boat' + k, () => boat(k), l, low ? 700 : 1300, ([x, z, a, r]) => { for (const [u, v] of [[0, 0], [2.4, 0], [-2.4, 0], [0, 2.4], [0, -2.4]]) if (H(x + u, z + v) > -.25) return null; return [x, -.02, z, .85 + r * .35, Math.atan2(-Math.sin(a), Math.cos(a)), .88 + .2 * rnd(z, x)]; }));
 
   // ---- parasols in rows on the wide parts of the beach
-  const shade = []; for (const p of data.beach || []) { const [x0, x1, z0, z1] = bounds(p); for (let z = z0; z < z1; z += 4.6) for (let x = x0; x < x1; x += 4.6) if (rnd(Math.floor(x / 60), Math.floor(z / 60)) < .62 && inside(p, x, z) && inside(p, x + 3, z) && inside(p, x - 3, z) && inside(p, x, z + 3) && inside(p, x, z - 3)) shade.push([x, z]); }
+  const shade = [], sand = []; for (const p of data.beach || []) { const [x0, x1, z0, z1] = bounds(p); for (let z = z0; z < z1; z += 4.6) for (let x = x0; x < x1; x += 4.6) if (inside(p, x, z) && inside(p, x + 3, z) && inside(p, x - 3, z) && inside(p, x, z + 3) && inside(p, x, z - 3)) (rnd(Math.floor(x / 60), Math.floor(z / 60)) < .62 ? shade : sand).push([x, z]); }
+  (world.beach ||= []).push(...shade.map(([x, z]) => [x, z, 2.2 + rnd(x, z) * .3]), ...sand.map(([x, z]) => [x, z, null])); // for the people there (beach.js): with a parasol and which way it is turned, or only sand
   strew('parasol', parasol, shade, low ? 260 : 560, ([x, z]) => { const y = H(x, z); return y > .3 && y < 3 && clear(x, z, 7) ? [x, y, z, 1, 2.2 + rnd(x, z) * .3, .9 + .2 * rnd(z, x)] : null; });
   return { inside, bounds, strew, many, paint };
 }
