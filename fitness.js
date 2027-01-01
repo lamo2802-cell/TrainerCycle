@@ -2,7 +2,7 @@
 // The tiles alone also show on Calendar and Today, from training-load.js.
 import { still } from './page-motion.js?v=1';
 import { isoDate, parseIso, addDays, daysBetween, todayIso, planSessions, loadFollowState, loadDoneDays, isSkipped } from './plan-schedule.js?v=6';
-import { loadSeries, formLabel, formZone, FORM_ZONES, rampRate, rampNote, RAMP_FAST } from './training-load.js?v=3';
+import { loadSeries, formLabel, formZone, FORM_ZONES, rampRate, rampNote, RAMP_FAST } from './training-load.js?v=4';
 import { applySwaps } from './adapt.js?v=5';
 import { loadHolidays, applyHolidays } from './holidays.js?v=3';
 import { composeFollowed, loadPlanRow } from './run-plans.js?v=4';
@@ -60,13 +60,13 @@ const PANEL = `
       <span class="series"><i style="background:var(--s-fitness)"></i>Fitness</span>
       <span class="series"><i style="background:var(--s-fatigue)"></i>Fatigue</span>
       <span class="series"><i style="background:var(--s-form)"></i>Form</span>
-      <span class="fz-key" title="Shaded bands behind the chart show which form zone you were in">Form zones: <i style="background:#2fb36d"></i>building <i style="background:#3b8fd9"></i>fresh <i style="background:#e0564a"></i>very tired</span>
+      <span class="fz-key" title="Shaded bands behind the chart show which form zone you were in">Form zones: <i style="background:#e0564a"></i>very tired <i style="background:#d9a21b"></i>building (tired) <i style="background:#2fb36d"></i>fresh</span>
       <span data-t="legendPlanned" style="display:none;"><i class="dash"></i>If you do the plan</span>
     </div>
   </div>
   <div class="seg fit-range" role="group" aria-label="Time range"><button data-back="42">6 wks</button><button data-back="90" class="on">3 mths</button><button data-back="180">6 mths</button><button data-back="365">1 year</button></div>
   <div class="chart-wrap"><canvas class="fit-chart"></canvas><div class="chart-tip"></div></div>
-  <div class="fit-explain">Fitness is your average daily TSS over the last six weeks, Fatigue over the last week, and Form is Fitness minus Fatigue. Hard weeks push Form negative; a rest week lets it bounce back before a test or event. The dashed lines show where your plan takes you if you do every session. The shaded bands are form zones: green (−10 to −30) is where training makes you fitter, red (below −30) means ease off, blue (+5 to +25) is fresh for a test or race. Ramp rate is how much Fitness rose this week; more than 7 a week is hard to keep up.</div>
+  <div class="fit-explain">Fitness is your average daily TSS over the last six weeks, Fatigue over the last week, and Form is Fitness minus Fatigue. Hard weeks push Form negative; a rest week lets it bounce back before a test or event. The dashed lines show where your plan takes you if you do every session. The shaded bands are form zones: red (below −30) is very tired, so ease off, amber (−10 to −30) is tired in the way that makes you fitter, green (+5 to +25) is fresh for a test or race. Ramp rate is how much Fitness rose this week; more than 7 a week is hard to keep up.</div>
 </div>`;
 
 // el: an empty container. rides: activities with started_at and tss. planned: from loadPlanned().
