@@ -17,7 +17,7 @@
 <script>if(window.matchMedia('(display-mode: standalone)').matches||window.matchMedia('(display-mode: fullscreen)').matches||window.navigator.standalone===true)document.documentElement.classList.add('standalone');</script>
 <link rel="icon" type="image/svg+xml" href="logo.svg">
 <link rel="manifest" href="manifest.json">
-<link rel="stylesheet" href="app-nav.css?v=8">
+<link rel="stylesheet" href="app-nav.css?v=9">
 <script>try{if(!/\/(index\.html)?$/.test(location.pathname)||Object.keys(localStorage).some(function(k){return /^sb-.+-auth-token$/.test(k)}))document.documentElement.classList.add('has-appnav');}catch(e){}</script>
 <meta name="theme-color" content="#10141A">
 <link rel="apple-touch-icon" href="icon-192.png">
@@ -223,6 +223,7 @@
   .link-btn{ background:none; border:none; color:var(--accent); font-size:12.5px; padding:0; margin:0; width:auto; cursor:pointer; font-family:inherit; text-transform:none; letter-spacing:0; }
   .streak{ display:flex; align-items:center; gap:8px; margin-top:12px; padding-top:12px; border-top:1px solid var(--line); font-size:13px; }
   .streak svg{ width:18px; height:18px; fill:#F08A3C; flex-shrink:0; }
+  .streak b{ white-space:nowrap; }
   .streak span{ color:var(--text-dim); }
   .pb-chips{ display:flex; gap:6px; flex-wrap:wrap; margin-top:6px; }
   .pb-chip{ font-size:11.5px; font-weight:600; color:#E8B93D; background:rgba(232,185,61,.12); border:1px solid rgba(232,185,61,.4); padding:2px 8px; border-radius:20px; }

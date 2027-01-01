@@ -15,7 +15,7 @@
 <link rel="apple-touch-icon" href="icon-192.png">
 <script>/* No session to open (?load, ?retest or one to resume): show the front page with the app nav; the player opens after Start. TVs go straight to the player. */try{var q=new URLSearchParams(location.search),L=JSON.parse(localStorage.getItem('tc_strength_live')||'null');if(!document.documentElement.classList.contains('tv')&&!q.has('load')&&!q.has('retest')&&!(L&&L.v===1&&Date.now()-L.savedAt<432e5))document.documentElement.classList.add('ts-home','has-appnav');}catch(e){}</script>
 <script>if('serviceWorker' in navigator){navigator.serviceWorker.register('service-worker.js');}</script>
-<link rel="stylesheet" href="app-nav.css?v=8">
+<link rel="stylesheet" href="app-nav.css?v=9">
 <style>
   :root{
     --bg: #10141A; --panel: #171D25; --panel-2: #1D242D; --line: #2A323D;
@@ -1263,7 +1263,7 @@ const supabase = createSupabaseClient();
     return '<svg class="lift-chart" viewBox="0 0 '+W+' '+H+'" style="font:10px var(--mono); fill:#8C97A6;" role="img" aria-label="'+v.name+' over your last '+pts.length+' sessions">'+g+line('e','#E7ECF2',true)+line('y','#45D6C4')+dots
       + '<text x="'+L+'" y="'+(H-4)+'">'+unit+(v.load==='hand'||v.load==='total' ? ' · dashed: estimated max' : '')+'</text></svg>';
   }
-  const goalDate = iso => new Date(iso + 'T12:00:00').toLocaleDateString(undefined, { day:'numeric', month:'short' });
+  const goalDate = iso => new Date(iso + 'T12:00:00').toLocaleDateString('en-GB', { day:'numeric', month:'short' });
   function goalRow(g){
     const pct = g.done ? 1 : goalProgress(g, history[g.variant] || []);
     return '<div class="goal-row"><div class="goal-t"><span>'+vinfo(g.variant).name+' · <b>'+goalText(g)+'</b></span><span>'+(g.done ? 'Done ✓' : Math.round(pct*100)+'%')+'</span></div>'
@@ -1298,7 +1298,7 @@ const supabase = createSupabaseClient();
   function showLift(id){
     const v = vinfo(id), L = liftSummary(id, history[id] || []);
     const box = document.createElement('div');
-    const shortDate = iso => new Date(iso).toLocaleDateString(undefined, { day:'numeric', month:'short' });
+    const shortDate = iso => new Date(iso).toLocaleDateString('en-GB', { day:'numeric', month:'short' });
     const g = goals.find(x => x.variant === id && !x.done);
     box.innerHTML = '<p>Best: <b>'+bestText(L)+'</b>'+(L.best ? ' · estimated max <b>'+fmtLoad(id, L.best.e)+'</b>' : '')+'</p>' + liftChart(id)
       + (g ? goalRow(g) : '')

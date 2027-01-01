@@ -201,3 +201,23 @@ html.has-appnav .page-banner{ display:none; }
 .fade-in{ animation:fade-in .28s ease both; }
 @keyframes fade-in{ from{ opacity:0; transform:translateY(4px); } to{ opacity:1; transform:none; } }
 @media (prefers-reduced-motion: reduce){ .fade-in{ animation:none; } }
+
+/* Phones: the same side margins on every page, narrow enough to leave the room to what's on it. */
+@media (max-width:600px){
+  html.has-appnav .main{ padding-left:16px; padding-right:16px; max-width:none; }
+}
+
+/* Jump row on long pages (jump-row.js): sticks under the top bar and marks the section on screen. */
+.jump-row{
+  position:sticky; top:var(--topbar-h, 80px); z-index:20; display:flex; gap:8px; overflow-x:auto; scrollbar-width:none;
+  margin:0 -16px 18px; padding:10px 16px; background:var(--bg, #10141A); border-bottom:1px solid transparent;
+}
+.jump-row::-webkit-scrollbar{ display:none; }
+.jump-row.stuck{ border-bottom-color:#2A323D; }
+.jump-row a{
+  flex:0 0 auto; display:flex; align-items:center; min-height:36px; padding:0 14px; border-radius:18px; border:1px solid #2A323D;
+  background:#171D25; color:#8C97A6; font-size:13px; font-weight:600; text-decoration:none; white-space:nowrap;
+}
+.jump-row a:hover{ color:#E7ECF2; border-color:#3A4452; }
+.jump-row a.on{ color:#45D6C4; border-color:#45D6C4; background:rgba(69,214,196,.1); }
+.jump-row a:focus-visible{ outline:2px solid #45D6C4; outline-offset:2px; }

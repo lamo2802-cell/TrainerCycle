@@ -10,7 +10,7 @@
 <script>if(window.matchMedia('(display-mode: standalone)').matches||window.matchMedia('(display-mode: fullscreen)').matches||window.navigator.standalone===true)document.documentElement.classList.add('standalone');</script>
 <link rel="icon" type="image/svg+xml" href="logo.svg">
 <link rel="manifest" href="manifest.json">
-<link rel="stylesheet" href="app-nav.css?v=8">
+<link rel="stylesheet" href="app-nav.css?v=9">
 <script>try{if(!/\/(index\.html)?$/.test(location.pathname)||Object.keys(localStorage).some(function(k){return /^sb-.+-auth-token$/.test(k)}))document.documentElement.classList.add('has-appnav');}catch(e){}</script>
 <meta name="theme-color" content="#10141A">
 <link rel="apple-touch-icon" href="icon-192.png">
@@ -75,7 +75,7 @@
   .page-nav a:hover{ background:var(--panel-2); color:var(--text); }
   .page-nav a.active{ background:var(--panel-2); color:var(--accent); font-weight:600; }
 
-  h1{ font-size:22px; margin:0 0 24px; }
+  h1{ font-size:24px; margin:0 0 6px; }
   .panel{ background:var(--panel); border:1px solid var(--line); border-radius:10px; padding:20px; margin-bottom:16px; }
   .panel-title{ font-size:15px; font-weight:600; margin-bottom:4px; }
   .panel-desc{ color:var(--text-dim); font-size:12.5px; margin-bottom:16px; line-height:1.5; }
@@ -103,8 +103,8 @@
   .eq-range{ display:flex; align-items:center; gap:5px; color:var(--text-dim); font-size:12.5px; }
   .eq-range input{ width:58px; padding:6px 6px; }
   .set-group-title{ font-size:11.5px; color:var(--text-dim); text-transform:uppercase; letter-spacing:.07em; font-weight:600; margin:26px 0 10px; }
-  h1 + .set-group-title{ margin-top:0; }
-  .set-group-title[id]{ scroll-margin-top:90px; }
+  .jump-row + .set-group-title{ margin-top:0; }
+  .set-group-title[id]{ scroll-margin-top:calc(var(--topbar-h) + 70px); }
   .set-group-note{ color:var(--text-dim); font-size:13px; line-height:1.45; margin:-4px 0 12px; max-width:680px; }
   .set-group.two{ display:grid; grid-template-columns:repeat(2, minmax(0,1fr)); gap:0 16px; }
   @media (max-width:760px){ .set-group.two{ grid-template-columns:1fr; } }
@@ -143,6 +143,8 @@
   <div class="main">
     <div class="page-banner" style="background-image:url('banner-settings.jpg');"></div>
     <h1>Settings</h1>
+
+    <nav class="jump-row" id="jumpRow" aria-label="Settings sections"><a href="#zones">Your zones</a><a href="#strength">Strength</a><a href="#riding">Riding</a><a href="#connections">Connections</a><a href="#account">Account</a></nav>
 
     <div class="set-group-title" id="zones">Your zones</div>
     <div class="set-group-note">Every target in the app comes from these: power for rides, pace for runs and swims, heart rate when there's no power. Change one here and it's used everywhere.</div>
@@ -263,7 +265,7 @@
     </div>
     </div>
 
-    <div class="set-group-title">Riding</div>
+    <div class="set-group-title" id="riding">Riding</div>
     <div class="set-group two">
     <div class="panel">
       <div class="panel-title">Trainer</div>
@@ -288,7 +290,7 @@
 
     </div>
 
-    <div class="set-group-title">Connections</div>
+    <div class="set-group-title" id="connections">Connections</div>
     <div class="set-group">
     <div class="panel">
       <div class="panel-title">Session reminders</div>
@@ -330,7 +332,7 @@
 
     </div>
 
-    <div class="set-group-title">Account</div>
+    <div class="set-group-title" id="account">Account</div>
     <div class="set-group">
     <div class="panel">
       <div class="panel-title">Subscription</div>
@@ -366,10 +368,12 @@
 </div>
 
 <script type="module">
+import { wireJumpRow } from './jump-row.js?v=1';
 import { createSupabaseClient, requireAuth, renderSidebarUserBadge, showSubscribeNudge, saveMarketingConsent, PLAY_MANAGE_URL, isPlayApp, startCheckout } from './auth.js?v=26';
 import { RUN_PACE_KEY, parsePace, parseDuration, fmtPace, thresholdFrom5k, setRunPace } from './run.js?v=9';
 import { SWIM_CSS_KEY, parseSwimPace, fmtSwimPace, cssFromTimeTrial } from './swim.js?v=2';
 import { ask } from './sheet.js?v=4';
+wireJumpRow(document.getElementById('jumpRow'));
 import { EQUIPMENT_KEY, GYM_EQUIPMENT, loadStrengthSettings, saveSetting, logBodyWeight } from './strength-kit.js?v=7';
 import { FEED_TOKEN_KEY, FEED_KEY, feedLink, feedEvents, syncCalendarFeed } from './calfeed.js?v=5';
 import { pushSupported, needsHomeScreen, loadReminders, saveReminders, deviceHasReminders, enableDevice, disableAll } from './reminders.js?v=1';

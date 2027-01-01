@@ -10,7 +10,7 @@
 <script>if(window.matchMedia('(display-mode: standalone)').matches||window.matchMedia('(display-mode: fullscreen)').matches||window.navigator.standalone===true)document.documentElement.classList.add('standalone');</script>
 <link rel="icon" type="image/svg+xml" href="logo.svg">
 <link rel="manifest" href="manifest.json">
-<link rel="stylesheet" href="app-nav.css?v=8">
+<link rel="stylesheet" href="app-nav.css?v=9">
 <script>try{if(!/\/(index\.html)?$/.test(location.pathname)||Object.keys(localStorage).some(function(k){return /^sb-.+-auth-token$/.test(k)}))document.documentElement.classList.add('has-appnav');}catch(e){}</script>
 <meta name="theme-color" content="#10141A">
 <link rel="apple-touch-icon" href="icon-192.png">
@@ -210,6 +210,12 @@
   .picker-durs .pick-btn{ align-items:center; text-align:center; min-height:72px; }
   .pick-big{ font-family:var(--mono); font-size:24px; font-weight:600; }
   .pick-label{ font-size:15px; font-weight:600; }
+  @media (max-width:600px){
+    .picker{ padding:16px; }
+    .picker-opts{ gap:8px; } .picker-durs{ grid-template-columns:repeat(3, minmax(0,1fr)); } .picker-feels{ grid-template-columns:repeat(2, minmax(0,1fr)); }
+    .pick-btn{ min-height:60px; padding:8px 12px; } .picker-durs .pick-btn{ min-height:58px; gap:0; } .pick-big{ font-size:21px; }
+  }
+  .lib-more{ display:block; width:100%; margin:12px 0 0; min-height:44px; font-weight:600; }
   .pick-sub{ font-size:12px; color:var(--text-dim); }
   .plan-nudge{ display:flex; align-items:center; gap:12px; flex-wrap:wrap; padding:12px 16px; border:1px solid var(--line); border-radius:10px; color:#B4BDC9; margin-bottom:22px; font-size:14px; }
   .plan-nudge .pn-text{ flex:1; min-width:200px; }
@@ -857,6 +863,22 @@ const supabase = createSupabaseClient();
     } catch(_){ /* the nudge is optional; stay hidden if anything fails */ }
   }
 
+  // The full lists open with the first few, and a button for the rest. Changing a filter starts again from the top.
+  const LIST_FIRST = window.matchMedia('(max-width:600px)').matches ? 8 : 24;
+  const listOpen = {};           // 'ride' | 'run' -> the filters it was opened in full for
+  function cutList(kind, items, key){
+    if (items.length <= LIST_FIRST + 4 || listOpen[kind] === key) return { items, more:'' };
+    return { items: items.slice(0, LIST_FIRST), more:'<button type="button" class="lib-more" style="grid-column:1/-1" data-list-more="'+kind+'" data-key="'+escapeHtml(key)+'">Show all '+items.length+'</button>' };
+  }
+  document.addEventListener('click', e => {
+    const b = e.target.closest('[data-list-more]'); if (!b) return;
+    const kind = b.dataset.listMore, list = b.parentElement, n = list.querySelectorAll('.lib-item').length;
+    listOpen[kind] = b.dataset.key;
+    if (kind === 'run') renderRunList(); else renderLibrary();
+    const next = list.querySelectorAll('.lib-item')[n];
+    if (next){ next.tabIndex = -1; next.focus({ preventScroll:true }); }
+  });
+
   // ---- full library list ----
   function renderLibrary(){
     const el = document.getElementById('libraryList');
@@ -911,7 +933,8 @@ const supabase = createSupabaseClient();
       return;
     }
 
-    el.innerHTML = items.map(({w, stats})=>{
+    const cut = cutList('ride', items, [durVal, filterVal, sortVal, searchVal].join('|'));
+    el.innerHTML = cut.items.map(({w, stats})=>{
       const isOwn = w.user_id === user.id;
       return '<div class="lib-item" data-preview="'+w.id+'">'
         + '<div class="lib-item-row">'
@@ -923,7 +946,7 @@ const supabase = createSupabaseClient();
         + '</div></div>'
         + (isOwn ? '<div class="lib-actions"><button class="ghost danger" data-del="'+w.id+'">Delete</button></div>' : '')
         + '</div>';
-    }).join('');
+    }).join('') + cut.more;
   }
   function onFilterChange(){
     prefs.filterDuration = document.getElementById('filterDuration').value;
@@ -1079,13 +1102,14 @@ const supabase = createSupabaseClient();
       };
       return;
     }
-    el.innerHTML = items.map(r => '<div class="lib-item" data-run="'+escapeHtml(r.id)+'">'
+    const cut = cutList('run', items, [durVal, typeVal, sortVal, q].join('|'));
+    el.innerHTML = cut.items.map(r => '<div class="lib-item" data-run="'+escapeHtml(r.id)+'">'
       + '<div class="lib-item-row">'+runProfileSVG(r.s.steps, 'lib-chart')
       + '<div class="lib-item-text"><div class="lib-name">'+escapeHtml(r.s.name)+'<span class="lib-tag" style="color:'+RUN_TYPES[r.type].color+'">'+RUN_TYPES[r.type].label+'</span></div>'
       + '<div class="lib-meta">'+fmtLen(r.s.mins*60)+(r.s.tss ? '  ·  '+r.s.tss+' TSS' : '')+'</div>'
       + '<div class="lib-levels">'+runLevelChip(r)+'</div></div></div>'
       + '<div class="run-desc">'+escapeHtml(r.s.text)+'</div>'
-      + '</div>').join('');
+      + '</div>').join('') + cut.more;
   }
   document.getElementById('runList').addEventListener('click', e => { const row = e.target.closest('[data-run]'); if (row) showRunPreview(row.dataset.run); });
 

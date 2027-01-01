@@ -10,7 +10,7 @@
 <script>if(window.matchMedia('(display-mode: standalone)').matches||window.matchMedia('(display-mode: fullscreen)').matches||window.navigator.standalone===true)document.documentElement.classList.add('standalone');</script>
 <link rel="icon" type="image/svg+xml" href="logo.svg">
 <link rel="manifest" href="manifest.json">
-<link rel="stylesheet" href="app-nav.css?v=8">
+<link rel="stylesheet" href="app-nav.css?v=9">
 <script>try{if(!/\/(index\.html)?$/.test(location.pathname)||Object.keys(localStorage).some(function(k){return /^sb-.+-auth-token$/.test(k)}))document.documentElement.classList.add('has-appnav');}catch(e){}</script>
 <meta name="theme-color" content="#10141A">
 <link rel="apple-touch-icon" href="icon-192.png">
@@ -100,10 +100,11 @@
   .following-banner .fb-top{ display:flex; align-items:center; justify-content:space-between; gap:16px; flex-wrap:wrap; margin-bottom:10px; }
   .following-banner .fb-plan-name{ font-size:16px; font-weight:600; }
   .following-banner .fb-week{ color:var(--text-dim); font-size:12.5px; margin-top:3px; }
-  .following-banner .fb-actions{ display:flex; gap:8px; }
+  .following-banner .fb-actions{ display:flex; flex-wrap:wrap; gap:8px; }
   .following-banner .fb-actions a{ text-decoration:none; }
   @media (max-width:600px){
     .following-banner{ padding:16px; }
+    .following-banner button.ghost{ padding:9px 11px; }
     .following-banner .fb-next{ padding:12px; }
     .following-banner .fb-next > div:last-child{ width:100%; }
     .following-banner .fb-next > div:last-child a{ flex:1; }
@@ -114,7 +115,8 @@
   .following-banner .fb-next-text b{ color:var(--accent); }
   .following-banner button.ghost{ background:none; border:1px solid var(--line); font-size:12.5px; padding:9px 14px; width:auto; min-height:38px; }
 
-  .follow-btn{ font-size:12.5px; padding:9px 16px; width:auto; min-height:38px; }
+  .follow-btn, .following-banner .fb-actions button{ white-space:nowrap; }
+  .follow-btn{ flex-shrink:0; font-size:12.5px; padding:9px 16px; width:auto; min-height:38px; }
   .follow-btn.following{ background:var(--accent); color:#08211E; border-color:var(--accent); font-weight:600; }
 
   .phase-roadmap{
@@ -133,8 +135,21 @@
   .phase-arrow{ display:flex; align-items:center; justify-content:center; color:var(--text-dim); font-size:18px; flex-shrink:0; padding:0 2px; }
   .phase-roadmap-note{ font-size:11.5px; color:var(--text-dim); margin-top:14px; line-height:1.4; }
   @media (max-width:700px){
-    .phase-roadmap-track{ flex-direction:column; }
-    .phase-arrow{ transform:rotate(90deg); padding:2px 0; }
+    /* one line of steps down the side, a row each */
+    .phase-roadmap{ padding:14px 16px; }
+    .phase-roadmap-track{ flex-direction:column; flex-wrap:nowrap; gap:0; }
+    .phase-arrow{ display:none; }
+    .phase-stop{ position:relative; min-width:0; display:grid; grid-template-columns:84px minmax(0,1fr); gap:10px; align-items:baseline; background:none; border-radius:0; padding:7px 0 7px 20px; }
+    .phase-stop::before{ content:''; position:absolute; left:2px; top:13px; width:9px; height:9px; border-radius:50%; background:var(--accent); }
+    .phase-stop:not(:last-child)::after{ content:''; position:absolute; left:6px; top:24px; bottom:-11px; width:1px; background:var(--line); }
+    .phase-stop-name{ margin:0; }
+    .phase-stop-desc{ font-size:12.5px; }
+    .phase-roadmap-note{ margin-top:8px; }
+    .plan-card{ padding:16px; }
+    .plan-name{ display:block; margin-bottom:5px; }
+    .plan-tag{ margin:0 6px 0 0; }
+    .plan-desc{ margin-top:10px; }
+    .edit-link{ display:inline-block; }
   }
 
   .phase-group-title{ font-size:13px; font-weight:600; color:var(--text-dim); text-transform:uppercase; letter-spacing:.04em; margin:24px 0 10px; }
