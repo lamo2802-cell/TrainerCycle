@@ -147,7 +147,7 @@ export class People {
 }
 
 export class Life {
-  static async load(ride) { const l = new Life(); l.r = ride; l.traffic = ride.w.route.place.traffic === false ? null : new Traffic(ride); l.people = await (ride.w.day ? (await import('./people-britain.js')).Villagers : People).load(ride.w); if (ride.w.route.place.left && !ride.w.route.circuit) l.tractors = new (await import('./tractors-britain.js')).Tractors(ride.w); if (mode.fest === 'halloween') l.kids = await (await import('./children-britain.js')).Kids.load(ride.w, l.people.files); return l; }
+  static async load(ride) { const l = new Life(); l.r = ride; l.traffic = ride.w.route.place.traffic === false ? null : new Traffic(ride); l.people = await (ride.w.day && ride.w.route.place.live ? (await import('./people-britain.js')).Villagers : People).load(ride.w); if (ride.w.route.place.left && !ride.w.route.circuit) l.tractors = new (await import('./tractors-britain.js')).Tractors(ride.w); if (mode.fest === 'halloween') l.kids = await (await import('./children-britain.js')).Kids.load(ride.w, l.people.files); return l; }
   update(dt) { const r = this.r; this.traffic?.update(dt); const a = r.w.route.at(r.s, this.a ||= {}), f = this.f ||= {}; f.fx = a.fx * r.dir; f.fz = a.fz * r.dir; this.people.update(dt, f); this.kids?.update(dt, f); this.tractors?.update(dt, { s: r.s, dir: r.dir }); }
   follow(was, to, dir) { this.traffic?.follow(was, to, dir); this.tractors?.follow(); }
 }
