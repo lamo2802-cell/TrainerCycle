@@ -6,7 +6,7 @@
 // Each card opens the tab with the full charts. Nothing here is stored. The verdicts come from the same
 // helpers as Today and Fitness & form (statusNow, formZone, goalProgress), so the pages can't disagree.
 import { isoDate, parseIso, addDays, daysBetween } from './plan-schedule.js?v=6';
-import { loadSeries, formLabel, FORM_ZONES } from './training-load.js?v=3';
+import { loadSeries, formLabel, FORM_ZONES } from './training-load.js?v=4';
 import { statusNow, trainingStatus } from './suggest.js?v=14';
 import { sessionZones, distribution, BANDS3 } from './zone-time.js?v=1';
 import { estimateFtp, shouldSuggest } from './ftp-estimate.js?v=1';
