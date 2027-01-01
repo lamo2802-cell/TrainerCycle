@@ -20,6 +20,9 @@ void main(){
   float rd=L.z*40.,nd=1.-smoothstep(220.,900.,d),md=1.-smoothstep(1500.,5000.,d);
   float f1=fbm2(p*.21),f2=fbm2(p*.037+4.),f3=fbm2(p*1.3+2.),jit=(f1-.5)*.5;
   float urb=smoothstep(.2,.6,use.y+jit*.4),wood=smoothstep(.35,.65,sp.g+jit*.7),ar=smoothstep(.42,.58,sp.b+jit*.25)*(1.-wood);
+#ifdef WINTER
+  if(ar>0.) ar*=mix(1.,smoothstep(.24,.44,textureLod(uNearS,nearUV(p),4.).b),w); // a few metres of bare earth in the grass is no field
+#endif
   float sl=max(lum(sat),.004); vec3 hue=sat/sl; float gr=clamp((sat.g-sat.r*.82)/max(sat.r+sat.g,.004)*5.+.1,0.,1.); // how green the field was in late May
   vec3 col=vec3(.1),dn=vec3(0.); float rough=.95,ao=1.;
   // the colour of living grass: fresh, a little blue in the shade, yellow where it has gone to seed
@@ -39,11 +42,12 @@ void main(){
     // crops: a dense green carpet from a rider's height; the drill rows show close by, and brown soil where it is sown late
     float row=rd*8.4,rw=fwidth(row),ridge=(.5+.5*sin(row))*(1.-smoothstep(1.2,2.8,rw))*smoothstep(39.,34.,rd); // furrows along the road, as far as they can be told apart
     vec3 soil=s.c*vec3(.60,.52,.42)*(.62+.40*f1+.22*f3)*(.84+.32*ridge); vec3 leaf=mix(vec3(.052,.088,.026),vec3(.090,.112,.040),f2)*(.62+.38*gl)*(.8+.4*f3); float tq=abs(mod(rd-15.,24.)-2.),tram=smoothstep(.34,.20,abs(tq-1.))*smoothstep(39.5,37.,rd)*(1.-smoothstep(70.,160.,d)); leaf*=mix(1.,.50,tram); vec3 cr=mix(soil*mix(1.,.8,tram),leaf,gr);
-#if defined(TRACK)&&defined(WINTER)
-    // young wheat on the old airfield, as on pictures of it: bright green rows with the soil between them, which follow the
-    // track round the edge of a field and run straight along the runway inside it, and where the two meet a line left bare
+#ifdef WINTER
+    // young wheat, as on pictures of Blyton Park: bright green rows with the soil between them, which follow the road round
+    // the edge of a field and run straight inside it, and where the two meet a line left bare; ploughed land has furrows
     { float a=dot(p,vec2(.939,.344)),hd=smoothstep(33.,33.6,rd),x=mix(rd,a,step(.5,hd))+(f3-.5)*.10,ph=x/.66*6.2832,fw=fwidth(ph),seen=1.-smoothstep(2.2,4.6,fw),line=.5+.5*sin(ph); float thick=clamp(.50+(f2-.5)*1.0+(f1-.5)*.8+.10*(step(.5,fract(x/6.4))-.5),.14,.78);
       float on=mix(thick,smoothstep(1.-thick-.22,1.-thick+.22,line+(vnoise(p*6.)-.5)*.5),seen); on*=1.-.75*smoothstep(1.1,.3,abs(rd-33.3)); float ta=abs(mod(a,24.)-2.); tram=mix(tram,smoothstep(.34,.20,abs(ta-1.)),hd)*(1.-smoothstep(160.,380.,d)); on*=1.-.85*tram;
+      float fur=mix(.5,line,seen); soil=mix(soil,flat_(0.,p.yx/6.7).c*vec3(.60,.52,.42)*(.62+.40*f1+.22*f3),.5)*(.70+.55*fur)*(1.-.25*smoothstep(1.1,.3,abs(rd-33.3)));
       vec3 w=mix(vec3(.082,.140,.016),vec3(.135,.178,.024),smoothstep(.3,.7,f2))*(.60+.40*gl)*(.85+.3*f3); cr=mix(soil*.80,w*1.12,on*smoothstep(.12,.45,gr)); }
 #endif
     vec3 floor_=mix(l.c*vec3(.95,.78,.58)*1.3,green*.55*blade,smoothstep(.40,.62,f1+(f2-.5)*.5));
@@ -56,7 +60,7 @@ void main(){
     // the verge: longer and paler towards the hedge, worn and dusty at the edge of the tarmac
     float ed=1.-smoothstep(3.1,3.9,rd+(f3-.5)*1.1); col=mix(col,mix(s.c*vec3(.62,.54,.44),green*.85*blade,.62),ed*.70);
     // over the whole field, the tone the satellite saw
-#if defined(TRACK)&&defined(WINTER)
+#ifdef WINTER
     float sown=ar*smoothstep(.12,.45,gr);
 #else
     float sown=0.;
@@ -68,9 +72,7 @@ void main(){
   float br=mix(1.,.76+.34*f1+.18*f2,md); vec3 fc=mix(vec3(sl),sat,1.12)*vec3(.98,1.04,.86)*1.12*br; fc=mix(fc,mix(vec3(lum(fc)),fc,.62)*vec3(1.02,.98,.92)*.80,ar*(1.-gr)*.9); fc*=mix(vec3(1.),mix(vec3(.92,1.05,.76),vec3(1.10,1.14,.70),ar),gr*(1.-smoothstep(.3,.7,sp.g))*(1.-smoothstep(.2,.6,use.y))); fc=mix(fc,fc*vec3(.58,.68,.52),smoothstep(.3,.7,sp.g)*.6);
 #ifdef WINTER
   fc=mix(vec3(dot(fc,vec3(.3,.6,.1))),fc,.80)*vec3(1.,.93,.92);
-#ifdef TRACK
   fc=mix(fc,mix(vec3(.082,.140,.016),vec3(.135,.178,.024),smoothstep(.3,.7,f2))*.74,ar*smoothstep(.12,.45,gr)*.75*(1.-smoothstep(1500.,3500.,d)));
-#endif
 #endif
   col=mix(fc,col,nd);
   vec3 N=normalize(n+dn*nd*.9);
@@ -95,22 +97,26 @@ void main(){
   vec3 sat=mix(texture(uAlb,farUV(p)).rgb,texture(uNearC,nearUV(p)).rgb,w); sat=sat*sat*(sat*.2+.8); float sl=max(dot(sat,vec3(.3,.6,.1)),.004); float rd=L.z*40.;
   float f1=fbm2(p*.21); float f2=vnoise(p*.037+4.); float near=1.-smoothstep(200.,700.,d);
   float urb=smoothstep(.2,.6,use.y+(f1-.5)*.2); float wood=smoothstep(.35,.65,sp.g+(f1-.5)*.35); float ar=smoothstep(.42,.58,sp.b)*(1.-wood);
+#ifdef WINTER
+  if(ar>0.) ar*=mix(1.,smoothstep(.24,.44,textureLod(uNearS,nearUV(p),4.).b),w); // a few metres of bare earth in the grass is no field
+#endif
   float gr=clamp((sat.g-sat.r*.82)/max(sat.r+sat.g,.004)*5.+.1,0.,1.);
   vec3 far=mix(vec3(sl),sat,1.1)*vec3(.98,1.04,.86)*1.1*(.78+.42*f1)*mix(1.,.62,wood*.8); far=mix(far,mix(vec3(dot(far,vec3(.3,.6,.1))),far,.62)*vec3(1.02,.98,.92)*.80,ar*(1.-gr)*.9); vec3 col=far;
   if(near>0.){
     vec3 g=texture(uSoilC,vec3(p/2.1,1.)).rgb; vec3 e=texture(uSoilC,vec3(p/2.6,0.)).rgb; g*=g; e=e*e*vec3(.70,.55,.40); float b=clamp(.35+dot(g,vec3(.3,.6,.1))*5.9,.35,1.7);
     vec3 green=mix(vec3(.060,.092,.022),vec3(.096,.118,.034),f2)*b*(.75+.5*f1);
     col=mix(green,vec3(.066,.104,.026)*(.4+.6*b),urb*(1.-ar)); col=mix(col,mix(e*vec3(.86,.95,1.05)*(.66+.44*f1),green*.92,gr),ar*smoothstep(5.6,7.,rd)); col=mix(col,mix(e,green,.4)*.8,wood);
-    float sown=0.; vec3 yard=vec3(.115,.112,.105)*(.75+.5*f1);
+    float sown=0.,a=dot(p,vec2(.939,.344)); vec3 yard=vec3(.115,.112,.105)*(.75+.5*f1),e_=e;
 #ifdef TRACK
-    { float a=dot(p,vec2(.939,.344)); // slabs, and in winter rows of young wheat, as in the full ground above
-      vec3 e_=e; vec2 z=vec2(4.6,6.1),u=vec2(a,dot(p,vec2(.344,-.939)))+.12*f1,g_=(.5-abs(fract(u/z)-.5))*z; float j=min(g_.x,g_.y),far_=1.-smoothstep(30.,110.,d); yard=vec3(.092,.086,.077)*(.62+.55*f1); yard=mix(yard,vec3(.060,.068,.026),smoothstep(.30,.05,j)*far_*(.25+.75*smoothstep(.42,.58,f1)));
+    { // slabs, as in the full ground above
+      vec2 z=vec2(4.6,6.1),u=vec2(a,dot(p,vec2(.344,-.939)))+.12*f1,g_=(.5-abs(fract(u/z)-.5))*z; float j=min(g_.x,g_.y),far_=1.-smoothstep(30.,110.,d); yard=vec3(.092,.086,.077)*(.62+.55*f1); yard=mix(yard,vec3(.060,.068,.026),smoothstep(.30,.05,j)*far_*(.25+.75*smoothstep(.42,.58,f1))); }
+#endif
 #ifdef WINTER
+    { // rows of young wheat and furrows, too
       sown=ar*smoothstep(.12,.45,gr)*smoothstep(5.6,7.,rd); float hd=smoothstep(33.,33.6,rd),x=mix(rd,a,step(.5,hd))+f1*.12,ph=x/.66*6.2832,seen=1.-smoothstep(2.2,4.6,fwidth(ph)),thick=clamp(.50+(f2-.5)*.5+(f1-.5)*.8,.14,.78);
       float on=mix(thick,smoothstep(.78-thick,1.22-thick,.5+.5*sin(ph)),seen),ta=abs(mod(a,24.)-2.); on*=1.-.85*smoothstep(.34,.20,abs(ta-1.))*hd*(1.-smoothstep(160.,380.,d)); on*=1.-.75*smoothstep(1.1,.3,abs(rd-33.3));
-      col=mix(col,mix(e_*.62,mix(vec3(.082,.140,.016),vec3(.135,.178,.024),f2)*(.55+.45*b),on),sown);
-#endif
-    }
+      { vec3 h=texture(uSoilC,vec3(p.yx/6.7,0.)).rgb; e_=mix(e,h*h*vec3(.70,.55,.40),.5); } col=mix(col,e_*vec3(.86,.95,1.05)*(.66+.44*f1)*(.70+.55*mix(.5,.5+.5*sin(ph),seen)),ar*(1.-gr)*smoothstep(5.6,7.,rd)*.9);
+      col=mix(col,mix(e_*.62,mix(vec3(.082,.140,.016),vec3(.135,.178,.024),f2)*(.55+.45*b),on),sown); }
 #endif
     col=mix(col,col*clamp(sl*mix(1.,.76,ar*(1.-gr))/max(dot(col,vec3(.3,.6,.1)),.01),.65,1.5),(1.-urb)*(1.-wood)*smoothstep(6.,14.,rd)*.8*(1.-.8*sown));
     col=mix(col,yard,smoothstep(.3,.6,use.x)); col=mix(col,mix(e,green*.7,.45),(1.-smoothstep(3.1,3.9,rd))*.75); col=mix(far,col,near); }
