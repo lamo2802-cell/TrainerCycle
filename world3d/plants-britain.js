@@ -42,8 +42,12 @@ const sward = /* glsl */` { vec2 q=vP.xz; vec3 g=mix(vec3(.060,.092,.022),vec3(.
  g*=vec3(1.02,.84,.92);
 #endif
  float w=nearW(q); vec3 t=mix(texture(uAlb,farUV(q)).rgb,texture(uNearC,nearUV(q)).rgb,w); t=t*t*(t*.2+.8); float l=max(dot(t,vec3(.3,.6,.1)),.004); g=mix(g,g*clamp(l*1.05/dot(g,vec3(.3,.6,.1)),.62,1.55)*mix(vec3(1.),mix(t/l,vec3(1.),.45),.55),smoothstep(6.,14.,L.z*40.)*.85); float a=dot(col,vec3(.3,.6,.1)); col=mix(col,g*clamp(a/.085,.45,1.6)*(1.02+.30*vT.x),.72)*mix(.78,1.10,smoothstep(.0,.30,vP.y-groundH(q)));
-#if defined(LITE) && !defined(WINTER)
+#ifdef LITE
+#ifdef WINTER
+ col*=vec3(.64,.84,.70);
+#else
  col*=.72;
+#endif
 #endif
  }`;
 const STEP = 1.55, ASIDE = [0, .3, -.3, .6, -.6, .9, -.9, 1.3, -1.3, 1.8, -1.8];
@@ -94,7 +98,7 @@ export class Plants extends Base {
     // winter: twigs keep their own colour, the wheat has only just come up, the grass is short and dull, and what flowers or stings has died down
     const of = n => list.find(L => L.name === n), dull = { oak: 1, ash: 1, 'standard oak': 1, 'standard ash': 1 }; for (const L of list) if (dull[L.name]) Object.assign(L, { tint: [1, 1, 1], trans: 0, edge_: .30 });
     Object.assign(of('hedge'), { models: [hedgeBit(5, 0, 1), hedgeBit(23, 0, 1), hedgeBit(41, 1, 1)], tint: [1.02, .92, .74], trans: .1 }); Object.assign(of('understorey'), { models: [hedgeBit(61, 1, 1)], tint: [1, .92, .78], trans: .1 }); of('garden shrub').tint = [.5, .56, .46];
-    Object.assign(of('crop'), { size: r => .26 + r * .10 }); Object.assign(of('verge'), { tint: [.62, .74, .50] }); Object.assign(of('lawn'), { tint: [.36, .60, .34], size: r => .46 + r * .34 }); if (!this.w.route.ride.track) of('verge').size = r => .34 + r * .48; const track = this.w.route.ride.track; if (track) Object.assign(of('verge'), { trans: .3, size: r => .26 + r * .36 }); /* the rows of young wheat there are in the ground itself */ return list.filter(L => L.name !== 'cow parsley' && L.name !== 'nettles' && !(track && L.name === 'crop'));
+    Object.assign(of('crop'), { size: r => .26 + r * .10 }); Object.assign(of('verge'), { tint: [.62, .74, .50] }); Object.assign(of('lawn'), { tint: [.36, .60, .34], size: r => .46 + r * .34 }); if (!this.w.route.ride.track) of('verge').size = r => .34 + r * .48; const track = this.w.route.ride.track; of('verge').trans = .45; if (track) Object.assign(of('verge'), { trans: .3, size: r => .26 + r * .36 }); /* the rows of young wheat there are in the ground itself */ return list.filter(L => L.name !== 'cow parsley' && L.name !== 'nettles' && L.name !== 'crop');
   }
   // another road was laid from a junction: take in the hedges and trees that came with it
   *steps(x, z, grown) {
