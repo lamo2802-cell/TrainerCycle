@@ -63,7 +63,20 @@ void main(){ vec3 n=normalize(vN),v=normalize(uCam-vP); if(dot(n,v)<0.) n=-n; fl
     float q=u.x/.21,ro=u.y/.36; float f=fract(q),b=sin(f*PI),near=1.-smoothstep(12.,60.,d); float tn=hash12(vec2(floor(q),floor(ro))+sd*50.); vec3 a=mix(vec3(.46,.235,.125),vec3(.60,.37,.21),tn); a=mix(a,vec3(.40,.31,.20),smoothstep(.45,.75,fbm2(vP.xz*.45))*.6); c=a*mix(.86,mix(.38,1.12,b)*(1.-.35*smoothstep(.85,1.,fract(ro))),near);
     c*=.85+.3*fbm2(u*.35+sd*9.); vec3 s=normalize(cross(n,up)+1e-5); N=normalize(n+s*cos(f*PI)*.75*near); r=.85;
   } else if(k<3.5){ c=mix(vec3(.42,.37,.31),vec3(.40,.23,.15),step(.6,sd))*(.75+.5*fbm2(vP.xz*.5)); }
-  else if(k>12.5){ float a=fbm2(vP.xz*1.7)+step(.6,sd)*.5,b=vnoise(vP.xz*9.)*.6+vnoise(vP.xz*31.)*.4; c=mix(vec3(.30,.235,.155),sd>.6?vec3(.060,.082,.026):vec3(.10,.115,.04),smoothstep(.42,.62,a))*(.7+.6*b); N=normalize(n+vec3(b-.5,0.,vnoise(vP.zx*9.+3.)-.5)*.6); r=.95; }
+  else if(k>12.5){ r=.95;
+#ifdef LITE
+    float a=vnoise(vP.xz*1.7),b=vnoise(vP.xz*9.);
+#else
+    float a=fbm2(vP.xz*1.7),b=vnoise(vP.xz*9.)*.6+vnoise(vP.xz*31.)*.4;
+#endif
+    if(sd>.6){ float f=vnoise(vP.xz*.5+5.)*.7+a*.3; c=mix(vec3(.085,.120,.034),vec3(.150,.150,.055),smoothstep(.45,.75,f)*.8)*(.55+.7*b); c=mix(c,vec3(.20,.155,.10)*(.7+.6*b),smoothstep(.66,.80,a)*.5); } // a watered lawn, a little worn
+    else if(sd>.4) c=vec3(.115,.072,.044)*(.45+1.1*b); // dug earth
+    else if(sd<.2){ vec2 q=vP.xz*26.; float e=hash12(floor(q+vnoise(q*.7)*1.6)); c=mix(vec3(.27,.235,.18)*(.55+.8*e),vec3(.25,.215,.165)*(.85+.3*b),smoothstep(10.,34.,d))*(.85+.3*a); } // light chippings
+    else c=mix(vec3(.30,.235,.155),vec3(.10,.115,.04),smoothstep(.42,.62,a))*(.7+.6*b);
+#ifndef LITE
+    N=normalize(n+vec3(b-.5,0.,vnoise(vP.zx*9.+3.)-.5)*.6);
+#endif
+  }
   else if(k>11.5){ vec2 q=vP.xz*1.3+uTime*vec2(.25,.17); float a=vnoise(q)-vnoise(q+.35),b=vnoise(q.yx*1.7+uTime*.3)-vnoise(q.yx*1.7+.35+uTime*.3); N=normalize(n+vec3(a,0.,b)*.22); vec2 g=abs(fract(vP.xz/.3+vec2(a,b)*.25)-.5); c=mix(vec3(.10,.42,.52),vec3(.06,.30,.42),smoothstep(.42,.5,max(g.x,g.y))); r=.06; }
   else if(k>10.5){ c=vI.yzw; r=.6; }
   else if(k>9.5){ vec2 q=abs(fract(u/vec2(1.05,1.72))-.5),f=abs(fract(u/.172)-.5); float near=1.-smoothstep(12.,45.,d); c=mix(vec3(.012,.018,.040),vec3(.10,.12,.16),step(.47,max(f.x,f.y))*.35*near); c=mix(c,vec3(.45),step(.482,max(q.x,q.y))*(1.-smoothstep(60.,160.,d))); r=.12; }
