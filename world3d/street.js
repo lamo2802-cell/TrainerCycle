@@ -147,5 +147,5 @@ export function makeStreet(world, kit, street) {
     });
   }
   world.bare = (x, z) => bare.has(bk(x, z));
-  return { live };
+  return { live, rack };
 }

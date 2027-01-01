@@ -11,6 +11,7 @@ import { LINES } from './route-info.js';
 import { makeTown } from './town.js';
 import { makePlain } from './plain.js';
 import { makeCountry } from './countryside.js';
+import { makeCafes } from './cafe.js';
 import { makeLakes, makeDomes } from './lakes.js';
 import { makeTram } from './tram.js';
 import { makeHeadland } from './headland.js';
@@ -311,7 +312,7 @@ export function makePlaces(world, data, stone, streetData, signs = makeSigns) {
 
   const street = readStreet(route, streetData, world.had), kit = { solid, flat, hm, sm, at, box, post, car, boxOf, rnd, board, picture, near: data.near, taken, own, side: other, town, street, houseMat: vs => houseMat(tex, vs), boardMat: t => { const m = boardMat(); m.uniforms.uT.value = t; return m; } };
   { const cells = world.tracks ||= new Set(), key = (x, z) => Math.floor(x) * 262144 + Math.floor(z); for (const p of [...data.rail || [], ...data.track || []]) for (const q of p) for (let u = -3; u <= 3; u++) for (let v = -3; v <= 3; v++) if (u * u + v * v < 8) cells.add(key(q[0] + u, q[2] + v)); kit.track = (x, z) => cells.has(key(x, z)); } // is this on the tram's rails?
-  const townKit = makeTown(world, kit, data, tiles, walk); makeJunctions(world, kit, joins, townKit.paint); makePlain(world, kit, data, townKit); for (const [x, z] of data.cypress || []) stream.add({ x, z, r: 1100, ground: 1, into: solid, *make() { grow('cypress', x, land.height(x, z), z, .78 + .4 * rnd(x, z), rnd(z, x) * 6.28, rnd(x, z + 1)); } }); makeCountry(world, kit, data, stone); const { live } = makeStreet(world, kit, street); signs(world, kit, street);
+  const townKit = makeTown(world, kit, data, tiles, walk); makeJunctions(world, kit, joins, townKit.paint); makePlain(world, kit, data, townKit); for (const [x, z] of data.cypress || []) stream.add({ x, z, r: 1100, ground: 1, into: solid, *make() { grow('cypress', x, land.height(x, z), z, .78 + .4 * rnd(x, z), rnd(z, x) * 6.28, rnd(x, z + 1)); } }); makeCountry(world, kit, data, stone); const { live, rack } = makeStreet(world, kit, street); makeCafes(world, kit, townKit, grow.open, grow, rack); signs(world, kit, street);
   if (data.lake?.length) makeLakes(world, kit, data.lake); if (data.dome?.length) makeDomes(world, kit, data.dome); if (data.rail?.length || data.track?.length) live.push(makeTram(world, kit, data.rail || [], data.track)); if (data.rock?.length) makeHeadland(world, kit).catch(e => console.warn(e)); // it can come a little later
   return { solid, flat, live };
 }
