@@ -27,10 +27,17 @@ ${more ? `  if(near>0.){ vec3 g=texture(uSoilC,vec3(p/2.1,1.)).rgb*.65+texture(u
 const SUMMER = /* glsl */`
 vec3 summer(vec3 c,vec2 p,float fine,float amt){ float y=dot(c,vec3(.3,.6,.1)),a=fbm2(p*.055+21.),b=fbm2(p*.47+5.),e=(b-.5)*.34+(fine-.5)*.30;
   float straw=smoothstep(.47,.60,a+e),red=smoothstep(.50,.66,fbm2(p*.019+50.)+e*.8)*(1.-straw),pale=smoothstep(.56,.68,fbm2(p*.083+70.)+e)*(1.-straw)*(1.-red*.6);
-  
-#ifdef ALMOND
-  // February: after the winter rain the grass is green, with drifts of yellow wood sorrel
-  float sor=smoothstep(.54,.66,fbm2(p*.041+90.)+e*.9); vec3 t=mix(c,y*vec3(.70,1.06,.30),.72+.22*straw); t=mix(t,y*vec3(1.35,.90,.52)*.85,red*.45); t=mix(t,vec3(.46,.40,.03)*(.45+5.*y),sor*.55*smoothstep(.35,.65,fine)); return mix(c,t,amt); }
+#ifdef GREEN
+  // after the winter rain the grass is green: in February with drifts of yellow wood sorrel, in April of poppies and crown daisies
+  float sor=smoothstep(.54,.66,fbm2(p*.041+90.)+e*.9); vec3 t=mix(c,y*vec3(.70,1.06,.30),.72+.22*straw); t=mix(t,y*vec3(1.35,.90,.52)*.85,red*.45);
+#ifdef APRIL
+  float far=smoothstep(12.,45.,distance(p,uCam.xz)),pop=smoothstep(.53,.68,fbm2(p*.031+130.)+e*.9)*(1.-sor*.7); t=mix(t,vec3(.60,.46,.03),.16*sor*far); t=mix(t,vec3(.52,.012,.010),.11*pop*far);
+  if(far<1.&&sor+pop>.01){ vec2 q=p/.12,i=floor(q); float h=hash12(i+3.),s=.42*sor; bool red=h>.5; if(red?h<.5+.5*pop:h<s){ float z=.12+.20*hash12(i+17.),on=(1.-smoothstep(z*.7,z*1.15,length(fract(q)-.5-(vec2(hash12(i+5.),hash12(i+9.))-.5)*.5)))*(1.-far);
+    if(red) on*=step(h,.5+.5*pop*smoothstep(.25,.6,vnoise(p*1.3+8.))); t=mix(t,red?vec3(.52,.012,.010):vec3(.60,.46,.03),on); } }
+  return mix(c,t,amt); }
+#else
+  t=mix(t,vec3(.46,.40,.03)*(.45+5.*y),sor*.55*smoothstep(.35,.65,fine)); return mix(c,t,amt); }
+#endif
 #else
   vec3 t=mix(c,y*vec3(1.17,1.01,.56)*1.12,straw*.85); t=mix(t,y*vec3(1.50,.84,.48)*.82,red*.75); t=mix(t,y*vec3(1.10,1.,.82)*1.22,pale*.70); return mix(c,t,amt); }
 #endif

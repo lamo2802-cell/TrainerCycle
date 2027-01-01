@@ -233,7 +233,7 @@ let lite = false;
 export const setLite = on => { lite = !!on; };
 
 // night: street lamps, bike lights and lit windows are in the shaders, for everything made from now on; winter: grass and trees without leaves
-export const mode = { night: false, winter: false, cold: false, fest: '', crop: '', frost: false, snow: false, fall: false, almond: false }; // almond: February on Mallorca, with the almond trees in blossom;
+export const mode = { night: false, winter: false, cold: false, fest: '', crop: '', frost: false, snow: false, fall: false, almond: false, april: false }; // almond: February on Mallorca, with the almond trees in blossom; april: spring there, green with poppies;
 // crop: how far the wheat is in Britain, YOUNG, RIPE or STUBBLE, nothing for green and in ear; fest: christmas or halloween, while people have their houses decorated
 // The light of the lamps that are near: every shader that asks for the light of the sky gets it along with that.
 const LAMPS = lite => /* glsl */`
@@ -258,7 +258,7 @@ export function mat(o) {
     // The island is wide and shader numbers have about seven digits, so positions are taken from the camera in two
     // steps: toEye() for the picture, near_() for anything that needs millimetres between neighbouring pixels.
     vertexShader: 'precision highp float; precision highp sampler2D;\n' + (lite ? '#define LITEV 1\n' : '') + 'uniform vec3 uEyeA,uEyeB; vec4 toEye(vec3 p){ return vec4(mat3(viewMatrix)*((p-uEyeA)-uEyeB),1.); } vec3 near_(vec3 p){ return p-uEyeA; }\n' + o.vertexShader,
-    fragmentShader: 'precision highp float; precision highp sampler2D;\nlayout(location=0) out vec4 outColor;\n#define FRAG 1\n' + (lite ? '#define LITE 1\n' : '') + (night ? '#define NIGHT 1\n' : '') + (mode.winter ? '#define WINTER 1\n' : '') + (mode.cold ? '#define COLD 1\n' : '') + (mode.fall ? '#define FALL 1\n' : '') + (mode.almond ? '#define ALMOND 1\n' : '') + (mode.snow ? '#define SNOW vec3(.56,.60,.67)\n' : '') + (mode.frost ? '#define FROST 1\n#define RIME vec3(.47,.52,.58)\n' : '') + (mode.crop ? `#define ${mode.crop} 1\n` : '') + o.fragmentShader + (night ? LAMPS(lite) : ''),
+    fragmentShader: 'precision highp float; precision highp sampler2D;\nlayout(location=0) out vec4 outColor;\n#define FRAG 1\n' + (lite ? '#define LITE 1\n' : '') + (night ? '#define NIGHT 1\n' : '') + (mode.winter ? '#define WINTER 1\n' : '') + (mode.cold ? '#define COLD 1\n' : '') + (mode.fall ? '#define FALL 1\n' : '') + (mode.almond || mode.april ? '#define GREEN 1\n' : '') + (mode.april ? '#define APRIL 1\n' : '') + (mode.snow ? '#define SNOW vec3(.56,.60,.67)\n' : '') + (mode.frost ? '#define FROST 1\n#define RIME vec3(.47,.52,.58)\n' : '') + (mode.crop ? `#define ${mode.crop} 1\n` : '') + o.fragmentShader + (night ? LAMPS(lite) : ''),
   });
 }
 
