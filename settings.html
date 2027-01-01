@@ -108,6 +108,19 @@
   .set-group-note{ color:var(--text-dim); font-size:13px; line-height:1.45; margin:-4px 0 12px; max-width:680px; }
   .set-group.two{ display:grid; grid-template-columns:repeat(2, minmax(0,1fr)); gap:0 16px; }
   @media (max-width:760px){ .set-group.two{ grid-template-columns:1fr; } }
+  /* your numbers: one list, tap a row to change it */
+  .nums{ padding:4px 20px; }
+  .num + .num{ border-top:1px solid var(--line); }
+  .num summary{ display:flex; align-items:center; gap:12px; min-height:58px; cursor:pointer; list-style:none; }
+  .num summary::-webkit-details-marker{ display:none; }
+  .num summary::after{ content:''; width:8px; height:8px; margin:-4px 2px 0 4px; border-right:2px solid var(--text-dim); border-bottom:2px solid var(--text-dim); transform:rotate(45deg); flex-shrink:0; }
+  .num[open] summary::after{ transform:rotate(-135deg); margin-top:4px; }
+  .num summary:focus-visible{ outline:2px solid var(--accent); outline-offset:2px; border-radius:6px; }
+  .num .nl{ flex:1; min-width:0; font-size:15px; font-weight:600; } .num .nl small{ display:block; font-weight:400; font-size:12.5px; color:var(--text-dim); } .num .nl small:empty{ display:none; }
+  .num .nv{ white-space:nowrap; } .num .nv b{ font-family:var(--mono); font-size:21px; font-weight:600; color:var(--accent); } .num .nv small{ margin-left:6px; font-size:12.5px; color:var(--text-dim); }
+  .num .nb{ padding:0 0 18px; } .num .panel-desc{ margin-bottom:12px; max-width:620px; } .num .nh{ margin:14px 0 8px; }
+  .num .nf{ display:flex; gap:8px; flex-wrap:wrap; } .num .nf .wide{ width:160px; } .num .nf button{ min-height:38px; } .num .msg:empty{ display:none; }
+  @media (max-width:600px){ .nums{ padding:2px 16px; } .num .nf .wide{ flex:1 1 130px; width:auto; min-width:0; } }
   .panel-desc a{ color:var(--accent); }
 </style>
 </head>
@@ -147,91 +160,53 @@
     <nav class="jump-row" id="jumpRow" aria-label="Settings sections"><a href="#zones">Your zones</a><a href="#strength">Strength</a><a href="#riding">Riding</a><a href="#connections">Connections</a><a href="#account">Account</a></nav>
 
     <div class="set-group-title" id="zones">Your zones</div>
-    <div class="set-group-note">Every target in the app comes from these: power for rides, pace for runs and swims, heart rate when there's no power. Change one here and it's used everywhere.</div>
-    <div class="set-group two">
-    <div class="panel">
-      <div class="panel-title">FTP</div>
-      <div class="panel-desc">Your Functional Threshold Power — every %FTP target across the app is calculated from this.</div>
-      <div class="ftp-row">
-        <span class="ftp-value" id="ftpDisplay">—</span>
-        <span class="ftp-unit">watts</span>
-      </div>
-      <div class="ftp-unit" id="wattsPerKgDisplay" style="margin-top:-8px; margin-bottom:10px;"></div>
-      <div style="display:flex; gap:8px;">
-        <input type="number" id="ftpInput" placeholder="e.g. 254" min="1" max="2000">
-        <button class="primary" id="ftpSaveBtn">Save</button>
-      </div>
-      <div class="msg" id="ftpMsg"></div>
-      <div class="panel-desc" style="margin:10px 0 0;">Not sure of it? <a href="live.html?load=prebuilt-ramp-test-25">Take a Ramp Test</a>. We'll also suggest a new FTP when your rides show you've got stronger.</div>
-    </div>
-
-    <div class="panel">
-      <div class="panel-title">Weight</div>
-      <div class="panel-desc">Used to show your power-to-weight ratio (W/kg) and to work out your speed and distance on indoor rides. Left empty, rides use 73 kg.</div>
-      <div class="ftp-row">
-        <span class="ftp-value" id="weightDisplay">—</span>
-        <span class="ftp-unit">kg</span>
-      </div>
-      <div style="display:flex; gap:8px;">
-        <input type="number" id="weightInput" placeholder="e.g. 75" min="1" max="300" step="0.1">
-        <button class="primary" id="weightSaveBtn">Save</button>
-      </div>
-      <div class="msg" id="weightMsg"></div>
-    </div>
-
-    <div class="panel">
-      <div class="panel-title">Running threshold pace</div>
-      <div class="panel-desc">The pace you could hold for about an hour. It's the running version of FTP, and it turns your runs into TSS so they count in Fitness and Form.</div>
-      <div class="ftp-row">
-        <span class="ftp-value" id="paceDisplay">—</span>
-        <span class="ftp-unit">/km</span>
-      </div>
-      <div style="display:flex; gap:8px;">
-        <input type="text" id="paceInput" placeholder="e.g. 4:45" inputmode="numeric">
-        <button class="primary" id="paceSaveBtn">Save</button>
-      </div>
-      <div class="msg" id="paceMsg"></div>
-      <div class="panel-desc" style="margin:10px 0 0;">Not sure? Enter a recent 5K time and we'll work it out:</div>
-      <div style="display:flex; gap:8px;">
-        <input type="text" id="fiveKInput" placeholder="5K time, e.g. 22:30" inputmode="numeric">
-        <button id="fiveKBtn">Work it out</button>
-      </div>
-    </div>
-
-    <div class="panel">
-      <div class="panel-title">Swim CSS pace</div>
-      <div class="panel-desc">Critical swim speed: the pace per 100 m you could hold for about 30 minutes. It's the swimming version of FTP. It sets the paces in your swim sessions and turns swims into TSS.</div>
-      <div class="ftp-row">
-        <span class="ftp-value" id="cssDisplay">—</span>
-        <span class="ftp-unit">/100 m</span>
-      </div>
-      <div style="display:flex; gap:8px;">
-        <input type="text" id="cssInput" placeholder="e.g. 1:45" inputmode="numeric">
-        <button class="primary" id="cssSaveBtn">Save</button>
-      </div>
-      <div class="msg" id="cssMsg"></div>
-      <div class="panel-desc" style="margin:10px 0 0;">Not sure? Swim a 400 m and a 200 m time trial (rest in between) and enter both times:</div>
-      <div style="display:flex; gap:8px; flex-wrap:wrap;">
-        <input type="text" id="t400Input" placeholder="400 m, e.g. 7:20" inputmode="numeric">
-        <input type="text" id="t200Input" placeholder="200 m, e.g. 3:25" inputmode="numeric">
-        <button id="cssTestBtn">Work it out</button>
-      </div>
-    </div>
-
-    <div class="panel">
-      <div class="panel-title">Threshold heart rate</div>
-      <div class="panel-desc">The heart rate you could hold for about an hour on the bike. Rides from Strava with heart rate but no power use it to work out TSS. Leave it empty and we'll estimate it, from rides with both power and heart rate first, or from the highest heart rate we've seen.</div>
-      <div class="ftp-row">
-        <span class="ftp-value" id="lthrDisplay">—</span>
-        <span class="ftp-unit">bpm</span>
-      </div>
-      <div style="display:flex; gap:8px;">
-        <input type="number" id="lthrInput" placeholder="e.g. 165" min="100" max="220" step="1">
-        <button class="primary" id="lthrSaveBtn">Save</button>
-      </div>
-      <div class="msg" id="lthrMsg"></div>
-    </div>
-
+    <div class="set-group-note">Every target in the app comes from these: power for rides, pace for runs and swims, heart rate when there's no power. Tap one to change it, and it's used everywhere.</div>
+    <div class="panel nums">
+      <details class="num" name="zone">
+        <summary><span class="nl">FTP<small id="wattsPerKgDisplay"></small></span><span class="nv"><b id="ftpDisplay">—</b><small>watts</small></span></summary>
+        <div class="nb">
+          <div class="panel-desc">Functional Threshold Power: the most you could hold on the bike for about an hour. Every %FTP target comes from it.</div>
+          <div class="nf"><input type="number" id="ftpInput" aria-label="FTP in watts" placeholder="e.g. 254" min="1" max="2000"><button class="primary" id="ftpSaveBtn">Save</button></div>
+          <div class="msg" id="ftpMsg" role="status"></div>
+          <div class="panel-desc nh">Not sure of it? <a href="live.html?load=prebuilt-ramp-test-25">Take a Ramp Test</a>. We'll also suggest a new FTP when your rides show you've got stronger.</div>
+        </div>
+      </details>
+      <details class="num" name="zone">
+        <summary><span class="nl">Weight</span><span class="nv"><b id="weightDisplay">—</b><small>kg</small></span></summary>
+        <div class="nb">
+          <div class="panel-desc">Used for your power-to-weight ratio (W/kg), and your speed and distance on indoor rides. Left empty, rides use 73 kg.</div>
+          <div class="nf"><input type="number" id="weightInput" aria-label="Weight in kg" placeholder="e.g. 75" min="1" max="300" step="0.1"><button class="primary" id="weightSaveBtn">Save</button></div>
+          <div class="msg" id="weightMsg" role="status"></div>
+        </div>
+      </details>
+      <details class="num" name="zone">
+        <summary><span class="nl">Running threshold pace</span><span class="nv"><b id="paceDisplay">—</b><small>/km</small></span></summary>
+        <div class="nb">
+          <div class="panel-desc">The pace you could hold for about an hour. It sets your run paces, and turns runs into TSS so they count in Fitness and Form.</div>
+          <div class="nf"><input type="text" id="paceInput" aria-label="Pace per km" placeholder="e.g. 4:45" inputmode="numeric"><button class="primary" id="paceSaveBtn">Save</button></div>
+          <div class="msg" id="paceMsg" role="status"></div>
+          <div class="panel-desc nh">Not sure? Enter a recent 5K time and we'll work it out:</div>
+          <div class="nf"><input type="text" id="fiveKInput" class="wide" aria-label="5K time" placeholder="5K, e.g. 22:30" inputmode="numeric"><button id="fiveKBtn">Work it out</button></div>
+        </div>
+      </details>
+      <details class="num" name="zone">
+        <summary><span class="nl">Swim CSS pace</span><span class="nv"><b id="cssDisplay">—</b><small>/100 m</small></span></summary>
+        <div class="nb">
+          <div class="panel-desc">Critical swim speed: the pace per 100 m you could hold for about 30 minutes. It sets the paces in your swims and turns them into TSS.</div>
+          <div class="nf"><input type="text" id="cssInput" aria-label="Pace per 100 m" placeholder="e.g. 1:45" inputmode="numeric"><button class="primary" id="cssSaveBtn">Save</button></div>
+          <div class="msg" id="cssMsg" role="status"></div>
+          <div class="panel-desc nh">Not sure? Swim a 400 m and a 200 m time trial (rest in between) and enter both times:</div>
+          <div class="nf"><input type="text" id="t400Input" class="wide" aria-label="400 m time" placeholder="400 m: 7:20" inputmode="numeric"><input type="text" id="t200Input" class="wide" aria-label="200 m time" placeholder="200 m: 3:25" inputmode="numeric"><button id="cssTestBtn">Work it out</button></div>
+        </div>
+      </details>
+      <details class="num" name="zone">
+        <summary><span class="nl">Threshold heart rate</span><span class="nv"><b id="lthrDisplay">—</b><small>bpm</small></span></summary>
+        <div class="nb">
+          <div class="panel-desc">The heart rate you could hold for about an hour on the bike. Rides from Strava with heart rate but no power use it to work out TSS. Leave it empty and we'll estimate it, from rides with both power and heart rate first, or from the highest heart rate we've seen.</div>
+          <div class="nf"><input type="number" id="lthrInput" aria-label="Heart rate in bpm" placeholder="e.g. 165" min="100" max="220" step="1"><button class="primary" id="lthrSaveBtn">Save</button></div>
+          <div class="msg" id="lthrMsg" role="status"></div>
+        </div>
+      </details>
     </div>
 
     <div class="set-group-title" id="strength">Strength</div>
