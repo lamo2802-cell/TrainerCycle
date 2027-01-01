@@ -15,7 +15,7 @@ import { watchFinish } from './world-replay.js?v=1';
 import { rideTime } from './world3d/pace.js';
 import { notify, ask, showSheet } from './sheet.js?v=3';
 import { shareRide } from './ride-remote.js?v=2';
-import { opening, Loader } from './world-intro.js?v=1';
+import { opening, Loader, RideFilm } from './world-intro.js?v=2';
 import { photoKey, photosOf, photoRow, dropPhotos } from './ride-photos.js?v=1';
 
 const $ = id => document.getElementById(id), preview = !!window.TC_PREVIEW, BASE = new URL('./world3d/', import.meta.url).href;
@@ -403,13 +403,13 @@ function asItIs(){ for (const id of ['oTime', 'oSky', 'oSeason', 'oFest']) $(id)
 
 // ---- account ----
 async function signIn(){
-  const [auth, pending, fin, est, lv] = await Promise.all([import('./auth.js?v=25'), import('./pending-saves.js?v=1'), import('./finish.js?v=3'), import('./ftp-estimate.js?v=1'), import('./levels.js?v=2')]);
+  const [auth, pending, fin, est, lv] = await Promise.all([import('./auth.js?v=25'), import('./pending-saves.js?v=1'), import('./finish.js?v=4'), import('./ftp-estimate.js?v=1'), import('./levels.js?v=2')]);
   supabase = auth.createSupabaseClient(); user = await auth.requireAuth(supabase); await auth.requireSubscription(supabase, user, { free:true });
   const setting = async (key, cache) => { try { const { data } = await supabase.from('settings').select('value').eq('key', key).eq('user_id', user.id).maybeSingle(); if (data && data.value && typeof data.value.v === 'number') return data.value.v; } catch(_){} try { return cache ? parseFloat(localStorage.getItem(cache+user.id)) || null : null; } catch(_){ return null; } };
   const [f, w, s] = await Promise.all([setting('ftp', 'tc_ftp_'), setting('weight_kg', 'tc_weight_'), setting('power_smoothing_sec')]); ftp = f || 100; weight = w; if (s != null) smoothing = s;
   app = { powerBests:est.powerBests, canStart:() => auth.canStartSession(supabase, user), save:rec => pending.saveSessionSafely(supabase, user.id, rec, []),
     async finish(rec, up){ try { const { data } = await supabase.from('completed_rides').select('id,started_at,duration_sec,completed,workout_name,np,intensity_factor,sport,source,tss,distance_m,power_bests,plan_id').eq('user_id', user.id); rides = data || []; } catch(_){}
-      await fin.showFinish(rec, rides, { kicker:!rec.workout_id ? 'Ride complete' : rec.completed ? 'Workout complete' : 'Ride saved', title:rec.workout_name.replace(/^[^:]*: /, ''), line:km(rec.distance_m)+' km ridden and '+up+' m climbed in '+rec.workout_name.split(':')[0]+'.', button:'See your summary', confetti:rec.completed, feel:lv.FEEL_OPTIONS, onFeel:v => supabase.from('completed_rides').update({ feel:v }).eq('id', rec.id).then(({ error }) => { if (error) throw error; }), keep:true, extra:photoRow((await photos?.done(), photos) ? await photosOf(photoKey(user.id, began)) : []) }); } };
+      const scene = RideFilm.make({ base:BASE, route, rows:rec.samples }).then(s => { ride?.halt(); return s; }); await fin.showFinish(rec, rides, { ftp, scene, clock:rec.distance_m ? [rec.distance_m / 1000, 'km', up ? up+' m climbed' : ''] : null, kicker:!rec.workout_id ? 'Ride complete' : rec.completed ? 'Workout complete' : 'Ride saved', title:rec.workout_name.replace(/^[^:]*: /, ''), line:km(rec.distance_m)+' km ridden and '+up+' m climbed in '+rec.workout_name.split(':')[0]+'.', button:'See your summary', confetti:rec.completed, feel:lv.FEEL_OPTIONS, onFeel:v => supabase.from('completed_rides').update({ feel:v }).eq('id', rec.id).then(({ error }) => { if (error) throw error; }), keep:true, extra:photoRow((await photos?.done(), photos) ? await photosOf(photoKey(user.id, began)) : []) }); } };
   // how much you have above threshold, from your own best efforts where they say so
   Promise.all([import('./power-profile.js?v=1'), supabase.from('completed_rides').select('started_at,power_bests').eq('user_id', user.id).gte('started_at', new Date(Date.now() - 90 * 864e5).toISOString())]).then(([m, { data }]) => { const p = m.powerProfile(data || [], { ftp }); if (p?.fitted) fullTank = Math.max(8000, Math.min(30000, p.wPrime)); }).catch(() => {});
   bests = new Bests('tc_tts_'+user.id); bests.read(supabase, user.id).then(() => { if (timed() && !ride) aboutTT(); }).catch(() => {});

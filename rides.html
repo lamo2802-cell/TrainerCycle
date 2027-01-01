@@ -309,11 +309,16 @@
   .logo-reveal-word{ font-size:22px; font-weight:700; color:var(--text); letter-spacing:-0.01em; opacity:0; animation:lrWordIn .5s ease .7s forwards; }
   .logo-reveal-word span{ color:var(--accent); }
   .logo-reveal-sub{ font-size:12px; color:var(--text-dim); letter-spacing:.06em; text-transform:uppercase; opacity:0; animation:lrWordIn .5s ease .85s forwards; }
+  html.from-finish .logo-reveal-overlay > *{ animation:lrWordIn .4s ease .7s backwards; }
+  html.from-finish #detailView > *{ animation:sumRise .55s cubic-bezier(.2,.8,.3,1) backwards; }
+  html.from-finish #detailView > :nth-child(2){ animation-delay:.08s; } html.from-finish #detailView > :nth-child(3){ animation-delay:.16s; } html.from-finish #detailView > :nth-child(4){ animation-delay:.24s; } html.from-finish #detailView > :nth-child(n+5){ animation-delay:.32s; }
+  @keyframes sumRise{ from{ opacity:0; transform:translateY(18px); } }
   @keyframes lrSpin{ from{ transform:rotate(-480deg); } to{ transform:rotate(0deg); } }
   @keyframes lrDraw{ from{ stroke-dashoffset:264; } to{ stroke-dashoffset:0; } }
   @keyframes lrPulse{ from{ transform:scale(0); } 70%{ transform:scale(1.25); } to{ transform:scale(1); } }
   @keyframes lrWordIn{ from{ opacity:0; transform:translateY(6px); } to{ opacity:1; transform:translateY(0); } }
   @media (prefers-reduced-motion: reduce){
+    html.from-finish .logo-reveal-overlay > *, html.from-finish #detailView > *{ animation:none; }
     .logo-reveal-mark .lr-needle, .logo-reveal-mark .lr-arc, .logo-reveal-mark .lr-hub, .logo-reveal-word, .logo-reveal-sub{ animation:none !important; opacity:1 !important; stroke-dashoffset:0 !important; }
   }
 </style>
@@ -322,6 +327,8 @@
 <script>
   // Set before first paint so the overlay is there from frame one, not flashed in after load.
   if (new URLSearchParams(window.location.search).get('summary')) document.documentElement.classList.add('logo-reveal-pending');
+  // Straight from the finish screen there has just been a show: then the logo only comes if loading takes a while.
+  try { if (sessionStorage.getItem('tc_just_finished')) { sessionStorage.removeItem('tc_just_finished'); document.documentElement.classList.add('from-finish'); } } catch (e) {}
 </script>
 <div class="logo-reveal-overlay" id="logoRevealOverlay">
   <svg class="logo-reveal-mark" viewBox="0 0 120 120" xmlns="http://www.w3.org/2000/svg">
@@ -526,7 +533,7 @@ const supabase = createSupabaseClient();
   let logoRevealShownAt = document.documentElement.classList.contains('logo-reveal-pending') ? Date.now() : null;
   function hideLogoReveal(){
     if (logoRevealShownAt == null) return;
-    const minMs = 1300;
+    const minMs = document.documentElement.classList.contains('from-finish') ? 0 : 1300;
     const wait = Math.max(0, minMs - (Date.now() - logoRevealShownAt));
     setTimeout(()=>{
       const overlay = document.getElementById('logoRevealOverlay');
