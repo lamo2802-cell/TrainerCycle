@@ -8,10 +8,10 @@ import { Plants as Base, V, rng, h2, Build, puff, tuft } from './plants.js';
 // a spreading broadleaved tree: a trunk that forks, and clumps of leaf round the outside of a domed crown
 function broad(seed, { H, W, trunk, cells, clumps, leaf, base = .30, open = 0 }) {
   const R = rng(seed), B = new Build(), lean = V((R() - .5) * .06 * H, 0, (R() - .5) * .06 * H), fork = V(lean.x * .4, H * base, lean.z * .4), crown = V(lean.x, H * (base + (1 - base) * .48), lean.z);
-  B.limb([V(0, -.7, 0), V(0, .25, 0), fork.clone().multiplyScalar(.5), fork], trunk * 1.25, trunk * .8, 9); const n = 6; const tips = [];
+  B.limb([V(0, -.7, 0), V(0, .25, 0), fork.clone().multiplyScalar(.5), fork, fork.clone().add(V(0, trunk, 0))], [trunk * 1.75, trunk * 1.15, trunk * .92, trunk * .82, trunk * .3], 0, 12, .11, .25); const n = 6; const tips = [];
   for (let i = 0; i < n; i++) { const a = i / n * 6.283 + R() * .7, up = .30 + R() * .42, e = V(lean.x + Math.cos(a) * W * .34, H * (base + (1 - base) * up), lean.z + Math.sin(a) * W * .34), m = fork.clone().lerp(e, .5).add(V(Math.cos(a) * .2, H * .05, Math.sin(a) * .2)); B.limb([fork, m, e], trunk * .55, trunk * .14, 6); tips.push(e); }
   B.limb([fork, crown.clone().add(V(R() - .5, 0, R() - .5)), V(lean.x, H * .86, lean.z)], trunk * .7, trunk * .1, 6);
-  for (let i = 0; i < clumps; i++) { const y = 1 - 1.72 * (i + .5) / clumps, s = Math.sqrt(Math.max(.05, 1 - y * y)), a = i * 2.4 + R() * .6, k = .70 + R() * .30, c = V(lean.x + Math.cos(a) * s * W * .5 * k, crown.y + y * H * (1 - base) * .50 * k, lean.z + Math.sin(a) * s * W * .5 * k); if (R() < open) continue; puff(B, R, c, W * (.15 + R() * .07), 24, leaf, cells, crown, W * .5, .72, .6); }
+  for (let i = 0; i < clumps; i++) { const y = 1 - 1.72 * (i + .5) / clumps, s = Math.sqrt(Math.max(.05, 1 - y * y)), a = i * 2.4 + R() * .6, k = .70 + R() * .30, c = V(lean.x + Math.cos(a) * s * W * .5 * k, crown.y + y * H * (1 - base) * .50 * k, lean.z + Math.sin(a) * s * W * .5 * k); if (R() < open) continue; puff(B, R, c, W * (.125 + R() * R() * .15), 30, leaf, cells, crown, W * .5, .72, .6, .55); }
   return { geo: B.geo(), h: H * 1.08, r: W * .62 };
 }
 // the same tree in winter: boughs that fork twice, and sprays of twigs all round the outside of the crown
@@ -70,14 +70,14 @@ export class Plants extends Base {
   kinds() {
     const { q } = this, D = q.plants, tree = q.level >= 2 ? 80 : q.level ? 52 : 32, bush = q.level >= 2 ? 46 : q.level ? 30 : 16, far = [650, 1000, 1500, 1900][q.level], short = c => (1 - c.w) * (1 - c.ar) * (1 - c.u);
     drain(this.lines(this.w.things)); const wood = c => c.d > 5.6 ? c.w : 0, OAK = [0, 0, 1], ASH = [4, 5], cold = mode.winter; if (cold) this.bareLimit = '.32';
-    const oak = [broad(3, { H: 11, W: 11.5, trunk: .34, cells: OAK, clumps: 46, leaf: 1.25 }), broad(12, { H: 9.5, W: 9, trunk: .27, cells: OAK, clumps: 38, leaf: 1.15 })], ash = [broad(7, { H: 13, W: 9, trunk: .27, cells: ASH, clumps: 40, leaf: 1.25, base: .34, open: .08 }), broad(19, { H: 11.5, W: 7.5, trunk: .22, cells: ASH, clumps: 34, leaf: 1.15, base: .28 })];
+    const oak = [broad(3, { H: 11, W: 11.5, trunk: .34, cells: OAK, clumps: 46, leaf: 1.0 }), broad(12, { H: 9.5, W: 9, trunk: .27, cells: OAK, clumps: 38, leaf: .92 })], ash = [broad(7, { H: 13, W: 9, trunk: .27, cells: ASH, clumps: 40, leaf: 1.08, base: .34, open: .08 }), broad(19, { H: 11.5, W: 7.5, trunk: .22, cells: ASH, clumps: 34, leaf: 1.0, base: .28 })];
     if (cold) { const few = !q.level; oak.splice(0, 2, bareTree(3, { H: 11, W: 11.5, trunk: .34 }, few), bareTree(12, { H: 9.5, W: 9, trunk: .27 }, few)); ash.splice(0, 2, bareTree(7, { H: 13, W: 9, trunk: .27, base: .34 }, few), bareTree(19, { H: 11.5, W: 7.5, trunk: .22, base: .28 }, few)); }
     const G = [.56, .58, .47], F = [.70, .72, .55], open = c => c.u < .4 && c.d > c.hw + .9;
     const list = [
-      { name: 'oak', reach: 4.2, models: oak, gap: 7.6, r0: tree, r1: far, cell: 64, tint: G, trans: .75, size: r => .62 + r * .5, want: (c, r) => wood(c) * .92 * (r < .55 ? 1 : 0), cast: 1 },
-      { name: 'ash', reach: 3.4, models: ash, gap: 7.6, r0: tree, r1: far, cell: 64, off: 3.8, tint: [.60, .60, .47], trans: .8, size: r => .6 + r * .5, want: (c, r) => wood(c) * .9 * (r > .45 ? 1 : 0), cast: 1 },
-      { name: 'standard oak', at: 'oak', models: oak.map(m => ({ ...m })), gap: 9, r0: tree, r1: far, cell: 64, tint: G, trans: .75, cast: 1 },
-      { name: 'standard ash', at: 'ash', models: ash.map(m => ({ ...m })), gap: 9, r0: tree, r1: far, cell: 64, tint: [.60, .60, .47], trans: .8, cast: 1 },
+      { name: 'oak', reach: 4.2, models: oak, gap: 7.6, r0: tree, r1: far, cell: 64, tint: G, trans: .75, bark: '.105,.094,.076', size: r => .62 + r * .5, want: (c, r) => wood(c) * .92 * (r < .55 ? 1 : 0), cast: 1 },
+      { name: 'ash', reach: 3.4, models: ash, gap: 7.6, r0: tree, r1: far, cell: 64, off: 3.8, tint: [.60, .60, .47], trans: .8, bark: '.130,.120,.100', size: r => .6 + r * .5, want: (c, r) => wood(c) * .9 * (r > .45 ? 1 : 0), cast: 1 },
+      { name: 'standard oak', at: 'oak', models: oak.map(m => ({ ...m })), gap: 9, r0: tree, r1: far, cell: 64, tint: G, trans: .75, bark: '.105,.094,.076', cast: 1 },
+      { name: 'standard ash', at: 'ash', models: ash.map(m => ({ ...m })), gap: 9, r0: tree, r1: far, cell: 64, tint: [.60, .60, .47], trans: .8, bark: '.130,.120,.100', cast: 1 },
       { name: 'hedge', at: 'hedge', models: [hedgeBit(5), hedgeBit(23), hedgeBit(41, 1)], gap: 4.6, r0: bush * 1.15, r1: [320, 520, 800, 1100][q.level], cell: 32, tint: F, trans: .6, cast: 1 },
       { name: 'understorey', reach: 1.6, models: [hedgeBit(61, 1)], gap: 3.4 / Math.sqrt(D), r0: bush * .8, r1: [90, 160, 240, 320][q.level], cell: 32, off: 1.7, tint: [.68, .70, .55], trans: .6, size: r => .8 + r * 1.1, want: c => c.d > 5.2 ? c.w * .42 : 0, cast: 1 },
       { name: 'crop', models: [tuft(51, [11, 9, 11, 9], 4, .95, .86), tuft(57, [9, 11, 11], 4, .9, .84)], gap: .62 / Math.sqrt(D), r0: [16, 26, 40, 52][q.level], r1: 0, cell: 8, off: .3, tint: [.70, 1.10, .62], blend: field(.45, 1), trans: 1, size: r => .82 + r * .22, want: c => c.d > 6.4 && c.ar > .5 && c.edge > 1.6 && !wheel(c.d) ? c.gr * 1.3 : 0 },
