@@ -160,3 +160,23 @@ export class Loader {
   done(){ this.progress(1); this.out = true; this.box.classList.add('over'); setTimeout(() => this.close(), 900); }
   close(){ if (this.over) return; this.over = true; this.stop?.(); this.land?.close(); this.box.remove(); }
 }
+
+// ---- the ride again, when it is saved (a scene for finish.js, see finish-film.js) ----
+// rows: the recorded points, with lat and lng. The view follows the line from the start, then draws back until all of it is there
+export class RideFilm {
+  static async make({ base, route, rows }){
+    const f = new RideFilm(), put = rows.filter(r => r.lat != null && r.lng != null), step = Math.max(1, Math.floor(put.length / 1500)), pts = put.filter((_, i) => i % step === 0 || i === put.length - 1).map(r => place(route, Number(r.lat), Number(r.lng)));
+    if (pts.length < 3) return null; f.el = document.createElement('canvas'); const land = f.land = new Relief(f.el, route.place, base); await land.load(); f.pts = pts; f.line = land.road(pts, { mine:true });
+    const xs = pts.map(p => p[0]), zs = pts.map(p => p[2]), x0 = Math.min(...xs), x1 = Math.max(...xs), z0 = Math.min(...zs), z1 = Math.max(...zs); f.mid = [(x0 + x1) / 2, (z0 + z1) / 2]; f.wide = Math.max(land.box[2] * .02, Math.hypot(x1 - x0, z1 - z0) * .5); f.head = pts[0].slice(); return f;
+  }
+  frame(p, t){
+    const { land, pts, mid, wide } = this, i = p * (pts.length - 1), a = pts[Math.floor(i)], b = pts[Math.min(pts.length - 1, Math.floor(i) + 1)], k = i % 1, h = this.head; for (const j of [0, 2]) h[j] += (mix(a[j], b[j], k) - h[j]) * (t < .05 ? 1 : .14); // the view comes along a little behind the line
+    const back = ease(.45, 1, p); land.time = t; land.waveAt = mid; this.line.to = Math.max(.003, p); land.sun = unit([-.55, .55, -.6]);
+    land.aim(mix(h[0], mid[0], back), mix(h[2], mid[1], back), land.look.from[1] + 36 - Math.min(t, 11) * 6, mix(34, 48, back), wide * mix(.42, 1.3, back), mix(-.1, 0, back)); land.waveFar = land.far * 3; land.draw();
+  }
+  close(){ this.land.close(); }
+}
+// a latitude and longitude as metres of the world: the other way round from Route.lonlat, by trying and correcting
+function place(route, lat, lng){
+  let x = route.p[0][0], z = route.p[0][2]; for (let n = 0; n < 4; n++){ const [a, o] = route.lonlat(x, z), c = Math.cos(a * Math.PI / 180); x += (lng - o) * 111320 * c; z -= (lat - a) * 111320; } return [x, 0, z];
+}
