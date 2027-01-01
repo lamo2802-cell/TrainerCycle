@@ -12,7 +12,17 @@ vec3 slabs(vec2 p,float near){
 export const YOUNG = ['vec3(.066,.108,.020)', 'vec3(.100,.144,.030)'], GOLD = ['vec3(.262,.190,.072)', 'vec3(.345,.262,.108)'];
 // What colour the wheat is, from light to dark patches: young in spring, green in ear in June, golden in high summer, and
 // then stubble (mode.crop in daylight.js). cut(): stubble, x metres across the rows.
+export const rape = (x, z) => { const j = Math.floor((x * .344 - z * .939) / 340), i = Math.floor((x * .939 + z * .344 + j * 170) / 460); let h = Math.imul(i, 374761393) + Math.imul(j, 668265263) | 0; h = Math.imul(h ^ h >>> 13, 1274126177); return (h >> 16 & 15) < 2; };
 export const WHEAT = /* glsl */`
+#ifdef YOUNG
+// oilseed rape in flower in some of the blocks that the fields are sown in; the same sum as rape() below
+#ifdef TRACK
+float rape(vec2 p){ return 0.; } // none round a circuit: as flat colour beside the concrete it looks wrong
+#else
+float rape(vec2 p){ vec2 u=vec2(dot(p,vec2(.939,.344)),dot(p,vec2(.344,-.939))); highp int j=int(floor(u.y/340.)),i=int(floor((u.x+float(j)*170.)/460.)),h=i*374761393+j*668265263; h=(h^((h>>13)&0x7ffff))*1274126177; return ((h>>16)&15)<2?1.:0.; }
+#endif
+#define RAPE mix(vec3(.43,.335,.010),vec3(.52,.420,.016),
+#endif
 #if defined(YOUNG)
 #define WA ${YOUNG[0]}
 #define WB ${YOUNG[1]}
@@ -82,6 +92,9 @@ void main(){
 #endif
       cr=mix(low,w,smoothstep(.12,.45,gr)); }
 #endif
+#ifdef YOUNG
+    float ra=rape(p); if(ra>0.){ float g1=vnoise(p*vec2(9.,7.))*.5+vnoise(p*3.3)*.5; cr=mix(mix(vec3(.060,.088,.016),RAPE f1)*(.70+.45*g1),smoothstep(.22,.52,g1+.35*smoothstep(8.,50.,d))),vec3(.05,.06,.018),.75*tram); }
+#endif
     vec3 floor_=mix(l.c*vec3(.95,.78,.58)*1.3,green*.55*blade,smoothstep(.40,.62,f1+(f2-.5)*.5));
     vec3 yard=vec3(.115,.112,.105)*(.7+.35*s.h)*(.75+.5*f1);
 #ifdef TRACK
@@ -109,6 +122,9 @@ void main(){
   float br=mix(1.,.76+.34*f1+.18*f2,md); vec3 fc=mix(vec3(sl),sat,1.12)*vec3(.98,1.04,.86)*1.12*br; fc=mix(fc,mix(vec3(lum(fc)),fc,.62)*vec3(1.02,.98,.92)*.80,ar*(1.-gr)*.9); fc*=mix(vec3(1.),mix(vec3(.92,1.05,.76),vec3(1.10,1.14,.70),ar),gr*(1.-smoothstep(.3,.7,sp.g))*(1.-smoothstep(.2,.6,use.y))); fc=mix(fc,fc*vec3(.58,.68,.52),smoothstep(.3,.7,sp.g)*.6);
 #ifndef WINTER
   fc=mix(fc,mix(WA,WB,smoothstep(.3,.7,f2)),ar*smoothstep(.12,.45,gr)*.7*(1.-smoothstep(1200.,3000.,d)));
+#endif
+#ifdef YOUNG
+  fc=mix(fc,RAPE f1)*.90,ar*rape(p));
 #endif
 #ifdef WINTER
   fc=mix(vec3(dot(fc,vec3(.3,.6,.1))),fc,.80)*vec3(1.,.93,.92);
@@ -148,7 +164,11 @@ void main(){
   float urb=smoothstep(.2,.6,use.y+(f1-.5)*.2); float wood=smoothstep(.35,.65,sp.g+(f1-.5)*.35); float ar=smoothstep(.42,.58,sp.b)*(1.-wood);
   if(ar>0.) ar*=mix(1.,smoothstep(.24,.44,textureLod(uNearS,nearUV(p),4.).b),w); // a few metres of bare earth in the grass is no field
   float gr=clamp((sat.g-sat.r*.82)/max(sat.r+sat.g,.004)*5.+.1,0.,1.);
-  vec3 far=mix(vec3(sl),sat,1.1)*vec3(.98,1.04,.86)*1.1*(.78+.42*f1)*mix(1.,.62,wood*.8); far=mix(far,mix(vec3(dot(far,vec3(.3,.6,.1))),far,.62)*vec3(1.02,.98,.92)*.80,ar*(1.-gr)*.9); vec3 col=far;
+  vec3 far=mix(vec3(sl),sat,1.1)*vec3(.98,1.04,.86)*1.1*(.78+.42*f1)*mix(1.,.62,wood*.8); far=mix(far,mix(vec3(dot(far,vec3(.3,.6,.1))),far,.62)*vec3(1.02,.98,.92)*.80,ar*(1.-gr)*.9);
+#ifdef YOUNG
+  far=mix(far,RAPE f1)*.90,ar*rape(p));
+#endif
+  vec3 col=far;
   if(near>0.){
     vec3 g=texture(uSoilC,vec3(p/2.1,1.)).rgb; vec3 e=texture(uSoilC,vec3(p/2.6,0.)).rgb; g*=g; e=e*e*vec3(.70,.55,.40); float b=clamp(.35+dot(g,vec3(.3,.6,.1))*5.9,.35,1.7);
     vec3 green=mix(vec3(.060,.092,.022),vec3(.096,.118,.034),f2)*b*(.75+.5*f1);
@@ -172,7 +192,11 @@ void main(){
 #ifdef STUBBLE
       w=cut(w,so*.9,x,v3);
 #endif
-      col=mix(col,mix(low,w,smoothstep(.12,.45,gr)),sown); }
+      col=mix(col,mix(low,w,smoothstep(.12,.45,gr)),sown);
+#ifdef YOUNG
+      if(rape(p)>0.){ float g1=vnoise(p*vec2(9.,7.))*.5+vnoise(p*3.3)*.5; col=mix(col,mix(mix(vec3(.060,.088,.016),RAPE f1)*(.60+.40*g1),smoothstep(.22,.52,g1+.35*smoothstep(8.,50.,d))),vec3(.05,.06,.018),.75*tr2),sown); }
+#endif
+    }
 #endif
     col=mix(col,col*clamp(sl*mix(1.,.76,ar*(1.-gr))/max(dot(col,vec3(.3,.6,.1)),.01),.65,1.5),(1.-urb)*(1.-wood)*smoothstep(6.,14.,rd)*.8*(1.-.8*sown));
 #ifdef FALL
