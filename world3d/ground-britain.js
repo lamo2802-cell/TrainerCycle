@@ -113,7 +113,7 @@ void main(){
   vec3 N=normalize(n+dn*nd*.9);
   float tr=smoothstep(.3,.7,sp.g); if(nd<1.&&tr>.01){ vec2 q=p*.13; float a=vnoise(q),b=vnoise(q+vec2(.3,0)),c=vnoise(q+vec2(0,.3)); N=normalize(N+vec3(a-b,0,a-c)*1.0*tr*(1.-nd)*md); col*=mix(1.,.5+.95*a,tr*(1.-nd)*md); }
   float wet=1.-smoothstep(.1,.7,vP.y+(f1-.5)*.4); col=mix(col,vec3(.055,.045,.030)*(.7+.6*f3),wet*.85); rough=mix(rough,.4,wet*.7);
-#if defined(TRACK)&&defined(WINTER)
+#if defined(TRACK)&&defined(WINTER)&&!defined(SNOW)
   // rain that is left standing in the dips of the old concrete
   { float pv=smoothstep(.3,.6,use.x+jit*.25)*nd,l=fbm2(p*.085+31.)*.8+f1*.2,pud=smoothstep(.630,.645,l+(f3-.5)*.05)*pv,rim=smoothstep(.57,.635,l)*pv; col*=1.-.35*rim; col=mix(col,vec3(.020,.019,.017),pud); rough=mix(rough,.06,pud); N=normalize(mix(N,n,pud)); ao=mix(ao,1.,pud); }
 #endif
@@ -121,6 +121,10 @@ void main(){
 #ifdef FROST
   // frost: white on grass and the crests of the soil, thinner where the sun has been on it, on concrete and under trees
   { float pv=smoothstep(.3,.6,use.x+jit*.25); col=mix(col,RIME*clamp(.52+lum(col)*4.5,.5,1.15),(.50+.34*f1+.14*f3)*mix(1.,.55,sun)*(1.-.65*pv)*(1.-.6*wood)*(1.-wet)); rough=max(rough,.8); }
+#endif
+#ifdef SNOW
+  // snow: it fills the furrows last, and is thin under trees
+  { float k=clamp(.93+(f1-.5)*.30+(f3-.5)*.35-wood*.40,0.,1.)*(1.-wet); k*=.72+.28*smoothstep(.015,.07,lum(col)); col=mix(col,SNOW*(.93+.10*f3),k); N=normalize(mix(N,n,k*.7)); rough=mix(rough,.9,k); ao=mix(ao,1.,k*.6); }
 #endif
   vec3 o=shade(col,N,v,rough,0.,sun*mix(1.,.6,tr*(1.-nd)),max(ao,.5)*L.y*(1.-.45*wood*nd));
   o+=col*uSunCol*vec3(.026,.026,.018)*L.y*(1.+1.6*(1.-nd));
@@ -171,8 +175,11 @@ void main(){
 #ifdef FROST
   col=mix(col,RIME*clamp(.52+dot(col,vec3(.3,.6,.1))*4.5,.5,1.15),(.50+.48*f1)*mix(1.,.55,s)*(1.-.65*smoothstep(.3,.6,use.x))*(1.-.6*wood));
 #endif
+#ifdef SNOW
+  col=mix(col,SNOW*(.95+.08*f2),clamp(.93+(f1-.5)*.40-wood*.40,0.,1.)*(.72+.28*smoothstep(.015,.07,dot(col,vec3(.3,.6,.1)))));
+#endif
   vec3 o=col*(uSunCol*max(dot(n,uSun),0.)*s/PI+skyIrr(n)/PI*L.y+uSunCol*.026*L.y);
-#if defined(TRACK)&&defined(WINTER)
+#if defined(TRACK)&&defined(WINTER)&&!defined(SNOW)
   { float l=fbm2(p*.085+31.)*.8+f1*.2,pud=smoothstep(.630,.645,l)*smoothstep(.3,.6,use.x)*near; if(pud>0.){ vec3 v=normalize(uCam-vP),R=reflect(-v,n); o=mix(o,o*.25+(.02+.98*pow(1.-max(dot(n,v),0.),5.))*skyLod(vec3(R.x,abs(R.y)+.01,R.z),1.),pud); } }
 #endif
   outColor=vec4(haze(o,vP),1.); }`;

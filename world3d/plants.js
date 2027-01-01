@@ -81,7 +81,8 @@ vec3 leafN(vec3 n,vec3 p,vec2 u){ vec3 px=dFdx(p),py=dFdy(p); vec2 a=dFdx(u),b=d
 const soft = q => q.msaa ? 1 : 0;
 const EDGE = /* glsl */`float cover(float a,float cut){ return clamp((a-cut)/max(fwidth(a),.08)+.5,0.,1.); }
 float sliver(vec3 q,vec3 v){ vec3 g=cross(dFdx(q),dFdy(q)); return abs(dot(g,v))/max(length(g),1e-12); }`;
-const rime = n => mode.frost ? ` col=mix(col,RIME*clamp(.5+dot(col,vec3(.3,.6,.1))*5.,.5,1.1),.27+.35*clamp(${n}.y,0.,1.));` : ''; // frost on leaves and twigs
+// frost on leaves and twigs, or snow lying on top of them
+const rime = n => mode.snow ? ` col=mix(col,SNOW,.06+.80*smoothstep(.10,.85,${n}.y));` : mode.frost ? ` col=mix(col,RIME*clamp(.5+dot(col,vec3(.3,.6,.1))*5.,.5,1.1),.27+.35*clamp(${n}.y,0.,1.));` : '';
 const BARK_N = LEAF_N.replace('uLeafN;', 'uBarkN;').replace('leafN(', 'barkN(').replace('uLeafN,', 'uBarkN,').replace('*.95', '*1.1');
 // The scan is the bark of a pine. Other trees keep its cracks and get their own colour (`bark`), with less difference between light and dark.
 const barkTone = L => L.bark ? `mix(vec3(1.),col/max(dot(col,vec3(.3,.6,.1)),.003),.18)*vec3(${L.bark})*pow(dot(col,vec3(.3,.6,.1))/.045+.02,.55)` : 'mix(vec3(dot(col,vec3(.3,.6,.1))),col,.55)*1.15';
@@ -224,7 +225,7 @@ void main(){ if(vT.y<dth(gl_FragCoord.xy)) discard; vec3 v=normalize(uCam-vP); v
 #endif
     float sl=sliver(vQ,v); ${soft(this.q) ? 'cov=cover(a,mix(1.3,.42,smoothstep(.08,.34,sl))); if(cov<.1) discard;' : 'if(a<.42||sl<.18) discard;'} n=leafN(n,vQ,vU);
     vec3 col=vary(c.rgb*c.rgb*uTint,vT.x);${L.blend || ''}${rime('n')} float b=sunBase(L.x,vP.y-groundH(vP.xz)),far=${L.r1 ? `smoothstep(uFar*.3,uFar*${FADE},vD)` : '0.'}; float s=0.; if(far<1.) s+=(1.-far)*castShadow(vP+v*.05,n)*b; if(far>0.) s+=far*farSun(vP,n,vE.y,uSelf*vS,b); o=leafLit(col,n,v,s,vE.y*mix(1.,L.y,.6),uTrans); }
-  else { vec4 b=texture(uBarkC,vU); ${L.clay || !this.q.level ? '' : 'n=barkN(n,vQ,vU);'} float s=castShadow(vP,normalize(vN))*L.x; vec3 col=b.rgb*b.rgb; col=${L.clay ? 'vec3(.34,.135,.065)*(.75+b.g)' : barkTone(L)};${mode.frost ? ' col=mix(col,RIME,.55*smoothstep(.1,.9,n.y));' : ''} o=col/PI*(uSunCol*max(dot(n,uSun),0.)*s+skyIrr(n)*vE.y*.8); }
+  else { vec4 b=texture(uBarkC,vU); ${L.clay || !this.q.level ? '' : 'n=barkN(n,vQ,vU);'} float s=castShadow(vP,normalize(vN))*L.x; vec3 col=b.rgb*b.rgb; col=${L.clay ? 'vec3(.34,.135,.065)*(.75+b.g)' : barkTone(L)};${mode.snow ? ' col=mix(col,SNOW,.9*smoothstep(.15,.6,n.y));' : mode.frost ? ' col=mix(col,RIME,.55*smoothstep(.1,.9,n.y));' : ''} o=col/PI*(uSunCol*max(dot(n,uSun),0.)*s+skyIrr(n)*vE.y*.8); }
   outColor=vec4(haze(o,vP),cov); }`;
     const mt = mat({ uniforms: { ...this.S, ...R, uTint: { value: new THREE.Vector3(...(L.tint || [1, 1, 1])) }, uTrans: { value: L.trans || 0 } }, alphaToCoverage: !L.rock && !!soft(this.q), side: L.rock ? THREE.FrontSide : THREE.DoubleSide, vertexShader: vs, fragmentShader: fs });
     const o = new THREE.Mesh(m.geos[0], mt); o.frustumCulled = false; o.renderOrder = 2; o.userData.depth = L.rock ? mat({ uniforms: R, vertexShader: vs, fragmentShader: 'void main(){ outColor=vec4(1.); }' }) : mat({ uniforms: { ...this.S, ...R }, side: THREE.DoubleSide, vertexShader: vs, fragmentShader: 'in vec2 vU; in vec3 vE; uniform sampler2D uLeaf; void main(){ if(vE.x>.5&&texture(uLeaf,vU).a<.42) discard; outColor=vec4(1.); }' });

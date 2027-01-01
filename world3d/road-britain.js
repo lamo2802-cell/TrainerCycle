@@ -121,6 +121,10 @@ void main(){ float C=mod(vC,8.),edge=step(8.,mod(vC,16.)),cyc=step(16.,vC),u=vU.
 #ifdef FROST
   col=mix(col,RIME*clamp(.52+dot(col,vec3(.3,.6,.1))*4.5,.5,1.15),(.50+.48*f1)*mix(1.,.55,L.x*sh)*mix(.10*(1.-.9*tr),1.,k));
 #endif
+#ifdef SNOW
+  // driven to slush in the wheel tracks, more so on the main roads; white between them, and deepest at the edge
+  { float busy=smoothstep(2.3,3.3,hw),q=clamp((1.-tr*1.5)*mix(.95,.50,busy)+(big-.5)*.9+(fine-.5)*.55+(vnoise(p*7.)-.5)*.34*near+chip*.5*near-J*.35+smoothstep(hw-.7,hw-.1,au)*.35,0.,1.); col*=mix(.62,1.,k); col=mix(col,mix(SNOW*mix(.62,.86,q),SNOW*(.93+.10*gc.a),k),mix(smoothstep(.30,.62,q)*.92,.94,k)); rough=mix(rough,.9,max(q,k)); nn*=.5; }
+#endif
   if(k<.5) wetten(col,rough,N,n,p,smoothstep(hw-.8,hw-.1,au)+tr*.5-.5);
   outColor=vec4(haze(shade(col,N,v,rough,0.,L.x*sh,ao*mix(1.,L.y,.8))+lampShine(N,v,rough),vP),1.); }`,
   });
