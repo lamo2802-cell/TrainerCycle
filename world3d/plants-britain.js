@@ -99,11 +99,13 @@ export class Plants extends Base {
       { name: 'nettles', models: [sprig(73, [6, 3], 3, .5, .5), sprig(79, [3, 6], 3, .55, .55)], gap: 1.0 / Math.sqrt(D), r0: [12, 22, 34, 46][q.level], r1: 0, cell: 8, off: .3, tint: [.64, .72, .5], trans: .9, size: r => .4 + r * .6, want: c => open(c) && c.edge < 1.5 ? .5 : open(c) && c.d < 8 && c.d > c.hw + 2 ? .12 * (1 - c.patch) : 0, cast: 1 },
       { name: 'garden shrub', at: 'shrub', models: [hedgeBit(83, 1), sprig(85, [6, 3, 2], 4, 1.2, 1.1)], gap: 3, r0: bush, r1: [90, 160, 240, 320][q.level], cell: 32, tint: [.68, .74, .6], trans: .6, cast: 1 },
     ];
+    // autumn: oaks go gold and russet, ashes yellow, hawthorn brown and dark red
+    for (const L of list) L.fall = { oak: ['.155,.068,.018', '.205,.130,.026', .85], ash: ['.260,.205,.030', '.170,.155,.028', .95], hedge: ['.120,.052,.022', '.135,.105,.026', .62], understorey: ['.120,.060,.022', '.150,.115,.028', .70], 'garden shrub': ['.125,.050,.022', '.120,.105,.028', .30] }[L.name.replace('standard ', '')];
     // the wheat through the year: short in spring, golden in high summer; then straw in bales, and little left in flower on the verge
     const wheat = list.find(L => L.name === 'crop'), tone = ([a, b]) => ` { if(textureLod(uNearS,nearUV(vP.xz),4.).b<.36) discard; float a0=dot(col,vec3(.3,.6,.1));${wheat.blend} vec2 q=vP.xz; vec3 g=mix(${a},${b},smoothstep(.3,.7,fbm2(q*.037+4.)+(fbm2(q*.21)-.5)*.3)); col=g*mix(clamp(a0/.085,.35,1.6),1.,smoothstep(uFar*.35,uFar*.9,vD)*.6); }`;
     if (mode.crop === 'YOUNG') Object.assign(wheat, { models: list.find(L => L.name === 'verge').models, blend: tone(YOUNG), size: r => .50 + r * .16 }); if (mode.crop === 'RIPE') { const f = wheat.want, o = {}, sown = (x, z) => this.w.land.sample(x, z, o) && o.so > .5; Object.assign(wheat, { trans: .7, blend: tone(GOLD), want: (c, r) => !this.w.route.ride.track || f(c, r) && [[3, 3], [-3, -3], [3, -3], [-3, 3]].every(([u, v]) => sown(c.x + u, c.z + v)) ? f(c, r) : 0 }); } // gold shows up beside the concrete of a circuit: none astray
-    if (mode.crop === 'RIPE' || mode.crop === 'STUBBLE') { const c = list.find(L => L.name === 'cow parsley'), f = c.want; c.want = (c, r) => f(c, r) * .3; }
-    if (mode.crop === 'STUBBLE') { list.splice(list.indexOf(wheat), 1); list.push({ name: 'bale', models: [bale(3), bale(8)], gap: 21.6, r0: bush * 1.4, r1: [180, 300, 460, 600][q.level], cell: 108, reach: 1.2, tint: [1, 1, 1], trans: 0, bark: '.34,.26,.13', size: r => .95 + r * .12, cast: 1, want: c => c.ar > .5 && c.edge > 1.6 && c.d > 15 ? this.baled(c) : 0 }); }
+    if (mode.crop === 'RIPE' || mode.crop === 'STUBBLE') { const c = list.find(L => L.name === 'cow parsley'), f = c.want; c.want = (c, r) => mode.fall ? 0 : f(c, r) * .3; }
+    if (mode.crop === 'STUBBLE') { list.splice(list.indexOf(wheat), 1); if (!mode.fall) list.push({ name: 'bale', models: [bale(3), bale(8)], gap: 21.6, r0: bush * 1.4, r1: [180, 300, 460, 600][q.level], cell: 108, reach: 1.2, tint: [1, 1, 1], trans: 0, bark: '.34,.26,.13', size: r => .95 + r * .12, cast: 1, want: c => c.ar > .5 && c.edge > 1.6 && c.d > 15 ? this.baled(c) : 0 }); }
     // a motor circuit is mown: short grass, and no wheat, flowers or nettles beside the track
     if (this.w.route.ride.track) for (const L of list) { if (L.name === 'verge') L.size = r => .16 + r * .22; if (L.name === 'oak' || L.name === 'ash') { const f = L.want; L.want = (c, r) => c.d < 45 ? 0 : f(c, r); } if (L.name === 'cow parsley' || L.name === 'nettles' || L.name === 'crop') { const f = L.want; L.want = (c, r) => c.d < (L.name === 'crop' ? 13.5 : 20) ? 0 : f(c, r); } }
     if (!cold) return q.level ? list : list.filter(L => L.name !== 'crop'); // too few ears to pass for a field; the ground shows it
@@ -150,5 +152,5 @@ export class Plants extends Base {
   // straw lies in bales in some of the fields that had wheat
   baled({ x, z }) { return h2(Math.floor(x / 380), Math.floor(z / 380), 77) < .2 || !this.wheat(x, z) ? 0 : .8; }
   // for the tractor: whether a place is in the way, with bales on it or wheat that is ripe
-  kept(x, z) { return mode.crop === 'RIPE' ? this.wheat(x, z) : mode.crop === 'STUBBLE' && !!this.baled({ x, z }); }
+  kept(x, z) { return mode.crop === 'RIPE' ? this.wheat(x, z) : mode.crop === 'STUBBLE' && !mode.fall && !!this.baled({ x, z }); }
 }

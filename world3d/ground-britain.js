@@ -91,6 +91,11 @@ void main(){
     float lit=wood; dn=mix(mix(g.n,s.n,ar*(1.-gr)),l.n,lit)*mix(1.,.5,urb); ao=mix(mix(g.ao,s.ao,ar*(1.-gr)),l.ao,lit); ao*=1.+clamp(vRel,-1.,1.)*.05; rough=.93;
     // the verge: longer and paler towards the hedge, worn and dusty at the edge of the tarmac
     float ed=1.-smoothstep(3.1,3.9,rd+(f3-.5)*1.1); col=mix(col,mix(s.c*vec3(.62,.54,.44),green*.85*blade,.62),ed*.70);
+#ifdef FALL
+    // leaves that have come down, thick under the trees and blown about along the verge
+  { float by=max(wood,max(smoothstep(.10,.45,sp.g),.55*smoothstep(.46,.66,fbm2(p*.055+17.))*(1.-smoothstep(9.,16.,rd)))*(1.-ar)); vec2 lq=p/.11,li=floor(lq); float h=hash12(li),one=step(1.-.55*by,h)*step(length(fract(lq)-.5-(vec2(hash12(li+5.),hash12(li+9.))-.5)*.4),.42),fa=smoothstep(14.,34.,d);
+    col=mix(col,mix(vec3(.17,.070,.018),vec3(.26,.170,.032),hash12(li+3.))*(.5+.7*hash12(li+7.)),mix(one*.9,by*.42,fa)*smoothstep(3.3,4.,rd)*(1.-.7*pv)); }
+#endif
     // over the whole field, the tone the satellite saw
 #ifdef WINTER
     float sown=ar*smoothstep(.12,.45,gr);
@@ -170,6 +175,10 @@ void main(){
       col=mix(col,mix(low,w,smoothstep(.12,.45,gr)),sown); }
 #endif
     col=mix(col,col*clamp(sl*mix(1.,.76,ar*(1.-gr))/max(dot(col,vec3(.3,.6,.1)),.01),.65,1.5),(1.-urb)*(1.-wood)*smoothstep(6.,14.,rd)*.8*(1.-.8*sown));
+#ifdef FALL
+  { float by=max(wood,max(smoothstep(.10,.45,sp.g),.55*smoothstep(.46,.66,fbm2(p*.055+17.))*(1.-smoothstep(9.,16.,rd)))*(1.-ar)); vec2 lq=p/.11,li=floor(lq); float h=hash12(li),one=step(1.-.55*by,h)*step(length(fract(lq)-.5-(vec2(hash12(li+5.),hash12(li+9.))-.5)*.4),.42),fa=smoothstep(14.,34.,d);
+    col=mix(col,mix(vec3(.17,.070,.018),vec3(.26,.170,.032),hash12(li+3.))*(.5+.7*hash12(li+7.)),mix(one*.9,by*.42,fa)*smoothstep(3.3,4.,rd)); }
+#endif
     col=mix(col,yard,smoothstep(.3,.6,use.x)); col=mix(col,mix(e,green*.7,.45),(1.-smoothstep(3.1,3.9,rd))*.75); col=mix(far,col,near); }
   col*=1.+clamp(vRel,-1.,1.)*.05; float s=L.x*(d<420.?castShadow(vP,n):cloudSun(vP));
 #ifdef FROST

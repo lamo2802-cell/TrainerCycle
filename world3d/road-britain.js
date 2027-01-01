@@ -98,7 +98,7 @@ void main(){ float C=mod(vC,8.),edge=step(8.,mod(vC,16.)),cyc=step(16.,vC),u=vU.
   vec4 gc=texture(uGndC,p/2.1),gn=texture(uGndN,p/2.1); float k=smoothstep(ed-.05,ed+.05,au+(gc.a-.5)*GRASSY*(1.-kb))*(1.-smoothstep(.3,.7,u<0.?vM.z:vM.w));
   float mud=ROADY*smoothstep(hw-.55,hw-.02,au)*smoothstep(.36,.66,big+gc.a*.25)*(1.-J); col=mix(col,vec3(.085,.068,.048)*(1.+chip),mud*mix(.70,.35,kb));
   // what collects at the edge: silt and leaves in the gutter with weeds along the kerb, earth washed off the verge on the lanes, and mud from tractor tyres near the farms
-#ifdef WINTER
+#if defined(WINTER)||defined(FALL)
   float win=1.;
 #else
   float win=.45;
@@ -108,7 +108,13 @@ void main(){ float C=mod(vC,8.),edge=step(8.,mod(vC,16.)),cyc=step(16.,vC),u=vU.
   float farm=ROADY*(1.-kb)*smoothstep(.60,.76,vnoise(vec2(s*.0085,3.7)))*win; float tyre=farm*(1.-J)*clamp(tr*1.25,0.,1.)*smoothstep(.30,.62,vnoise(vec2(s*2.6,u*3.))*.55+fbm2(vec2(s*.12,u*1.3))*.6); col=mix(col,vec3(.115,.082,.052)*(.85+chip),tyre*.72); rough=mix(rough,.95,tyre);
   float wash=ROADY*(1.-kb)*(1.-J)*win*smoothstep(hw-.95,hw-.10,au)*smoothstep(.46,.66,fbm2(vec2(s*.07,sign(u)*6.+u*.3))+farm*.2); col=mix(col,vec3(.100,.074,.049)*(.75+.5*gc.a+chip),wash*.75);
 #ifndef LITE
-  if(ROADY>.5&&d<45.){ vec2 lq=p/.075,li_=floor(lq); float lh=hash12(li_),lf=smoothstep(45.,18.,d)*win*step(1.-.42*smoothstep(hw-.75,hw-.05,au)*smoothstep(.40,.62,fbm2(vec2(s*.10,sign(u)*4.+2.)))*(1.-J*.6)-.006*win,lh)*step(length((fract(lq)-.5-(vec2(hash12(li_+5.),hash12(li_+9.))-.5)*.4)*vec2(1.,1.5)),.40); col=mix(col,mix(vec3(.16,.075,.026),vec3(.20,.125,.045),hash12(li_+3.))*mix(.45,1.1,hash12(li_+7.)),lf*.85); }
+  if(ROADY>.5&&d<45.){ vec2 lq=p/.075,li_=floor(lq); float lh=hash12(li_),lf=smoothstep(45.,18.,d)*win*step(1.-.42*smoothstep(hw-.75,hw-.05,au)*smoothstep(.40,.62,fbm2(vec2(s*.10,sign(u)*4.+2.)))*(1.-J*.6)-.006*win,lh)*step(length((fract(lq)-.5-(vec2(hash12(li_+5.),hash12(li_+9.))-.5)*.4)*vec2(1.,1.5)),.40); 
+#ifdef FALL
+    lf=max(lf,smoothstep(45.,18.,d)*step(.985-.20*smoothstep(.50,.72,fbm2(vec2(s*.07,u*.3+5.))),lh)*step(length((fract(lq)-.5-(vec2(hash12(li_+5.),hash12(li_+9.))-.5)*.4)*vec2(1.,1.5)),.40)*smoothstep(.35,.60,fbm2(vec2(s*.02,3.)))); // blown across the road where trees stand
+    col=mix(col,mix(vec3(.25,.105,.022),vec3(.34,.235,.045),hash12(li_+3.))*mix(.45,1.1,hash12(li_+7.)),lf*.9); }
+#else
+    col=mix(col,mix(vec3(.16,.075,.026),vec3(.20,.125,.045),hash12(li_+3.))*mix(.45,1.1,hash12(li_+7.)),lf*.85); }
+#endif
 #endif
   float mid=ROADY*(1.-step(.5,C))*smoothstep(.40,.05,au)*smoothstep(.55,.72,fbm2(vec2(s*.11,5.)))*step(hw,2.35)*(1.-J); col=mix(col,vec3(.085,.075,.050)*(.7+.6*gc.a),mid*.6);
   float f1=fbm2(p*.21),f2=fbm2(p*.037+4.); vec3 g=mix(vec3(.060,.092,.022),vec3(.096,.118,.034),smoothstep(.3,.7,f2+(f1-.5)*.4))*clamp(.35+dot(gc.rgb*gc.rgb,vec3(.3,.6,.1))/.11*.65,.3,1.8); g=mix(g,vec3(.10,.08,.055),smoothstep(.45,.0,au-ed)*.45); float trod=win*smoothstep(.42,.60,fbm2(vec2(s*.055,sign(u)*7.))+farm*.25)*(1.-smoothstep(.35,1.05,au-ed)); g=mix(g,vec3(.088,.064,.042)*(.55+.9*gc.a),trod*.85);

@@ -20,6 +20,9 @@ void main(){ float d=distance(vP.xz,uCam.xz),e=vnoise(vP.xz*.11); if(d<uFrom*(.9
   vec3 c=mix(vec3(.046,.036,.024),vec3(.022,.030,.016),smoothstep(.42,.58,t)); // bare trees, and here and there firs
 #else
   vec3 c=mix(vec3(.040,.060,.020),vec3(.026,.040,.018),smoothstep(.42,.58,t));
+#ifdef FALL
+  c=mix(c,mix(vec3(.082,.044,.014),vec3(.098,.072,.018),vnoise(vP.xz*.021+9.)),.25+.6*vnoise(vec2(vU.x*.07,7.)));
+#endif
 #endif
 #ifdef SNOW
   c=mix(c,SNOW*.5,vU.y<1.5?.22:.60);
