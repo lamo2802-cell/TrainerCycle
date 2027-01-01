@@ -17,12 +17,13 @@ export function loadSeries(dailyTss, startIso, endIso, todayIso){
   return out;
 }
 
-// Form zones, the bands intervals.icu and others shade behind the form line.
+// Form zones, the bands intervals.icu and others shade behind the form line. The colours read as how the rider
+// feels, not as their training zones: red and amber are tired, green is fresh. (intervals.icu has green for -10 to -30.)
 export const FORM_ZONES = [
-  { key:'transition', min:25,  max:Infinity, label:'Very fresh', color:'#d9a21b', note:'Rested for a while, fitness is starting to slip' },
-  { key:'fresh',      min:5,   max:25,  label:'Fresh',      color:'#3b8fd9', note:'Good for a test, a race or a big day' },
+  { key:'transition', min:25,  max:Infinity, label:'Very fresh', color:'#3b8fd9', note:'Rested for a while, fitness is starting to slip' },
+  { key:'fresh',      min:5,   max:25,  label:'Fresh',      color:'#2fb36d', note:'Good for a test, a race or a big day' },
   { key:'grey',       min:-10, max:5,   label:'Neutral',    color:'#8c97a6', note:'Not much training effect either way' },
-  { key:'optimal',    min:-30, max:-10, label:'Building (tired)', color:'#2fb36d', note:'The training zone: tired enough to get fitter' },
+  { key:'optimal',    min:-30, max:-10, label:'Building (tired)', color:'#d9a21b', note:'The training zone: tired enough to get fitter' },
   { key:'risk',       min:-Infinity, max:-30, label:'Very tired, ease off', color:'#e0564a', note:'High risk of overdoing it, plan some easy days' },
 ];
 export function formZone(form){ return FORM_ZONES.find(z => form >= z.min) || FORM_ZONES[FORM_ZONES.length-1]; }
