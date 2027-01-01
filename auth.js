@@ -1,4 +1,4 @@
-import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
+import { createClient } from './supabase-lib.js?v=1';
 import { mountAppNav } from './app-nav.js?v=11';
 
 // Sign-ins last an hour before they're renewed, which needs the internet. Offline, an expired one is read

@@ -55,7 +55,7 @@
   <p class="err" id="err" role="alert"></p>
 </main>
 <script type="module">
-import { createSupabaseClient, requireAuth } from './auth.js?v=26';
+import { createSupabaseClient, requireAuth } from './auth.js?v=27';
 const $ = id => document.getElementById(id);
 const supabase = createSupabaseClient();
 const user = await requireAuth(supabase);

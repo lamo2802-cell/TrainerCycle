@@ -63,7 +63,7 @@
 </div>
 
 <script type="module">
-import { createSupabaseClient, requireAuth } from './auth.js?v=26';
+import { createSupabaseClient, requireAuth } from './auth.js?v=27';
 const supabase = createSupabaseClient();
 
 (async function(){
@@ -105,10 +105,30 @@ const supabase = createSupabaseClient();
         stat(data.custom_workouts, 'Custom workouts built', 'custom_workouts') +
       '</div>' +
 
+      '<div id="backups"></div>' +
       '<button class="refresh-btn" id="refreshBtn">Refresh</button>';
     document.getElementById('refreshBtn').addEventListener('click', load);
+    loadBackups();
     document.querySelectorAll('.stat-card.clickable').forEach(card=>{
       card.addEventListener('click', ()=> openModal(card.dataset.category, card.dataset.label));
+    });
+  }
+
+  // Nightly backups (the backup function). Only shown to the people listed in app_admins.
+  async function loadBackups(){
+    const box = document.getElementById('backups');
+    const { data } = await supabase.functions.invoke('backup', { body:{ action:'list' } });
+    if (!data || !data.backups) return;
+    const last = data.backups[0], old = !last || Date.now() - Date.parse(last.at) > 36*3600*1000;
+    box.innerHTML = '<div class="section-title">Backups</div><p class="sub" style="margin-bottom:12px"></p>' + (last ? '<button class="refresh-btn" style="margin-bottom:24px">Download the latest backup</button>' : '');
+    const line = box.querySelector('p'), btn = box.querySelector('button');
+    line.textContent = last ? data.backups.length + ' kept. Latest: ' + new Date(last.at).toLocaleString('en-GB', { dateStyle:'medium', timeStyle:'short' }) + ', ' + (last.size/1e6).toFixed(1) + ' MB.' + (old ? ' The nightly backup has stopped working.' : '') : 'No backups yet.';
+    if (old) line.style.color = '#FF8A8D';
+    if (btn) btn.addEventListener('click', async ()=>{
+      btn.disabled = true;
+      const r = await supabase.functions.invoke('backup', { body:{ action:'download', name:last.name } });
+      btn.disabled = false;
+      if (r.data && r.data.url) window.location.href = r.data.url; else line.textContent = 'Could not get the download. Try again.';
     });
   }
 

@@ -344,7 +344,7 @@
 
 <script type="module">
 import { wireJumpRow } from './jump-row.js?v=1';
-import { createSupabaseClient, requireAuth, renderSidebarUserBadge, showSubscribeNudge, saveMarketingConsent, PLAY_MANAGE_URL, isPlayApp, startCheckout } from './auth.js?v=26';
+import { createSupabaseClient, requireAuth, renderSidebarUserBadge, showSubscribeNudge, saveMarketingConsent, PLAY_MANAGE_URL, isPlayApp, startCheckout } from './auth.js?v=27';
 import { RUN_PACE_KEY, parsePace, parseDuration, fmtPace, thresholdFrom5k, setRunPace } from './run.js?v=9';
 import { SWIM_CSS_KEY, parseSwimPace, fmtSwimPace, cssFromTimeTrial } from './swim.js?v=2';
 import { ask } from './sheet.js?v=4';
@@ -668,28 +668,43 @@ const supabase = createSupabaseClient();
       return;
     }
     const redirectUri = 'https://uqevjhysxzkivmjwggvu.supabase.co/functions/v1/strava-oauth-callback';
+    // A one-time mark kept in this browser, checked below when Strava sends the rider back.
+    const state = Array.from(crypto.getRandomValues(new Uint8Array(16)), x => x.toString(16).padStart(2, '0')).join('');
+    try { localStorage.setItem('tc_strava_state', JSON.stringify({ state, user:user.id, at:Date.now() })); }
+    catch(e){ msg.textContent = 'This browser is blocking storage, which connecting Strava needs.'; return; }
     const params = new URLSearchParams({
       client_id: STRAVA_CLIENT_ID,
       redirect_uri: redirectUri,
       response_type: 'code',
       approval_prompt: 'force',
       scope: 'activity:write,activity:read_all',
-      state: user.id,
-      'return': window.location.origin + window.location.pathname
+      state
     });
     window.location.href = 'https://www.strava.com/oauth/authorize?' + params.toString();
   });
 
-  // Show a quick status if we just came back from the Strava OAuth redirect
-  (function(){
-    const params = new URLSearchParams(window.location.search);
-    const strava = params.get('strava');
+  // Back from Strava (see the strava-oauth-callback function). The connection is only finished if this
+  // browser, signed in as the same rider, asked for it in the last half hour: a link from anyone else stops here.
+  (async function(){
+    const back = new URLSearchParams(window.location.hash.slice(1)), strava = back.get('strava');
+    if (!strava) return;
+    window.history.replaceState({}, '', window.location.pathname);
     const msg = document.getElementById('stravaMsg');
-    if (strava === 'connected') msg.textContent = 'Strava connected!';
-    else if (strava === 'denied') msg.textContent = 'Strava connection was cancelled.';
-    else if (strava === 'noscope') msg.textContent = 'Strava connected without permission to upload. Press Connect again and make sure "Upload your activities from TrainerCycle to Strava" stays ticked on Strava\'s page.';
-    else if (strava === 'error') msg.textContent = 'Something went wrong connecting Strava — try again.';
-    if (strava) window.history.replaceState({}, '', window.location.pathname);
+    const say = (t, bad) => { msg.textContent = t; msg.classList.toggle('error', !!bad); };
+    msg.scrollIntoView({ block:'center' });
+    let asked = null;
+    try { asked = JSON.parse(localStorage.getItem('tc_strava_state')); localStorage.removeItem('tc_strava_state'); } catch(_){}
+    if (strava === 'denied') return say('Strava connection was cancelled.');
+    if (strava !== 'finish') return say('Something went wrong connecting Strava. Try again.', true);
+    if (!asked || !asked.state || asked.state !== back.get('state') || asked.user !== user.id || Date.now() - asked.at > 30*60*1000)
+      return say('Strava wasn\'t connected, because that link didn\'t start from here. Press Connect to try again.', true);
+    say('Finishing the Strava connection…');
+    const { data, error } = await supabase.functions.invoke('strava-oauth-callback', { body:{ code:back.get('code'), scope:back.get('scope') } });
+    if (data && data.connected){ say('Strava connected!'); refreshStravaStatus(); return; }
+    let why = '';
+    try { why = (await error.context.json()).error; } catch(_){}
+    if (why === 'noscope') say('Strava connected without permission to upload. Press Connect again and make sure "Upload your activities from TrainerCycle to Strava" stays ticked on Strava\'s page.', true);
+    else say('Something went wrong connecting Strava. Try again.', true);
   })();
 
   await loadFtp();
