@@ -48,8 +48,25 @@ vec4 stones(vec2 p,float s,float many){ vec2 q=p/s,i=floor(q),f=q-i; float a=has
   float ang=atan(o.y,o.x),l=length(o)/(R*(1.+.13*sin(ang*3.+b*20.)+.08*sin(ang*5.+a*30.))),w=max(length(PX.xz),length(PY.xz))/(s*R); float m=(1.-smoothstep(1.-w,1.+w,l))*(1.-smoothstep(.7,1.6,w)); vec2 n=mat2(cos(t),-sin(t),sin(t),cos(t))*o/R; return vec4(m,.72+.5*fract(a*13.7),n*smoothstep(.35,1.,l)); }
 `;
 
-const LITE = /* glsl */`
-in vec3 vP; in float vRel; uniform sampler2D uRockC,uNearC; uniform lowp sampler2DArray uSoilC;
+// Hillsides from half a kilometre to where the far background takes over. The maps are too coarse there and looked blurred,
+// so: the cliff picture stretched to boulders and gullies, seen from the side where it is steep, ledges that follow the
+// height, and scrub in dots on the slopes. rk rock, tr trees, k how much (none near by, in towns or on flat fields).
+const HILLS = /* glsl */`
+vec3 hills(vec3 c,vec3 P,vec3 n,float rk,float tr,float k,float d,inout vec3 N){ vec3 X=dFdx(P)/61.,Y=dFdy(P)/61.; k*=smoothstep(170.,750.,d); if(k<.01) return c;
+#ifdef LITE
+  float side=step(n.y,.81),h=0.;
+#else
+  float side=smoothstep(.90,.72,n.y),h=0.;
+#endif
+  if(side<1.) h+=(1.-side)*textureGrad(uRockC,P.xz/61.,X.xz,Y.xz).a; if(side>0.) h+=side*(abs(n.x)>abs(n.z)?textureGrad(uRockC,P.zy/61.,X.zy,Y.zy).a:textureGrad(uRockC,P.xy/61.,X.xy,Y.xy).a);
+  float e=clamp((h-.45)*1.9,-.6,.75),far=1.-.6*smoothstep(2200.,5200.,d),led=vnoise(vec2((P.x+P.z)*.007,P.y*.075+h*1.3)),slope=smoothstep(.985,.94,n.y);
+  c*=1.+k*e*mix(.45,1.05,rk)*mix(.5,1.,slope); c*=mix(1.,.62+.76*led,k*rk*smoothstep(.93,.80,n.y));
+  float b=vnoise(P.xz*.075)*.55+mix(vnoise(P.xz*.19+7.),.5,smoothstep(900.,2600.,d))*.45,dot_=smoothstep(.50,.64,b+e*.12)*slope*k*far*(1.-.65*side); c=mix(c,c*vec3(.44,.52,.40),dot_*(1.-tr)*.85); c*=1.+(b-.5)*1.5*tr*k*far;
+  N=normalize(N+vec3(e,0.,(led-.5)*.8)*k*.55*(.3+.7*rk)); return c; }
+`;
+
+const LITE = HILLS.replace(/^/, '\nuniform sampler2D uRockC;') + /* glsl */`
+in vec3 vP; in float vRel; uniform sampler2D uNearC; uniform lowp sampler2DArray uSoilC;
 void main(){
   vec2 p=vP.xz; float d=distance(vP,uCam); if(distance(p,uCam.xz)>uReach.z) discard; { vec3 t=tunnel(vP); t.x+=1.; if(t.x<uTunA.w+2.&&inTunnel(vec3(min(t.x,uTunA.w-.01),t.yz),3.8,5.1)) discard; }
   float w=nearW(p),r=gPix(p); vec3 n=groundN(p,w),L=groundL(p,w); vec4 sp=gMix(uNearS,uFarS,p,w,r); vec3 raw=gMix(uNearC,uAlb,p,w,r).rgb; raw=raw*raw*(raw*.2+.8);
@@ -58,15 +75,15 @@ void main(){
   float f=fbm2(p*.19),steep=smoothstep(.90,.66,n.y),rd=L.z*40.,near=1.-smoothstep(180.,700.,d);
   float rk=smoothstep(.30,.62,max(sp.r*1.05,steep*1.25)+(f-.5)*.6*(1.-steep))*(1.-flat_); if(rd<9.) rk*=mix(smoothstep(4.6,8.,rd),1.,steep); float tr=smoothstep(.25,.7,sp.g+(f-.5)*.4)*(1.-steep);
   vec3 a=abs(n); vec2 q=a.y>.75?p:a.x>a.z?vec2(p.y,vP.y):vec2(p.x,vP.y),q0=p/7.4; // rock from the side on steep faces
-  vec4 rc=textureGrad(uRockC,q/7.4,dFdx(q0),dFdy(q0)); float br=f+(vnoise(p*3.1)-.5)*.35; vec3 so=texture(uSoilC,vec3(p/2.7,tr>.5?2.:br>.5?1.:0.)).rgb; so*=so;
+  vec2 gx=dFdx(q0),gy=dFdy(q0); vec4 rc=vec4(.5,.5,.5,.45); if(near>0.&&rk>0.) rc=textureGrad(uRockC,q/7.4,gx,gy); rc.a=mix(.45,rc.a,near); /* from afar its repeats make a grid */ float br=f+(vnoise(p*3.1)-.5)*.35; vec3 so=vec3(tr>.5?.15:br>.5?.28:.5); if(near>0.) so=textureGrad(uSoilC,vec3(p/2.7,tr>.5?2.:br>.5?1.:0.),gx*2.74,gy*2.74).rgb; /* only close by does any of it count */ so*=so;
   float dl=dot(so,vec3(.3,.6,.1))/(tr>.5?.022:br>.5?.080:.250); vec3 hue=mix(sat/max(g,.01),vec3(1.),.35); hue=mix(hue,vec3(1.20,1.,.70),smoothstep(-.05,.25,hue.g-max(hue.r*.86,hue.b))*.85); // summer grass is straw, not lawn
   float lum=g*mix(.45,.9,smoothstep(0.,.10,g)); vec3 close=mix(hue*vec3(1.22,1.,.74)*clamp(lum*1.55,.05,.20),vec3(.080,.056,.034),tr*.8)*clamp(.35+.65*dl,.35,1.8)*(.72+.56*f);
   vec3 col=mix(mix(sat,g*hue*vec3(1.12,1.,.84),.45)*1.1*(.72+.56*f)*mix(vec3(1.),vec3(.62,.70,.55),tr*.5),close,near);
-  col=summer(col,p,clamp(dl*.5,0.,1.),near*(1.-tr*.8)*(1.-flat_)*(1.-rk)); vec3 rock=rc.rgb*rc.rgb*mix(vec3(1.),hue,.35)*vec3(1.06,1.,.90)*clamp(g*1.5/.27,.45,1.1)*(.5+.85*f); col=mix(col,mix(g*hue*1.2*(.55+.8*rc.a),rock,near),rk);
+  { float am=near*(1.-tr*.8)*(1.-flat_)*(1.-rk); if(am>.01) col=summer(col,p,clamp(dl*.5,0.,1.),am); } vec3 rock=rc.rgb*rc.rgb*mix(vec3(1.),hue,.35)*vec3(1.06,1.,.90)*clamp(g*1.5/.27,.45,1.1)*(.5+.85*f); col=mix(col,mix(g*hue*1.2*(.55+.8*rc.a),rock,near),rk);
   if(flat_>.01){ float dk=.7+.3*dl; col=mix(col,vec3(.066,.104,.030)*dk*(.8+.4*f),lawn); col=mix(col,mix(vec3(g*.8),vec3(.20,.185,.165),.5)*(.8+.4*f)*mix(1.,dk,.3),pave); col=mix(col,vec3(.50,.41,.28)*(.86+.28*f),sand); }
   float low=smoothstep(.93,.985,n.y)*(1.-rk); col=mix(col,vec3(.47,.395,.275)*(.80+.30*f),low*(1.-smoothstep(.45,1.05,vP.y+(f-.5)*.9))*(1.-tr)*(1.-pave)*.9); // a strip of sand by the sea
   col*=mix(1.,.45,1.-mix(smoothstep(.2,1.3,vP.y),smoothstep(.06,.24,vP.y+(f-.5)*.10),low)); float sun=L.x*(d<260.?castShadow(vP,n):cloudSun(vP));
-  vec3 N=normalize(n+vec3(rc.a-.45,0.,f-.5)*rk*.9); vec3 o=col*(uSunCol*max(dot(N,uSun),0.)*sun/PI+skyIrr(N)/PI*L.y+uSunCol*.028*L.y*(1.+1.4*(1.-near)));
+  vec3 N=normalize(n+vec3(rc.a-.45,0.,f-.5)*rk*.9); col=hills(col,vP,n,rk,tr,1.-flat_,d,N); vec3 o=col*(uSunCol*max(dot(N,uSun),0.)*sun/PI+skyIrr(N)/PI*L.y+uSunCol*.028*L.y*(1.+1.4*(1.-near)));
   outColor=vec4(haze(o,vP),1.); }`;
 
 export class Terrain {
@@ -99,7 +116,7 @@ void main(){
   vP=vec3(p.x,h,p.y); gl_Position=projectionMatrix*toEye(vP); }`,
       fragmentShader: COMMON + SHADOW + GROUND + LIGHT + SUMMER + (frag || ground || /* glsl */`
 in vec3 vP; in float vRel; uniform sampler2D uRockC,uRockN,uNearC; uniform lowp sampler2DArray uSoilC,uSoilN; // layers: earth, grass, needles
-struct M{ vec3 c; float h; vec3 n; float r; float ao; };
+${HILLS}struct M{ vec3 c; float h; vec3 n; float r; float ao; };
 vec3 lin(vec3 c){ return c*c*(c*.2+.8); }
 vec3 PX,PY; // how far the ground moves from one pixel to the next
 ${STONES}M flat_(float k,vec2 p,float s,vec2 o){ vec3 u=vec3(p/s+o,k); vec2 x=PX.xz/s,y=PY.xz/s; vec4 a=textureGrad(uSoilC,u,x,y),b=textureGrad(uSoilN,u,x,y); vec2 t=b.xy*2.-1.; return M(lin(a.rgb),a.a,vec3(t.x,0.,t.y),b.z,b.w); }
@@ -165,6 +182,7 @@ void main(){
   col=mix(fc,col,nd); 
   vec3 mm=vec3(m1.x*2.-1.,0,m1.y*2.-1.)*.9+vec3(m2.y*2.-1.,0,m2.x*2.-1.)*.8; 
   vec3 N=normalize(n+dn*nd*1.0+mm*mix(.25,.75,1.-nd)*md*(.35+.65*rk)*smoothstep(5.,12.,rd));
+  col=hills(col,vP,n,rk,tr,1.-flatg,d,N);
   // lumpy canopy where trees are too far away to draw
   if(nd<1.&&tr>.01){ float e=.9; vec2 q=p*.16; float a=vnoise(q),b=vnoise(q+vec2(e*.3,0)),c=vnoise(q+vec2(0,e*.3)); N=normalize(N+vec3(a-b,0,a-c)*.9*tr*(1.-nd)*md); col*=mix(1.,.55+.9*a,tr*(1.-nd)*md); }
   // wet rock and pale band at the water line
