@@ -89,7 +89,7 @@ tarmac from Poly Haven asphalt_pit_lane and asphalt_floor (CC0). The club jersey
 - **Far mountains:** past about 5.8 km the heights are too coarse for gullies and ledges, so the cliff scan, stretched over hundreds of metres, stands in for them (`makeBackdrop` in `skysea.js`). That detail is made up; the shapes are real.
 - **House fronts:** the plan of each house is real (map data); its colour, windows, doors and shops are made up in the manner of Mallorcan towns.
 - **Behind the windows:** `ROOM` in `glsl.js` follows the view through the glass into a made-up room or shop; Basic shows flat stripes instead. In `places-britain.js` glass is kind 9, and its third number says what is inside: 0 nothing, 1 a shop, 2 a room.
-- **Leaves drawn here:** the pine needles and olive leaves in `tex/leaf*`, the cow parsley in `land-broughton/herbs.webp` and the oak, ash, hawthorn and bramble in `land-broughton/leaf*` (a place names its own leaf picture with `leaves`). With multisampling, leaf edges use alpha to coverage.
+- **Leaves drawn here:** the pine needles, holm oak and olive leaves in `tex/leaf*`, the cow parsley in `land-broughton/herbs.webp` and the oak, ash, hawthorn and bramble in `land-broughton/leaf*` (a place names its own leaf picture with `leaves`). With multisampling, leaf edges use alpha to coverage.
 - **Leaves, twigs and grass:** photographed from Poly Haven plant scans (CC0): pine_sapling_small, island_tree_02,
   searsia_lucida, wild_rooibos_bush, grass_medium_02. `leaf` is the smaller set, `leaf-hi` is for High and Ultra; `_n` holds leaf directions.
 - **Pine bark:** from ez-tree (MIT, (c) Daniel Greenheck); the picture is originally from texturecan.com.
