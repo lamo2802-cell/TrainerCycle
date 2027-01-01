@@ -13,7 +13,7 @@
 <meta name="theme-color" content="#10141A">
 <link rel="apple-touch-icon" href="icon-192.png">
 <script>if('serviceWorker' in navigator){navigator.serviceWorker.register('service-worker.js');}</script>
-<link rel="stylesheet" href="app-nav.css?v=8">
+<link rel="stylesheet" href="app-nav.css?v=9">
 <style>
   :root{
     --bg: #10141A; --panel: #171D25; --panel-2: #1D242D; --line: #2A323D;
@@ -105,7 +105,7 @@
   .lvl-chip{ display:inline-block; font-size:12px; font-weight:600; color:var(--text); padding:1px 7px; border-radius:6px; margin-left:4px; white-space:nowrap;
     background:color-mix(in srgb, var(--zc) 18%, transparent); border:1px solid color-mix(in srgb, var(--zc) 55%, transparent); }
   .pr-pick{ width:300px; flex-shrink:0; }
-  .pr-pick select{ padding:10px 11px; font-size:14px; }
+  .pr-pick select{ padding:10px 34px 10px 11px; text-overflow:ellipsis; font-size:14px; }
   .pr-ftp{ font-size:12.5px; color:var(--text-dim); margin-top:6px; text-align:right; }
   .pr-ftp b{ color:var(--text); font-family:var(--mono); }
   .block-title .need{ text-transform:none; letter-spacing:0; font-size:11px; opacity:.75; margin-left:4px; }
@@ -2093,7 +2093,7 @@ const supabase = createSupabaseClient();
     if (!saved || !Array.isArray(saved.log) || !saved.log.length){ clearAutosave(); return; }
     const mins = Math.round((saved.activeElapsedSec||0)/60);
     const sd = new Date(saved.startedAt);
-    const when = sd.toLocaleDateString(undefined,{weekday:'short',day:'numeric',month:'short'}) + ' at ' + sd.toLocaleTimeString(undefined,{hour:'2-digit',minute:'2-digit'});
+    const when = sd.toLocaleDateString('en-GB',{weekday:'short',day:'numeric',month:'short'}) + ' at ' + sd.toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'});
     const choice = await showSheet({ title:'Save your last ride?',
       text:'We found an unsaved ride from ' + when + ' (' + (saved.workoutName||'Free Ride') + ', ' + mins + ' min). It looks like the app closed mid-ride.',
       buttons:[{ label:'Save it', value:'save', kind:'primary' }, { label:'Discard', value:'discard', kind:'danger' }, { label:'Not now', value:'later' }], dismissValue:'later' });

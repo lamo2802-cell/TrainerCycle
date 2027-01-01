@@ -10,7 +10,7 @@
 <script>if(window.matchMedia('(display-mode: standalone)').matches||window.matchMedia('(display-mode: fullscreen)').matches||window.navigator.standalone===true)document.documentElement.classList.add('standalone');</script>
 <link rel="icon" type="image/svg+xml" href="logo.svg">
 <link rel="manifest" href="manifest.json">
-<link rel="stylesheet" href="app-nav.css?v=8">
+<link rel="stylesheet" href="app-nav.css?v=9">
 <script>try{if(!/\/(index\.html)?$/.test(location.pathname)||Object.keys(localStorage).some(function(k){return /^sb-.+-auth-token$/.test(k)}))document.documentElement.classList.add('has-appnav');}catch(e){}</script>
 <meta name="theme-color" content="#10141A">
 <link rel="apple-touch-icon" href="icon-192.png">
@@ -74,7 +74,7 @@
   .top-logo{ height:60px; width:auto; border-radius:8px; display:block; }
   .top-bar-spacer{ flex:1; }
 
-  h1{ font-size:19px; margin:0 0 2px; letter-spacing:-0.01em; }
+  h1{ font-size:24px; margin:0 0 2px; letter-spacing:-0.01em; }
   .sub{ color:var(--text-dim); font-size:12.5px; margin:0 0 24px; }
   .back-link{ display:inline-block; color:var(--text-dim); font-size:13px; text-decoration:none; margin-bottom:14px; }
   .back-link:hover{ color:var(--accent); }
@@ -110,6 +110,12 @@
 
   .panel{ background:var(--panel); border:1px solid var(--line); border-radius:8px; padding:18px; }
   .interval-form{ display:grid; grid-template-columns:1fr 1fr; gap:16px; }
+  @media (max-width:600px){
+    .panel{ padding:16px; }
+    .interval-form{ grid-template-columns:1fr; gap:0; }
+    .interval-col + .interval-col{ border-top:1px solid var(--line); margin-top:16px; padding-top:16px; }
+    .interval-col > button{ width:100%; min-height:42px; }
+  }
   .interval-col h4{ margin:0 0 8px; font-size:12px; color:var(--text-dim); text-transform:uppercase; letter-spacing:.05em; }
 
   .chart{ margin:18px 0; }
@@ -135,6 +141,10 @@
 
   .save-row{ display:flex; gap:8px; margin-top:16px; align-items:flex-end; }
   .save-row .field{ flex:1; margin-bottom:0; }
+
+  @media (max-width:600px){
+    .save-row{ flex-wrap:wrap; } .save-row .field{ flex:1 1 100%; } .save-row button{ flex:1 1 auto; min-height:42px; }
+  }
 
   .msg{ font-size:12.5px; margin-top:8px; padding:8px 10px; border-radius:6px; }
   .msg.error{ background:rgba(229,72,77,.12); color:var(--danger); }
@@ -346,7 +356,7 @@ const supabase = createSupabaseClient();
         + '</div>') : '';
 
     const chart = document.getElementById('buildChart');
-    if (!flat.length){ chart.innerHTML = '<div class="empty-note" style="padding:0 4px;">No steps yet — add one on the left.</div>'; }
+    if (!flat.length){ chart.innerHTML = '<div class="empty-note" style="padding:0 4px;">No steps yet — add one above.</div>'; }
     else {
       chart.innerHTML = flat.map(s=>{
         const pct = effectivePct(s);

@@ -10,7 +10,7 @@
 <script>if(window.matchMedia('(display-mode: standalone)').matches||window.matchMedia('(display-mode: fullscreen)').matches||window.navigator.standalone===true)document.documentElement.classList.add('standalone');</script>
 <link rel="icon" type="image/svg+xml" href="logo.svg">
 <link rel="manifest" href="manifest.json">
-<link rel="stylesheet" href="app-nav.css?v=8">
+<link rel="stylesheet" href="app-nav.css?v=9">
 <script>try{if(!/\/(index\.html)?$/.test(location.pathname)||Object.keys(localStorage).some(function(k){return /^sb-.+-auth-token$/.test(k)}))document.documentElement.classList.add('has-appnav');}catch(e){}</script>
 <meta name="theme-color" content="#10141A">
 <link rel="apple-touch-icon" href="icon-192.png">
@@ -73,6 +73,8 @@
   p{ color:var(--text-dim); margin:0 0 12px; }
   ol, ul{ color:var(--text-dim); margin:0 0 14px; padding-left:20px; }
   li{ margin-bottom:6px; }
+  .main p a, .main li a, .callout a{ color:var(--accent); }
+  h2[id]{ scroll-margin-top:calc(var(--topbar-h) + 70px); }
   code{ background:var(--panel-2); border:1px solid var(--line); border-radius:4px; padding:1px 6px; font-family:var(--mono); font-size:12.5px; color:var(--accent); }
   .callout{ background:var(--panel); border:1px solid var(--line); border-left:3px solid var(--accent); border-radius:6px; padding:12px 14px; margin:14px 0; font-size:13px; color:var(--text-dim); }
   .callout b{ color:var(--text); }
@@ -119,7 +121,7 @@
         <a href="#plan-builder">Building your own plan</a>
         <a href="#swims">Logging swims</a>
         <a href="#calendar-days">Notes and single workouts</a>
-        <a href="#live">Riding live</a>
+        <a href="#live">Riding live</a><a href="#world">TrainerCycle World</a>
         <a href="#remote">Your phone as a remote</a>
         <a href="#strength">Strength sessions</a>
         <a href="#rides">Reviewing rides</a>
@@ -135,6 +137,8 @@
   <div class="main">
     <h1>How to use TrainerCycle</h1>
     <p>A quick walkthrough of everything the app can do, in the order you'd actually use it.</p>
+
+    <nav class="jump-row" id="jumpRow" aria-label="On this page"><a href="#ftp">Setting your FTP</a><a href="#builder">Building a workout</a><a href="#library">Using the library</a><a href="#plans">Following a plan</a><a href="#plan-builder">Building your own plan</a><a href="#swims">Logging swims</a><a href="#calendar-days">Notes and single workouts</a><a href="#live">Riding live</a><a href="#world">TrainerCycle World</a><a href="#remote">Your phone as a remote</a><a href="#strength">Strength sessions</a><a href="#rides">Reviewing rides</a><a href="#suggested">Suggested rides</a><a href="#progress">Fitness and performance</a><a href="#tv">Signing in on a TV</a><a href="#offline">Without internet</a><a href="#tips">Tips &amp; troubleshooting</a></nav>
 
     <h2 id="ftp">Setting your FTP</h2>
     <p>Everything in TrainerCycle is built around your FTP (Functional Threshold Power) — it's what every %FTP target in every workout is calculated from.</p>
@@ -302,17 +306,19 @@
 
     <h2 id="tips">Tips &amp; troubleshooting</h2>
     <ul>
-      <li><b>Collapsed menu?</b> Tap the ☰ icon top-left on any page to open the sidebar — that's where workout pickers and connection buttons live. FTP, trainer pairing, and Strava are all on the <a href="settings.html">Settings</a> page.</li>
+      <li><b>Can't find something?</b> On a phone everything is in the bar along the bottom, and on a bigger screen it's along the top. Your picture or initial at the top right opens <a href="settings.html">Settings</a>, where FTP, trainer pairing and Strava live.</li>
       <li><b>Nothing loading?</b> Most pages will show the actual error message if a load fails, rather than just staying blank — if you see one, send it over and it points straight at the cause.</li>
-      <li><b>Signed out unexpectedly?</b> Sign back in with the same email — a fresh magic link works every time, no password to remember.</li>
-      <li><b>Fullscreen icon</b> (top-left, next to the menu) is handy for a clean, distraction-free view while mounted on the bike.</li>
+      <li><b>Signed out unexpectedly?</b> Sign back in the same way as before, with Google or your email and password, and everything is where you left it.</li>
+      <li><b>Fullscreen icon</b> (top right, while riding) gives a clean, distraction-free view while you're on the bike.</li>
     </ul>
   </div>
 </div>
 
 <script type="module">
+import { wireJumpRow } from './jump-row.js?v=1';
 import { createSupabaseClient, requireAuth, renderSidebarUserBadge, showSubscribeNudge } from './auth.js?v=26';
 const supabase = createSupabaseClient();
+wireJumpRow(document.getElementById('jumpRow'));
 
 (async function(){
   const user = await requireAuth(supabase);

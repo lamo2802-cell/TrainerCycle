@@ -10,7 +10,7 @@
 <script>if(window.matchMedia('(display-mode: standalone)').matches||window.matchMedia('(display-mode: fullscreen)').matches||window.navigator.standalone===true)document.documentElement.classList.add('standalone');</script>
 <link rel="icon" type="image/svg+xml" href="logo.svg">
 <link rel="manifest" href="manifest.json">
-<link rel="stylesheet" href="app-nav.css?v=8">
+<link rel="stylesheet" href="app-nav.css?v=9">
 <script>try{if(!/\/(index\.html)?$/.test(location.pathname)||Object.keys(localStorage).some(function(k){return /^sb-.+-auth-token$/.test(k)}))document.documentElement.classList.add('has-appnav');}catch(e){}</script>
 <meta name="theme-color" content="#10141A">
 <link rel="apple-touch-icon" href="icon-192.png">
@@ -97,12 +97,16 @@
      never the page. */
   @media (max-width:600px){
     .p-tabs{ width:100%; } .p-tabs a{ flex:1 0 auto; text-align:center; padding:7px 8px; font-size:13px; } .tab-long{ display:none; } .tab-short{ display:inline; }
-    .p-tabs.more-right{ -webkit-mask-image:linear-gradient(90deg, #000 85%, transparent); mask-image:linear-gradient(90deg, #000 85%, transparent); }
-    .p-tabs.more-left{ -webkit-mask-image:linear-gradient(90deg, transparent, #000 15%); mask-image:linear-gradient(90deg, transparent, #000 15%); }
-    .p-tabs.more-left.more-right{ -webkit-mask-image:linear-gradient(90deg, transparent, #000 15%, #000 85%, transparent); mask-image:linear-gradient(90deg, transparent, #000 15%, #000 85%, transparent); }
+    .p-tabs.more-right, #filterSeg.more-right{ -webkit-mask-image:linear-gradient(90deg, #000 85%, transparent); mask-image:linear-gradient(90deg, #000 85%, transparent); }
+    .p-tabs.more-left, #filterSeg.more-left{ -webkit-mask-image:linear-gradient(90deg, transparent, #000 15%); mask-image:linear-gradient(90deg, transparent, #000 15%); }
+    .p-tabs.more-left.more-right, #filterSeg.more-left.more-right{ -webkit-mask-image:linear-gradient(90deg, transparent, #000 15%, #000 85%, transparent); mask-image:linear-gradient(90deg, transparent, #000 15%, #000 85%, transparent); }
     #filterSeg{ display:flex; max-width:100%; overflow-x:auto; scrollbar-width:none; } #filterSeg::-webkit-scrollbar{ display:none; }
     #filterSeg button{ flex:0 0 auto; padding:8px 12px; }
-    .head-actions{ width:100%; } .head-actions .ghost-btn{ flex:1 1 auto; }
+    .head-actions{ width:100%; flex-wrap:nowrap; flex-direction:row-reverse; gap:8px; } .head-actions .ghost-btn{ flex:0 0 auto; }
+    #filterSeg{ flex:1 1 0; min-width:0; }
+    .sum-tile .lbl{ letter-spacing:0 !important; white-space:nowrap; font-size:10.5px !important; }
+    .week-head .t{ white-space:nowrap; } .week-head .s{ text-align:right; }
+    .d-actions{ width:100%; gap:6px; } .d-actions button{ flex:1 1 auto; padding:7px 8px; white-space:nowrap; }
   }
   #hubView .seg{ display:inline-flex; border:1px solid var(--line); border-radius:8px; overflow:hidden; }
   #hubView .seg button{ border:none; border-radius:0; background:var(--panel-2); color:var(--text); cursor:pointer; font-family:inherit; }
@@ -153,6 +157,10 @@
   .tag.strava{ color:#FC6A2C; border-color:rgba(252,106,44,.5); }
   .tag.garmin{ color:#38BDF8; border-color:rgba(56,189,248,.5); }
   .ride-row .mini.ext{ color:var(--text-dim); }
+  .log-pick{ display:grid; grid-template-columns:repeat(3, minmax(0,1fr)); gap:10px; margin-bottom:14px; }
+  .log-pick button{ display:flex; flex-direction:column; align-items:center; gap:8px; margin:0; padding:16px 8px; border-radius:12px; font-size:14px; font-weight:600; color:var(--text); }
+  .log-pick button:hover{ border-color:var(--c); }
+  .log-pick svg{ width:28px; height:28px; fill:none; stroke:var(--c); stroke-width:1.7; stroke-linecap:round; stroke-linejoin:round; }
   .seg{ display:inline-flex; border:1px solid var(--line); border-radius:8px; overflow:hidden; }
   .seg button{ border:none; border-radius:0; background:var(--panel-2); padding:8px 14px; }
   .seg button.on{ background:var(--accent); color:#08211E; font-weight:600; }
@@ -380,7 +388,7 @@
     </div>
     <div id="listView" style="display:none;">
       <div class="page-head">
-        <div class="head-actions"><button class="ghost-btn" id="logRideBtn">+ Log a ride</button><button class="ghost-btn" id="logRunBtn">+ Log a run</button><button class="ghost-btn" id="logSwimBtn">+ Log a swim</button>
+        <div class="head-actions"><button class="ghost-btn" id="logBtn">+ Log</button>
         <div class="seg" id="filterSeg"><button data-f="" class="on">All</button><button data-f="rides">Rides</button><button data-f="runs">Runs</button><button data-f="swims">Swims</button><button data-f="strength">Strength</button><button data-f="partial">Partial</button></div></div>
       </div>
       <div class="summary" id="summary"></div>
@@ -394,7 +402,7 @@
 <script type="module">
 import { createSupabaseClient, requireAuth, renderSidebarUserBadge, showSubscribeNudge } from './auth.js?v=26';
 import './ride-where.js?v=1'; // "Ride it" asks: Live Ride or TrainerCycle World
-import { notify, ask } from './sheet.js?v=4';
+import { notify, ask, showSheet } from './sheet.js?v=4';
 import { loadHistory as loadStrengthHistory, liftSummary, setsText, fmtLoad, VARIANTS, loadBodyLog, logBodyWeight } from './strength-kit.js?v=7';
 import { openRunLog, fmtPace, fmtKm, syncStrava, RUN_PACE_KEY, runSession } from './run.js?v=9';
 import { goalProgress, progressBarHtml, progressChartHtml, ensureProgressCss } from './goal-progress.js?v=1';
@@ -405,7 +413,7 @@ import { openRideLog } from './diary.js?v=2';
 import { hasRoute, routePanelHtml, mountRouteMap, ROUTE_CSS } from './route-map.js?v=3';
 import { analyseRun, splitsPanelHtml, workoutPanelHtml, wireRunAnalysis, RUN_ANALYSIS_CSS, runSummary, runChartHtml, runZones, zoneVerdict, zonesPanelHtml, gradeFactor } from './run-analysis.js?v=4';
 import { stackHtml, wireCharts, bandsFrom, fmtClock, CHARTS_CSS } from './activity-charts.js?v=1';
-import { loadSameRoute, sameWorkout, compareHtml, compareNote, COMPARE_CSS } from './compare.js?v=3';
+import { loadSameRoute, sameWorkout, compareHtml, compareNote, COMPARE_CSS } from './compare.js?v=4';
 import { summaryHtml, SUMMARY_CSS } from './summary.js?v=1';
 import { rideEfficiency, runEfficiency, efficiencyPanelHtml, usualEf, sessionEf, efficiencyTrend, engineCardHtml, EFFICIENCY_CSS } from './efficiency.js?v=1';
 import { loadPlanned, mountFitness, FITNESS_CSS } from './fitness.js?v=4';
@@ -443,7 +451,7 @@ const supabase = createSupabaseClient();
   function fmtHm(sec){ const m = Math.round((sec||0)/60); return m >= 60 ? Math.floor(m/60)+'h'+String(m%60).padStart(2,'0') : m+'m'; }
   function fmtDate(iso){
     const d = new Date(iso);
-    return d.toLocaleDateString(undefined,{weekday:'short',day:'numeric',month:'short'}) + ' · ' + d.toLocaleTimeString(undefined,{hour:'2-digit',minute:'2-digit'});
+    return d.toLocaleDateString('en-GB',{weekday:'short',day:'numeric',month:'short'}) + ' · ' + d.toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'});
   }
   function escapeHtml(s){ return (s||'').replace(/[&<>"]/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); }
   function localIso(d){ return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); }
@@ -780,7 +788,7 @@ const supabase = createSupabaseClient();
     if (filter==='swims') items = items.filter(isSwim);
     if (filter==='strength') items = items.filter(isStrength);
     if (filter==='partial') items = items.filter(r=>!r.completed);
-    if (!items.length){ el.innerHTML = '<div class="empty-note">No rides match this filter.</div>'; return; }
+    if (!items.length){ el.innerHTML = '<div class="empty-note">Nothing matches this filter.</div>'; return; }
     // Long histories show a page at a time, ending on a whole week.
     const more = items.length > listShown;
     if (more){
@@ -799,7 +807,7 @@ const supabase = createSupabaseClient();
     el.innerHTML = groups.map(g=>{
       const weeksAgo = Math.round((thisMon - new Date(g.key+'T00:00:00')) / (7*86400000));
       const title = weeksAgo === 0 ? 'This week' : weeksAgo === 1 ? 'Last week'
-        : 'Week of ' + new Date(g.key+'T00:00:00').toLocaleDateString(undefined,{ day:'numeric', month:'short' });
+        : 'Week of ' + new Date(g.key+'T00:00:00').toLocaleDateString('en-GB',{ day:'numeric', month:'short' });
       const time = g.rides.reduce((a,r)=>a+(r.duration_sec||0),0), tss = g.rides.reduce((a,r)=>a+(r.tss||0),0);
       const nRuns = g.rides.filter(isRun).length, nSwims = g.rides.filter(isSwim).length, nStr = g.rides.filter(isStrength).length, nRides = g.rides.length - nRuns - nSwims - nStr;
       const counts = [nRides ? nRides+' ride'+(nRides===1?'':'s') : '', nRuns ? nRuns+' run'+(nRuns===1?'':'s') : '', nSwims ? nSwims+' swim'+(nSwims===1?'':'s') : '', nStr ? nStr+' strength' : ''].filter(Boolean).join(' · ');
@@ -818,17 +826,15 @@ const supabase = createSupabaseClient();
         }).join('');
     }).join('') + (more ? '<button class="more-btn" data-more>Show older activities</button>' : '');
   }
-  document.getElementById('logRunBtn').addEventListener('click', async ()=>{
-    const saved = await openRunLog(supabase, user.id);
-    if (saved){ rides.unshift(saved); rides.sort((a,b)=> a.started_at < b.started_at ? 1 : -1); trainHist = null; renderList(); }
-  });
-  async function logSwim(){
-    const saved = await openSwimLog(supabase, user.id);
-    if (saved){ rides.unshift(saved); rides.sort((a,b)=> a.started_at < b.started_at ? 1 : -1); trainHist = null; renderList(); }
-  }
-  document.getElementById('logSwimBtn').addEventListener('click', logSwim);
-  document.getElementById('logRideBtn').addEventListener('click', async ()=>{
-    const saved = await openRideLog(supabase, user.id);
+  // One button: which sport, then that sport's form.
+  document.getElementById('logBtn').addEventListener('click', async ()=>{
+    const pick = document.createElement('div');
+    pick.className = 'log-pick';
+    pick.innerHTML = [['ride', 'Ride', '#45D6C4', BIKE_ICON], ['run', 'Run', '#C084FC', RUN_ICON], ['swim', 'Swim', '#38BDF8', SWIM_ICON]]
+      .map(([v, name, col, icon]) => '<button type="button" data-sheet-value="'+v+'" style="--c:'+col+'">'+icon+name+'</button>').join('');
+    const sport = await showSheet({ title:'Log an activity', text:'For something you did away from the app.', content:pick, buttons:[{ label:'Cancel', value:null }] });
+    if (!sport) return;
+    const saved = await ({ ride:openRideLog, run:openRunLog, swim:openSwimLog })[sport](supabase, user.id);
     if (saved){ rides.unshift(saved); rides.sort((a,b)=> a.started_at < b.started_at ? 1 : -1); trainHist = null; renderList(); }
   });
   wireRunAnalysis(document.getElementById('detailView'));
@@ -861,6 +867,7 @@ const supabase = createSupabaseClient();
   document.getElementById('ridesList').addEventListener('click', e=>{
     if (e.target.closest('[data-more]')){ listShown += LIST_PAGE; renderList(); return; }
     const row = e.target.closest('[data-ride]'); if (!row) return;
+    listScroll = window.scrollY;
     history.pushState({ ride: row.dataset.ride }, '', '?ride='+encodeURIComponent(row.dataset.ride));
     showDetail(row.dataset.ride);
   });
@@ -868,6 +875,7 @@ const supabase = createSupabaseClient();
     const q = new URLSearchParams(location.search), id = q.get('ride');
     if (id) showDetail(id); else showHub(q.get('view') || '');
   });
+  let listScroll = 0;            // how far down the list you were when you opened an activity
   function showList(){ showHub('activities'); }
 
   // ---- Progress tabs: My Fitness (the default), Activities (the list), Fitness & form, Performance, Strength, Records ----
@@ -903,7 +911,8 @@ const supabase = createSupabaseClient();
     hub.style.display = view === 'activities' ? 'none' : '';
     document.querySelectorAll('#pTabs a').forEach(a => { const on = a.dataset.view === view; a.classList.toggle('on', on); if (on) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
     current = null;
-    if (view === 'activities') return;
+    if (view === 'activities'){ if (listScroll){ const y = listScroll; listScroll = 0; window.scrollTo(0, y); requestAnimationFrame(() => window.scrollTo(0, y)); } filterEdges(); return; }
+    listScroll = 0;
     if (view === 'records') return showRecords();
     if (view === 'strength') return showStrength();
     hub.innerHTML = '<div class="sk-stack" aria-label="Loading"><div class="sk" style="height:90px"></div><div class="sk" style="height:300px"></div></div>';
@@ -1067,6 +1076,11 @@ const supabase = createSupabaseClient();
     });
     draw();
   }
+  // The activity filters fade the same way.
+  const filterSeg = document.getElementById('filterSeg');
+  function filterEdges(){ filterSeg.classList.toggle('more-left', filterSeg.scrollLeft > 2); filterSeg.classList.toggle('more-right', filterSeg.scrollLeft + filterSeg.clientWidth < filterSeg.scrollWidth - 2); }
+  filterSeg.addEventListener('scroll', filterEdges, { passive:true });
+  window.addEventListener('resize', filterEdges);
   // Keep the open tab in view and fade whichever edge has more tabs past it.
   const pTabs = document.getElementById('pTabs');
   function tabEdges(){ pTabs.classList.toggle('more-left', pTabs.scrollLeft > 2); pTabs.classList.toggle('more-right', pTabs.scrollLeft + pTabs.clientWidth < pTabs.scrollWidth - 2); }
@@ -1136,7 +1150,7 @@ const supabase = createSupabaseClient();
     const all = bestsOver(ridesOnly, 'power_bests', REC_DURS, (a,b)=>a>b);
     const recent = bestsOver(ridesOnly.filter(r => r.started_at >= since), 'power_bests', REC_DURS, (a,b)=>a>b);
     const runs = bestsOver(rides.filter(isRun), 'run_bests', RUN_RECS.map(x=>x[0]), (a,b)=>a<b);
-    const shortDate = iso => { const d = new Date(iso); return d.toLocaleDateString(undefined, d.getFullYear() === new Date().getFullYear() ? { day:'numeric', month:'short' } : { day:'numeric', month:'short', year:'numeric' }); };
+    const shortDate = iso => { const d = new Date(iso); return d.toLocaleDateString('en-GB', d.getFullYear() === new Date().getFullYear() ? { day:'numeric', month:'short' } : { day:'numeric', month:'short', year:'numeric' }); };
     let html = '<p class="hub-sub">Your best power, climbs, run times and lifts, from TrainerCycle, Strava and Garmin.</p>';
     const prof = powerProfile(ridesOnly, { days: 90 });
     if (prof){
@@ -1397,7 +1411,7 @@ const supabase = createSupabaseClient();
     if (opts.justSaved) html += '<div id="ftpNote"></div>';
     html += '<div class="d-head"><div><h1>'+escapeHtml(ride.workout_name)+(ride.completed ? '' : '<span class="tag">Partial</span>')+'</h1>'
       + '<div class="when">'+fmtDate(ride.started_at)+(ride.plan_id ? ' · <span class="tag plan" style="margin-left:0">Plan session</span>' : '')+'</div>'+(opts.justSaved ? '' : pbHtml)+'</div>'
-      + '<div class="d-actions">'+(sec.length ? '<button data-ride-img>Download ride image</button>' : '')+'<button data-tcx="'+ride.id+'">Download TCX</button>'
+      + '<div class="d-actions">'+(sec.length ? '<button data-ride-img>Ride image</button>' : '')+'<button data-tcx="'+ride.id+'">TCX file</button>'
       + (ride.strava_uploaded_at ? '<button disabled style="opacity:.7; cursor:default;">On Strava ✓</button>' : '<button data-strava="'+ride.id+'">Upload to Strava</button>')
       + '</div></div>';
     html += '<div class="d-stats">'

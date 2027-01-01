@@ -10,7 +10,7 @@
 <script>if(window.matchMedia('(display-mode: standalone)').matches||window.matchMedia('(display-mode: fullscreen)').matches||window.navigator.standalone===true)document.documentElement.classList.add('standalone');</script>
 <link rel="icon" type="image/svg+xml" href="logo.svg">
 <link rel="manifest" href="manifest.json">
-<link rel="stylesheet" href="app-nav.css?v=8">
+<link rel="stylesheet" href="app-nav.css?v=9">
 <script>try{if(!/\/(index\.html)?$/.test(location.pathname)||Object.keys(localStorage).some(function(k){return /^sb-.+-auth-token$/.test(k)}))document.documentElement.classList.add('has-appnav');}catch(e){}</script>
 <meta name="theme-color" content="#10141A">
 <link rel="apple-touch-icon" href="icon-192.png">
@@ -100,6 +100,7 @@
   .cal-bar{ display:flex; align-items:center; gap:8px; flex-wrap:wrap; margin-bottom:12px; }
   .cal-bar .cal-title{ font-size:17px; font-weight:600; margin-right:auto; }
   .cal-bar button{ min-height:36px; }
+  .cal-step{ display:flex; gap:8px; }
   .seg{ display:inline-flex; border:1px solid var(--line); border-radius:8px; overflow:hidden; }
   .seg button{ border:none; border-radius:0; background:var(--panel-2); }
   .seg button.on{ background:var(--accent); color:#08211E; font-weight:600; }
@@ -164,6 +165,16 @@
   @media (max-width:760px){ .month .day-add{ display:none; } }
   .week-list .day .rest{ font-size:12.5px; color:var(--text-dim); font-style:italic; padding-top:4px; }
   .week-list .chip{ padding:8px 10px; font-size:13px; }
+  /* long session names take a second line instead of being cut short */
+  .week-list .chip .nm, .month .chip .nm{ white-space:normal; align-items:flex-start; }
+  .chip .nm .dot{ margin-top:.3em; }
+  .chip .nm span:not(.tick):not(.mv){ display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; overflow-wrap:break-word; hyphens:auto; -webkit-hyphens:auto; }
+  @media (min-width:761px) and (max-width:1100px){
+    .month{ grid-template-columns:repeat(7, minmax(0,1fr)) 84px; }
+    .month .day{ padding:4px; }
+    .month .chip{ padding:4px 3px 4px 4px; }
+    .month .chip .nm{ font-size:10.5px; gap:3px; } .month .chip .dot{ width:6px; height:6px; margin-top:.35em; } .month .chip .mt{ font-size:10px; }
+  }
   .week-sum{ display:flex; gap:18px; font-size:12.5px; color:var(--text-dim); margin-bottom:10px; font-family:var(--mono); }
   .week-sum b{ color:var(--text); }
 
@@ -173,7 +184,17 @@
     .day{ min-height:64px; padding:4px; }
     .month .chip{ padding:3px 4px; }
     .month .chip .mt, .month .chip .nm span:not(.tick){ display:none; }
-    .cal-bar .cal-title{ flex-basis:100%; }
+    /* dates and arrows on one row, what to show and add on the next */
+    .panel:has(> #calBody){ padding:14px 12px; }
+    .cal-bar{ display:grid; grid-template-columns:minmax(0,1fr) auto auto; gap:10px 8px; }
+    .cal-bar button{ min-height:40px; }
+    .cal-step{ grid-column:2 / -1; grid-row:1; justify-self:end; } .cal-step button{ min-width:40px; }
+    .cal-view button{ flex:1; padding-left:8px; padding-right:8px; }
+    .cal-hint{ margin-top:0; }
+    .week-sum{ justify-content:space-between; gap:6px 12px; flex-wrap:wrap; }
+    .week-sum span{ white-space:nowrap; }
+    .week-list .day{ gap:8px; }
+    .week-list .day .dnum{ width:48px; }
   }
 
   .sheet-backdrop{ position:fixed; inset:0; background:rgba(0,0,0,.55); z-index:150; display:none; align-items:center; justify-content:center; padding:16px; }
@@ -228,10 +249,8 @@
     <div class="panel">
       <div class="cal-bar">
         <div class="cal-title" id="calTitle">—</div>
-        <div class="seg"><button id="viewWeek">Week</button><button id="viewMonth">Month</button></div>
-        <button id="calPrev" aria-label="Previous">‹</button>
-        <button id="calToday">Today</button>
-        <button id="calNext" aria-label="Next">›</button>
+        <div class="seg cal-view"><button id="viewWeek">Week</button><button id="viewMonth">Month</button></div>
+        <div class="cal-step"><button id="calPrev" aria-label="Previous">‹</button><button id="calToday">Today</button><button id="calNext" aria-label="Next">›</button></div>
         <button id="addBtn">+ Add</button>
         <button id="holAddBtn">+ Holiday</button>
       </div>
@@ -279,6 +298,7 @@ const supabase = createSupabaseClient();
   function escapeHtml(s){ return (s||'').replace(/[&<>"]/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); }
   function fmtMins(sec){ const m = Math.round((sec||0)/60); return m >= 60 ? Math.floor(m/60)+'h'+(m%60 ? String(m%60).padStart(2,'0') : '') : m+'m'; }
   function longDate(iso){ const d = parseIso(iso); return d.toLocaleDateString('en-GB', { weekday:'short', day:'numeric', month:'short' }); }
+  function shortDate(iso){ return parseIso(iso).toLocaleDateString('en-GB', { day:'numeric', month:'short' }); }
   function mondayOf(iso){ const d = parseIso(iso); return addDays(iso, -((d.getDay()+6)%7)); }
 
   // ---- data ----
@@ -431,9 +451,9 @@ const supabase = createSupabaseClient();
     document.getElementById('viewWeek').classList.toggle('on', view === 'week');
     document.getElementById('viewMonth').classList.toggle('on', view === 'month');
     const fine = window.matchMedia('(pointer:fine)').matches;
-    document.getElementById('calHint').textContent = (fine ? 'Click' : 'Tap')+' a day to add a note, log an activity or plan a workout.'
-      + (plan || diary.some(it => it.kind === 'planned') ? (fine ? ' Drag a planned session to move it.' : ' Tap a planned session to ride it or move it.') : '')
-      + (fine ? '' : ' Swipe for the '+(view === 'month' ? 'next month' : 'next week')+'.');
+    document.getElementById('calHint').textContent = fine
+      ? 'Click a day to add a note, log an activity or plan a workout.' + (plan || diary.some(it => it.kind === 'planned') ? ' Drag a planned session to move it.' : '')
+      : 'Tap a day to add to it. Swipe for the next '+(view === 'month' ? 'month' : 'week')+'.';
     const body = document.getElementById('calBody');
     if (view === 'month'){
       const a = parseIso(anchor);
@@ -457,9 +477,9 @@ const supabase = createSupabaseClient();
     } else {
       const mon = mondayOf(anchor);
       const sun = addDays(mon, 6);
-      document.getElementById('calTitle').textContent = longDate(mon) + ' – ' + longDate(sun);
+      document.getElementById('calTitle').textContent = window.matchMedia('(max-width:760px)').matches ? shortDate(mon) + ' – ' + shortDate(sun) : longDate(mon) + ' – ' + longDate(sun);
       const t = weekTotals(mon, byDate);
-      let html = '<div class="week-sum"><span>Done <b>'+t.done+'</b> TSS</span>'+(t.planned ? '<span>Planned <b>'+t.planned+'</b> TSS</span>' : '')+'<span>Time <b>'+fmtMins(t.mins*60)+'</b>'+(t.plannedMins ? ' of '+fmtMins(t.plannedMins*60) : '')+'</span>'+matchHtml(mon, byDate)+'</div><div class="week-list">';
+      let html = '<div class="week-sum"><span>Done <b>'+t.done+'</b>'+(t.planned ? ' of '+t.planned : '')+' TSS</span><span><b>'+fmtMins(t.mins*60)+'</b>'+(t.plannedMins ? ' of '+fmtMins(t.plannedMins*60) : '')+'</span>'+matchHtml(mon, byDate)+'</div><div class="week-list">';
       for (let i=0;i<7;i++){
         const d = addDays(mon, i);
         const items = itemsFor(d, byDate);

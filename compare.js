@@ -59,7 +59,7 @@ export function sameWorkout(r, rides){
     .sort((a, b) => a.started_at < b.started_at ? 1 : -1);
 }
 
-const shortDate = iso => new Date(iso).toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
+const shortDate = iso => new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
 const ordinal = n => n + (n % 100 >= 11 && n % 100 <= 13 ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] || 'th');
 function fmtTime(sec){
   sec = Math.max(0, Math.round(sec));
