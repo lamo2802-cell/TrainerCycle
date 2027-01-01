@@ -77,6 +77,9 @@ void main(){ vec3 n=normalize(vN),v=normalize(uCam-vP); if(dot(n,v)<0.) n=-n; fl
 #ifdef FROST
   if(k>1.5&&k<3.5||k>7.5&&k<8.5){ float fz=smoothstep(.15,.75,n.y)*(.45+.45*fbm2(vP.xz*.35+sd*5.))*mix(1.,.45,clamp(dot(n,uSun)*1.6,0.,1.)); c=mix(c,RIME*(.75+.5*clamp(dot(c,vec3(1.)),0.,1.)),fz); r=max(r,.7*fz+.2); } // on roofs and vans, thinnest to the south
 #endif
+#ifdef SNOW
+  { float flat_=k>4.5&&k<5.5?1.:0.,ks=smoothstep(.35,.8,n.y)*mix(1.,.70+.5*(fbm2(vP.xz*.5)-.5),flat_); if(gls<.5){ c=mix(c,SNOW*(.92+.12*vnoise(vP.xz*1.3)),ks*.95); N=normalize(mix(N,n,ks*.7)); r=mix(r,.9,ks); } glow_*=1.-ks; }
+#endif
   vec3 L=groundL(vP.xz,nearW(vP.xz)); L.x=max(L.x,smoothstep(1.,5.,vP.y-groundH(vP.xz))*.7*step(.02,L.x)); float s=d<420.&&FACING(n)?castShadow(vP,n):1.; if(k>4.5&&k<5.5&&n.y>.5) wetten(c,r,N,n,vP.xz,-.35); else if(k>1.5&&k<3.5) c*=1.-.35*uWet;
   outColor=vec4(haze(shade(c,N,v,r,0.,L.x*s,ao*mix(1.,L.y,.7))+(k>4.5&&k<5.5?lampShine(N,v,r):vec3(0.))+glow_*uNight*.42+(gls>0.?in_side*(skyIrr(n)+uSunCol*.10)/PI+gls*mirrored(n,v,vP):vec3(0.)),vP),1.); }`,
   });
@@ -89,7 +92,11 @@ void main(){ vec2 p=vP.xz; vec3 n=normalize(vN); if(n.y<0.) n=-n; float d=distan
   float e=au-hw+.20+(vnoise(p*.9)-.5)*.34+(g.a-.5)*.14; if(e>0.) discard; float ch=fract(sd*7.7),k2=step(.5,ch); vec3 c=vec3(1.02,1.,.96)*mix(.075,.145,fract(ch*2.))*(1.+(mix(a.g,a.r,k2)-.5)*2.3)*(.8+.4*fbm2(p*.2)); vec2 m=mix(an.zw,an.xy,k2); float r=.9;
   if(t>.5){ c=g.rgb*g.rgb*vec3(1.0,.88,.72)*(t>1.5?1.35:1.); float mid=smoothstep(.55,.15,au)*smoothstep(.35,.6,fbm2(p*.5)); c=mix(c,vec3(.075,.10,.03)*(.6+.8*g.a),max(mid*.8,smoothstep(-.35,-.05,e)*.7)); m=gn.xy; r=.95; }
   else if(sd<0.){ float li=smoothstep(.055,.045,au)*step(mod(vU.y,9.),2.); c=mix(c,vec3(.6),li*.75); }
-  c=mix(c,vec3(.11,.088,.06),smoothstep(-.55,-.05,e)*.5*step(t,.5)); vec3 N=normalize(n+vec3(m.x*2.-1.,0.,m.y*2.-1.)*(1.-smoothstep(15.,70.,d))*.8),L=groundL(p,nearW(p)); float s=d<420.&&FACING(n)?castShadow(vP,n):1.; if(t<.5) wetten(c,r,N,n,p,0.);
+  c=mix(c,vec3(.11,.088,.06),smoothstep(-.55,-.05,e)*.5*step(t,.5)); vec3 N=normalize(n+vec3(m.x*2.-1.,0.,m.y*2.-1.)*(1.-smoothstep(15.,70.,d))*.8),L=groundL(p,nearW(p)); float s=d<420.&&FACING(n)?castShadow(vP,n):1.;
+#ifdef SNOW
+  { float w1=smoothstep(.40,.10,abs(au-.78))*smoothstep(1.25,1.6,hw),q=clamp(.92-w1*.72+(fbm2(p*.5)-.5)*.9+(vnoise(p*6.)-.5)*.34,0.,1.); c=mix(c*.7,SNOW*mix(.70,.94,q),smoothstep(.28,.60,q)*.94); N=normalize(mix(N,n,.6)); }
+#endif
+  if(t<.5) wetten(c,r,N,n,p,0.);
   outColor=vec4(haze(shade(c,N,normalize(uCam-vP),r,0.,L.x*s,L.y),vP),1.); }`,
   });
 }

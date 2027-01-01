@@ -124,6 +124,15 @@ void main(){ vec3 n=normalize(vN),v=normalize(uCam-vP),c; if(dot(n,v)<0.&&vK>1.5
     // road dirt low down and behind the wheels, dust on the glass
     float dirt=smoothstep(.75,.22,vL.y+.25*vnoise(vL.xz*3.+vR*40.))*(.25+.5*fract(vR*5.3))*step(vK,.5); c=mix(c,vec3(.10,.085,.065),dirt*.55); r=mix(r,.8,dirt*.7); }
   else if(vK<2.5){ c=vec3(.022); r=.75; } else if(vK<3.5){ c=vec3(.006); r=.95; ao*=.3; } else { c=vC.rgb; r=.22; k.x=1.; }
+#if defined(SNOW)||defined(FROST)
+  { float f=smoothstep(.80,.95,n.y)*step(.55,vL.y)*(.75+.35*vnoise(vL.xz*3.+vR*40.)); // on the roof and the bonnet
+#ifdef SNOW
+    c=mix(c,SNOW,min(f,1.)*.96);
+#else
+    f*=.55; c=mix(c,RIME,f);
+#endif
+    r=mix(r,.9,min(f*1.2,1.)); }
+#endif
   float s=d<420.?castShadow(vP,n):1.; vec3 o=shade(c,n,v,r,0.,s,ao);
   // under the horizon the paint and the windows mirror the road, not the sky
   vec3 rf=reflect(-v,n); if(r<.4){ float dn=smoothstep(.06,-.12,rf.y),fr=.04+.96*pow(1.-max(dot(n,v),0.),5.); o-=min(o*.8,skyLod(vec3(rf.x,abs(rf.y),rf.z),r*8.)*fr*dn*.75*ao); }

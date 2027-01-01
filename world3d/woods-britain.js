@@ -21,6 +21,9 @@ void main(){ float d=distance(vP.xz,uCam.xz),e=vnoise(vP.xz*.11); if(d<uFrom*(.9
 #else
   vec3 c=mix(vec3(.040,.060,.020),vec3(.026,.040,.018),smoothstep(.42,.58,t));
 #endif
+#ifdef SNOW
+  c=mix(c,SNOW*.5,vU.y<1.5?.22:.60);
+#endif
 #ifdef FROST
   c=mix(c,RIME*.5,.30);
 #endif
