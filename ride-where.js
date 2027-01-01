@@ -1,6 +1,6 @@
 // "Ride it" on a workout asks where: Live Ride, or TrainerCycle World, whose start page then asks which road.
 // Importing this is enough for links: any link to live.html?load=... on the page asks first. Buttons call rideWorkout().
-import { showSheet } from './sheet.js?v=3';
+import { showSheet } from './sheet.js?v=4';
 
 // FTP tests end when you can't go on, and only Live Ride knows how to do that (see world-picker.js)
 const LIVE_ONLY = /ramp-test|ftptest|8min-test/;

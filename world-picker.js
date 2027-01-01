@@ -1,6 +1,6 @@
 // Choosing a workout for TrainerCycle World: the rider's library with today's plan session, or today's suggested rides, on top.
 // FTP and other tests are left out: they end when you can't go on, and only Live Ride knows how to do that.
-import { showSheet } from './sheet.js?v=3';
+import { showSheet } from './sheet.js?v=4';
 import { flatten, total, blocks } from './world-workout.js?v=3';
 import { nextSession, loadFollowState, loadDoneDays, todayIso, addDays, isoDate, plannedTss } from './plan-schedule.js?v=6';
 

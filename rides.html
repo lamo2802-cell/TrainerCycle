@@ -10,7 +10,7 @@
 <script>if(window.matchMedia('(display-mode: standalone)').matches||window.matchMedia('(display-mode: fullscreen)').matches||window.navigator.standalone===true)document.documentElement.classList.add('standalone');</script>
 <link rel="icon" type="image/svg+xml" href="logo.svg">
 <link rel="manifest" href="manifest.json">
-<link rel="stylesheet" href="app-nav.css?v=7">
+<link rel="stylesheet" href="app-nav.css?v=8">
 <script>try{if(!/\/(index\.html)?$/.test(location.pathname)||Object.keys(localStorage).some(function(k){return /^sb-.+-auth-token$/.test(k)}))document.documentElement.classList.add('has-appnav');}catch(e){}</script>
 <meta name="theme-color" content="#10141A">
 <link rel="apple-touch-icon" href="icon-192.png">
@@ -392,9 +392,9 @@
 </div>
 
 <script type="module">
-import { createSupabaseClient, requireAuth, renderSidebarUserBadge, showSubscribeNudge } from './auth.js?v=25';
+import { createSupabaseClient, requireAuth, renderSidebarUserBadge, showSubscribeNudge } from './auth.js?v=26';
 import './ride-where.js?v=1'; // "Ride it" asks: Live Ride or TrainerCycle World
-import { notify, ask } from './sheet.js?v=3';
+import { notify, ask } from './sheet.js?v=4';
 import { loadHistory as loadStrengthHistory, liftSummary, setsText, fmtLoad, VARIANTS, loadBodyLog, logBodyWeight } from './strength-kit.js?v=7';
 import { openRunLog, fmtPace, fmtKm, syncStrava, RUN_PACE_KEY, runSession } from './run.js?v=9';
 import { goalProgress, progressBarHtml, progressChartHtml, ensureProgressCss } from './goal-progress.js?v=1';
@@ -408,10 +408,10 @@ import { stackHtml, wireCharts, bandsFrom, fmtClock, CHARTS_CSS } from './activi
 import { loadSameRoute, sameWorkout, compareHtml, compareNote, COMPARE_CSS } from './compare.js?v=3';
 import { summaryHtml, SUMMARY_CSS } from './summary.js?v=1';
 import { rideEfficiency, runEfficiency, efficiencyPanelHtml, usualEf, sessionEf, efficiencyTrend, engineCardHtml, EFFICIENCY_CSS } from './efficiency.js?v=1';
-import { loadPlanned, mountFitness, FITNESS_CSS } from './fitness.js?v=3';
-import { renderMyFitness, MY_FITNESS_CSS } from './my-fitness.js?v=4';
+import { loadPlanned, mountFitness, FITNESS_CSS } from './fitness.js?v=4';
+import { renderMyFitness, MY_FITNESS_CSS } from './my-fitness.js?v=5';
 import { racesIn, loadRaceFacts } from './races.js?v=2';
-import { loadClimbBests, climbTable } from './climb-bests.js?v=1';
+import { loadClimbBests, climbTable } from './climb-bests.js?v=2';
 import { renderPerformance, PERFORMANCE_CSS } from './performance.js?v=3';
 import { renderStrength, STRENGTH_PROGRESS_CSS } from './strength-progress.js?v=2';
 import { estimateFtp, shouldSuggest } from './ftp-estimate.js?v=1';

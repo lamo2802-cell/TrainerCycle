@@ -15,7 +15,7 @@
 <link rel="apple-touch-icon" href="icon-192.png">
 <script>/* No session to open (?load, ?retest or one to resume): show the front page with the app nav; the player opens after Start. TVs go straight to the player. */try{var q=new URLSearchParams(location.search),L=JSON.parse(localStorage.getItem('tc_strength_live')||'null');if(!document.documentElement.classList.contains('tv')&&!q.has('load')&&!q.has('retest')&&!(L&&L.v===1&&Date.now()-L.savedAt<432e5))document.documentElement.classList.add('ts-home','has-appnav');}catch(e){}</script>
 <script>if('serviceWorker' in navigator){navigator.serviceWorker.register('service-worker.js');}</script>
-<link rel="stylesheet" href="app-nav.css?v=7">
+<link rel="stylesheet" href="app-nav.css?v=8">
 <style>
   :root{
     --bg: #10141A; --panel: #171D25; --panel-2: #1D242D; --line: #2A323D;
@@ -570,8 +570,8 @@ html select option{ background:#1D242D; color:#E7ECF2; }
 </div>
 
 <script type="module">
-import { createSupabaseClient, requireAuth, renderSidebarUserBadge, requireSubscription, canStartSession } from './auth.js?v=25';
-import { notify, ask, showSheet } from './sheet.js?v=3';
+import { createSupabaseClient, requireAuth, renderSidebarUserBadge, requireSubscription, canStartSession } from './auth.js?v=26';
+import { notify, ask, showSheet } from './sheet.js?v=4';
 import { saveSessionSafely, sendWhenOnline, savedText } from './pending-saves.js?v=1';
 import { keepAwake, stayAwake } from './keep-awake.js?v=1';
 import { openBuilder } from './strength-builder.js?v=2';

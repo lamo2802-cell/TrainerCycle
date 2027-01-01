@@ -1,5 +1,6 @@
 // Fitness & form chart (Progress → Fitness) and the planned sessions it projects forward with.
 // The tiles alone also show on Calendar and Today, from training-load.js.
+import { still } from './page-motion.js?v=1';
 import { isoDate, parseIso, addDays, daysBetween, todayIso, planSessions, loadFollowState, loadDoneDays, isSkipped } from './plan-schedule.js?v=6';
 import { loadSeries, formLabel, formZone, FORM_ZONES, rampRate, rampNote, RAMP_FAST } from './training-load.js?v=3';
 import { applySwaps } from './adapt.js?v=5';
@@ -110,7 +111,8 @@ export function mountFitness(el, { rides, planned }){
   function pick(){ series = all.filter(p => p.date >= addDays(today, -back)); }
   const cssVar = name => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
   const longDate = iso => parseIso(iso).toLocaleDateString('en-GB', { weekday:'short', day:'numeric', month:'short' });
-  function draw(hoverIdx){
+  // upTo: how much of the lines is drawn, 0 to 1, for the moment the chart first comes into view.
+  function draw(hoverIdx, upTo = 1){
     const dpr = window.devicePixelRatio || 1;
     const W = canvas.clientWidth, H = canvas.clientHeight;
     canvas.width = Math.round(W*dpr); canvas.height = Math.round(H*dpr);
@@ -161,6 +163,8 @@ export function mountFitness(el, { rides, planned }){
     ctx.beginPath(); ctx.moveTo(x(todayI)+.5, pad.t); ctx.lineTo(x(todayI)+.5, H - pad.b); ctx.stroke();
     ctx.setLineDash([]); ctx.globalAlpha = 1;
     const lines = [['tsb','--s-form'],['atl','--s-fatigue'],['ctl','--s-fitness']];
+    ctx.save();
+    if (upTo < 1){ ctx.beginPath(); ctx.rect(0, 0, pad.l + (W - pad.l - pad.r) * upTo, H); ctx.clip(); }
     lines.forEach(([k, c]) => {
       ctx.strokeStyle = cssVar(c); ctx.lineWidth = 2; ctx.lineJoin = 'round';
       ctx.beginPath(); for (let i = 0; i <= todayI; i++){ i ? ctx.lineTo(x(i), y(pts[i][k])) : ctx.moveTo(x(i), y(pts[i][k])); } ctx.stroke();
@@ -170,6 +174,8 @@ export function mountFitness(el, { rides, planned }){
         ctx.setLineDash([]); ctx.globalAlpha = 1;
       }
     });
+    ctx.restore();
+    if (upTo < 1) return;
     const last = pts[pts.length-1];
     const labels = [['Fitness', last.ctl], ['Fatigue', last.atl], ['Form', last.tsb]].map(([t, v]) => ({ t, yy: y(v) })).sort((a, b) => a.yy - b.yy);
     for (let i = 1; i < labels.length; i++) if (labels[i].yy - labels[i-1].yy < 13) labels[i].yy = labels[i-1].yy + 13;
@@ -190,7 +196,7 @@ export function mountFitness(el, { rides, planned }){
     let i = Math.round((clientX - rect.left - pad.l) / (W - pad.l - pad.r) * (n - 1));
     i = Math.max(0, Math.min(n-1, i));
     const p = series[i];
-    draw(i);
+    run++; draw(i);
     tip.innerHTML = '<div class="d">'+longDate(p.date)+(p.future ? ' · planned' : '')+'</div>'
       + '<div class="r"><i style="background:var(--s-fitness)"></i>Fitness '+Math.round(p.ctl)+'</div>'
       + '<div class="r"><i style="background:var(--s-fatigue)"></i>Fatigue '+Math.round(p.atl)+'</div>'
@@ -203,16 +209,32 @@ export function mountFitness(el, { rides, planned }){
   }
   canvas.addEventListener('pointermove', e => showTip(e.clientX));
   canvas.addEventListener('pointerdown', e => showTip(e.clientX));
-  canvas.addEventListener('pointerleave', () => { tip.style.display = 'none'; draw(); });
+  canvas.addEventListener('pointerleave', () => { tip.style.display = 'none'; run++; draw(); });
   el.querySelector('.fit-range').addEventListener('click', e => {
     const b = e.target.closest('[data-back]'); if (!b) return;
     back = Number(b.dataset.back);
     el.querySelectorAll('.fit-range button').forEach(x => x.classList.toggle('on', x === b));
-    pick(); draw();
+    pick(); reveal();
   });
-  pick(); draw();
+  let run = 0;   // the sweep in progress; touching the chart or a redraw ends it
+  function reveal(){
+    const me = ++run, from = performance.now();
+    (function step(){
+      if (me !== run || !canvas.isConnected) return;
+      const t = Math.min(1, (performance.now() - from) / 900);
+      draw(null, 1 - Math.pow(1 - t, 3));
+      if (t < 1) requestAnimationFrame(step);
+    })();
+  }
+  pick();
+  if (still()) draw();
+  else {
+    draw(null, 0);
+    const io = new IntersectionObserver(es => { if (es.some(e => e.isIntersecting)){ io.disconnect(); if (!run) reveal(); } }, { threshold:.2 });
+    io.observe(canvas);
+  }
   let t = null;
-  const onResize = () => { clearTimeout(t); t = setTimeout(() => { if (canvas.isConnected) draw(); else window.removeEventListener('resize', onResize); }, 150); };
+  const onResize = () => { clearTimeout(t); t = setTimeout(() => { if (canvas.isConnected){ run++; draw(); } else window.removeEventListener('resize', onResize); }, 150); };
   window.addEventListener('resize', onResize);
 }
 

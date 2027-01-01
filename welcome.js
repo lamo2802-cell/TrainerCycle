@@ -1,7 +1,7 @@
 // First-week setup for new riders: which sports they do and three questions pick a plan, then FTP, then
 // the plan starts on Monday and the first session is waiting on Today. Shown on Today until the rider has
 // a plan or a ride.
-import { showSheet } from './sheet.js?v=3';
+import { showSheet } from './sheet.js?v=4';
 import { mondayOnOrAfter, parseIso } from './plan-schedule.js?v=6';
 import { whatsNewRow } from './whatsnew.js?v=5';
 

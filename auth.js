@@ -1,5 +1,5 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
-import { mountAppNav } from './app-nav.js?v=10';
+import { mountAppNav } from './app-nav.js?v=11';
 
 // Sign-ins last an hour before they're renewed, which needs the internet. Offline, an expired one is read
 // as still good so the app opens with what's saved on the device; the stored copy isn't changed, so it's
@@ -17,6 +17,16 @@ const authStorage = {
   setItem(k, v){ localStorage.setItem(k, v); },
   removeItem(k){ localStorage.removeItem(k); }
 };
+
+// Who the login saved on this device belongs to, before it has been checked. Only for what to show first.
+function savedUser(){
+  try {
+    const k = Object.keys(localStorage).find(k => /^sb-.+-auth-token$/.test(k));
+    return (k && JSON.parse(localStorage.getItem(k)).user) || null;
+  } catch(_){ return null; }
+}
+// The navigation is there from the start on app pages, instead of dropping in once the login is checked.
+if (document.documentElement.classList.contains('has-appnav') && savedUser()) mountAppNav({ user: savedUser(), early: true });
 
 export function createSupabaseClient(){
   const supabase = createClient(
@@ -283,6 +293,9 @@ export function requireAuth(supabase){
       '</div>' +
 
       '</div>';
+    // With a saved login, stay out of sight while it's checked, so the sign-in box doesn't flash on every page.
+    if (savedUser()){ gate.style.visibility = 'hidden'; setTimeout(showGate, 6000); }
+    function showGate(){ gate.style.visibility = ''; }
     document.body.appendChild(gate);
 
     document.getElementById('authBackHome').addEventListener('click', ()=>{
@@ -457,9 +470,10 @@ export function requireAuth(supabase){
     });
 
     supabase.auth.getSession().then(({data:{session}})=>{
-      if (session) done(session.user);
-      else if (isTv()) phoneSignIn();
-    });
+      if (session) return done(session.user);
+      showGate();
+      if (isTv()) phoneSignIn();
+    }, showGate);
   });
 }
 

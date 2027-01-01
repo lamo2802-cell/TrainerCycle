@@ -4,7 +4,8 @@
 // Start and the account menu open as sheets from the bottom. Start names today's session (saved by Today in
 // localStorage tc_today_session), shows the three ways to ride as pictures, and has the Log ride / run / swim buttons. Mounted from renderSidebarUserBadge in auth.js,
 // which every signed-in page already calls. The ride screens get a back button instead.
-import { ask } from './sheet.js?v=3';
+import { ask } from './sheet.js?v=4';
+import { startMotion, still } from './page-motion.js?v=1';
 
 const svg = (paths, cls = '') => '<svg viewBox="0 0 24 24" aria-hidden="true"'+(cls ? ' class="'+cls+'"' : '')+'>'+paths+'</svg>';
 const ICONS = {
@@ -92,14 +93,22 @@ function avatarHtml(u){
   return u.avatar ? '<img src="'+esc(u.avatar)+'" alt="">' : esc(u.initial);
 }
 
-export function mountAppNav({ supabase, user } = {}){
-  if (isRideScreen()){ mountBackButton(); return; }
-  if (document.querySelector('.tabbar')) return;
+// Called twice: early, with the user from the saved login, so the navigation doesn't drop in late; then again
+// once that login has been checked, with the connection that Log and Sign out need.
+let supabase = null, user = null;
+export function mountAppNav(opt = {}){
+  if (isRideScreen()){ if (!opt.early) mountBackButton(); return; }
+  supabase = opt.supabase || supabase; user = opt.user || user;
   document.documentElement.classList.add('has-appnav');
+  startMotion();
+  if (document.querySelector('.tabbar')){
+    const me = document.querySelector('.tn-avatar'), info = userInfo(user);
+    if (me && me.innerHTML !== avatarHtml(info)){ me.innerHTML = avatarHtml(info); me.setAttribute('aria-label', 'Account: '+info.name); }
+    return;
+  }
   const path = location.pathname;
   const current = MAIN.find(t => t.match.test(path));
   const onAccount = /\/(settings|help)\.html$/.test(path);
-  const u = userInfo(user);
 
   // ---- top bar (tablet and desktop) ----
   const bar = document.querySelector('.top-bar');
@@ -125,8 +134,8 @@ export function mountAppNav({ supabase, user } = {}){
     me.dataset.menu = 'account';
     me.setAttribute('aria-haspopup', 'true');
     me.setAttribute('aria-expanded', 'false');
-    me.setAttribute('aria-label', 'Account: '+u.name);
-    me.innerHTML = avatarHtml(u);
+    me.setAttribute('aria-label', 'Account: '+userInfo(user).name);
+    me.innerHTML = avatarHtml(userInfo(user));
     const fs = bar.querySelector('#fullscreenToggle');
     if (fs){ fs.before(ride); fs.after(me); } else { bar.append(ride, me); }
   }
@@ -145,6 +154,7 @@ export function mountAppNav({ supabase, user } = {}){
     + '<button type="button" class="tab-ride" data-menu="ride" aria-haspopup="true" aria-expanded="false" aria-label="Start a session or log one"><span>'+svg(ICONS.play)+'</span></button>'
     + tab(MAIN[2]) + tab(MAIN[3]);
   document.body.appendChild(tabs);
+  slideTabMark(tabs, bar);
 
   // ---- menus: a dropdown under its button on wide screens, a sheet from the bottom on a phone ----
   const backdrop = document.createElement('div');
@@ -160,6 +170,7 @@ export function mountAppNav({ supabase, user } = {}){
     openBtn.setAttribute('aria-expanded', 'false');
     openBtn = null;
     menu.classList.remove('open');
+    if (phone() && !still()) sink(menu);
     backdrop.classList.remove('open');
     document.removeEventListener('keydown', onKey);
   }
@@ -167,7 +178,7 @@ export function mountAppNav({ supabase, user } = {}){
     if (e.key === 'Escape'){ const b = openBtn; close(); if (b) b.focus(); }
   }
   function open(btn){
-    const key = btn.dataset.menu, m = MENUS[key];
+    const key = btn.dataset.menu, m = MENUS[key], u = userInfo(user);
     if (openBtn === btn){ close(); return; }
     close();
     let h = '';
@@ -183,6 +194,7 @@ export function mountAppNav({ supabase, user } = {}){
     if (key === 'ride'){ const items = startItems(); h += rows(items.filter(it => it.today)) + rideTiles() + rows(items.filter(it => !it.today)); }
     else h += rows(m.items);
     if (key === 'ride') h += '<div class="nm-log"><span>Log</span><button type="button" data-action="log-ride">Ride</button><button type="button" data-action="log-run">Run</button><button type="button" data-action="log-swim">Swim</button></div>';
+    menu.getAnimations().forEach(a => a.cancel());
     menu.innerHTML = h;
     menu.dataset.kind = key;
     if (!phone()){
@@ -211,6 +223,28 @@ export function mountAppNav({ supabase, user } = {}){
     if (openBtn && !e.target.closest('.navmenu')) close();
   });
   window.addEventListener('resize', close);
+}
+
+// The mark over the open tab glides from the tab you came from.
+function slideTabMark(tabs, bar){
+  const on = tabs.querySelector('.on');
+  let from = -1;
+  const all = [...tabs.children], now = all.indexOf(on);
+  try { from = Number(sessionStorage.getItem('tc_tab') ?? -1); sessionStorage.setItem('tc_tab', now); } catch(_){}
+  if (!on) return;
+  const mark = document.createElement('i');
+  mark.className = 'tab-mark';
+  on.appendChild(mark);
+  if (from < 0 || from === now || !all[from] || still()) return;
+  const glide = (el, dx, w) => el.animate([{ transform:'translateX('+dx+'px) scaleX('+w+')' }, { transform:'none' }], { duration:340, delay:120, easing:'cubic-bezier(.3,.9,.3,1)', fill:'backwards' });
+  if (phone()) glide(mark, all[from].offsetLeft - on.offsetLeft, 1);
+}
+// A phone sheet drops back down when it closes.
+function sink(menu){
+  const a = menu.animate([{ display:'flex', transform:'none' }, { display:'flex', transform:'translateY(100%)' }], { duration:180, easing:'cubic-bezier(.5,0,.9,.6)' });
+  menu.style.pointerEvents = 'none';
+  const end = () => { menu.style.pointerEvents = ''; };
+  a.finished.then(end, end);
 }
 
 // Log a ride, run or swim done elsewhere, from anywhere in the app; the page reloads to show it.
