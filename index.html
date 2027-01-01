@@ -519,10 +519,10 @@ import { feedEvents, syncCalendarFeed } from './calfeed.js?v=5';
 import { loadDiary, saveDiary, diarySessions, diaryHref, openRideLog } from './diary.js?v=2';
 import { applySwaps, findAdaptations, acceptAdaptation, dismissAdaptation, undoSwap, DISMISSED_KEY } from './adapt.js?v=5';
 import { legHeavy } from './strength-kit.js?v=7';
-import { goalProgress } from './goal-progress.js?v=1';
+import { goalProgress } from './goal-progress.js?v=2';
 import { focusPoints, focusWeights, benchmarkDue } from './focus.js?v=2';
-import { loadGoals, guidesFor, pickSport, runGoalStatus, rideGoalStatus, goalChipHtml } from './goals.js?v=5';
-import { suggestRide, suggestRun, rideZone, isNewRunner, readiness, trainingStatus, statusNow, shorterVersion, alternativesFor, nearestNote, MAX_CHOICES, RUN_CHOICES, RUN_TRY_KEY, loadFeel, saveFeel, loadLength, saveLength } from './suggest.js?v=13';
+import { loadGoals, guidesFor, pickSport, runGoalStatus, rideGoalStatus, goalChipHtml } from './goals.js?v=6';
+import { suggestRide, suggestRun, rideZone, isNewRunner, readiness, keySessionOk, trainingStatus, statusNow, shorterVersion, alternativesFor, nearestNote, MAX_CHOICES, RUN_CHOICES, RUN_TRY_KEY, loadFeel, saveFeel, loadLength, saveLength } from './suggest.js?v=14';
 import { computeRunLevels, runZoneInfo } from './run-levels.js?v=1';
 import { hasRoute, mountRouteMap, ROUTE_CSS } from './route-map.js?v=3';
 import { linkOutdoorRides } from './plan-link.js?v=1';
@@ -694,14 +694,15 @@ const supabase = createSupabaseClient();
       const box = document.getElementById('suggestBox');
       if (!box) return;
       // The length is the recommended one unless the rider picks a time today.
-      let feel = loadFeel(today), pick = 0, maxMin = loadLength(today) || 'auto';
+      let feel = loadFeel(today), pick = 0, maxMin = loadLength(today) || 'auto', anyway = false;
       // Ride or run: rides are the default; Run is there for anyone who runs, or wants to try.
       // With goals, the sport defaults to the one that gains most today (pickSport); a sport picked today wins.
       let sport = null, runMin = 'auto';
       try { const v = JSON.parse(localStorage.getItem('tc_suggest_sport') || 'null'); if (v && v.date === today && (v.v === 'run' || v.v === 'ride')) sport = v.v; } catch(_){}
       const hasRuns = runList.length > 0;
+      const rdToday = readiness({ rides, byRide, today, feel });
       const sportPick = sgMode === 'suggest' && (guides.ride || guides.run) && (hasRuns || guides.run)
-        ? pickSport({ rideGuide: guides.ride, runGuide: guides.run, rides, byRun, band: readiness({ rides, byRide, today, feel }).band, beginner: isNewRunner(runLevels), today }) : null;
+        ? pickSport({ rideGuide: guides.ride, runGuide: guides.run, rides, byRun, band: rdToday.band, keyOk: keySessionOk({ rd: rdToday, rides, byRun, today }), beginner: isNewRunner(runLevels), today }) : null;
       if (!sport) sport = sportPick ? sportPick.sport : 'ride';
       const pickLine = () => sportPick && sport === sportPick.sport ? '<div class="sg-pick">'+esc(sportPick.reason)+'</div>' : '';
       let tryOn = sport === 'run';
@@ -715,9 +716,16 @@ const supabase = createSupabaseClient();
           + ['auto'].concat(RUN_CHOICES).map(m => '<button data-sg-max="'+m+'" class="'+(m === runMin ? 'on' : '')+'" aria-pressed="'+(m === runMin)+'"'+(m === 'auto' ? ' title="The length we recommend from your recent running and form"' : '')+'>'+(m === 'auto' ? 'Auto' : maxLabel(m))+'</button>').join('')+'</div></div>')
         : '<div class="sg-row"><span>Time</span><div class="sg-seg" role="group" aria-label="How long to ride">'
           + (sgMode === 'suggest' ? ['auto'] : []).concat(MAX_CHOICES).map(m => '<button data-sg-max="'+m+'" class="'+(m === maxMin ? 'on' : '')+'" aria-pressed="'+(m === maxMin)+'"'+(m === 'auto' ? ' title="The length we recommend from your recent riding and form"' : '')+'>'+(m === 'auto' ? 'Auto' : maxLabel(m))+'</button>').join('')+'</div></div>')
-        + (sgMode === 'suggest' ? '<div class="sg-row"><span>Feeling</span><div class="sg-seg" role="group" aria-label="How you feel today">'
-          + [['tired','Tired'],['','Normal'],['fresh','Fresh']].map(([k, t]) => '<button data-sg-feel="'+k+'" class="'+((feel || '') === k ? 'on' : '')+'" aria-pressed="'+((feel || '') === k)+'">'+t+'</button>').join('')+'</div></div>' : '')
-        + '</div>';
+        + feelRow() + '</div>';
+      const feelRow = () => (sgMode === 'suggest' ? '<div class="sg-row"><span>Feeling</span><div class="sg-seg" role="group" aria-label="How you feel today">'
+          + [['tired','Tired'],['','Normal'],['fresh','Fresh']].map(([k, t]) => '<button data-sg-feel="'+k+'" class="'+((feel || '') === k ? 'on' : '')+'" aria-pressed="'+((feel || '') === k)+'">'+t+'</button>').join('')+'</div></div>' : '');
+      // When rest is advised, rest is the suggestion: an easy ride or run is one tap further on.
+      function drawRest(res){
+        box.classList.add('sg-rest');
+        box.innerHTML = '<div class="t-label"><span>Suggested for today</span><a href="rides.html?view=fitness">Fitness &amp; form →</a></div>'
+          + '<div class="hero-name">Rest day</div><div class="sg-rest-note">'+esc(res.reason)+'</div><div class="sg-opts">'+feelRow()+'</div>'
+          + '<div class="hero-actions"><button class="t-btn" data-sg-anyway="ride">Easy ride</button>'+(hasRuns ? '<button class="t-btn" data-sg-anyway="run">Easy run</button>' : '')+'</div>';
+      }
       function workoutBlock(c, why, href){
         const z = zoneInfo(c.zone), d = difficultyLabel(c.level, riderLevelFor(c, levels, rides));
         const IF = workoutIf(c.w.steps, ftpW), tss = plannedTss(c.w.steps, ftpW);
@@ -743,6 +751,7 @@ const supabase = createSupabaseClient();
         if (sport === 'run') return drawRun();
         const res = suggestRide({ rides, byRide, levels, library, ftp: ftpW, today, maxMin, feel, restDay, goal: guides.ride, focus: focusWeights(focus, 'ride'), benchmark: bench.ride });
         if (!res){ box.remove(); return; }
+        if (res.rest && !anyway) return drawRest(res);
         const c = res.picks[pick % res.picks.length];
         const why = pick % res.picks.length === 0 ? (res.rest ? '' : res.reason)
           : 'Another option: '+(c.w.category === 'recovery' ? 'recovery' : zoneInfo(c.zone).name.toLowerCase().replace('vo2 max', 'VO2'))+'.'+(c.over ? ' '+nearestNote(res.maxMin, c.durationSec) : '');
@@ -756,8 +765,9 @@ const supabase = createSupabaseClient();
       // The suggested run: name, length, level and the session written out, then log it once it's done.
       let runCur = null;
       function drawRun(){
-        const res = suggestRun({ rides, runLevels, byRun, today, maxMin: runMin, feel, restDay, goal: guides.run, focus: focusWeights(focus, 'run'), benchmark: bench.run });
+        const res = suggestRun({ rides, byRide, runLevels, byRun, today, maxMin: runMin, feel, restDay, goal: guides.run, focus: focusWeights(focus, 'run'), benchmark: bench.run });
         if (!res){ sport = 'ride'; return draw(); }
+        if (res.rest && !anyway) return drawRest(res);
         const c = res.picks[pick % res.picks.length];
         runCur = c;
         const z = runZoneInfo(c.zone), d = difficultyLabel(c.level, res.levels[c.zone] || 1);
@@ -776,10 +786,11 @@ const supabase = createSupabaseClient();
           + (res.picks.length > 1 ? '<button class="t-btn" data-sg-next>Something else</button>' : '')+'</div>';
       }
       box.addEventListener('click', async e => {
-        const t = e.target.closest('[data-sg-max],[data-sg-feel],[data-sg-next],[data-sg-sport],[data-sg-try],[data-sg-try-no],[data-sg-log],[data-sg-export]');
+        const t = e.target.closest('[data-sg-anyway],[data-sg-max],[data-sg-feel],[data-sg-next],[data-sg-sport],[data-sg-try],[data-sg-try-no],[data-sg-log],[data-sg-export]');
         if (!t) return;
         const setSport = v => { sport = v; pick = 0; try { localStorage.setItem('tc_suggest_sport', JSON.stringify({ date: today, v })); } catch(_){} draw(); };
-        if (t.dataset.sgSport) setSport(t.dataset.sgSport);
+        if (t.dataset.sgAnyway){ anyway = true; sport = t.dataset.sgAnyway; pick = 0; draw(); }
+        else if (t.dataset.sgSport) setSport(t.dataset.sgSport);
         else if (t.hasAttribute('data-sg-try')){ tryOn = true; setSport('run'); }
         else if (t.hasAttribute('data-sg-try-no')){
           runTryDismissed = true; draw();
@@ -891,8 +902,10 @@ const supabase = createSupabaseClient();
     }
     // A plan session can be skipped, or swapped for another workout of the same length.
     const canChange = s => !s.diaryId && !s.done && !s.isRace;
+    const plannedOn = d => sessions.concat(singles).some(s => s.date === d && !s.skipped && !s.isRace);
     // Form low enough that we'd rest: say so on today's planned session, which can be skipped or swapped.
-    const restAdvised = rides.length > 0 && readiness({ rides, byRide, today, feel: loadFeel(today) }).rest;
+    const restAdvised = rides.length > 0 && readiness({ rides, byRide, today, feel: loadFeel(today), planned: plannedOn(today) }).rest;
+    // A plan places its own rest days, so on a planned day only real fatigue says rest (readiness).
     const canSwap = s => canChange(s) && (s.isRun ? runAlternatives(s.dayObj.workoutId).length > 0
       : !s.isStrength && !s.isSwim && !s.isBrick && !!s.steps && alternativesFor(s, library, ftpW).length > 0);
     function sessionHero(s, heading, extra = '', shortLink = false){
@@ -1006,7 +1019,7 @@ const supabase = createSupabaseClient();
     const raceS = sessions.find(s => s.isRace && s.date >= today);
     const chips = [];
     if (rides.length){
-      const st = statusNow({ rides, byRide, now: today }).st;   // same read as Progress → Fitness & form
+      const st = statusNow({ rides, byRide, now: today, plannedOn }).st;   // same read as Progress → Fitness & form
       const dot = { rest:'#E5484D', improving:'#3DBE7A', declining:'#E8B93D', break:'#E8B93D' }[st.key] || 'var(--s-form)';
       if (st.key !== 'new') chips.push('<a class="st-chip" href="rides.html?view=fitness"><i style="background:'+dot+'"></i>'+esc(st.title)+'</a>');
       chips.push('<a class="st-chip" href="rides.html?view=fitness">Form <b>'+(form>0?'+':'')+form+'</b><span>'+formLabel(form)+'</span></a>');
@@ -1052,7 +1065,7 @@ const supabase = createSupabaseClient();
       const maxTss = Math.max(1, ...span.map(p => p.tss)), bw = Math.max(2, W / span.length - 3);
       const bars = span.map((p, i) => p.tss ? '<rect x="'+(i / Math.max(1, span.length - 1) * (W - bw)).toFixed(1)+'" y="'+(H - p.tss / maxTss * 34).toFixed(1)+'" width="'+bw.toFixed(1)+'" height="'+(p.tss / maxTss * 34).toFixed(1)+'" rx="1.5" fill="var(--text-dim)" opacity=".28"><title>'+p.date+': '+p.tss+' TSS</title></rect>' : '').join('');
       // The headline is the same status as the chip and Fitness & form: the change over the last two weeks.
-      const { rd: trendRd, st: trendSt } = statusNow({ rides, byRide, now: today });
+      const { rd: trendRd, st: trendSt } = statusNow({ rides, byRide, now: today, plannedOn });
       const fitNow = Math.round(now.ctl), fitThen = Math.round(span[0].ctl), diff = Math.round(trendRd.trend);
       html += '<div class="t-grid t-more"><a class="t-panel" href="rides.html?view=fitness" style="color:inherit; text-decoration:none;"><div class="t-label"><span>Fitness, last 6 weeks</span><span style="color:var(--accent); text-transform:none; letter-spacing:0; font-size:12.5px;">Fitness &amp; form →</span></div>'
         + '<div class="trend-nums"><span><b>'+fitNow+'</b>Fitness <span class="'+(trendSt.key === 'improving' ? 'up' : trendSt.key === 'declining' || trendSt.key === 'break' ? 'down' : '')+'">'+esc(trendSt.key === 'new' ? trendSt.title : trendSt.title+' · '+(diff > 0 ? '+' : '')+diff+' in 2 wks')+'</span></span><span><b>'+(form > 0 ? '+' : '')+form+'</b>Form · '+formLabel(form)+'</span></div>'
