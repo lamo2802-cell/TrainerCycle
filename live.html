@@ -597,7 +597,7 @@ import { loadGoals, guidesFor } from './goals.js?v=5';
 import { focusPoints, focusWeights } from './focus.js?v=2';
 import { powerBests } from './ftp-estimate.js?v=1';
 import { keepSession, sendWhenOnline, savedText } from './pending-saves.js?v=1';
-import { showFinish } from './finish.js?v=3';
+import { showFinish } from './finish.js?v=4';
 import { nextSession, loadFollowState, loadDoneDays, todayIso, addDays, isoDate } from './plan-schedule.js?v=6';
 import { applySwaps } from './adapt.js?v=5';
 import { loadHolidays, applyHolidays } from './holidays.js?v=3';
@@ -2258,6 +2258,7 @@ const supabase = createSupabaseClient();
         line: done ? null : 'Every minute counts. It\'s saved.',
         button: bestMin ? 'Continue' : 'See your summary',
         confetti: done,
+        ftp,
         feel: FEEL_OPTIONS,
         onFeel: v => supabase.from('completed_rides').update({ feel: v }).eq('id', record.id).then(({ error }) => { if (error) throw error; }),
         keep: !bestMin
