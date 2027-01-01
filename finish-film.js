@@ -34,3 +34,20 @@ function bestAt(rows, d){
   }
   return at;
 }
+
+// A strength session again: every exercise you did, one after the other, with its sets ticked off.
+// moves: [{ name, img, sets, best }]: img an address or '', best: a new best was set on it
+export function strengthFilm(moves){
+  moves = moves.slice(0, 15); if (!moves.length) return null; const el = document.createElement('div'); el.className = 'fin-moves'; el.innerHTML = '<style>'
+    + '.fin-moves{ position:absolute; left:0; right:0; margin:0 auto; top:38vh; bottom:7vh; display:flex; flex-wrap:wrap; align-content:center; justify-content:center; gap:var(--g); }'
+    + '.fin-moves > div{ position:relative; width:var(--s); border-radius:calc(var(--s)*.09); overflow:hidden; background:#171D25; opacity:0; transform:translateY(30px) scale(.7); transition:opacity .22s ease-out, transform .45s cubic-bezier(.3,1.6,.5,1); }'
+    + '.fin-moves > .on{ opacity:1; transform:none; } .fin-moves > .best::after{ content:""; position:absolute; inset:0; border:2px solid #E8B93D; border-radius:inherit; }'
+    + '.fin-moves img{ display:block; width:100%; aspect-ratio:1; object-fit:cover; } .fin-moves p{ margin:0; aspect-ratio:1; display:flex; align-items:center; justify-content:center; padding:8%; text-align:center; font-size:calc(var(--s)*.13); font-weight:700; line-height:1.2; }'
+    + '.fin-moves span{ display:flex; justify-content:center; flex-wrap:wrap; gap:calc(var(--s)*.035); padding:calc(var(--s)*.05) 6% calc(var(--s)*.075); } .fin-moves i{ width:calc(var(--s)*.07); height:calc(var(--s)*.07); border-radius:50%; background:#2A323D; transition:background .15s, transform .25s cubic-bezier(.3,2,.5,1); transform:scale(.6); } .fin-moves i.on{ background:#45D6C4; transform:none; } .fin-moves .best i.on{ background:#E8B93D; } .fin-moves{ transition:opacity .8s; } .fin-in .fin-moves{ opacity:.6; } .fin-in .fin-moves span, .fin-in .fin-moves > .best::after{ opacity:0; transition:opacity .4s; }</style>';
+  // as large as fits: a tile is a picture with a row of dots under it
+  const W = innerWidth * .92, H = innerHeight * .55, g = Math.max(8, Math.min(W, H) * .03); let s = 0, rows = 1; for (let c = 1; c <= moves.length; c++){ const r = Math.ceil(moves.length / c), fit = Math.min((W - g * (c - 1)) / c, (H - g * (r - 1)) / r / 1.22); if (fit > s){ s = fit; rows = r; } }
+  s = Math.floor(Math.min(s, innerHeight * .4, 420)); const cols = Math.ceil(moves.length / rows);   // even rows: 5 and 4, not 7 and 2
+  el.style.setProperty('--s', s+'px'); el.style.setProperty('--g', g+'px'); el.style.width = Math.ceil(cols * s + (cols - 1) * g + 1)+'px';
+  const tiles = moves.map(m => { const d = document.createElement('div'), word = () => { const p = document.createElement('p'); p.textContent = m.name; return p; }; if (m.best) d.className = 'best'; if (m.img){ const i = new Image(); i.alt = ''; i.onerror = () => i.replaceWith(word()); i.src = m.img; d.append(i); } else d.append(word()); const dots = document.createElement('span'); dots.innerHTML = '<i></i>'.repeat(Math.min(8, m.sets)); d.append(dots); el.append(d); return [d, [...dots.children]]; });
+  return { el, close(){}, frame(p){ const at = p * (tiles.length + .6); tiles.forEach(([d, dots], i) => { d.classList.toggle('on', at > i); dots.forEach((e, j) => e.classList.toggle('on', at > i + .35 + j / dots.length * .6)); }); } };
+}
