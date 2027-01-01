@@ -4,6 +4,7 @@
 import * as THREE from './lib/three.module.min.js';
 import { U, mat, eyeScene, COMMON, SHADOW, GROUND, LIGHT } from './glsl.js';
 import { drain } from './stream.js';
+import { ROUND } from './route.js';
 
 function rng(s) { return () => { s |= 0; s = s + 0x6D2B79F5 | 0; let t = Math.imul(s ^ s >>> 15, 1 | s); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
 const h2 = (x, z, k) => { let h = Math.imul(x, 374761393) + Math.imul(z, 668265263) + Math.imul(k, 1274126177) | 0; h = Math.imul(h ^ h >>> 13, 1274126177); h ^= h >>> 16; return (h >>> 0) / 4294967296; };
@@ -158,10 +159,13 @@ export class Plants {
   *roads(route) { for (let i = 0; i < route.n; i++) { if (i % 3000 === 2999) yield; if (route.tunnelAt(i * route.step, -8)) continue; const p = route.p[i], k = Math.floor(p[0] / 16) * 4096 + Math.floor(p[2] / 16); let a = this.rg.get(k); if (!a) this.rg.set(k, a = []); a.push(p); } }
   // another road was laid: keep it clear, and take in the orchards and fields along it
   join(x, z, grown = []) { this.rg = this.gaps = null; if (grown.length && this.fields) this.fields.add(grown); this.regrow(x - 70, z - 70, 140); }
-  bare(x, z) { return this.w.bare(x, z) || !!this.w.junctions?.on(x, z); } // no plants on car parks, nor where roads meet
+  bare(x, z) { const w = this.w; return w.bare(x, z) || !!w.junctions?.on(x, z) || w.sideGap?.(x, z) < .15; } // no plants on car parks, on side roads, nor where roads meet
+  // the baked map holds roads and roundabouts as they were surveyed, which near a roundabout leaves wide strips with no road on them.
+  // So there the distance to the road is measured to what is drawn: the ring, the ride's road and the side roads
+  byRing(x, z, d) { const w = this.w; if (w.sideGap) for (const r of w.routes) for (const o of r.rounds) if (o.c) { const h = Math.hypot(o.c.x - x, o.c.z - z); if (h < o.r + 3.7 || h > o.r + 34) continue; if (d < 7 && h < o.r * ROUND + 6) return 0; /* the two lanes part here */ return Math.min(d, h - o.r - .7, w.sideGap(x, z) + 2.9); } return 0; }
   look(x, z) { // ground cover at a point
     const w = this.w, o = this._o || (this._o = {}); if (!w.land.sample(x, z, o)) { o.d = 0; o.r = o.t = o.so = o.paved = o.lawn = o.sand = 0; o.y = -20; o.s = 9; o.patch = 0; return o; }
-    const near = o.near; if (near && o.d < 14) o.d = Math.min(o.d, this.roadDist(x, z)); for (const g of this.gaps ||= w.routes.flatMap(r => r.gaps.map(s => r.at(s, {})))) if (Math.hypot(g.x - x, g.z - z) < 15) o.d = 0;
+    const near = o.near; if (near && o.d < 14) { const d = this.roadDist(x, z), e = o.d < 9 ? this.byRing(x, z, d) : 0; o.d = Math.max(e, Math.min(o.d, d)); } for (const g of this.gaps ||= w.routes.flatMap(r => r.gaps.map(s => r.at(s, {})))) if (Math.hypot(g.x - x, g.z - z) < 15) o.d = 0;
     const e = near ? 1.5 : 8, y = w.terrain.height(x, z), sx = (w.terrain.height(x + e, z) - y) / e, sz = (w.terrain.height(x, z + e) - y) / e; o.t = Math.min(1, o.t * 1.15); o.y = y; o.s = Math.hypot(sx, sz); o.patch = .35 + 1.1 * h2(Math.floor(x / 7), Math.floor(z / 7), 5); return o;
   }
   // plants set out in rows across the fields of one kind
