@@ -105,6 +105,10 @@
   .set-group.two{ display:grid; grid-template-columns:repeat(2, minmax(0,1fr)); gap:0 16px; }
   @media (max-width:760px){ .set-group.two{ grid-template-columns:1fr; } }
   .panel-desc a{ color:var(--accent); }
+  details.what{ margin:-6px 0 14px; font-size:12.5px; line-height:1.5; color:var(--text-dim); }
+  details.what summary{ display:inline-block; padding:4px 0; color:var(--accent); cursor:pointer; list-style:none; }
+  details.what summary::-webkit-details-marker{ display:none; } details.what summary:hover{ text-decoration:underline; }
+  details.what a{ color:var(--accent); } details.what .pace-row{ margin-top:8px; }
   .main{ max-width:920px; }
   h1{ margin-bottom:6px; }
   .page-sub{ color:var(--text-dim); font-size:13.5px; margin:0 0 22px; line-height:1.5; }
@@ -341,8 +345,9 @@ const supabase = createSupabaseClient();
     }
     if (!plan){
       el.innerHTML = '<div class="kicker">Race plan</div><div class="panel-title">Train for a race</div>'
-        + '<div class="panel-desc">Pick a 5K, 10K, half or marathon and its date. You get a plan that builds week by week: easy runs, one or two key sessions with your own paces, a long run, lighter weeks, and a taper into race day.'
-        + (cyclingRow ? ' Runs go on the rest days of '+esc(cyclingRow.name)+'.' : ' Follow a cycling plan too and the runs fit around your rides.')+'</div>'
+        + '<div class="panel-desc">Pick a 5K, 10K, half or marathon and its date. You get a plan that builds to it week by week.</div>'
+        + what('What\'s in it?', 'Easy runs, one or two key sessions with your own paces, a long run, lighter weeks, and a taper into race day.'
+        + (cyclingRow ? ' Runs go on the rest days of '+esc(cyclingRow.name)+'.' : ' Follow a cycling plan too and the runs fit around your rides.'))
         + '<div class="seg" id="quickGoal">'+Object.entries(RUN_GOALS).map(([k, g]) => '<button data-goal="'+k+'">'+g.label+'</button>').join('')+'</div>';
       el.querySelectorAll('[data-goal]').forEach(b => b.onclick = () => openBuilder({ goal:b.dataset.goal }));
       return;
@@ -480,18 +485,20 @@ const supabase = createSupabaseClient();
     await load(); renderAll();
   }
 
+  const what = (q, text) => '<details class="what"><summary>'+q+'</summary>'+text+'</details>';
+
   // ---- pace ----
   function renderPace(){
     const el = document.getElementById('pacePanel');
     const est = paceFromRuns(runs);
     const suggest = shouldSuggestPace(est, pace, paceDismissed);
     el.innerHTML = '<div class="panel-title">Threshold pace & zones</div>'
-      + '<div class="panel-desc">The pace you could hold for about an hour. Every session\'s paces come from it. It\'s also in <a href="settings.html#zones">Settings → Your zones</a>, with your FTP and swim pace.</div>'
       + '<div class="ftp-row"><span class="ftp-value" style="color:#C084FC">'+(pace ? fmtPace(pace) : '—')+'</span><span class="ftp-unit">/km</span></div>'
       + (suggest ? '<div class="suggest"><span>'+(pace ? 'Your runs say you\'re faster: ' : 'From your runs: ')+'<b>'+fmtPace(est.pace)+' /km</b>, from '+esc(est.basis)+'.</span><button class="primary" id="paceUse">Use it</button><button id="paceNo">Not now</button></div>' : '')
+      + '<details class="what"'+(pace ? '' : ' open')+'><summary>What\'s this, and how do I change it?</summary>The pace you could hold for about an hour. Every session\'s paces come from it. It\'s also in <a href="settings.html#zones">Settings → Your zones</a>, with your FTP and swim pace.'
       + '<div class="pace-row"><input type="text" id="paceIn" placeholder="e.g. 4:45" inputmode="numeric" value="'+(pace ? fmtPace(pace) : '')+'"><button id="paceSave">Save</button></div>'
       + '<div class="pace-row"><input type="text" id="fiveIn" placeholder="5K, e.g. 22:30" inputmode="numeric"><button id="fiveBtn">From a 5K time</button></div>'
-      + '<div class="msg" id="paceMsg"></div>'
+      + '<div class="msg" id="paceMsg"></div></details>'
       + (pace ? '<table class="zones" style="margin-top:10px">'+PACE_ZONES.map(z => { const p = zonePaces(z.id, pace);
           return '<tr><td class="zn"><i style="background:'+z.color+'"></i>'+z.name+'</td><td class="zp">'+fmtPace(p[0])+'–'+fmtPace(p[1])+'</td><td class="zf">'+esc(z.feel)+'</td></tr>'; }).join('')+'</table>' : '');
     const save = async v => {
@@ -535,7 +542,7 @@ const supabase = createSupabaseClient();
     const el = document.getElementById('lvlPanel');
     const { levels } = computeRunLevels(runs);
     el.innerHTML = '<div class="panel-head"><div class="panel-title">Run levels</div><a class="btn-link" href="index.html"><button>Suggested run on Today</button></a></div>'
-      + '<div class="panel-desc">A level from 1 to 10 in each pace zone. It goes up when you log a run at or above it, so the suggested run on Today keeps stepping on. Runs from Strava count in Easy (and Steady, when they were quick).</div>'
+      + what('What\'s this?', 'A level from 1 to 10 in each pace zone. It goes up when you log a run at or above it, so the suggested run on Today keeps stepping on. Runs from Strava count in Easy (and Steady, when they were quick).')
       + '<div class="lvl-rows">'+RUN_LEVEL_ZONES.map(z => '<div class="lvl-row"><span class="zn"><i style="background:'+z.color+'"></i>'+z.name+'</span>'
         + '<span class="track"><i style="width:'+(levels[z.key]/10*100).toFixed(1)+'%; background:'+z.color+'"></i></span><b>'+fmtLevel(levels[z.key])+'</b></div>').join('')+'</div>'
       + (runs.length ? '' : '<div class="panel-desc" style="margin:12px 0 0">New to running? Today suggests a walk/run to start: short, easy bits of running with walking between.</div>');

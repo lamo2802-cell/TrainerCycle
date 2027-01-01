@@ -169,12 +169,15 @@ export function renderStrength(el, data){
     const W = Math.max(300, Math.round(el.clientWidth - 38));
     const half = W >= 760 ? Math.round((W - 16) / 2) : W;
     el.innerHTML = '<p class="hub-sub">Your lifting from TrainerStrength: how much, how balanced, and whether it\'s moving.</p>'
-      + tilesHtml(sets, history, log, today)
+      + (sets.length ? '' : '<div class="panel sp-first"><b>Your lifting shows here once you log a set</b><p>Do a session in TrainerStrength and put in the weight and reps as you go. You\'ll see your hard sets each week, how balanced they are, and each lift going up.</p><a href="trainerstrength.html">Pick a session</a></div>'
+        + '<div class="panel"><div class="panel-title"><span>Body weight</span></div>'+weightHtml(log, today, W)+'</div>')
+      + (!sets.length ? '' : tilesHtml(sets, history, log, today)
       + '<div class="panel"><div class="panel-title"><span>Hard sets each week</span></div><div class="pf-sub">Sets stopped with 3 or fewer reps left, by muscle group</div>'+weeklyHtml(sets, today, W)+'</div>'
       + '<div class="pf-two">'
       + '<div class="panel"><div class="panel-title"><span>Your lifts</span></div><div class="pf-sub">Best set each session, last 6 months</div>'+liftsHtml(history, today)+'</div>'
       + '<div class="panel"><div class="panel-title"><span>Body weight</span></div>'+weightHtml(log, today, half)+'</div>'
-      + '</div><div class="pf-tip" role="status"></div>';
+      + '</div>')
+      + '<div class="pf-tip" role="status"></div>';
     el.querySelector('#spWeightForm').addEventListener('submit', async e => {
       e.preventDefault();
       const kg = parseFloat(el.querySelector('#spWeight').value), msg = el.querySelector('#spWeightMsg');
@@ -200,6 +203,8 @@ export function renderStrength(el, data){
 }
 
 export const STRENGTH_PROGRESS_CSS = `
+  .sp-first b{ font-size:16px; } .sp-first p{ margin:6px 0 14px; max-width:560px; font-size:13.5px; line-height:1.5; color:var(--text-dim); }
+  .sp-first a{ display:inline-flex; align-items:center; min-height:40px; padding:0 18px; border-radius:8px; background:var(--accent); color:#08211E; font-weight:600; font-size:14px; text-decoration:none; }
   .sp-note{ margin-top:10px; font-size:13px; line-height:1.45; color:var(--text); background:var(--panel-2); border:1px solid var(--line); border-radius:8px; padding:8px 11px; }
   .sp-lifts{ display:grid; gap:2px; }
   .sp-lift{ display:flex; align-items:center; justify-content:space-between; gap:12px; padding:8px 0; border-top:1px solid var(--line); }

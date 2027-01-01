@@ -9,7 +9,31 @@ vec3 slabs(vec2 p,float near){
   vec3 c=mix(vec3(.092,.086,.077)*(.80+.26*k),vec3(.046,.044,.042),tar)*(.62+.42*g+.30*f+.16*(q-.5)*near); float cr=smoothstep(.035,.0,abs(vnoise(p*.55+g)-.5))*step(.45,hash12(id+7.))*near; c*=1.-.40*cr*(1.-tar*.5);
   c*=1.-.55*smoothstep(.10,.015,j)*near*(1.-tar); float w=smoothstep(.50,.62,fbm2(p*.45+9.)*.72+q*.28)*max(smoothstep(.34,.05,j-.12*g)*(1.-tar),.55*cr); return mix(c,vec3(.075,.092,.030)*(.6+.8*q),w*.85);
 }`;
-export const GROUND_FRAGMENT = /* glsl */`
+export const YOUNG = ['vec3(.066,.108,.020)', 'vec3(.100,.144,.030)'], GOLD = ['vec3(.262,.190,.072)', 'vec3(.345,.262,.108)'];
+// What colour the wheat is, from light to dark patches: young in spring, green in ear in June, golden in high summer, and
+// then stubble (mode.crop in daylight.js). cut(): stubble, x metres across the rows.
+export const WHEAT = /* glsl */`
+#if defined(YOUNG)
+#define WA ${YOUNG[0]}
+#define WB ${YOUNG[1]}
+#elif defined(RIPE)
+#define WA ${GOLD[0]}
+#define WB ${GOLD[1]}
+#elif defined(STUBBLE)
+#define WA vec3(.270,.212,.112)
+#define WB vec3(.350,.285,.158)
+#else
+#define WA vec3(.094,.132,.030)
+#define WB vec3(.142,.166,.046)
+#endif
+#ifdef STUBBLE
+vec3 cut(vec3 w,vec3 soil,float x,float n){ // rows of short straw with soil between, and the strips of chaff that the combine left
+  float u=x/.25*6.2832,f=fwidth(u),s=1.-smoothstep(1.6,3.6,f),y=x/7.6,z=abs(fract(y)-.5)*7.6,g=1.-smoothstep(1.2,3.,fwidth(y)*6.3);
+  w*=mix(1.,mix(.93,1.07,step(.5,fract(y*.5))),g); w=mix(w,w*vec3(1.20,1.17,1.10),smoothstep(1.1,.5,z+(n-.5)*.8)*g);
+  return mix(soil,w,mix(.84,.50+.50*smoothstep(.05,.70,.5+.5*sin(u)+(n-.5)*.9),s)); }
+#endif
+`;
+export const GROUND_FRAGMENT = WHEAT + /* glsl */`
 in vec3 vP; in float vRel; uniform sampler2D uNearC; uniform lowp sampler2DArray uSoilC,uSoilN; // layers: earth, grass, fallen leaves
 struct M{ vec3 c; float h; vec3 n; float r; float ao; };
 vec3 lin(vec3 c){ return c*c*(c*.2+.8); } float lum(vec3 c){ return dot(c,vec3(.3,.6,.1)); }
@@ -52,7 +76,10 @@ void main(){
     // the wheat is in ear: paler than grass, with the wheels of the sprayer marked in it
     { float a=dot(p,vec2(.939,.344)),hd=smoothstep(33.,33.6,rd),x=mix(rd,a,step(.5,hd))+(f3-.5)*.10,ph=x/.90*6.2832,seen=1.-smoothstep(2.2,4.6,fwidth(ph)),v3=vnoise(p*3.1); float thick=clamp(.68+(f2-.5)*.8+(f1-.5)*.5,.30,.88);
       float on=mix(thick,smoothstep(.85-thick,1.15-thick,.5+.5*sin(ph)+(v3-.5)*.5),seen)*(1.-.7*smoothstep(1.2,.3,abs(rd-33.3))); vec3 low=mix(soil*.92,mix(vec3(.044,.112,.014),vec3(.078,.152,.020),v3)*(.66+.44*gl),on);
-      float ta=abs(mod(a,24.)-2.),tr2=mix(tram,smoothstep(.34,.20,abs(ta-1.)),hd)*(1.-smoothstep(160.,380.,d)),ear=vnoise(p*5.3)*.55+f3*.45; vec3 w=mix(vec3(.094,.132,.030),vec3(.142,.166,.046),smoothstep(.3,.7,f2+(f1-.5)*.3))*(.74+.52*mix(ear,.5,smoothstep(60.,220.,d)))*(1.-.50*tr2);
+      float ta=abs(mod(a,24.)-2.),tr2=mix(tram,smoothstep(.34,.20,abs(ta-1.)),hd)*(1.-smoothstep(160.,380.,d)),ear=vnoise(p*5.3)*.55+f3*.45; vec3 w=mix(WA,WB,smoothstep(.3,.7,f2+(f1-.5)*.3))*(.74+.52*mix(ear,.5,smoothstep(60.,220.,d)))*(1.-.50*tr2);
+#ifdef STUBBLE
+      w=cut(w,soil*.9,x,f3);
+#endif
       cr=mix(low,w,smoothstep(.12,.45,gr)); }
 #endif
     vec3 floor_=mix(l.c*vec3(.95,.78,.58)*1.3,green*.55*blade,smoothstep(.40,.62,f1+(f2-.5)*.5));
@@ -76,7 +103,7 @@ void main(){
   }
   float br=mix(1.,.76+.34*f1+.18*f2,md); vec3 fc=mix(vec3(sl),sat,1.12)*vec3(.98,1.04,.86)*1.12*br; fc=mix(fc,mix(vec3(lum(fc)),fc,.62)*vec3(1.02,.98,.92)*.80,ar*(1.-gr)*.9); fc*=mix(vec3(1.),mix(vec3(.92,1.05,.76),vec3(1.10,1.14,.70),ar),gr*(1.-smoothstep(.3,.7,sp.g))*(1.-smoothstep(.2,.6,use.y))); fc=mix(fc,fc*vec3(.58,.68,.52),smoothstep(.3,.7,sp.g)*.6);
 #ifndef WINTER
-  fc=mix(fc,mix(vec3(.094,.132,.030),vec3(.142,.166,.046),smoothstep(.3,.7,f2)),ar*smoothstep(.12,.45,gr)*.7*(1.-smoothstep(1200.,3000.,d)));
+  fc=mix(fc,mix(WA,WB,smoothstep(.3,.7,f2)),ar*smoothstep(.12,.45,gr)*.7*(1.-smoothstep(1200.,3000.,d)));
 #endif
 #ifdef WINTER
   fc=mix(vec3(dot(fc,vec3(.3,.6,.1))),fc,.80)*vec3(1.,.93,.92);
@@ -97,7 +124,7 @@ void main(){
   outColor=vec4(haze(o,vP),1.); }`;
 
 // The same country with a third of the work and no normal maps, for graphics chips that will not draw the one above (terrain.js, check).
-export const GROUND_SIMPLE = /* glsl */`
+export const GROUND_SIMPLE = WHEAT + /* glsl */`
 in vec3 vP; in float vRel; uniform sampler2D uNearC; uniform lowp sampler2DArray uSoilC;
 void main(){
   vec2 p=vP.xz; float d=distance(vP,uCam); if(distance(p,uCam.xz)>uReach.z) discard; float w=nearW(p);
@@ -127,7 +154,11 @@ void main(){
     { sown=ar*smoothstep(5.6,7.,rd); float hd=smoothstep(33.,33.6,rd),x=mix(rd,a,step(.5,hd))+f1*.12,ph=x/.90*6.2832,seen=1.-smoothstep(2.2,4.6,fwidth(ph)),thick=clamp(.62+(f2-.5)*.5+(f1-.5)*.6,.25,.85),v3=vnoise(p*3.1);
       float on=mix(thick,smoothstep(.85-thick,1.15-thick,.5+.5*sin(ph)+(v3-.5)*.5),seen)*(1.-.7*smoothstep(1.2,.3,abs(rd-33.3))),ta=abs(mod(mix(rd-15.,a,hd),24.)-2.),tr2=smoothstep(.34,.20,abs(ta-1.))*(1.-smoothstep(160.,380.,d));
       vec3 h=texture(uSoilC,vec3(p.yx/6.7,0.)).rgb,so=mix(e,h*h*vec3(.70,.55,.40),.5)*(.60+.40*f1),low=mix(so,mix(vec3(.046,.094,.020),vec3(.080,.128,.030),v3)*(.55+.45*b),on);
-      vec3 w=mix(vec3(.094,.132,.030),vec3(.142,.166,.046),f2)*(.76+.48*mix(vnoise(p*6.7)*.6+vnoise(p*vec2(13.,11.))*.4,.5,smoothstep(40.,160.,d)))*(1.-.50*tr2); col=mix(col,mix(low,w,smoothstep(.12,.45,gr)),sown); }
+      vec3 w=mix(WA,WB,f2)*(.76+.48*mix(vnoise(p*6.7)*.6+vnoise(p*vec2(13.,11.))*.4,.5,smoothstep(40.,160.,d)))*(1.-.50*tr2);
+#ifdef STUBBLE
+      w=cut(w,so*.9,x,v3);
+#endif
+      col=mix(col,mix(low,w,smoothstep(.12,.45,gr)),sown); }
 #endif
     col=mix(col,col*clamp(sl*mix(1.,.76,ar*(1.-gr))/max(dot(col,vec3(.3,.6,.1)),.01),.65,1.5),(1.-urb)*(1.-wood)*smoothstep(6.,14.,rd)*.8*(1.-.8*sown));
     col=mix(col,yard,smoothstep(.3,.6,use.x)); col=mix(col,mix(e,green*.7,.45),(1.-smoothstep(3.1,3.9,rd))*.75); col=mix(far,col,near); }
