@@ -17,7 +17,7 @@ void main(){ vec3 n=normalize(vN),v=normalize(uCam-vP),c; float r=.8,s=vK.y,z=ab
   if(vK.x<.5||vK.x>3.5){ vec3 a=s<.5?vec3(.190,.088,.038):s<.68?vec3(.105,.050,.024):s<.86?vec3(.46,.33,.19):vec3(.028,.022,.018),dk=s>.68&&s<.86?vec3(.16,.085,.04):vec3(.014,.011,.010); 
     float m=smoothstep(.050,.022,z+(big-.5)*.03)*smoothstep(.68,.73,vO.y)*step(vO.x,.42); m=max(m,smoothstep(.40,.27,vO.y+(big-.5)*.12)*.9); m=max(m,smoothstep(.028,.012,z)*step(.60,vO.x)*step(.86,vO.y)); m=max(m,vK.x>3.5?.9:0.); m=max(m,smoothstep(.10,.0,distance(vO.xy,vec2(.27,.56))-.05)*.45*step(s,.5)); m=max(m,smoothstep(-.50,-.53,vO.x)*smoothstep(.69,.72,vO.y)*.9);
     c=mix(a*(.75+.55*big),dk,clamp(m,0.,1.)); float pale=smoothstep(.50,.42,vO.y)*smoothstep(.12,.05,z)*step(-.3,vO.x)*step(vO.x,.2)+smoothstep(.735,.755,vO.x); c=mix(c,a*1.5+.05,clamp(pale,0.,1.)*.6); c*=mix(1.,.62+.76*hair,1.-smoothstep(6.,26.,d)); if(z>.09&&vO.y>.93) c*=.7;
-    vec3 t=normalize(cross(n,vec3(0,1,0))+1e-4); n=normalize(n+(t*(hair-.5)+vec3(0,1,0)*(vnoise(vO.xy*61.)-.5))*.5*(1.-smoothstep(6.,20.,d))); c+=a*.18*pow(1.-max(dot(n,v),0.),3.); }
+    vec3 t=normalize(cross(n,vec3(0,1,0))+1e-4); n=normalize(n+(t*(hair-.5)+vec3(0,1,0)*(vnoise(vO.xy*61.)-.5))*.5*(1.-smoothstep(6.,20.,d))); c+=a*.18*pow(1.-clamp(dot(n,v),0.,1.),3.); }
   else if(vK.x<1.5){ c=vec3(.12,.092,.066)*(.7+.6*vnoise(vec2(vO.x*20.,vO.y*150.))); r=.6; } else if(vK.x<2.5){ c=vec3(.03,.026,.022); r=.5; } else { c=mix(vec3(.30,.17,.03),vec3(.004),smoothstep(.0045,.003,abs(vO.y-.951))); r=.08; }
   float ao=mix(.55,1.,smoothstep(-.7,.3,n.y))*mix(.75,1.,smoothstep(.0,.5,vO.y)); vec3 L=groundL(vP.xz,1.); L.x=max(L.x,.75*step(.02,L.x)); outColor=vec4(haze(shade(c,n,v,r,0.,L.x*castShadow(vP,n),ao*mix(1.,L.y,.7))*daylight(vP),vP),1.); }`;
 

@@ -39,7 +39,7 @@ export const VS = POINTS + `out vec3 vP; out vec3 vN; out vec3 vR; flat out int 
 void main(){ int who=int(iAnim.w+.5)&7; vH=uNeck[who].z-.085; vP=person(vN,vR,vK); vT=iTop; vL=iLow; vD=iTurn.w; vE=vec3(uNeck[who].x,uNeck[who].w,float(who)); gl_Position=projectionMatrix*toEye(vP); }`;
 export const DV = POINTS + 'void main(){ vec3 n,r; int k; gl_Position=projectionMatrix*toEye(person(n,r,k)); }';
 export const FS = COMMON + SHADOW + LIGHT + /* glsl */`in vec3 vP; in vec3 vN; in vec3 vR; flat in int vK; flat in vec4 vT; flat in vec4 vL; flat in float vD; flat in vec3 vE; flat in float vH; uniform vec3 uSkin[5]; uniform vec3 uHair[5]; uniform float uMouth[6]; uniform float uWrist[6];
-vec3 puffed(vec3 n,float h){ vec3 a=dFdx(vP),b=dFdy(vP),x=cross(b,n),y=cross(n,a); float d=dot(a,x); return normalize(abs(d)*n-sign(d)*(dFdx(h)*x+dFdy(h)*y)); }
+vec3 puffed(vec3 n,float h){ vec3 a=dFdx(vP),b=dFdy(vP),x=cross(b,n),y=cross(n,a); float d=dot(a,x); vec3 g=dFdx(h)*x+dFdy(h)*y; float l=length(g),m=abs(d)*.8; if(!(m>1e-12)) return n; if(l>m) g*=m/l; /* seen from very close the sums are rough: never tip over */ return normalize(abs(d)*n-sign(d)*g); }
 float ln_(float d,float w,float px){ return smoothstep(w+px,w*.4,d)*smoothstep(.010,.003,px); } // a seam, gone before it gets too thin to draw
 void main(){ vec3 n=normalize(vN),v=normalize(uCam-vP),c; float dv=dot(n,v); bool inside=dv<-.3; if(inside) n=-n; else if(dv<.02) n=normalize(n+v*(.02-dv)); /* a rounded edge is not the inside of a sleeve */ int who=int(vE.z+.5); bool old=who==1,dress=who==2,male=who<2||who==4; float r=.85,ao=mix(.55,1.,smoothstep(0.,.9,vR.y)),hh=0.,sk=0.,near=1.-smoothstep(.004,.014,length(fwidth(vR))); vec3 skin=uSkin[int(vT.w)],hair=uHair[int(vL.w)%8]; float px=length(fwidth(vR));
   bool cold=false; int kind=int(vL.w)/8; // 7: on a run
@@ -75,7 +75,7 @@ void main(){ vec3 n=normalize(vN),v=normalize(uCam-vP),c; float dv=dot(n,v); boo
   if(inside&&(vK==2||vK==3)) ao*=.40; // the inside of a sleeve or a hem
   if(vK==2||vK==3||hh!=0.) n=puffed(n,hh*near);
   if(vK==2||vK==3){ float f=vnoise(vec2(vR.x*22.+vD*50.,vR.y*7.))-.5; ao*=1.-.22*f*smoothstep(.03,.008,px); n=normalize(n+vec3(f*.18,0.,f*.10)); }
-  float s=castShadow(vP,n); vec3 o; if(sk>.5){ vec3 w=vec3(.34,.15,.09),l=clamp((vec3(dot(n,uSun))+w)/(1.+w),0.,1.); o=c/PI*(uSunCol*l*s+skyIrr(n)*ao)+uSunCol*s*.010*pow(max(dot(n,normalize(uSun+v)),0.),14.)*step(0.,dot(n,uSun)); } else { o=shade(c,n,v,r,0.,s,ao); if(vK==2||vK==3) o+=c*.35*pow(1.-max(dot(n,v),0.),3.)*(uSunCol*s*.06+skyIrr(n)*.25); }
+  float s=castShadow(vP,n); vec3 o; if(sk>.5){ vec3 w=vec3(.34,.15,.09),l=clamp((vec3(dot(n,uSun))+w)/(1.+w),0.,1.); o=c/PI*(uSunCol*l*s+skyIrr(n)*ao)+uSunCol*s*.010*pow(max(dot(n,normalize(uSun+v)),0.),14.)*step(0.,dot(n,uSun)); } else { o=shade(c,n,v,r,0.,s,ao); if(vK==2||vK==3) o+=c*.35*pow(1.-clamp(dot(n,v),0.,1.),3.)*(uSunCol*s*.06+skyIrr(n)*.25); }
   outColor=vec4(haze(o,vP),1.); }`;
 
 export async function read(file) { // one file: a header, then for each degree of detail the points as differences and the triangles

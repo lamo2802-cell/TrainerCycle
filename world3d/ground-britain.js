@@ -213,6 +213,6 @@ void main(){
 #endif
   vec3 o=col*(uSunCol*max(dot(n,uSun),0.)*s/PI+skyIrr(n)/PI*L.y+uSunCol*.026*L.y);
 #if defined(TRACK)&&defined(WINTER)&&!defined(SNOW)
-  { float l=fbm2(p*.085+31.)*.8+f1*.2,pud=smoothstep(.630,.645,l)*smoothstep(.3,.6,use.x)*near; if(pud>0.){ vec3 v=normalize(uCam-vP),R=reflect(-v,n); o=mix(o,o*.25+(.02+.98*pow(1.-max(dot(n,v),0.),5.))*skyLod(vec3(R.x,abs(R.y)+.01,R.z),1.),pud); } }
+  { float l=fbm2(p*.085+31.)*.8+f1*.2,pud=smoothstep(.630,.645,l)*smoothstep(.3,.6,use.x)*near; if(pud>0.){ vec3 v=normalize(uCam-vP),R=reflect(-v,n); o=mix(o,o*.25+(.02+.98*pow(1.-clamp(dot(n,v),0.,1.),5.))*skyLod(vec3(R.x,abs(R.y)+.01,R.z),1.),pud); } }
 #endif
   outColor=vec4(haze(o,vP),1.); }`;
