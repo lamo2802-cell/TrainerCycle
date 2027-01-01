@@ -161,20 +161,54 @@ vec3 shade(vec3 alb,vec3 n,vec3 v,float rough,float metal,float sun,float ao){
 export const ROOM = /* glsl */`
 // p: the spot on the glass, from the middle of the room and up from its floor; e: the ray, z into the room; s: half the width, height, depth
 vec3 goods(float h){ return h<.22?vec3(.46,.43,.38):h<.38?vec3(.30,.06,.045):h<.52?vec3(.20,.13,.07):h<.64?vec3(.42,.30,.09):h<.76?vec3(.06,.13,.25):h<.88?vec3(.08,.17,.09):vec3(.10,.09,.09); }
+#ifndef LITE
+// What a shop sells is the whole part of shop less one: 0 groceries, 1 something to eat or drink inside, 2 bread, 3 chemist or
+// hairdresser, 4 books and clothes, 5 bicycles, 6 fruit, 7 fish, 8 an office or a bank.
+// One thing on a shelf: x across from -1 to 1, y up from 0 to 1. A bottle, a tin, a jar or a packet; alpha 0 is beside it.
+vec4 ware(vec2 x,float kind,float h,vec3 tone,float w){ float hw=.86,top=.62+.3*h; if(kind<.25){ top=.95; hw=x.y>.62?mix(.66,.24,smoothstep(.62,.72,x.y)):.66; } else if(kind<.5){ hw=.78; top=.58+.12*h; } else if(kind<.7){ hw=.74; top=.50+.1*h; }
+  float a=smoothstep(w,-w,abs(x.x)-hw)*smoothstep(w,-w,x.y-top); vec3 c=tone; float band=step(.16*top,x.y)*step(x.y,(kind<.25?.5:.74)*top); if(kind<.7){ c=mix(c*(kind<.25?.45:.8),h>.5?vec3(.50,.47,.40):mix(tone.gbr,vec3(.42,.32,.17),.65),band); float q=x.x/hw; c*=.40+.75*sqrt(max(0.,1.-q*q))+.35*smoothstep(.16,.0,abs(q+.45)); } else { c=mix(c,mix(vec3(.55,.53,.48),tone.brg,step(.5,fract(h*7.))),band*step(abs(x.x),hw*.72)*.8); c*=.92+.1*x.y; } return vec4(c,a); }
+// shelves along a wall: u along it, y up
+vec3 shelves(float u,float y,float sell,float sd,float blur){
+  float ph=sell==4.?.34:.36,iw=sell==4.?.042:sell==3.?.085:.115; vec2 g=vec2(u/iw,(y-.10)/ph); float row=floor(g.y),m=fract(g.y),b=hash12(vec2(floor(g.x/(sell==4.?9.:4.)),row)+sd*19.),h=hash12(vec2(sell==4.?floor(g.x):floor(g.x/4.),row)+sd*71.),w=max(fwidth(u)/iw*2.,.02);
+  vec3 tone=goods(sell==4.?h:b); if(sell==3.) tone=mix(tone,vec3(.56,.58,.56),.62); if(sell==1.) tone=mix(vec3(.16,.09,.03),vec3(.05,.10,.04),b); if(sell==2.) tone=mix(vec3(.44,.25,.09),vec3(.30,.15,.05),b); vec3 back=(sell==3.?vec3(.50,.52,.50):vec3(.13,.11,.09))*(.55+.45*smoothstep(1.,.3,m)); vec3 c=back;
+  if(hash12(vec2(floor(g.x),row)+sd*5.)>.06){ vec4 q=sell==4.?vec4(tone*(.8+.3*step(.62,m)*step(m,.70)),step(m,.60+.28*fract(h*9.))*step(.06,fract(g.x))):ware(vec2(fract(g.x)*2.-1.,max(m-.10,0.)/.84),sell==1.?.1:sell==2.?.9:b,sell==2.?.05+.07*h:h,tone,w); c=mix(c,q.rgb,q.a); }
+  c=mix(c,mix(back,tone,.62)*.8,blur); float lip=step(m,.10); c=mix(c,vec3(.34,.32,.28)*(1.+.6*step(.35,m/.10)*step(.45,fract(u/.23))),lip*(1.-blur*.6)); return c*(1.-.35*smoothstep(.72,1.,m)*(1.-blur)); }
+// round things heaped in a tray: fruit, loaves; x in metres
+vec3 heap(vec2 x,float size,vec3 a,vec3 b,float sd){ vec2 g=x/size; g.x+=.5*mod(floor(g.y),2.); vec2 i=floor(g),f=fract(g)*2.-1.; float z=max(0.,1.-dot(f,f)*.86),h=hash12(i+sd*13.); return mix(a,b,h)*(.30+.85*sqrt(z)+.3*smoothstep(.09,0.,dot(f-vec2(-.3,.35),f-vec2(-.3,.35)))); }
+#endif
 vec3 room(vec2 p,vec3 e,vec3 s,float sd,float shop,float blur){
 #ifdef LITE
-  float g=p.y/s.y; return mix(vec3(.028,.026,.024),vec3(.050,.043,.036)*(1.+1.6*smoothstep(.62,.66,g)-.4*step(.5,fract(p.y/.4))*step(g,.62)*step(.15,g)),shop)*(1.15-.4*g); // too slow to look into: shelves as stripes
+  float g=p.y/s.y; return mix(vec3(.028,.026,.024),vec3(.050,.043,.036)*(1.+1.6*smoothstep(.62,.66,g)-.4*step(.5,fract(p.y/.4))*step(g,.62)*step(.15,g)),step(.5,shop))*(1.15-.4*g); // too slow to look into: shelves as stripes
 #else
   e.z=max(e.z,.03); vec3 a=vec3(e.x>0.?s.x-p.x:-s.x-p.x,e.y>0.?s.y-p.y:-p.y,s.z)/(vec3(abs(e.x)<1e-3?1e-3:e.x,abs(e.y)<1e-3?1e-3:e.y,e.z)); a.xy=abs(a.xy);
-  float t=min(a.x,min(a.y,a.z)),k=fract(sd*47.3),z=t*e.z; vec3 q=vec3(p,0.)+e*t; vec3 wc=shop>.5?vec3(.62,.60,.55):k<.4?vec3(.58,.53,.44):k<.6?vec3(.40,.46,.42):k<.8?vec3(.55,.42,.33):vec3(.36,.40,.48),c;
+  float sell=floor(shop+.01)-1.; float t=min(a.x,min(a.y,a.z)),k=fract(sd*47.3),z=t*e.z; vec3 q=vec3(p,0.)+e*t; vec3 wc=shop>.5?vec3(.62,.60,.55):k<.4?vec3(.58,.53,.44):k<.6?vec3(.40,.46,.42):k<.8?vec3(.55,.42,.33):vec3(.36,.40,.48),c;
   if(t==a.y) c=e.y>0.?vec3(.66):shop>.5?vec3(.30,.28,.25):mix(vec3(.24,.15,.085),vec3(.30,.27,.24),step(.5,k)); 
   else { float x=t==a.z?q.x:q.z; c=wc*(t==a.z?1.:.82);
-    if(shop>.5&&k<.88){ vec2 g=vec2(x/.15,q.y/.40); float h=hash12(floor(g)+sd*71.),m=fract(g.y),b=hash12(vec2(floor(g.x/5.),floor(g.y))+sd*19.); vec3 gd=goods(b)*(.65+.5*h); gd=mix(gd,vec3(.22,.18,.14),blur); float on=step(q.y,1.95)*step(.12,q.y)*step(.06,abs(fract(x/1.25)-.5)*-1.+.5+.03); c=mix(c,mix(vec3(.07,.06,.05),gd,mix(step(m,.55+.25*h)*step(.08,m),.5,blur)),on); }
-    else if(shop>.5){ float i=floor(x/1.15); vec2 f=abs(vec2(x-(i+.5)*1.15,q.y-1.55)),h=vec2(.26,.34); c=mix(c,mix(vec3(.12),goods(hash12(vec2(i,sd*7.))),step(max(f.x-h.x,f.y-h.y),0.)),step(max(f.x-h.x-.03,f.y-h.y-.03),0.)); c*=q.y<.9?.6:1.; }
+    if(shop>.5){ bool full=sell==0.||sell==3.||sell==4.; if(sell==1.&&t!=a.z||sell==5.||sell==2.&&t!=a.z||sell>5.){ // pictures, or price lists, on a plain wall
+        c=mix(c,sell>5.&&sell<8.?vec3(.50,.56,.56)*(.94+.06*step(.05,fract(x/.2))*step(.05,fract(q.y/.2))):wc*vec3(1.,.90,.74),.8); float i=floor(x/1.25); vec2 f=abs(vec2(x-(i+.5)*1.25,q.y-1.62)),h=vec2(.30,.22+.12*fract(sd*9.)); float o=max(f.x-h.x,f.y-h.y); c=mix(c,mix(goods(hash12(vec2(i,sd*7.))),vec3(.55,.52,.45),step(.5,fract(q.y/.11))*step(f.x,h.x*.7)*.7),step(o,0.)); c=mix(c,vec3(.10,.07,.05),step(0.,o)*step(o,.03)); }
+      else if(full||q.y>1.12&&q.y<1.95) c=mix(c,shelves(x,full?q.y:q.y-.30,sell,sd,blur),step(q.y,full?2.0:1.90)*step(.10,q.y)*step(.05,abs(fract(x/1.25)-.5)*-1.+.5)); 
+      if(!full&&sell<8.&&t==a.z&&q.y<1.04) c=mix(vec3(.20,.12,.07),vec3(.34,.33,.31),step(.5,fract(sd*31.)))*(.85+.15*step(.04,fract(x/.45)))*(q.y>.98?1.8:1.); }
     else { vec2 f=abs(vec2(x-(k-.5)*s.x*.9,q.y-1.55)); c=mix(c,mix(vec3(.10,.07,.05),vec3(.18+.3*k,.26,.34-.2*k),step(max(f.x-.34,f.y-.22),0.)),step(max(f.x-.40,f.y-.28),0.)); } }
   // something near the glass: what the shop shows, or the back of a settee and a lamp
-  float d=shop>.5?.55:1.7; vec2 o=p+e.xy*(d/e.z); if(d<z&&abs(o.x)<s.x){
-    if(shop>.5){ float u=o.x/.42+sd*13.,h=hash12(vec2(floor(u),sd*9.)),b=.55+.75*h; if(o.y<.50){ c=vec3(.30,.25,.19); z=d; } else if(h>.6&&o.y<b&&abs(fract(u)-.5)<.12+.25*fract(h*5.)){ c=goods(fract(h*23.))*(.8+.25*step(.5,fract(o.y/.21+h))); z=d; } }
+  float d=shop>.5?(sell==1.?.95:.55):1.7; vec2 o=p+e.xy*(d/e.z); if(d<z&&abs(o.x)<s.x){
+    if(shop>.5){ float u=o.x/.62+sd*13.,i=floor(u),f=(fract(u)-.5)*.62,h=hash12(vec2(i,sd*9.)),aw=.006+blur*.02; vec4 w=vec4(0.); 
+      if(sell==1.){ // tables and chairs, and lamps hanging over them
+        float T=o.x/1.5+sd*3.,x=(fract(T)-.5)*1.5,l=abs(x); if(o.y<.76&&o.y>.72&&l<.36) w=vec4(.42,.30,.18,1.); else if(o.y<.72&&(l<.022||o.y<.03&&l<.2)) w=vec4(.05,.05,.05,1.); else if(l>.44&&l<.64&&o.y<.90){ float ch=step(.45,o.y)*step(o.y,.49)+step(.585,l)+step(.49,o.y)*step(.4,fract((o.y-.49)/.14))+step(l,.465)*step(o.y,.45); w=vec4(vec3(.17,.09,.045),step(.5,ch)); } else if(length(vec2(abs(x+.12)-.0,(o.y-.80)*.8))<.035) w=vec4(.62,.60,.56,1.);
+        if(o.y>1.78){ float r=length(vec2(x,(o.y-1.86)*1.25)); if(r<.13&&o.y>1.80) w=vec4(3.0,2.2,1.2,1.); else if(l<.006) w=vec4(.03,.03,.03,1.); } }
+      else if(sell==5.){ // bicycles side on
+        float T=o.x/1.95+sd*3.,x=(fract(T)-.5)*1.95,y=o.y-.50; vec3 tone=goods(fract(floor(T)*.37+sd*5.)); float ra=length(vec2(abs(x)-.50,y-.34)); float rim=abs(ra-.325); if(rim<.020) w=vec4(.025,.025,.03,1.); else if(ra<.31&&abs(fract(atan(y-.34,abs(x)-.50)*2.55)-.5)<.05) w=vec4(.30,.30,.30,.6);
+#define BAR(ax,ay,bx,by,th) { vec2 A=vec2(x-(ax),y-(ay)),B=vec2((bx)-(ax),(by)-(ay)); float l=length(A-B*clamp(dot(A,B)/dot(B,B),0.,1.)); if(l<th) w=vec4(tone*1.3,1.); }
+        BAR(-.06,.30,-.20,.80,.016) BAR(-.06,.30,.36,.72,.019) BAR(-.18,.74,.33,.80,.015) BAR(-.06,.30,-.50,.34,.010) BAR(-.18,.72,-.50,.34,.009) BAR(.33,.84,.50,.34,.013) tone=vec3(.03); BAR(-.32,.86,-.10,.87,.020) BAR(.34,.90,.46,.90,.014) BAR(.46,.90,.44,.78,.014) if(length(vec2(x+.06,y-.30))<.085) w=vec4(.20,.20,.20,1.); if(o.y<.50) w=vec4(.30,.25,.19,1.); }
+      else if(sell==8.){ if(o.y<.74&&o.y>.70||o.y<.70&&abs(fract(o.x/1.7)-.5)>.48) w=vec4(.36,.29,.20,1.); else if(o.y>.84&&o.y<1.14&&abs(fract(o.x/1.7)-.3)<.13) w=vec4(.035,.035,.04,1.); }
+      else if(sell==2.||sell>5.){ // trays on a sloping counter
+        float y=(o.y-.42)/.62; if(y<0.) w=vec4(vec3(.24,.15,.085)*(.8+.2*step(.06,fract(o.y/.14))),1.); else if(y<1.){ float j=floor(y*2.),m=fract(y*2.); vec2 x=vec2(o.x+j*.2,(m-.12)*.31); float q=hash12(vec2(floor(x.x/.48),j)+sd*3.); vec3 A,B; float sz=.088; 
+          if(sell==2.){ A=vec3(.40,.20,.065); B=vec3(.52,.32,.13); sz=.07+.07*step(.5,q); } else if(sell==7.){ A=vec3(.30,.34,.38); B=vec3(.52,.50,.48); if(q>.7) A=vec3(.50,.17,.11); sz=.075; } else if(q<.2){ A=vec3(.52,.05,.03); B=vec3(.42,.12,.03); } else if(q<.4){ A=vec3(.62,.27,.02); B=vec3(.60,.34,.03); } else if(q<.6){ A=vec3(.17,.30,.04); B=vec3(.30,.36,.06); } else if(q<.8){ A=vec3(.60,.46,.05); B=vec3(.55,.50,.08); } else { A=vec3(.10,.03,.09); B=vec3(.18,.05,.10); }
+          vec3 r=mix(heap(vec2(x.x,x.y)*vec2(sell==7.?.45:sell==2.?.6:1.,1.),sz,A,B,sd+j),(A+B)*.38,blur); if(m<.12||fract(x.x/.48)<.05) r=vec3(.30,.20,.11); w=vec4(r,1.); } 
+        else if(y<1.35&&abs(fract(o.x/.48)-.5)<.17) w=vec4(vec3(.60,.58,.50)*(.5+.5*step(.3,abs(fract(y*9.)-.5)+step(.14,abs(fract(o.x/.48)-.5)))),1.); }
+      else { if(o.y<.50) w=vec4(vec3(.30,.25,.19)*(.8+.2*step(.05,fract(o.x/.9))),1.); else { // a show of goods on the sill, in small heaps
+          if(sell==4.&&h>.35){ float y=o.y-.50; if(h>.7){ if(y<.95&&y>.0){ float sh=y>.38?mix(.155,.20,smoothstep(.38,.80,y)):.15; if(y>.80) sh=.20-(y-.80)*.9; if(abs(f)<sh&&y>.12) w=vec4(goods(fract(h*23.))*(.75+.35*(1.-abs(f)/.2)),1.); else if(abs(f)<.015) w=vec4(.12,.12,.12,1.); } } else { float a=step(abs(f),.15)*step(y,.36); w=vec4(mix(goods(fract(h*31.)),vec3(.56,.54,.48),step(.05,abs(y-.18))*step(abs(f),.10)*step(.10,abs(y-.18))*.6),a); } }
+          else if(h>.28&&sell<4.){ float y=(o.y-.50)/.21,j=floor(y),n=sell==3.?2.:1.+floor(fract(h*5.)*3.); if(j<n){ float cells=n-j; float x=f/.15+cells*.5; if(x>0.&&x<cells) w=ware(vec2(fract(x)*2.-1.,fract(y)),fract(h*17.),fract(h*3.),sell==3.?mix(goods(fract(h*23.)),vec3(.58,.6,.58),.55):goods(fract(h*23.)),aw*12.); } } } }
+      if(w.a>.5){ c=w.rgb; z=d; } }
     else { float w=s.x*(.45+.2*k),m=o.x-(k-.5)*s.x*.6; if(o.y<.86-.06*step(w-.18,abs(m))*0.+.0&&abs(m)<w){ c=mix(vec3(.13,.16,.20),vec3(.30,.18,.13),step(.5,fract(k*7.)))*(.8+.2*step(.03,abs(m))); z=d; } else if(length((o-vec2((k<.5?1.:-1.)*s.x*.72,1.32))*vec2(1.,1.2))<.19){ c=vec3(.80,.70,.52); z=d; } } }
   float day=.03+.24*exp(-z*.6); if(shop>.5){ day=.17+.24*exp(-z*.6); if(t==a.y&&e.y>0.) c+=2.6*step(abs(fract(q.z/1.7)-.5),.07)*step(abs(q.x),s.x*.7); }
   return c*day;
