@@ -2,7 +2,7 @@
 //
 // Everything is network first, so a new release shows as soon as it's live. The cache is only used when
 // the network fails or takes too long:
-//   tc-static  pages, scripts, styles, fonts and images from this site, plus supabase-js. Filled as the
+//   tc-static  pages, scripts, styles, fonts and images from this site. Filled as the
 //              rider uses the app, and topped up by a "warm" message (see auth.js) that follows the links
 //              in the main pages, so there's no file list to keep up to date.
 //   tc-data    the last answer to each Supabase read, kept apart for each signed-in rider. Reads only:
@@ -12,7 +12,7 @@ const STATIC = 'tc-static-v2', DATA = 'tc-data-v1';
 const KEEP = [STATIC, DATA];
 const PRECACHE = ['/logo.svg', '/icon-192.png', '/icon-512.png'];
 const PAGES = ['/index.html', '/live.html', '/trainerstrength.html', '/builder.html', '/calendar.html', '/plans.html', '/trainerrun.html', '/rides.html', '/settings.html'];
-const CDN = ['https://esm.sh', 'https://fonts.googleapis.com', 'https://fonts.gstatic.com'];
+const CDN = ['https://fonts.googleapis.com', 'https://fonts.gstatic.com'];
 const DATA_MAX = 80;             // answers kept
 const DATA_MAX_BYTES = 3000000;  // a single answer bigger than this isn't kept
 const SLOW_MS = 6000;            // after this, use the saved copy if there is one
