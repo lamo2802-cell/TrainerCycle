@@ -6,6 +6,7 @@ import { Land } from './land.js';
 import { heights } from './decode.js';
 import { Terrain } from './terrain.js';
 import { Stream } from './stream.js';
+import { Boats } from './boats.js';
 import { makeSky, makeSea, makeBackdrop } from './skysea.js';
 import { Route, Paved } from './route.js';
 import { LINES } from './route-info.js';
@@ -77,6 +78,7 @@ export async function createWorld({ canvas, quality = 'high', ride, start = 0, w
   const lights = day ? new Lights(world) : null, rain = day && place.live ? new Rain(world) : null; world.cars = new Cars(world); world.places = placesFile.makePlaces(world, places, stone, street, signsFile?.makeSigns);
 
   land.arrive.length = 0; world.plants = new plantsFile.Plants(world); stream.fill(s0.x, s0.z);
+  if (place.sea !== false && !place.river) { const boats = world.boats = new Boats(world, back); world.places.live.push((f, dt) => boats.update(camera.position, dt)); }
   world.dispose = () => { day?.dispose(); land.close(); forgetBodies(); };
   const m4 = new THREE.Matrix4(), vx = new THREE.Vector3(), vy = new THREE.Vector3(), vz = new THREE.Vector3(), at = {};
   world.addRider = async (sex = 'male', kit = 'green', alter) => { const r = await loadRider(base, sex, kit, q.level === 0, alter); scene.add(r.root); r.root.matrixAutoUpdate = false; world.riders.push(r); return r; };
