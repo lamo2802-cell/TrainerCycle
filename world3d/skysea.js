@@ -132,7 +132,8 @@ export function makeBackdrop(hm, tex) {
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setIndex(I); g.computeVertexNormals();
   const m = mat({
     uniforms: { uRockC: { value: tex.rock_c }, uRockN: { value: tex.rock_n } },
-    vertexShader: `out vec3 vP; out vec3 vN; void main(){ vP=position; vN=normal; gl_Position=projectionMatrix*toEye(vP); }`,
+    // where the land in detail ends it dives under it: the two heights differ by tens of metres there, and the sky showed through
+    vertexShader: `uniform vec3 uReach,uCam; out vec3 vP; out vec3 vN; void main(){ vP=position; vN=normal; vec3 q=position; q.y-=clamp(q.y-4.,0.,130.)*(1.-smoothstep(uReach.z+${(hm.res * 1.5).toFixed(1)},uReach.z+${(hm.res * 1.5 + 900).toFixed(1)},distance(q.xz,uCam.xz))); gl_Position=projectionMatrix*toEye(q); }`,
     fragmentShader: COMMON + LIGHT + /* glsl */`in vec3 vP; in vec3 vN; uniform vec3 uReach; uniform sampler2D uRockC,uRockN;
 void main(){ if(vP.y<-10.||distance(vP.xz,uCam.xz)<uReach.z-120.) discard; vec2 p=vP.xz; vec3 n=normalize(vN); float a=fbm2(p/620.),b=fbm2(p/170.+4.); float st=smoothstep(.97,.72,n.y);
   // gullies and ledges the heights are too coarse for: the scan of a cliff, stretched over hundreds of metres

@@ -76,6 +76,8 @@ export class Terrain {
     const pos = [], idx = [];
     for (let j = 0; j <= G; j++) for (let i = 0; i <= G; i++) pos.push(i / G, 0, j / G);
     for (let j = 0; j < G; j++) for (let i = 0; i < G; i++) { const a = j * (G + 1) + i, b = a + 1, c = a + G + 1, d = c + 1; if ((i + j) & 1) idx.push(a, c, b, b, c, d); else idx.push(a, c, d, a, d, b); }
+    // a curtain hangs down from the edge all round: where a coarse piece lies next to a finer one their edges differ on a slope, and the sky showed through
+    for (const at of [i => i, i => i * (G + 1) + G, i => (G + 1) * (G + 1) - 1 - i, i => (G - i) * (G + 1)]) for (let i = 0, o = pos.length / 3; i <= G; i++) { const a = at(i); pos.push(pos[a * 3], -1, pos[a * 3 + 2]); if (i < G) { const b = at(i + 1); idx.push(a, b, o + i, b, o + i + 1, o + i); } }
     const g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx);
     this.max = 900; this.inst = new Float32Array(this.max * 4); this.attr = new THREE.InstancedBufferAttribute(this.inst, 4); this.attr.setUsage(THREE.DynamicDrawUsage); g.setAttribute('node', this.attr);
     this.leaf = q.terrainLeaf; this.levels = Math.round(Math.log2(16384 / this.leaf)) + 1; this.k = q.terrainK;
@@ -93,6 +95,7 @@ void main(){
   if(s<100.){ float w=nearW(p); vec3 L=groundL(p,w); vec3 sp=texture(uNearS,nearUV(p)).rgb; float rd=L.z*40.; vec3 n=groundN(p,w); float st=smoothstep(.95,.7,n.y);
     float a=max(sp.r*.85,st)*smoothstep(4.9,8.5,rd)*(1.-smoothstep(70.,130.,d)); if(a>.01&&h>0.){ a*=1.-groundU(p,w).x; float e=reliefH(p+h*.35)-.42; vRel=e*a; h+=e*a*1.7; } }
 #endif
+  h+=position.y*s*.06;
   vP=vec3(p.x,h,p.y); gl_Position=projectionMatrix*toEye(vP); }`,
       fragmentShader: COMMON + SHADOW + GROUND + LIGHT + SUMMER + (frag || ground || /* glsl */`
 in vec3 vP; in float vRel; uniform sampler2D uRockC,uRockN,uNearC; uniform lowp sampler2DArray uSoilC,uSoilN; // layers: earth, grass, needles
