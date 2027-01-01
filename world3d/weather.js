@@ -2,6 +2,7 @@
 // fixed point, the village, never for where the rider is, and not again before the answer has run out.
 const KINDS = { // cover: how much of the sky is cloud; rain: 0 to 1; fog: 0 to 1; snow: whether it falls as snow
   clear: { cover: .12, rain: 0, fog: 0, snow: 0, text: 'clear' }, fair: { cover: .42, rain: 0, fog: 0, snow: 0, text: 'some cloud' }, cloudy: { cover: 1, rain: 0, fog: 0, snow: 0, text: 'cloudy' }, rain: { cover: 1, rain: .55, fog: 0, snow: 0, text: 'rain' }, fog: { cover: .9, rain: 0, fog: .85, snow: 0, text: 'fog' },
+  frost: { cover: .12, rain: 0, fog: 0, snow: 0, temp: -3, text: 'frost' },
 };
 const read = j => {
   const T = j.properties.timeseries, now = Date.now(); let t = T[0]; for (const q of T) if (Date.parse(q.time) <= now + 18e5) t = q; const d = t.data.instant.details, h = t.data.next_1_hours || t.data.next_6_hours || {}, code = h.summary?.symbol_code || '', mm = h.details?.precipitation_amount || 0, fog = Math.max(/^fog/.test(code) ? .8 : 0, Math.min(1, (d.fog_area_fraction || 0) / 100));

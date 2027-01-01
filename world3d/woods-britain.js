@@ -21,6 +21,9 @@ void main(){ float d=distance(vP.xz,uCam.xz),e=vnoise(vP.xz*.11); if(d<uFrom*(.9
 #else
   vec3 c=mix(vec3(.040,.060,.020),vec3(.026,.040,.018),smoothstep(.42,.58,t));
 #endif
+#ifdef FROST
+  c=mix(c,RIME*.5,.30);
+#endif
   c*=(.55+.9*mix(a,.5,smoothstep(2500.,5000.,d)))*(vU.y<1.5?.62+.45*vU.y:1.05); vec3 n=normalize(vN),v=normalize(uCam-vP); if(dot(n,v)<0.) n=-n; n=normalize(n+vec3(0.,.5,0.));
   outColor=vec4(haze(c/PI*(skyIrr(n)*.9+uSunCol*(max(dot(n,uSun),0.)*.8+.1)*cloudSun(vP)),vP),1.); }`,
   });

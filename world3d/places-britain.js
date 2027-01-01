@@ -74,6 +74,9 @@ void main(){ vec3 n=normalize(vN),v=normalize(uCam-vP); if(dot(n,v)<0.) n=-n; fl
   else if(k<9.5){ c=vec3(.010,.011,.012); r=.62; gls=step(abs(n.y),.5); if(H>.5&&gls>.5){ float x=dot(vP.xz,T.xz),y=vP.y-groundH(vP.xz)-.05; if(y>2.7) y=mod(y,2.45); in_side=room(vec2(mod(x,7.2)-3.6,max(y,.05)),inward(n,v,T),vec3(3.6,H<1.5?2.75:2.45,H<1.5?5.2:3.4),hash12(vec2(floor(x/7.2),3.)),H<1.5?1.+W:0.,smoothstep(20.,60.,d)); } if(sd>.5) glow_=H>.5?vec3(1.,.78,.54)*(.03+3.6*in_side):vec3(1.,.66,.36)*(.22+.30*vnoise(vP.xy*1.7+vP.zz)); }
   else if(k<10.5){ vec2 q=abs(fract(u/vec2(1.05,1.72))-.5),f=abs(fract(u/.172)-.5); float near=1.-smoothstep(12.,45.,d); c=mix(vec3(.010,.013,.024),vec3(.08,.09,.11),step(.47,max(f.x,f.y))*.3*near); c=mix(c,vec3(.32),step(.482,max(q.x,q.y))*(1.-smoothstep(60.,160.,d))); r=.12; }
   else { c=mix(vec3(.098,.068,.045),vec3(.165,.135,.105),vnoise(vec2(u.x*20.,u.y*.8)+sd*30.))*(.8+.35*sd); r=.9; }
+#ifdef FROST
+  if(k>1.5&&k<3.5||k>7.5&&k<8.5){ float fz=smoothstep(.15,.75,n.y)*(.45+.45*fbm2(vP.xz*.35+sd*5.))*mix(1.,.45,clamp(dot(n,uSun)*1.6,0.,1.)); c=mix(c,RIME*(.75+.5*clamp(dot(c,vec3(1.)),0.,1.)),fz); r=max(r,.7*fz+.2); } // on roofs and vans, thinnest to the south
+#endif
   vec3 L=groundL(vP.xz,nearW(vP.xz)); L.x=max(L.x,smoothstep(1.,5.,vP.y-groundH(vP.xz))*.7*step(.02,L.x)); float s=d<420.&&FACING(n)?castShadow(vP,n):1.; if(k>4.5&&k<5.5&&n.y>.5) wetten(c,r,N,n,vP.xz,-.35); else if(k>1.5&&k<3.5) c*=1.-.35*uWet;
   outColor=vec4(haze(shade(c,N,v,r,0.,L.x*s,ao*mix(1.,L.y,.7))+(k>4.5&&k<5.5?lampShine(N,v,r):vec3(0.))+glow_*uNight*.42+(gls>0.?in_side*(skyIrr(n)+uSunCol*.10)/PI+gls*mirrored(n,v,vP):vec3(0.)),vP),1.); }`,
   });
