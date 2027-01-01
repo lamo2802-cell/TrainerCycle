@@ -27,7 +27,13 @@ ${more ? `  if(near>0.){ vec3 g=texture(uSoilC,vec3(p/2.1,1.)).rgb*.65+texture(u
 const SUMMER = /* glsl */`
 vec3 summer(vec3 c,vec2 p,float fine,float amt){ float y=dot(c,vec3(.3,.6,.1)),a=fbm2(p*.055+21.),b=fbm2(p*.47+5.),e=(b-.5)*.34+(fine-.5)*.30;
   float straw=smoothstep(.47,.60,a+e),red=smoothstep(.50,.66,fbm2(p*.019+50.)+e*.8)*(1.-straw),pale=smoothstep(.56,.68,fbm2(p*.083+70.)+e)*(1.-straw)*(1.-red*.6);
+  
+#ifdef ALMOND
+  // February: after the winter rain the grass is green, with drifts of yellow wood sorrel
+  float sor=smoothstep(.54,.66,fbm2(p*.041+90.)+e*.9); vec3 t=mix(c,y*vec3(.70,1.06,.30),.72+.22*straw); t=mix(t,y*vec3(1.35,.90,.52)*.85,red*.45); t=mix(t,vec3(.46,.40,.03)*(.45+5.*y),sor*.55*smoothstep(.35,.65,fine)); return mix(c,t,amt); }
+#else
   vec3 t=mix(c,y*vec3(1.17,1.01,.56)*1.12,straw*.85); t=mix(t,y*vec3(1.50,.84,.48)*.82,red*.75); t=mix(t,y*vec3(1.10,1.,.82)*1.22,pale*.70); return mix(c,t,amt); }
+#endif
 `;
 // Loose stones pressed into the ground, one to a square at most: how much of the pixel is stone, its shade, and its lean.
 const STONES = /* glsl */`

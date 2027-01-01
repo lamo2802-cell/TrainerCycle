@@ -32,7 +32,7 @@ const askedLink = query.get('plan') && !isNaN(parseInt(query.get('day'), 10)) ? 
 if (asked){ $('title').textContent = 'Where do you want to ride?'; $('title').after($('lead'), $('workout')); $('workout').hidden = false; $('wkText').textContent = 'Loading your workout…'; $('wkPick').hidden = true; }
 
 // ---- the start page ----
-for (const [id, key] of [['oSex', 'sex'], ['oKit', 'kit'], ['oHill', 'hill'], ['oOthers', 'others'], ['oGroup', 'group'], ['oQ', 'quality'], ['oSnd', 'sound'], ['oSize', 'size'], ['oTime', 'time'], ['oSky', 'sky'], ['oSeason', 'season'], ['oFest', 'fest'], ['oLevel', 'level'], ['oMin', 'minutes'], ['oWarm', 'warm'], ['oPhoto', 'photos'], ['oBike', 'bike'], ['oRiv', 'tt_others'], ['oTtWarm', 'tt_warm']]){
+for (const [id, key] of [['oSex', 'sex'], ['oKit', 'kit'], ['oHill', 'hill'], ['oOthers', 'others'], ['oGroup', 'group'], ['oQ', 'quality'], ['oSnd', 'sound'], ['oSize', 'size'], ['oTime', 'time'], ['oSky', 'sky'], ['oSeason', 'season'], ['oYear', 'year'], ['oFest', 'fest'], ['oLevel', 'level'], ['oMin', 'minutes'], ['oWarm', 'warm'], ['oPhoto', 'photos'], ['oBike', 'bike'], ['oRiv', 'tt_others'], ['oTtWarm', 'tt_warm']]){
   const v = pref.get(key, null), el = $(id); if (v !== null && [...el.options].some(o => o.value === v)) el.value = v;
   el.addEventListener('change', () => { pref.set(id === 'oKit' ? kitKey() : key, el.value); if (id === 'oHill') devices?.setStrength(+el.value); if (id === 'oSize') showSize(); if (route?.circuit) aboutLaps(); else if (timed()) aboutTT(); });
 }
@@ -108,7 +108,7 @@ function drawMap(){
 const lead = () => { $('lead').textContent = asked || chosen ? 'Pick the road for your workout. Your trainer holds each target, whatever the slope.' : timed() ? 'You, the road and the clock. Eleven courses in Mallorca and round Broughton, from five miles to twenty-five.' : route.place.lead; };
 function setRide(id){
   const was = route && group(route); route = routes.find(r => r.id === id) || routes[0]; L = route.length; pref.set('ride', route.id); pref.set('ride_'+groupKey(group(route)), route.id); if (group(route) !== was) listRides(group(route)); for (const b of $('places').children) b.setAttribute('aria-checked', String(b.place === group(route))); for (const b of $('rides').children){ const on = b.dataset.ride === route.id; b.setAttribute('aria-checked', String(on)); b.tabIndex = on ? 0 : -1; }
-  $('about').textContent = route.ride.text; $('oKit').value = pref.get(kitKey(), '') || route.place.kit; $('oGroup').parentElement.hidden = !route.place.modules?.group; for (const id of ['oTime', 'oSky', 'oSeason', 'oFest']) $(id).parentElement.hidden = !route.place.live; lead();
+  $('about').textContent = route.ride.text; $('oKit').value = pref.get(kitKey(), '') || route.place.kit; $('oGroup').parentElement.hidden = !route.place.modules?.group; for (const id of ['oTime', 'oSky', 'oSeason', 'oFest']) $(id).parentElement.hidden = !route.place.live; $('oYear').parentElement.hidden = !!route.place.live; lead();
   for (const b of document.querySelectorAll('[data-dir]')) b.textContent = route.ride.loop ? route.ride.loop[+b.dataset.dir > 0 ? 0 : 1] : 'To '+route.ends[+b.dataset.dir > 0 ? 1 : 0]; drawMap(); for (const e of [document.querySelector('[data-dir]').parentElement, $('place').parentElement, $('from'), $('pin')]) e.hidden = route.circuit || timed(); setDir(route.circuit || timed() ? 1 : pref.get('dir') === '-1' ? -1 : 1);
 }
 // one button for each place, then the rides of the place that is picked
@@ -201,7 +201,7 @@ const ready_ = () => ride.tt?.warm && ride.tt.warming ? 'Ten minutes of warm-up 
 const mapKey = () => route.circuit ? 'map_lap' : 'map', mapNow = () => { const v = pref.get(mapKey(), ''); return MAPS.includes(v) ? v : route.circuit ? 'all' : 'near'; };
 function setMap(v){ pref.set(mapKey(), v); map?.show(v); }
 let cameras = [], lostPicture = false, engine = null, changing = false, slow = 0;
-const looks = quality => ({ quality, sex:$('oSex').value, kit:$('oKit').value, others:$('oOthers').value === '1', group:route.place.modules?.group && +$('oGroup').value ? { n:+$('oGroup').value } : null, when:route.place.live ? { time:$('oTime').value, weather:$('oSky').value, season:$('oSeason').value, fest:$('oFest').value } : null, ftp, mass:mass(), name:(user && user.user_metadata && (user.user_metadata.full_name || user.user_metadata.name)) || '' }); // the name: for the signs the crowd holds up, on this screen only
+const looks = quality => ({ quality, sex:$('oSex').value, kit:$('oKit').value, others:$('oOthers').value === '1', group:route.place.modules?.group && +$('oGroup').value ? { n:+$('oGroup').value } : null, when:route.place.live ? { time:$('oTime').value, weather:$('oSky').value, season:$('oSeason').value, fest:$('oFest').value } : null, year:$('oYear').value, ftp, mass:mass(), name:(user && user.user_metadata && (user.user_metadata.full_name || user.user_metadata.name)) || '' }); // the name: for the signs the crowd holds up, on this screen only
 // a lap done: the display says how it went, and the best one is remembered on this device
 function onLaps(){ if (route.circuit) ride.onLap = l => { if (!ride.race){ hud.lap(l); photos?.lapped(ride, l, () => ride); } if (real || preview) pref.set('best_'+route.id, Math.min(l.t, l.best ?? 1e9).toFixed(1)); }; }
 function watch(){ window.__ride = ride; lostPicture = false; ride.onLost = () => { banner('The picture stopped', 'Your ride is still being recorded. Menu, then Picture, brings it back.'); lostPicture = true; }; }
@@ -399,7 +399,7 @@ function fromLink(){
   for (const k of ['ride', 'race', 'now', 'climb']) url.searchParams.delete(k); if (url.href !== location.href) history.replaceState(history.state, '', url); return query.get('now') === '1';
 }
 function toClimb(id){ const c = id && route.climbs.find(c => c.id === id); if (c){ setDir(Math.sign(c.b - c.a)); setFrom(Math.floor((along(c.a) - 100) / 50) * 50); } }
-function asItIs(){ for (const id of ['oTime', 'oSky', 'oSeason', 'oFest']) $(id).value = 'now'; } // for this visit only: your own settings are kept
+function asItIs(){ for (const id of ['oTime', 'oSky', 'oSeason', 'oFest', 'oYear']) $(id).value = 'now'; } // for this visit only: your own settings are kept
 
 // ---- account ----
 async function signIn(){
