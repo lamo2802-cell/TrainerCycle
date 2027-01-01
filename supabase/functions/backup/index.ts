@@ -82,13 +82,8 @@ Deno.serve(async (req) => {
         parts.push(`${JSON.stringify(t.name)}:${d.json}`);
         counts[t.name] = d.rows;
       }
-      const people: unknown[] = [];
-      for (let page = 1; ; page++) {
-        const { data, error } = await admin.auth.admin.listUsers({ page, perPage: 1000 });
-        if (error) throw error;
-        people.push(...data.users.map((u) => ({ id: u.id, email: u.email, created_at: u.created_at })));
-        if (data.users.length < 1000) break;
-      }
+      const { data: people, error: peopleError } = await admin.rpc("backup_accounts");
+      if (peopleError || !Array.isArray(people)) throw new Error("accounts: " + peopleError?.message);
       counts.accounts = people.length;
       const now = new Date(), name = now.toISOString().slice(0, 10) + ".json.gz";
       const text = `{"taken_at":${JSON.stringify(now.toISOString())},"counts":${JSON.stringify(counts)},"accounts":${JSON.stringify(people)},"tables":{${parts.join(",")}}}`;

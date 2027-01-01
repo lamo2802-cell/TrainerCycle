@@ -10,6 +10,15 @@ grant select on public.app_admins to service_role;
 -- The backups: a private bucket with no policies, so riders can't list or open anything in it.
 insert into storage.buckets (id, name, public) values ('backups', 'backups', false) on conflict (id) do nothing;
 
+-- The accounts for the backup. Only the service role may call it. (The auth API's own list fails on an
+-- account that was made by hand with empty token columns.)
+create or replace function public.backup_accounts() returns jsonb
+language sql stable security definer set search_path = '' as $$
+  select coalesce(jsonb_agg(jsonb_build_object('id', id, 'email', email, 'created_at', created_at) order by created_at), '[]'::jsonb) from auth.users;
+$$;
+revoke execute on function public.backup_accounts() from public, anon, authenticated;
+grant execute on function public.backup_accounts() to service_role;
+
 -- Every night at 02:40 UTC (backup function).
 select cron.schedule('backup', '40 2 * * *', $cron$
   select net.http_post(
