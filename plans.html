@@ -10,7 +10,7 @@
 <script>if(window.matchMedia('(display-mode: standalone)').matches||window.matchMedia('(display-mode: fullscreen)').matches||window.navigator.standalone===true)document.documentElement.classList.add('standalone');</script>
 <link rel="icon" type="image/svg+xml" href="logo.svg">
 <link rel="manifest" href="manifest.json">
-<link rel="stylesheet" href="app-nav.css?v=7">
+<link rel="stylesheet" href="app-nav.css?v=8">
 <script>try{if(!/\/(index\.html)?$/.test(location.pathname)||Object.keys(localStorage).some(function(k){return /^sb-.+-auth-token$/.test(k)}))document.documentElement.classList.add('has-appnav');}catch(e){}</script>
 <meta name="theme-color" content="#10141A">
 <link rel="apple-touch-icon" href="icon-192.png">
@@ -285,14 +285,14 @@
 </div>
 
 <script type="module">
-import { createSupabaseClient, requireAuth, renderSidebarUserBadge, requireSubscription } from './auth.js?v=25';
+import { createSupabaseClient, requireAuth, renderSidebarUserBadge, requireSubscription } from './auth.js?v=26';
 import './ride-where.js?v=1'; // "Ride it" asks: Live Ride or TrainerCycle World
 import { nextSession, loadFollowState, loadDoneDays as loadPlanDoneDays, mondayOnOrAfter, parseIso, todayIso, FOLLOW_SETTING_KEYS, skipEntry, saveSkips } from './plan-schedule.js?v=6';
 import { applySwaps } from './adapt.js?v=5';
 import { loadHolidays, applyHolidays } from './holidays.js?v=3';
 import { composeFollowed, RUN_GOALS, RUN_PLAN_ID, daysLabel } from './run-plans.js?v=4';
 import { addRuns, runSession, openRunLog, RUN_PLAN_KEY } from './run.js?v=9';
-import { showSheet } from './sheet.js?v=3';
+import { showSheet } from './sheet.js?v=4';
 import { sessionInfo, registerPlanSessions, isBikeDay } from './plan-kit.js?v=4';
 import { openSwimLog, setSwimCss, SWIM_CSS_KEY } from './swim.js?v=2';
 import { programmeStatus, PHASES } from './strength-programmes.js?v=2';

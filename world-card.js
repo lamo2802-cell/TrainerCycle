@@ -42,18 +42,19 @@ export function pickCard({ rides, today, rest }){
 const CSS = `
 .wc{ display:grid; grid-template-columns:minmax(0,1.15fr) minmax(0,1fr); padding:0; overflow:hidden; color:var(--text); text-decoration:none; }
 .wc:hover{ border-color:var(--accent); } .wc:focus-visible{ outline:2px solid var(--accent); outline-offset:2px; }
+.wcp{ display:block; overflow:hidden; min-width:0; }
 .wc img{ display:block; width:100%; height:100%; min-height:176px; object-fit:cover; background:var(--panel-2); }
 .wc > div{ display:flex; flex-direction:column; align-items:flex-start; justify-content:center; padding:18px 20px; min-width:0; }
 .wc small{ font-size:12.5px; color:var(--text-dim); } .wc b{ font-size:19px; line-height:1.25; margin:3px 0 5px; } .wc p{ margin:0 0 13px; font-size:13.5px; line-height:1.45; color:var(--text-dim); }
 @media (max-width:600px){ .wc{ grid-template-columns:minmax(0,1fr); } .wc img{ height:auto; min-height:0; aspect-ratio:20/9; } .wc > div{ padding:13px 16px 16px; } }
 `;
 function fill(a, c){
-  const [img, box] = a.children, [kicker, title, text, go] = box.children; a.href = c.href; if (img.getAttribute('src') !== c.img) img.src = c.img; img.alt = c.alt; kicker.textContent = c.kicker; title.textContent = c.title; text.textContent = c.text; go.textContent = c.go;
+  const [pic, box] = a.children, img = pic.firstChild, [kicker, title, text, go] = box.children; a.href = c.href; if (img.getAttribute('src') !== c.img) img.src = c.img; img.alt = c.alt; kicker.textContent = c.kicker; title.textContent = c.title; text.textContent = c.text; go.textContent = c.go;
 }
 export function mountWorldCard(slot, opt){
   if (!slot || navigator.onLine === false) return; // the World's roads need a connection
   if (!document.getElementById('worldCardCss')){ const s = document.createElement('style'); s.id = 'worldCardCss'; s.textContent = CSS; document.head.append(s); }
-  const a = document.createElement('a'), c = pickCard(opt); a.className = 't-panel wc'; a.innerHTML = '<img width="1120" height="504" alt=""><div><small></small><b></b><p></p><span class="t-btn sm"></span></div>'; slot.replaceWith(a);
+  const a = document.createElement('a'), c = pickCard(opt); a.className = 't-panel wc'; a.innerHTML = '<span class="wcp"><img width="1120" height="504" alt=""></span><div><small></small><b></b><p></p><span class="t-btn sm"></span></div>'; slot.replaceWith(a);
   if (c !== 'now') return fill(a, c);
   // say what is known already, then add the weather when it comes; after 2.5 seconds without an answer it stays as it is
   fill(a, nowCard(Date.now())); Weather.load(AT, '').then(w => { if (w.real && a.isConnected) fill(a, nowCard(Date.now(), w.now)); }).catch(() => {});

@@ -1,7 +1,7 @@
 // The crit race on the page: how it is set up, the panel over the ride, what is called out, and the results.
 // The race itself is world3d/race.js.
 import { clock } from './world-hud.js?v=7';
-import { showSheet } from './sheet.js?v=3';
+import { showSheet } from './sheet.js?v=4';
 
 export const nth = n => n+(n % 100 > 10 && n % 100 < 14 ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] || 'th');
 export const LEVELS = { easy:'Easier', club:'Even', hard:'Tough' };

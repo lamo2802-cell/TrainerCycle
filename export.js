@@ -3,7 +3,7 @@
 //   .ZWO          - Zwift (bike only)
 // Bike targets go out as % of FTP so the device scales them to the rider's own FTP; watt steps are
 // converted with the FTP given. Runs go out with pace ranges (as speed) from the threshold pace.
-import { showSheet } from './sheet.js?v=3';
+import { showSheet } from './sheet.js?v=4';
 import { zonePaces } from './run.js?v=9';
 
 // ---- FIT encoding (little endian, protocol 1.0) ----

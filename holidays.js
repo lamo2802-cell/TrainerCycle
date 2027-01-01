@@ -7,7 +7,7 @@
 // applyHolidays() runs on the plan after addRuns() and applySwaps(), so the rest of the app just sees
 // rest days or easier sessions. The plan keeps its length; the week after a holiday picks up as planned.
 import { planStart, addDays, parseIso, movedTo } from './plan-schedule.js?v=6';
-import { showSheet } from './sheet.js?v=3';
+import { showSheet } from './sheet.js?v=4';
 
 export const HOLIDAYS_KEY = 'holidays';
 export const HOLIDAY_MODES = [
