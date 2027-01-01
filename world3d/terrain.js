@@ -22,6 +22,19 @@ ${more ? `  if(near>0.){ vec3 g=texture(uSoilC,vec3(p/2.1,1.)).rgb*.65+texture(u
 
 // For weak chips: the same country in a fraction of the work. Rock where it is steep, straw, earth and pine needles from one
 // picture each, and paving, lawns and sand in the towns.
+// The colour of open ground in summer: drifts of bleached straw, red earth and pale stony soil, each with ragged edges.
+// `fine` is anything small to fray the edges with.
+const SUMMER = /* glsl */`
+vec3 summer(vec3 c,vec2 p,float fine,float amt){ float y=dot(c,vec3(.3,.6,.1)),a=fbm2(p*.055+21.),b=fbm2(p*.47+5.),e=(b-.5)*.34+(fine-.5)*.30;
+  float straw=smoothstep(.47,.60,a+e),red=smoothstep(.50,.66,fbm2(p*.019+50.)+e*.8)*(1.-straw),pale=smoothstep(.56,.68,fbm2(p*.083+70.)+e)*(1.-straw)*(1.-red*.6);
+  vec3 t=mix(c,y*vec3(1.17,1.01,.56)*1.12,straw*.85); t=mix(t,y*vec3(1.50,.84,.48)*.82,red*.75); t=mix(t,y*vec3(1.10,1.,.82)*1.22,pale*.70); return mix(c,t,amt); }
+`;
+// Loose stones pressed into the ground, one to a square at most: how much of the pixel is stone, its shade, and its lean.
+const STONES = /* glsl */`
+vec4 stones(vec2 p,float s,float many){ vec2 q=p/s,i=floor(q),f=q-i; float a=hash12(i+3.7),b=hash12(i+91.3),z=hash12(i+47.1); if(z>many) return vec4(0.); float R=.13+.24*b*b; vec2 o=f-(.5+(vec2(a,fract(b*7.3))-.5)*(.96-2.*R)); float t=a*6.28; o=mat2(cos(t),sin(t),-sin(t),cos(t))*o*vec2(1.,1.35);
+  float ang=atan(o.y,o.x),l=length(o)/(R*(1.+.13*sin(ang*3.+b*20.)+.08*sin(ang*5.+a*30.))),w=max(length(PX.xz),length(PY.xz))/(s*R); float m=(1.-smoothstep(1.-w,1.+w,l))*(1.-smoothstep(.7,1.6,w)); vec2 n=mat2(cos(t),-sin(t),sin(t),cos(t))*o/R; return vec4(m,.72+.5*fract(a*13.7),n*smoothstep(.35,1.,l)); }
+`;
+
 const LITE = /* glsl */`
 in vec3 vP; in float vRel; uniform sampler2D uRockC,uNearC; uniform lowp sampler2DArray uSoilC;
 void main(){
@@ -36,7 +49,7 @@ void main(){
   float dl=dot(so,vec3(.3,.6,.1))/(tr>.5?.022:br>.5?.080:.250); vec3 hue=mix(sat/max(g,.01),vec3(1.),.35); hue=mix(hue,vec3(1.20,1.,.70),smoothstep(-.05,.25,hue.g-max(hue.r*.86,hue.b))*.85); // summer grass is straw, not lawn
   float lum=g*mix(.45,.9,smoothstep(0.,.10,g)); vec3 close=mix(hue*vec3(1.22,1.,.74)*clamp(lum*1.55,.05,.20),vec3(.080,.056,.034),tr*.8)*clamp(.35+.65*dl,.35,1.8)*(.72+.56*f);
   vec3 col=mix(mix(sat,g*hue*vec3(1.12,1.,.84),.45)*1.1*(.72+.56*f)*mix(vec3(1.),vec3(.62,.70,.55),tr*.5),close,near);
-  vec3 rock=rc.rgb*rc.rgb*mix(vec3(1.),hue,.35)*vec3(1.06,1.,.90)*clamp(g*1.5/.27,.45,1.1)*(.5+.85*f); col=mix(col,mix(g*hue*1.2*(.55+.8*rc.a),rock,near),rk);
+  col=summer(col,p,clamp(dl*.5,0.,1.),near*(1.-tr*.8)*(1.-flat_)*(1.-rk)); vec3 rock=rc.rgb*rc.rgb*mix(vec3(1.),hue,.35)*vec3(1.06,1.,.90)*clamp(g*1.5/.27,.45,1.1)*(.5+.85*f); col=mix(col,mix(g*hue*1.2*(.55+.8*rc.a),rock,near),rk);
   if(flat_>.01){ float dk=.7+.3*dl; col=mix(col,vec3(.066,.104,.030)*dk*(.8+.4*f),lawn); col=mix(col,mix(vec3(g*.8),vec3(.20,.185,.165),.5)*(.8+.4*f)*mix(1.,dk,.3),pave); col=mix(col,vec3(.50,.41,.28)*(.86+.28*f),sand); }
   col*=mix(1.,.45,1.-smoothstep(.2,1.3,vP.y)); float sun=L.x*(d<260.?castShadow(vP,n):cloudSun(vP));
   vec3 N=normalize(n+vec3(rc.a-.45,0.,f-.5)*rk*.9); vec3 o=col*(uSunCol*max(dot(N,uSun),0.)*sun/PI+skyIrr(N)/PI*L.y+uSunCol*.028*L.y*(1.+1.4*(1.-near)));
@@ -67,12 +80,12 @@ void main(){
     float a=max(sp.r*.85,st)*smoothstep(4.9,8.5,rd)*(1.-smoothstep(70.,130.,d)); if(a>.01&&h>0.){ a*=1.-groundU(p,w).x; float e=reliefH(p+h*.35)-.42; vRel=e*a; h+=e*a*1.7; } }
 #endif
   vP=vec3(p.x,h,p.y); gl_Position=projectionMatrix*toEye(vP); }`,
-      fragmentShader: COMMON + SHADOW + GROUND + LIGHT + (frag || ground || /* glsl */`
+      fragmentShader: COMMON + SHADOW + GROUND + LIGHT + SUMMER + (frag || ground || /* glsl */`
 in vec3 vP; in float vRel; uniform sampler2D uRockC,uRockN,uNearC; uniform lowp sampler2DArray uSoilC,uSoilN; // layers: earth, grass, needles
 struct M{ vec3 c; float h; vec3 n; float r; float ao; };
 vec3 lin(vec3 c){ return c*c*(c*.2+.8); }
 vec3 PX,PY; // how far the ground moves from one pixel to the next
-M flat_(float k,vec2 p,float s,vec2 o){ vec3 u=vec3(p/s+o,k); vec2 x=PX.xz/s,y=PY.xz/s; vec4 a=textureGrad(uSoilC,u,x,y),b=textureGrad(uSoilN,u,x,y); vec2 t=b.xy*2.-1.; return M(lin(a.rgb),a.a,vec3(t.x,0.,t.y),b.z,b.w); }
+${STONES}M flat_(float k,vec2 p,float s,vec2 o){ vec3 u=vec3(p/s+o,k); vec2 x=PX.xz/s,y=PY.xz/s; vec4 a=textureGrad(uSoilC,u,x,y),b=textureGrad(uSoilN,u,x,y); vec2 t=b.xy*2.-1.; return M(lin(a.rgb),a.a,vec3(t.x,0.,t.y),b.z,b.w); }
 const M NONE=M(vec3(.1),.5,vec3(0.),.95,1.);
 // Rock is projected from the side on steep faces so it does not smear
 M rock(vec3 p,vec3 n,float s){ vec3 w=pow(abs(n),vec3(5.)); w/=w.x+w.y+w.z; M o=M(vec3(0),0.,vec3(0),0.,0.);
@@ -91,7 +104,7 @@ void main(){
   float jit=(fbm2(p*.23)-.5)*.55+(mh-.45)*.5;
   float rk=clamp(max(sp.r*1.05,steep*1.25)+jit*(1.-steep)*1.1,0.,1.); rk=smoothstep(.30,.62,rk); float tr=smoothstep(.25,.7,sp.g+jit*.5)*(1.-steep); float so=smoothstep(.25,.75,sp.b+jit);
   rk*=1.-flatg; if(rd<9.) rk*=mix(smoothstep(4.6,8.,rd),1.,steep);
-  vec3 col=vec3(.2); vec3 dn=vec3(0); float rough=.95, ao=1.;
+  vec3 col=vec3(.2); vec3 dn=vec3(0),dn_=vec3(0); float rough=.95, ao=1.;
   if(nd>0.){
     // only what will be seen: no rock under a meadow, no soil on a cliff, needles where there are pines
     M r=NONE; if(rk>.02){ r=rock(vP,n,7.4);
@@ -111,6 +124,12 @@ void main(){
     float k=smoothstep(-.12,.12,rk*1.3-.65+(r.h-b.h)*.55+vRel*.9);
     vec3 cc=mix(b.c,r.c,k); float mean=mix(mix(.085,.06,tr),.27,k);
     float sl=dot(sat,vec3(.3,.6,.1)); vec3 tint=sat/max(sl,.01); tint=mix(tint,vec3(1.),.35); { float gy=tint.g-max(tint.r*.86,tint.b); tint=mix(tint,vec3(1.12,1.,.72),smoothstep(-.05,.25,gy)*.75); } /* summer grass is straw, not lawn */ cc*=mix(vec3(1),tint,mix(.75,.55,k)*(1.-tr)); float tgt=sl*mix(.95,1.3,k); cc*=mix(1.,clamp(tgt/mean,.4,1.05),.8*(1.-tr)); cc*=.72+.62*fbm2(p*.045+9.);
+    { float open_=(1.-k)*(1.-tr*.8)*(1.-flatg); if(open_>.01){ cc=summer(cc,p,mix(g.h,s.h,gm),open_);
+#if HQ
+      float cl=(1.-smoothstep(28.,60.,d))*open_; if(cl>.01){ float lie=smoothstep(.36,.66,fbm2(p*.16+33.)+rk*.5); vec4 a=stones(p,.34,.05+.30*lie),b=stones(p.yx+7.,.11,.10+.55*lie); if(a.x<b.x) a=b; float m=a.x*cl;
+        cc=mix(cc,vec3(.400,.365,.300)*a.y*(.75+.5*r.h*step(.02,rk)+.25*g.h),m); b.x=0.; dn_=vec3(a.z,0.,a.w)*m*.9; } 
+#endif
+    } }
     // towns: paved yards, lawns that are watered, beach sand
     if(flatg>.01){ float fine=.55+.9*g.h,big=.8+.4*fbm2(p*.3); vec3 pav=mix(vec3(dot(raw,vec3(.3,.6,.1))),raw,.6)*.80; pav=mix(pav,vec3(.20,.185,.165),.45)*mix(1.,fine,.22)*big; 
       if(tw>0.&&use.x>.02){ // paved and steep: the dry-stone wall of a terrace, in rough courses
@@ -118,7 +137,7 @@ void main(){
         float far=smoothstep(35.,110.,d),tone=vnoise(floor(q)*1.7+.5),gap=smoothstep(.02,.16,min(e.x*1.9,e.y)); pav=mix(pav,mix(vec3(.34,.305,.245)*(.5+.75*tone)*mix(.22,1.,gap),vec3(.245,.222,.18),far)*(.82+.36*fbm2(p*.4+vP.y)),tw); }
       vec3 lawn=gs*vec3(.80,1.05,.42)*(.8+.4*fbm2(p*.5)); vec3 snd=vec3(.50,.41,.28)*(.86+.2*fbm2(p*2.1)+.10*g.h);
       cc=mix(cc,lawn,use.y*(1.-k)); cc=mix(cc,pav,use.x); cc=mix(cc,snd,use.z); b.n=mix(b.n*mix(1.,.35,use.x),vec3(vnoise(p*3.)-.5,0.,vnoise(p*3.+9.)-.5)*.35,use.z); }
-    col=cc; dn=mix(b.n,r.n*1.05,k); rough=mix(b.r,r.r,k); ao=mix(b.ao,r.ao,k);
+    col=cc; dn=mix(b.n,r.n*1.05,k)+dn_; rough=mix(b.r,r.r,k); ao=mix(b.ao,r.ao,k);
   }
   // From afar the satellite colour carries the scene, with rock and scrub broken up by the stretched relief
   float br=mix(1.,(.50+mh*.55+.25*fbm2(p*.09))*(.62+mh2*.5)*1.22,md); br=mix(br,mix(1.,br,.35),w); vec3 fc=sat*1.15*br;
