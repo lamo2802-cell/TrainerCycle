@@ -205,8 +205,9 @@ export function goalReason(guide, zone, { long = false } = {}){
 // gain: the sport owed more key sessions, the goal with less time left, the sport whose long day it is,
 // and the one left longest, with running held back after hard or long running (an easy ride recovers the
 // legs better) and when tired. Returns { sport, reason } or null when there's nothing to choose between.
+// keyOk: { ride, run }, whether a key session fits today (keySessionOk in suggest.js); one owed doesn't count when it can't be done.
 // now: the real date when `today` is a day ahead (Fitness & form after training today), so it says "Ride tomorrow".
-export function pickSport({ rideGuide, runGuide, rides, byRun = {}, band, beginner = false, today, now = today }){
+export function pickSport({ rideGuide, runGuide, rides, byRun = {}, band, beginner = false, keyOk = { ride:true, run:true }, today, now = today }){
   if (!runGuide && !rideGuide) return null;
   const last = sport => rides.filter(r => (sport === 'run' ? r.sport === 'run' : (r.sport || 'ride') === 'ride') && dayOf(r) < today).map(dayOf).sort().pop();
   const since = sport => { const d = last(sport); return d ? daysBetween(d, today) : 14; };
@@ -215,7 +216,7 @@ export function pickSport({ rideGuide, runGuide, rides, byRun = {}, band, beginn
   [['ride', rideGuide], ['run', runGuide]].forEach(([sport, gd]) => {
     if (!gd) return;
     if (gd.long && gd.long.today && band >= 2) add(sport, 1.5, 'it\'s your long ' + sport + ' day for ' + gd.phrase);
-    if (gd.keyLeft) add(sport, gd.keyLeft / gd.keys, 'you still have ' + (gd.keyLeft === 1 ? 'a key session' : gd.keyLeft + ' key sessions') + ' this week for ' + gd.phrase);
+    if (gd.keyLeft && keyOk[sport]) add(sport, gd.keyLeft / gd.keys, 'you still have ' + (gd.keyLeft === 1 ? 'a key session' : gd.keyLeft + ' key sessions') + ' this week for ' + gd.phrase);
     if (gd.weeks != null && gd.weeks <= 16) add(sport, gd.weeks <= 8 ? 0.5 : 0.25, gd.phrase.replace('your ', 'your ') + ' is ' + Math.max(1, Math.round(gd.weeks)) + ' week' + (Math.round(gd.weeks) === 1 ? '' : 's') + ' away');
   });
   ['ride', 'run'].forEach(sport => {
@@ -224,7 +225,7 @@ export function pickSport({ rideGuide, runGuide, rides, byRun = {}, band, beginn
       : 'you haven\'t ' + verb + ' for ' + daysBetween(l, now) + ' days');
   });
   const runs = rides.filter(r => r.sport === 'run' && dayOf(r) < today && dayOf(r) >= addDays(today, -2));
-  const hardRun = runs.find(r => byRun[r.id] && byRun[r.id].zone !== 'easy');
+  const hardRun = runs.find(r => byRun[r.id] && byRun[r.id].zone !== 'easy' && (byRun[r.id].zone !== 'steady' || dayOf(r) === addDays(today, -1)));   // a steady run only counts the day after
   const longRun = runs.find(r => dayOf(r) === addDays(today, -1) && (r.duration_sec || 0) >= 75 * 60);
   if (hardRun) add('run', -1, 'you ran hard ' + relDay(dayOf(hardRun), now) + ', and the bike gives your legs a break');
   else if (longRun) add('run', -1, 'you ran long ' + relDay(dayOf(longRun), now) + ', and an easy ride recovers your legs better than another run');

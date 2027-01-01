@@ -7,13 +7,13 @@
 // helpers as Today and Fitness & form (statusNow, formZone, goalProgress), so the pages can't disagree.
 import { isoDate, parseIso, addDays, daysBetween } from './plan-schedule.js?v=6';
 import { loadSeries, formLabel, FORM_ZONES } from './training-load.js?v=3';
-import { statusNow, trainingStatus } from './suggest.js?v=13';
+import { statusNow, trainingStatus } from './suggest.js?v=14';
 import { sessionZones, distribution, BANDS3 } from './zone-time.js?v=1';
 import { estimateFtp, shouldSuggest } from './ftp-estimate.js?v=1';
 import { paceFromRuns } from './run-plans.js?v=4';
 import { fmtPace } from './run.js?v=9';
-import { goalProgress, progressBarHtml } from './goal-progress.js?v=1';
-import { runGoalStatus, rideGoalStatus, goalsCardHtml, goalLabel } from './goals.js?v=5';
+import { goalProgress, progressBarHtml } from './goal-progress.js?v=2';
+import { runGoalStatus, rideGoalStatus, goalsCardHtml, goalLabel } from './goals.js?v=6';
 import { liftSummary, fmtLoad } from './strength-kit.js?v=7';
 import { PB_DURS, pbLabel } from './motion.js?v=1';
 import { racesIn, raceCard, RACE_HREF } from './races.js?v=2';
@@ -124,15 +124,15 @@ function trendTile({ label, value, unit, trend, invert, view, fmtChange, note })
 // ctx: { rd, trainedToday, restDay, hasSession }. rd is read without the plan's rest day, which is said separately.
 export function freshVerdict({ rd, trainedToday, restDay, hasSession }){
   const when = trainedToday ? 'tomorrow' : 'today', whens = when + '\'s';
-  const title = rd.rest ? 'Tired: time to rest' : ['Tired', 'A little tired', 'Ready to train', 'Fresh'][rd.band];
-  const why = rd.why.length ? joinAnd(rd.why) + '. ' : '';
+  const title = rd.rest ? (rd.restWhy.key === 'fatigue' || rd.restWhy.key === 'tired' ? 'Tired: time to rest' : 'Time for a rest day') : ['Tired', 'A little tired', 'Ready to train', 'Fresh'][rd.band];
+  const why = rd.rest ? rd.restWhy.text + '. ' : rd.why.length ? joinAnd(rd.why) + '. ' : '';
   let todo;
   if (rd.rest) todo = hasSession ? 'Skip ' + whens + ' session or swap it for an easier one.' : 'Take ' + when + ' off. If you want to move, keep it very light.';
   else if (restDay) todo = when[0].toUpperCase() + when.slice(1) + ' is a rest day in your plan, so take it easy.';
   else if (rd.band <= 1) todo = hasSession ? 'Take ' + whens + ' session steady, or swap it for an easier one.' : 'Keep ' + when + (rd.band ? ' easy.' : ' very easy.');
   else if (hasSession) todo = 'You\'re good to do ' + whens + ' session as planned.';
   else if (rd.sinceLast > 10) todo = 'Ease back in with a steady session ' + when + '.';
-  else if (rd.hardCount >= 3) todo = 'You\'ve done ' + rd.hardCount + ' hard sessions in the last week, so keep ' + when + ' easy.';
+  else if (rd.hardCount >= 3) todo = 'You\'ve had ' + rd.hardCount + ' hard days in the last week, so keep ' + when + ' easy.';
   else if (rd.why.length) return { title, text: why[0].toUpperCase() + why.slice(1, -2) + ', but you should be ready for a normal session ' + when + '.' };
   else todo = rd.band === 3 ? 'A good day for a hard session, a long one or a test.' : 'A normal training day is fine, hard sessions included.';
   return { title, text: (why ? why[0].toUpperCase() + why.slice(1) : '') + todo };
@@ -240,7 +240,7 @@ export function renderMyFitness(el, ctx, today){
       + '<div class="mf-btns"><a class="go" href="live.html">Start a ride</a><a href="settings.html">Connect Strava</a>' + (ctx.goals.run || ctx.goals.ride ? '' : '<button type="button" data-goal-edit="ride">Set a goal</button>') + '</div></div>';
     return;
   }
-  const { rd, trainedToday } = statusNow({ rides: acts, byRide: ctx.byRide, now: today, feel: ctx.feel });
+  const { rd, trainedToday } = statusNow({ rides: acts, byRide: ctx.byRide, now: today, feel: ctx.feel, plannedOn: () => !!ctx.hasSession });
   const ftp = ftpTrend(acts, today, ctx.ftp), pace = paceTrend(acts, today), fit = fitnessTrend(acts, today);
   const v1 = fitterVerdict({ rd, ftp, pace });
   const v2 = freshVerdict({ rd, trainedToday, restDay: ctx.restDay, hasSession: ctx.hasSession });

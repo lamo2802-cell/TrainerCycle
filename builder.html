@@ -453,8 +453,8 @@ import { createSupabaseClient, requireAuth, renderSidebarUserBadge, requireSubsc
 import { rideWorkout } from './ride-where.js?v=1';
 import { notify, ask } from './sheet.js?v=4';
 import { computeLevels, riderLevelFor, workoutLevel, difficultyLabel, zoneInfo, fmtLevel, LEVEL_ZONES } from './levels.js?v=2';
-import { suggestRide, suggestRun, rideZone, RUN_TRY_KEY, loadFeel } from './suggest.js?v=13';
-import { loadGoals, guidesFor } from './goals.js?v=5';
+import { suggestRide, suggestRun, rideZone, RUN_TRY_KEY, loadFeel } from './suggest.js?v=14';
+import { loadGoals, guidesFor } from './goals.js?v=6';
 import { focusPoints, focusWeights } from './focus.js?v=2';
 import { computeRunLevels, runZoneInfo, runSessionLevel, RUN_LEVEL_ZONES } from './run-levels.js?v=1';
 import { nextSession, loadFollowState, loadDoneDays, todayIso } from './plan-schedule.js?v=6';
@@ -771,7 +771,7 @@ const supabase = createSupabaseClient();
   // A run for today as well, for runners (or a first walk/run for anyone who hasn't run yet).
   function runCard(today, own = false){
     if (!runLv || (!runLv.runs.length && runTryDismissed)) return '';
-    const res = suggestRun({ rides: riderRides, runLevels: runLv.levels, byRun: runLv.byRun, today, feel: loadFeel(today), goal: riderGuides(today).run, focus: riderFocus(today, 'run') });
+    const res = suggestRun({ rides: riderRides, byRide: riderByRide, runLevels: runLv.levels, byRun: runLv.byRun, today, feel: loadFeel(today), goal: riderGuides(today).run, focus: riderFocus(today, 'run') });
     if (!res || res.rest) return '';
     const c = res.picks[runPick % res.picks.length], z = runZoneInfo(c.zone);
     return '<div class="fit-card run-sg"><div class="fit-body"><div class="sg-kicker">'+(runLv.runs.length ? (own ? 'Suggested for today' : 'Or a run for today') : 'Would you like to try running?')+'</div>'
