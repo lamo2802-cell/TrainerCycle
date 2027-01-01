@@ -33,24 +33,41 @@
   /* The installed app's own launch screen shows icon-512.png (logo.svg) centred on #10141A, so the
      splash starts on that exact artwork, already in place, and animates from there with no jump. */
   #splashScreen{
-    position:fixed; inset:0; background:#10141A; z-index:2000;
+    position:fixed; inset:0; background:#10141A; z-index:2000; overflow:hidden; cursor:pointer;
     display:flex; flex-direction:column; align-items:center; justify-content:center; gap:18px;
-    animation: splashFadeOut 0.5s ease 2.4s forwards;
+    animation: splashFadeOut 0.3s ease 2.55s forwards;
   }
   #splashScreen.skip{ display:none; }
-  .splash-logo-wrap{ width:150px; height:150px; }
-  .splash-icon{ width:100%; height:100%; display:block; }
-  .splash-glint{ stroke-dasharray:24 400; stroke-dashoffset:24; opacity:0; animation: splashGlint 1.1s ease-in-out 0.25s forwards; }
-  .splash-needle{ transform-origin:60px 60px; animation: splashNeedle 1.2s cubic-bezier(.3,1.5,.5,1) 0.25s; }
+  #splashScreen.quick{ opacity:0; pointer-events:none; transition:opacity .2s; }
+  /* Only transform and opacity move here, so it stays smooth while Today is being put together underneath.
+     The wheel spins up, hills roll by behind the road, and then you ride through the wheel into the app. */
+  .splash-logo-wrap{ position:relative; width:150px; height:150px; animation: splashThrough 0.6s cubic-bezier(.7,0,.9,.5) 2.25s forwards; will-change:transform; }
+  .splash-icon{ position:absolute; inset:0; width:100%; height:100%; display:block; }
+  .splash-spin{ animation: splashSpin 2.1s cubic-bezier(.5,0,.25,1) 0.2s; will-change:transform; }
+  .splash-blur{ opacity:0; animation: splashBlur 1.5s ease 0.35s; }
+  .splash-needle{ animation: splashNeedle 2s cubic-bezier(.3,1.3,.5,1) 0.25s; }
+  .splash-glow{ position:absolute; inset:-70px; border-radius:50%; background:radial-gradient(circle, rgba(69,214,196,.34), rgba(69,214,196,0) 66%); opacity:0; animation: splashGlow 1.7s ease 0.5s both; }
   .splash-word{
-    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif; font-size:44px; font-weight:700; color:#E7ECF2;
-    opacity:0; animation: splashTextIn 0.6s ease 0.7s forwards;
+    position:relative; font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif; font-size:44px; line-height:1.3; font-weight:700; color:#E7ECF2; overflow:hidden; white-space:nowrap;
+    animation: splashWordOut 0.25s ease 2.25s forwards;
   }
+  .splash-word i{ display:inline-block; font-style:normal; animation: splashLetter 0.55s cubic-bezier(.2,.85,.25,1) calc(.55s + var(--i)*.035s) backwards; }
   .splash-word span{ color:#45D6C4; }
-  @keyframes splashGlint{ 0%{ stroke-dashoffset:24; opacity:0; } 15%{ opacity:1; } 85%{ opacity:1; } 100%{ stroke-dashoffset:-200; opacity:0; } }
-  @keyframes splashNeedle{ 0%{ transform:rotate(0deg); } 40%{ transform:rotate(48deg); } 100%{ transform:rotate(0deg); } }
-  @keyframes splashTextIn{ from{ opacity:0; transform:translateY(6px); } to{ opacity:1; transform:translateY(0); } }
-  @media (prefers-reduced-motion: reduce){ .splash-glint, .splash-needle{ animation:none; } }
+  .splash-hills{ position:absolute; left:0; right:0; bottom:0; height:38vh; animation: splashRise 0.9s cubic-bezier(.2,.8,.2,1) 0.35s backwards, splashWordOut 0.3s ease 2.25s forwards; }
+  .splash-hills svg{ position:absolute; left:0; bottom:0; width:max(200%, 1400px); height:100%; display:block; animation: splashRoll 2.6s cubic-bezier(.45,.1,.5,1) 0.2s both; will-change:transform; }
+  .splash-hills svg:nth-child(1){ --by:-7%; } .splash-hills svg:nth-child(2){ --by:-17%; } .splash-hills svg:nth-child(3){ --by:-36%; }
+  .splash-air{ position:absolute; inset:0; } .splash-air i{ position:absolute; height:2px; width:22vw; border-radius:2px; background:linear-gradient(90deg, rgba(69,214,196,.75), transparent); transform:translateX(125vw); animation: splashAir 0.75s linear var(--d); }
+  @keyframes splashSpin{ to{ transform:rotate(1080deg); } }
+  @keyframes splashBlur{ 30%, 55%{ opacity:.8; } }
+  @keyframes splashNeedle{ 35%, 60%{ transform:rotate(62deg); } 48%{ transform:rotate(55deg); } }
+  @keyframes splashGlow{ 45%{ opacity:1; transform:scale(1.08); } 100%{ opacity:.45; } }
+  @keyframes splashLetter{ from{ transform:translateY(115%); } }
+  @keyframes splashWordOut{ to{ opacity:0; } }
+  @keyframes splashRise{ from{ opacity:0; transform:translateY(60%); } }
+  @keyframes splashRoll{ to{ transform:translateX(var(--by)); } }
+  @keyframes splashAir{ from{ transform:translateX(125vw); } to{ transform:translateX(-40vw); } }
+  @keyframes splashThrough{ to{ transform:scale(11); } }
+  @media (prefers-reduced-motion: reduce){ #splashScreen{ animation-delay:1.2s; } #splashScreen *{ animation:none !important; } .splash-air{ display:none; } }
   @keyframes splashFadeOut{ to{ opacity:0; visibility:hidden; pointer-events:none; } }
   :root{ --topbar-h: calc(80px + env(safe-area-inset-top, 0px)); }
   body{ margin:0; background:var(--bg); color:var(--text); font-family:var(--sans); font-size:14px; }
@@ -358,22 +375,30 @@
 </head>
 <body>
 <div id="splashScreen">
+  <div class="splash-hills" aria-hidden="true">
+    <svg viewBox="0 0 2000 400" preserveAspectRatio="none"><path d="M0,144 20,143 40,139 60,133 80,128 100,126 120,126 140,130 160,137 180,144 200,150 220,153 240,154 260,151 280,146 300,140 320,136 340,136 360,141 380,152 400,167 420,185 440,204 460,222 480,234 500,242 520,242 540,237 560,228 580,217 600,206 620,197 640,190 660,185 680,183 700,180 720,176 740,169 760,159 780,146 800,131 820,117 840,105 860,97 880,96 900,100 920,109 940,121 960,133 980,144 1000,151 1020,153 1040,149 1060,141 1080,131 1100,121 1120,112 1140,107 1160,106 1180,109 1200,114 1220,120 1240,126 1260,129 1280,130 1300,129 1320,127 1340,126 1360,127 1380,133 1400,143 1420,159 1440,178 1460,198 1480,217 1500,232 1520,242 1540,244 1560,241 1580,232 1600,220 1620,207 1640,196 1660,188 1680,183 1700,180 1720,180 1740,179 1760,177 1780,172 1800,165 1820,154 1840,143 1860,133 1880,125 1900,122 1920,124 1940,130 1960,140 1980,150 2000,159 V400 H0Z" fill="#19222D"/></svg>
+    <svg viewBox="0 0 2000 400" preserveAspectRatio="none"><path d="M0,252 20,254 40,257 60,261 80,267 100,274 120,279 140,282 160,282 180,277 200,269 220,257 240,243 260,229 280,217 300,208 320,203 340,201 360,203 380,207 400,211 420,213 440,214 460,213 480,210 500,206 520,202 540,199 560,199 580,201 600,205 620,210 640,214 660,217 680,217 700,214 720,208 740,200 760,191 780,184 800,179 820,179 840,183 860,191 880,201 900,214 920,226 940,236 960,244 980,249 1000,252 1020,253 1040,254 1060,256 1080,259 1100,263 1120,268 1140,273 1160,277 1180,278 1200,276 1220,269 1240,260 1260,248 1280,235 1300,224 1320,216 1340,212 1360,211 1380,214 1400,219 1420,225 1440,230 1460,233 1480,233 1500,230 1520,225 1540,219 1560,214 1580,209 1600,207 1620,206 1640,207 1660,209 1680,210 1700,209 1720,205 1740,199 1760,191 1780,182 1800,175 1820,169 1840,168 1860,171 1880,179 1900,190 1920,203 1940,217 1960,229 1980,239 2000,246 V400 H0Z" fill="#1A2D36"/></svg>
+    <svg viewBox="0 0 2000 400" preserveAspectRatio="none"><path d="M0,298 25,299 50,301 75,305 100,307 125,309 150,309 175,309 200,308 225,309 250,312 275,318 300,325 325,332 350,337 375,340 400,339 425,335 450,329 475,322 500,316 525,312 550,310 575,309 600,308 625,307 650,304 675,301 700,296 725,293 750,292 775,293 800,296 825,301 850,305 875,308 900,309 925,307 950,302 975,297 1000,292 1025,290 1050,290 1075,292 1100,296 1125,300 1150,303 1175,305 1200,306 1225,307 1250,309 1275,312 1300,317 1325,324 1350,331 1375,336 1400,339 1425,338 1450,334 1475,328 1500,322 1525,316 1550,312 1575,310 1600,311 1625,312 1650,312 1675,311 1700,309 1725,306 1750,303 1775,301 1800,301 1825,303 1850,306 1875,309 1900,310 1925,309 1950,305 1975,299 2000,293 V400 H0Z" fill="#0C1016"/><path d="M0,298 25,299 50,301 75,305 100,307 125,309 150,309 175,309 200,308 225,309 250,312 275,318 300,325 325,332 350,337 375,340 400,339 425,335 450,329 475,322 500,316 525,312 550,310 575,309 600,308 625,307 650,304 675,301 700,296 725,293 750,292 775,293 800,296 825,301 850,305 875,308 900,309 925,307 950,302 975,297 1000,292 1025,290 1050,290 1075,292 1100,296 1125,300 1150,303 1175,305 1200,306 1225,307 1250,309 1275,312 1300,317 1325,324 1350,331 1375,336 1400,339 1425,338 1450,334 1475,328 1500,322 1525,316 1550,312 1575,310 1600,311 1625,312 1650,312 1675,311 1700,309 1725,306 1750,303 1775,301 1800,301 1825,303 1850,306 1875,309 1900,310 1925,309 1950,305 1975,299 2000,293" fill="none" stroke="#45D6C4" stroke-width="3" vector-effect="non-scaling-stroke"/></svg>
+  </div>
+  <div class="splash-air" aria-hidden="true"><i style="top:24%;--d:.75s"></i><i style="top:37%;--d:1.05s"></i><i style="top:46%;--d:.9s"></i><i style="top:57%;--d:1.3s"></i><i style="top:31%;--d:1.45s"></i></div>
   <div class="splash-logo-wrap">
-    <svg viewBox="0 0 120 120" class="splash-icon" aria-hidden="true">
-      <circle cx="60" cy="60" r="42" fill="none" stroke="#2A323D" stroke-width="3"/>
+    <div class="splash-glow"></div>
+    <svg viewBox="0 0 120 120" class="splash-icon" aria-hidden="true"><circle cx="60" cy="60" r="42" fill="none" stroke="#2A323D" stroke-width="3"/></svg>
+    <svg viewBox="0 0 120 120" class="splash-icon splash-blur" aria-hidden="true"><circle cx="60" cy="60" r="42" fill="none" stroke="#45D6C4" stroke-width="6" stroke-opacity=".45"/><circle cx="60" cy="60" r="25" fill="none" stroke="#3A4450" stroke-width="26" stroke-opacity=".35"/></svg>
+    <svg viewBox="0 0 120 120" class="splash-icon splash-spin" aria-hidden="true">
       <path d="M 60 18 A 42 42 0 1 1 25.5 82.6" fill="none" stroke="#45D6C4" stroke-width="6" stroke-linecap="round"/>
-      <path d="M 60 18 A 42 42 0 1 1 25.5 82.6" fill="none" stroke="#E7ECF2" stroke-width="6" stroke-linecap="round" class="splash-glint"/>
       <g stroke="#3A4450" stroke-width="2.5">
         <line x1="60" y1="60" x2="60" y2="24"/><line x1="60" y1="60" x2="88.4" y2="42"/><line x1="60" y1="60" x2="88.4" y2="78"/>
         <line x1="60" y1="60" x2="60" y2="96"/><line x1="60" y1="60" x2="31.6" y2="78"/><line x1="60" y1="60" x2="31.6" y2="42"/>
       </g>
-      <line x1="60" y1="60" x2="76" y2="30" stroke="#E7ECF2" stroke-width="3" stroke-linecap="round" class="splash-needle"/>
-      <circle cx="60" cy="60" r="8" fill="#45D6C4"/>
+    </svg>
+    <svg viewBox="0 0 120 120" class="splash-icon splash-needle" aria-hidden="true">
+      <circle cx="60" cy="60" r="8" fill="#45D6C4"/><line x1="60" y1="60" x2="76" y2="30" stroke="#E7ECF2" stroke-width="3" stroke-linecap="round"/>
     </svg>
   </div>
-  <div class="splash-word">Trainer<span>Cycle</span></div>
+  <div class="splash-word" role="img" aria-label="TrainerCycle"><i style="--i:0">T</i><i style="--i:1">r</i><i style="--i:2">a</i><i style="--i:3">i</i><i style="--i:4">n</i><i style="--i:5">e</i><i style="--i:6">r</i><span><i style="--i:7">C</i><i style="--i:8">y</i><i style="--i:9">c</i><i style="--i:10">l</i><i style="--i:11">e</i></span></div>
 </div>
-<script>/* play the splash once per visit, not every time you come back to Today */try{if(sessionStorage.getItem('tc_splashed'))document.getElementById('splashScreen').classList.add('skip');else sessionStorage.setItem('tc_splashed','1');}catch(e){}</script>
+<script>/* play the splash once per visit, not every time you come back to Today */try{if(sessionStorage.getItem('tc_splashed'))document.getElementById('splashScreen').classList.add('skip');else sessionStorage.setItem('tc_splashed','1');}catch(e){}/* a tap goes straight in */document.getElementById('splashScreen').addEventListener('click',function(){this.classList.add('quick')});</script>
 
 <div class="top-bar">
   <button class="icon-btn" id="sidebarToggle" aria-label="Toggle menu"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
