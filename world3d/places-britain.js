@@ -11,6 +11,7 @@ import { shape } from './road-britain.js';
 import { makeLandmarks } from './landmarks-britain.js';
 import { clearVillage, makeVillage, corner, built } from './broughton-village.js';
 import { clearStreet, makeStreet, front } from './highstreet-britain.js';
+import { clearCorner, makeCorner, onCorner } from './caenby-corner.js';
 import { makeAdverts } from './adverts-britain.js';
 import { byLot } from './lots-britain.js';
 import { makeJunctions } from './junctions-britain.js';
@@ -177,7 +178,7 @@ function church(M, land, Rs, sd, name, ground) {
 export const makePlaces = (...a) => drain(steps(...a));
 export function* steps(world, data, stone, street, makeSigns) {
   glows = world.glows; ahead = facing(world); // which long side of a house looks at the road
-  const town = world.route.place.town !== false, made = town && clearVillage(data), high = town && clearStreet(data, world.had.has('street')), { scene, stream, land, route, tex } = world, hm = brickMat(tex), sm = laneMat(tex), wm = wireMat(); shape(route, street, world.paved); yield;
+  const town = world.route.place.town !== false, made = town && clearVillage(data), high = town && clearStreet(data, world.had.has('street')), caenby = town && clearCorner(data, world.had.has('caenby')), { scene, stream, land, route, tex } = world, hm = brickMat(tex), sm = laneMat(tex), wm = wireMat(); shape(route, street, world.paved); yield;
   const solid = new THREE.Group(), flat = new THREE.Group(), thin = new THREE.Group(); solid.userData.cast = true; scene.add(solid, flat, thin); const live = [];
   if (mode.fest && !world.fest) { world.festive = new THREE.Group(); scene.add(world.festive); world.fest = new Festive(world, hm); } const fest = world.fest;
   const tiles = new Map(), tile = (x, z) => { const i = Math.floor(x / TILE), j = Math.floor(z / TILE), k = i + '_' + j; let t = tiles.get(k); if (!t) tiles.set(k, t = { x: (i + .5) * TILE, z: (j + .5) * TILE, b: [], r: [], f: [], p: [], far: [] }); return t; };
@@ -206,7 +207,7 @@ export function* steps(world, data, stone, street, makeSigns) {
   const inside = world.inside = (x, z, m = .15) => { for (const R of plans.get(Math.floor(x / 16) * 65536 + Math.floor(z / 16)) || []) { const a = x - R.X, b = z - R.Z; if (Math.abs(a * R.x + b * R.z) < R.l / 2 - m && Math.abs(b * R.x - a * R.z) < R.w / 2 - m) return true; } return false; }, through = (a, b, m) => { const n = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / .7)); for (let i = 0; i <= n; i++) if (inside(a[0] + (b[0] - a[0]) * i / n, a[1] + (b[1] - a[1]) * i / n, m)) return true; return false; };
   // the height of a bridge at a point of its road, or -99 where the road lies on the ground
   const deck = (br, x, z) => { let y = -99; for (let i = 0; i < (br ? br.length : 0); i += 4) { const dx = br[i + 2] - br[i], dz = br[i + 3] - br[i + 1], t = ((x - br[i]) * dx + (z - br[i + 1]) * dz) / (dx * dx + dz * dz || 1); if (t >= 0 && t <= 1 && Math.abs((x - br[i]) * dz - (z - br[i + 1]) * dx) / Math.hypot(dx, dz) < 12) { const a = land.height(br[i], br[i + 1]); y = Math.max(y, a + (land.height(br[i + 2], br[i + 3]) - a) * t); } } return y; };
-  world.bare = before ? (x, z) => before(x, z) || bare.has(bk(x, z)) : (x, z) => bare.has(bk(x, z)) || built(x, z);
+  world.bare = before ? (x, z) => before(x, z) || bare.has(bk(x, z)) || onCorner(x, z) : (x, z) => bare.has(bk(x, z)) || built(x, z) || onCorner(x, z);
 
   // over Christmas a lit tree by the church of every village: on the grass, as near to the ride as it will go
   if (fest?.kind === 'christmas') for (const b of data.b) { if (b[0] !== 2 || /Methodist|Chapel|Hall|Baptist|Kingdom/.test(b[4] || '')) continue; const R = rect(b[3].slice(0, 5)), id = Math.round(R.X) + '_' + Math.round(R.Z); if (R.l * R.w < 90 || fest.trees.has(id) || ahead.far(R.X, R.Z) > 130) continue; let best = null, F = 1e9;
@@ -294,6 +295,6 @@ export function* steps(world, data, stone, street, makeSigns) {
       if (K(i)) { let n = 0; for (const t of [tile(P[0], P[2])]) for (const h of t.b) { if (h[0] || n > 3) continue; const R = h[3], d = Math.hypot(R[0] - P[0], R[1] - P[2]); if (d > 9 && d < 34 && rnd(R[0], 5) < .6) { W.sag(top, [R[0], land.height(R[0], R[1]) + 5, R[1]], .5, .012, 5); n++; } } } yield; const g = new THREE.Group(), w = W.mesh(wm); if (w) g.add(w); g.add(new THREE.Mesh(M.geo(), hm)); return g; } }); } }
 
   const kit = { solid, flat, thin, hm, sm, wm, box, post, car, bx, rect, rnd, near, pt, live, Wires, Mesher, walls, roof, boardMat: t => { const m = boardMat(); m.uniforms.uT.value = t; return m; } };
-  if (later) world.later.push(data); else world.later = []; world.things = data; yield; if (town) { makeVillage(world, kit, made); yield; makeStreet(world, kit, high); yield; } if (makeSigns && !route.ride.track) yield* makeSigns(world, kit, street); yield; makeAdverts(world, kit); yield; yield* makeLandmarks(world, kit, data, street); if (route.circuit) yield* makeCourse(world, kit, street); if (fest?.kind === 'christmas') fest.street();
+  if (later) world.later.push(data); else world.later = []; world.things = data; yield; if (town) { makeVillage(world, kit, made); yield; makeStreet(world, kit, high); yield; makeCorner(world, kit, caenby); } if (makeSigns && !route.ride.track) yield* makeSigns(world, kit, street); yield; makeAdverts(world, kit); yield; yield* makeLandmarks(world, kit, data, street); if (route.circuit) yield* makeCourse(world, kit, street); if (fest?.kind === 'christmas') fest.street();
   makeWoods(world, route); return { solid, flat, live };
 }
