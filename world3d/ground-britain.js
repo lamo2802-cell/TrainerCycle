@@ -117,7 +117,12 @@ void main(){
   // rain that is left standing in the dips of the old concrete
   { float pv=smoothstep(.3,.6,use.x+jit*.25)*nd,l=fbm2(p*.085+31.)*.8+f1*.2,pud=smoothstep(.630,.645,l+(f3-.5)*.05)*pv,rim=smoothstep(.57,.635,l)*pv; col*=1.-.35*rim; col=mix(col,vec3(.020,.019,.017),pud); rough=mix(rough,.06,pud); N=normalize(mix(N,n,pud)); ao=mix(ao,1.,pud); }
 #endif
-  float cs=d<420.?castShadow(vP,n):cloudSun(vP),sun=L.x*cs; vec3 o=shade(col,N,v,rough,0.,sun*mix(1.,.6,tr*(1.-nd)),max(ao,.5)*L.y*(1.-.45*wood*nd));
+  float cs=d<420.?castShadow(vP,n):cloudSun(vP),sun=L.x*cs;
+#ifdef FROST
+  // frost: white on grass and the crests of the soil, thinner where the sun has been on it, on concrete and under trees
+  { float pv=smoothstep(.3,.6,use.x+jit*.25); col=mix(col,RIME*clamp(.52+lum(col)*4.5,.5,1.15),(.50+.34*f1+.14*f3)*mix(1.,.55,sun)*(1.-.65*pv)*(1.-.6*wood)*(1.-wet)); rough=max(rough,.8); }
+#endif
+  vec3 o=shade(col,N,v,rough,0.,sun*mix(1.,.6,tr*(1.-nd)),max(ao,.5)*L.y*(1.-.45*wood*nd));
   o+=col*uSunCol*vec3(.026,.026,.018)*L.y*(1.+1.6*(1.-nd));
   // light through the blades when looking towards the sun
   o+=col*vec3(1.2,1.25,.4)*uSunCol*.05*pow(max(-dot(v,uSun),0.),4.)*sun*(1.-ar*(1.-gr));
@@ -163,6 +168,9 @@ void main(){
     col=mix(col,col*clamp(sl*mix(1.,.76,ar*(1.-gr))/max(dot(col,vec3(.3,.6,.1)),.01),.65,1.5),(1.-urb)*(1.-wood)*smoothstep(6.,14.,rd)*.8*(1.-.8*sown));
     col=mix(col,yard,smoothstep(.3,.6,use.x)); col=mix(col,mix(e,green*.7,.45),(1.-smoothstep(3.1,3.9,rd))*.75); col=mix(far,col,near); }
   col*=1.+clamp(vRel,-1.,1.)*.05; float s=L.x*(d<420.?castShadow(vP,n):cloudSun(vP));
+#ifdef FROST
+  col=mix(col,RIME*clamp(.52+dot(col,vec3(.3,.6,.1))*4.5,.5,1.15),(.50+.48*f1)*mix(1.,.55,s)*(1.-.65*smoothstep(.3,.6,use.x))*(1.-.6*wood));
+#endif
   vec3 o=col*(uSunCol*max(dot(n,uSun),0.)*s/PI+skyIrr(n)/PI*L.y+uSunCol*.026*L.y);
 #if defined(TRACK)&&defined(WINTER)
   { float l=fbm2(p*.085+31.)*.8+f1*.2,pud=smoothstep(.630,.645,l)*smoothstep(.3,.6,use.x)*near; if(pud>0.){ vec3 v=normalize(uCam-vP),R=reflect(-v,n); o=mix(o,o*.25+(.02+.98*pow(1.-max(dot(n,v),0.),5.))*skyLod(vec3(R.x,abs(R.y)+.01,R.z),1.),pud); } }

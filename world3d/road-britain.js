@@ -117,7 +117,11 @@ void main(){ float C=mod(vC,8.),edge=step(8.,mod(vC,16.)),cyc=step(16.,vC),u=vU.
 #endif
   col=mix(col,g,k); rough=mix(rough,.95,k); ao=mix(ao,gn.w,k); nn=mix(nn,(gn.xy*2.-1.),k);
   // damp in the dips beside the edge
-  vec3 N=normalize(n+rt*nn.x*.9+t*nn.y*.9),L=groundL(p,1.); float sh=castShadow(vP,n); if(k<.5) wetten(col,rough,N,n,p,smoothstep(hw-.8,hw-.1,au)+tr*.5-.5);
+  vec3 N=normalize(n+rt*nn.x*.9+t*nn.y*.9),L=groundL(p,1.); float sh=castShadow(vP,n);
+#ifdef FROST
+  col=mix(col,RIME*clamp(.52+dot(col,vec3(.3,.6,.1))*4.5,.5,1.15),(.50+.48*f1)*mix(1.,.55,L.x*sh)*mix(.10*(1.-.9*tr),1.,k));
+#endif
+  if(k<.5) wetten(col,rough,N,n,p,smoothstep(hw-.8,hw-.1,au)+tr*.5-.5);
   outColor=vec4(haze(shade(col,N,v,rough,0.,L.x*sh,ao*mix(1.,L.y,.8))+lampShine(N,v,rough),vP),1.); }`,
   });
   route.roadMat = m; // the junctions are laid with it too
