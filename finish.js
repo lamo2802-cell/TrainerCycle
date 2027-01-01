@@ -3,7 +3,7 @@
 // First the whole ride plays again in about two seconds (finish-film.js, or the page's own scene), then the numbers come.
 // The rest is CSS transforms and opacity only (cheap on old tablets), and all of it is skipped for reduced motion.
 import { countUp, newBests, pbLabel, weekStreak } from './motion.js?v=1';
-import { powerFilm } from './finish-film.js?v=1';
+import { powerFilm } from './finish-film.js?v=2';
 
 const CSS = `
 .fin{ position:fixed; inset:0; z-index:500; display:flex; align-items:center; justify-content:center; overflow-y:auto;
@@ -146,14 +146,16 @@ export function finishFacts(ride, history = [], now = new Date()){
 }
 
 // Shows the screen and resolves when the rider moves on.
-// opts: { kicker, title, line, button, confetti, keep, feel, onFeel, extra, ftp, scene, clock }
+// opts: { kicker, title, line, button, confetti, keep, feel, onFeel, extra, ftp, scene, clock, stats, bests }
 // ftp: for the colours of the replay. scene: a promise of the page's own replay (see finish-film.js). clock: [number, unit, words] that
-// count up over the replay instead of the time.
+// count up over the replay instead of the time. stats ([{ v, l, count }]) and bests (words) are for a session without power.
 // extra: an element of the page's own, shown above the button (the photos of a World ride).
 // feel: the answers to "How did that feel?" ([{ v, label }]). onFeel(v) saves one; if that fails the ride page asks again.
 export function showFinish(ride, history, opts = {}){
   if (!document.getElementById('finCss')){ const st = document.createElement('style'); st.id = 'finCss'; st.textContent = CSS; document.head.appendChild(st); }
-  const f = finishFacts(ride, history);
+  const f = finishFacts(ride, history), best = f.pbs.length || (opts.bests || []).length;
+  if (opts.stats) f.stats = opts.stats;
+  const pbs = f.pbs.map(b => 'New ' + pbLabel(b.d) + ' best · <b>' + b.w + ' W</b> <s>was ' + b.prev + '</s>').concat((opts.bests || []).map(esc));
   const notes = [];
   if (f.plan) notes.push('<span>' + PLAN + 'Plan session done</span>');
   if (f.streak >= 2) notes.push('<span>' + FLAME + '<b>' + f.streak + '-week streak</b></span>');
@@ -164,14 +166,14 @@ export function showFinish(ride, history, opts = {}){
   el.setAttribute('role', 'dialog');
   el.setAttribute('aria-modal', 'true');
   el.setAttribute('aria-labelledby', 'finTitle');
-  el.innerHTML = (opts.confetti ? '<div class="fin-confetti" aria-hidden="true">' + confetti(f.pbs.length ? 64 : 44, f.pbs.length) + '</div>' : '')
+  el.innerHTML = (opts.confetti ? '<div class="fin-confetti" aria-hidden="true">' + confetti(best ? 64 : 44, best) + '</div>' : '')
     + '<div class="fin-card">'
-    + '<svg class="fin-mark' + (f.pbs.length && opts.confetti ? ' fin-best' : '') + '" viewBox="0 0 64 64" aria-hidden="true"><circle class="fin-halo" cx="32" cy="32" r="29"/><circle class="fin-halo" cx="32" cy="32" r="29"/>' + (opts.confetti ? SPARKS : '') + '<circle class="fin-ring" cx="32" cy="32" r="29"/><path class="fin-tick" d="M20 33.5l8 8 16-17"/></svg>'
+    + '<svg class="fin-mark' + (best && opts.confetti ? ' fin-best' : '') + '" viewBox="0 0 64 64" aria-hidden="true"><circle class="fin-halo" cx="32" cy="32" r="29"/><circle class="fin-halo" cx="32" cy="32" r="29"/>' + (opts.confetti ? SPARKS : '') + '<circle class="fin-ring" cx="32" cy="32" r="29"/><path class="fin-tick" d="M20 33.5l8 8 16-17"/></svg>'
     + '<div class="fin-kicker fin-rise">' + esc(opts.kicker || 'Workout complete') + '</div>'
     + '<h2 class="fin-title fin-rise" id="finTitle">' + esc(opts.title || ride.workout_name || 'Free Ride') + '</h2>'
     + '<p class="fin-line fin-rise">' + esc(opts.line || (f.pbs.length ? 'New personal best. Great ride.' : 'Nice work. That one\'s in the bank.')) + '</p>'
     + '<div class="fin-stats fin-rise" style="--n:' + f.stats.length + ';grid-template-columns:' + (f.stats.length > 2 ? 'minmax(0, 1.4fr) ' : '') + 'repeat(' + (f.stats.length > 2 ? f.stats.length - 1 : f.stats.length) + ', minmax(0, 1fr))">' + f.stats.map((s, i) => '<div class="fin-stat" style="--i:' + i + '"><b' + (s.count ? ' data-count="' + s.v + '"' : '') + '>' + esc(s.v) + '</b><span>' + s.l + '</span></div>').join('') + '</div>'
-    + (f.pbs.length ? '<div class="fin-pbs fin-rise">' + f.pbs.map((b, i) => '<span class="fin-pb" style="--i:' + i + '">' + STAR + 'New ' + pbLabel(b.d) + ' best · <b>' + b.w + ' W</b> <s>was ' + b.prev + '</s></span>').join('') + '</div>' : '')
+    + (pbs.length ? '<div class="fin-pbs fin-rise">' + pbs.map((t, i) => '<span class="fin-pb" style="--i:' + i + '">' + STAR + '<span>' + t + '</span></span>').join('') + '</div>' : '')
     + (notes.length ? '<div class="fin-notes fin-rise">' + notes.join('') + '</div>' : '')
     + (opts.feel ? '<div class="fin-feel fin-rise"><p id="finFeel">How did that feel?</p><div role="group" aria-labelledby="finFeel">' + opts.feel.map(o => '<button type="button" data-feel="' + o.v + '" aria-pressed="false">' + esc(o.label) + '</button>').join('') + '</div></div>' : '')
     + '<button class="primary fin-go fin-rise" type="button">' + esc(opts.button || 'See your summary') + '</button>'
@@ -205,7 +207,7 @@ export function showFinish(ride, history, opts = {}){
       // The summary is a new page: let the answer land first, but don't hang on a bad connection.
       await Promise.race([felt, new Promise(r => setTimeout(r, 3000))]);
       document.removeEventListener('keydown', onKey);
-      try { sessionStorage.setItem('tc_just_finished', ride.id); } catch (e) {}   // the summary page then opens without a second show
+      if (!opts.stats) try { sessionStorage.setItem('tc_just_finished', ride.id); } catch (e) {}   // the summary page then opens without a second show
       resolve();
       // Leave it up while the next page loads, so the ride screen doesn't flash back.
       if (opts.keep) return;

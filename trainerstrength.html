@@ -433,12 +433,6 @@
   html.tv .hold-q{ max-width:none; margin:0; }
   html.tv body.focus .stage-notes:empty, html.tv body.focus .stage-action:empty{ display:none; }
 
-  .celebrate-overlay{ position:fixed; inset:0; background:rgba(16,20,26,0.94); z-index:200; display:flex; align-items:center; justify-content:center; }
-  .celebrate-overlay canvas{ position:absolute; inset:0; width:100%; height:100%; }
-  .celebrate-content{ position:relative; z-index:2; text-align:center; padding:0 20px; }
-  .celebrate-title{ font-size:clamp(28px,6vw,48px); font-weight:700; color:var(--accent); margin-bottom:10px; }
-  .celebrate-subtitle{ font-size:14px; color:var(--text-dim); margin-bottom:26px; font-family:var(--mono); }
-  .celebrate-content button{ width:auto; padding:12px 32px; font-size:15px; }
 
 /* Dropdowns: the app's own look instead of the browser's default control. */
 :where(html) select{ padding:8px 10px; min-height:38px; font-size:14px; font-family:inherit; border-radius:8px; }
@@ -560,19 +554,13 @@ html select option{ background:#1D242D; color:#E7ECF2; }
   </div>
 </div>
 
-<div class="celebrate-overlay" id="celebrateOverlay" style="display:none;">
-  <canvas id="celebrateCanvas"></canvas>
-  <div class="celebrate-content">
-    <div class="celebrate-title" id="celebrateTitle">Workout Complete!</div>
-    <div class="celebrate-subtitle" id="celebrateSubtitle"></div>
-    <button class="primary" id="celebrateCloseBtn">Nice</button>
-  </div>
-</div>
 
 <script type="module">
 import { createSupabaseClient, requireAuth, renderSidebarUserBadge, requireSubscription, canStartSession } from './auth.js?v=26';
 import { notify, ask, showSheet } from './sheet.js?v=4';
 import { saveSessionSafely, sendWhenOnline, savedText } from './pending-saves.js?v=1';
+import { showFinish } from './finish.js?v=5';
+import { strengthFilm } from './finish-film.js?v=2';
 import { keepAwake, stayAwake } from './keep-awake.js?v=1';
 import { openBuilder } from './strength-builder.js?v=2';
 import { PROGRAMMES, PHASES, STRENGTH_PLAN_KEY, phaseColor, programmeStatus, programmeWeeks, retestLifts, sessionMins } from './strength-programmes.js?v=2';
@@ -773,11 +761,12 @@ const supabase = createSupabaseClient();
 
   // Saves a finished (or stopped part-way) session to the activity history. Strength TSS is a rough
   // steady estimate (IF 0.6, about 36 an hour) so sessions count a little towards Fitness and Fatigue.
-  async function saveSession({ completed, durationSec, setsDone, sets }){
+  // The session as it goes into the history; null when it is too short to count.
+  function sessionRecord({ completed, durationSec, setsDone, sets }){
     const w = library.find(x => x.id === document.getElementById('workoutSelect').value);
-    if (!w || durationSec < 60){ clearLive(); return null; }
+    if (!w || durationSec < 60) return null;
     const STRENGTH_IF = sessionIF(sets), legs = legLoadFactor(sets);
-    const record = {
+    return {
       id: 'strength_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2,8),
       user_id: user.id, sport:'strength', source:'trainercycle', category:'strength',
       workout_name: w.name, workout_id: w.id, started_at: startedAt || new Date(Date.now() - durationSec*1000).toISOString(),
@@ -785,14 +774,20 @@ const supabase = createSupabaseClient();
       tss: Math.round(durationSec/3600 * STRENGTH_IF * STRENGTH_IF * 100 * legs), intensity_factor: STRENGTH_IF,
       plan_id: planLink && planLink.workoutId === w.id ? planLink.planId : null, plan_day_index: planLink && planLink.workoutId === w.id ? planLink.dayIndex : null,
     };
+  }
+  // after: when to say that it couldn't be saved, so that it doesn't interrupt the finish.
+  async function saveSession(done, after){
+    const record = sessionRecord(done), sets = done.sets;
+    if (!record){ clearLive(); return null; }
     const rows = sets.map(x => ({ user_id:user.id, session_id:record.id, performed_at:x.at, exercise_key:x.base, variant:x.variant,
       set_no:x.setNo, weight_kg:x.weight, reps:x.reps, hold_sec:x.hold, rir:x.rir }));
     const saving = saveSessionSafely(supabase, user.id, record, rows); // keeps a copy on the device straight away...
     clearLive();                                                       // ...so the in-progress one can go
     const how = await saving;
     if (how === 'saved'){ refreshHistory(); return record; }
-    if (how === 'kept') await notify('There\'s no connection right now. The session is safe on this device and goes into your history by itself when you\'re back online.', 'Saved on this device');
-    else await notify('Check your connection. The session wasn\'t saved to your history.', 'Couldn\'t save this session');
+    const tell = (text, title) => after ? void after.then(() => notify(text, title)) : notify(text, title);
+    if (how === 'kept') await tell('There\'s no connection right now. The session is safe on this device and goes into your history by itself when you\'re back online.', 'Saved on this device');
+    else await tell('Check your connection. The session wasn\'t saved to your history.', 'Couldn\'t save this session');
     return null;
   }
   // Sessions finished without a connection earlier.
@@ -1732,6 +1727,7 @@ const supabase = createSupabaseClient();
   document.getElementById('startBtn').addEventListener('click', async ()=>{
     if (idx === -1 && !(await canStartSession(supabase, user))) return;
     running = true;
+    askEarlier();
     unlockAudio();
     lastTickAt = Date.now();
     if (isTimed(flat[idx])) restEndsAt = Date.now() + restRemaining*1000;
@@ -1775,7 +1771,7 @@ const supabase = createSupabaseClient();
     const finalElapsed = elapsedSec;
     const finalSets = totalSets;
     const setsDone = completed ? totalSets : completedSetsCount();
-    const sets = logged.slice();
+    const sets = logged.slice(), moves = movesDone(completed);
     if (!completed && !(setsDone > 0 && finalElapsed >= 60)) clearLive(); // nothing worth keeping
     idx = -1; elapsedSec = 0; logged = []; form = null;
     document.getElementById('startBtn').disabled = false;
@@ -1785,18 +1781,19 @@ const supabase = createSupabaseClient();
     document.getElementById('workoutSelect').disabled = false; updateBuildButtons();
     renderStage();
     if (completed){
-      showCelebration('Workout Complete!', fmtDur(finalElapsed) + ' · ' + finalSets + ' sets done');
-      const wasRetest = curWorkout && curWorkout.retest;
-      if (wasRetest){ hideCelebration(); retestSummary(sets); }
-      const saved = await saveSession({ completed:true, durationSec: finalElapsed, setsDone, sets });
-      if (saved && !wasRetest) document.getElementById('celebrateSubtitle').textContent += ' · Saved to your history';
+      const done = { completed:true, durationSec: finalElapsed, setsDone, sets };
+      let shown;
+      if (curWorkout && curWorkout.retest) retestSummary(sets);
+      else shown = celebrate({ ...done, moves }).catch(e => console.warn('finish', e));
+      const saved = await saveSession(done, shown);
       startedAt = null;
       return { completed:true, saved:!!saved, ride:saved && saved.id };
     } else if (setsDone > 0 && finalElapsed >= 60){
       if (keep == null) keep = await ask('You did '+setsDone+' of '+finalSets+' sets in '+fmtDur(finalElapsed)+'. Save it to your history so it counts?', { title:'Save this session?', ok:'Save', cancel:'Don\'t save' });
       if (!keep) clearLive();
-      const saved = keep && await saveSession({ completed:false, durationSec: finalElapsed, setsDone, sets });
-      if (saved && !byPhone) notify('It\'s in your history and counts towards your training load.', 'Session saved');
+      const done = { completed:false, durationSec: finalElapsed, setsDone, sets };
+      const saved = keep && await saveSession(done);
+      if (saved && !byPhone) celebrate({ ...done, moves }).catch(e => console.warn('finish', e));
       startedAt = null;
       return { saved:!!saved, ride:saved && saved.id };
     }
@@ -1804,63 +1801,28 @@ const supabase = createSupabaseClient();
   }
   document.getElementById('stopBtn').addEventListener('click', ()=>stopSession(false));
 
-  // ---- celebration (fireworks) ----
-  let fwCanvas, fwCtx, fwParticles=[], fwRunning=false, fwRaf=null, fwLaunchTimer=null;
-  const FW_COLORS = ['#45D6C4','#4C8BF5','#3DBE7A','#E8B93D','#F08A3C','#E5484D','#B14AED','#FFFFFF'];
-  function resizeFw(){ if (fwCanvas){ fwCanvas.width = window.innerWidth; fwCanvas.height = window.innerHeight; } }
-  function launchBurst(){
-    const x = Math.random()*fwCanvas.width*0.8 + fwCanvas.width*0.1;
-    const y = Math.random()*fwCanvas.height*0.4 + fwCanvas.height*0.15;
-    const color = FW_COLORS[Math.floor(Math.random()*FW_COLORS.length)];
-    const count = 44;
-    for (let i=0;i<count;i++){
-      const angle = (Math.PI*2*i)/count + Math.random()*0.2;
-      const speed = 2 + Math.random()*3;
-      fwParticles.push({ x, y, vx:Math.cos(angle)*speed, vy:Math.sin(angle)*speed, life:1, decay:0.012+Math.random()*0.01, color });
-    }
+  // ---- the finish: the session again, then its numbers (finish.js, as after a ride) ----
+  // what was done, one entry for each exercise. Call it before the session is cleared
+  function movesDone(completed){
+    const by = new Map();
+    flat.forEach((e, i) => { if (e.type !== 'work' || (!completed && i >= idx) || (skipped.has(e.exIdx) && !logged.some(x => x.exIdx === e.exIdx))) return;
+      const vid = variantOf(e.exIdx, e.ex), pic = EXERCISE_3D[vid] || EXERCISE_3D[e.ex.key], m = by.get(e.exIdx) || { name: vinfo(vid, e.ex).name, img: pic ? file3d(pic, 'jpg') : '', sets: 0, best: logged.some(x => x.exIdx === e.exIdx && x.pb) };
+      m.sets++; by.set(e.exIdx, m); });
+    return [...by.values()];
   }
-  function fwLoop(){
-    if (!fwRunning) return;
-    fwCtx.clearRect(0,0,fwCanvas.width,fwCanvas.height);
-    fwParticles.forEach(p=>{ p.x+=p.vx; p.y+=p.vy; p.vy+=0.05; p.life-=p.decay; });
-    fwParticles = fwParticles.filter(p=>p.life>0);
-    fwParticles.forEach(p=>{
-      fwCtx.globalAlpha = Math.max(0,p.life);
-      fwCtx.fillStyle = p.color;
-      fwCtx.beginPath(); fwCtx.arc(p.x,p.y,2.5,0,Math.PI*2); fwCtx.fill();
-    });
-    fwCtx.globalAlpha = 1;
-    fwRaf = requestAnimationFrame(fwLoop);
+  // The streak and this week's count need earlier sessions: asked for at the start, left out when there's no answer.
+  let earlier = Promise.resolve([]);
+  const askEarlier = () => { earlier = supabase.from('completed_rides').select('id,started_at,tss').eq('user_id', user.id).then(({ data }) => data || [], () => []); };
+  async function celebrate({ completed, durationSec, setsDone, sets, moves }){
+    const title = curWorkout.name, began = startedAt || new Date().toISOString();
+    const kg = Math.round(sets.reduce((a, x) => a + (x.weight || 0) * (x.reps || 0) * ((VARIANTS[x.variant] || {}).load === 'hand' ? 2 : 1), 0));
+    const pbs = {}; sets.forEach(x => { if (x.pb) pbs[x.variant] = vinfo(x.variant).name + ': ' + x.pb; }); const bests = Object.values(pbs);
+    const ride = sessionRecord({ completed, durationSec, setsDone, sets }), stats = [{ v: fmtDur(durationSec), l: 'Time' }, { v: setsDone, l: setsDone === 1 ? 'Set' : 'Sets', count: true }];
+    if (kg) stats.push({ v: kg, l: 'kg lifted', count: true }); if (ride && ride.tss) stats.push({ v: ride.tss, l: 'TSS', count: true });
+    const past = (await Promise.race([earlier, new Promise(r => setTimeout(() => r([]), 300))])).filter(r => +new Date(r.started_at) !== +new Date(began));
+    await showFinish(ride || { id: '', duration_sec: durationSec, started_at: began }, past, { kicker: completed ? 'Workout complete' : 'Session saved', title, stats, bests, confetti: completed,
+      line: !completed ? 'Every set counts.' : bests.length ? 'New personal best. Strong work.' : 'Nice work. That one\'s in the bank.', scene: Promise.resolve(strengthFilm(moves)), clock: [durationSec, '', 'Your session'], button: 'Done' });
   }
-  function startFireworks(){
-    fwCanvas = document.getElementById('celebrateCanvas');
-    fwCtx = fwCanvas.getContext('2d');
-    resizeFw();
-    window.addEventListener('resize', resizeFw);
-    fwParticles = [];
-    fwRunning = true;
-    launchBurst();
-    fwLaunchTimer = setInterval(launchBurst, 500);
-    fwRaf = requestAnimationFrame(fwLoop);
-    setTimeout(()=>{ clearInterval(fwLaunchTimer); }, 6000);
-  }
-  function stopFireworks(){
-    fwRunning = false;
-    clearInterval(fwLaunchTimer);
-    if (fwRaf) cancelAnimationFrame(fwRaf);
-    window.removeEventListener('resize', resizeFw);
-  }
-  function showCelebration(title, subtitle){
-    document.getElementById('celebrateTitle').textContent = title;
-    document.getElementById('celebrateSubtitle').textContent = subtitle || '';
-    document.getElementById('celebrateOverlay').style.display = 'flex';
-    startFireworks();
-  }
-  function hideCelebration(){
-    document.getElementById('celebrateOverlay').style.display = 'none';
-    stopFireworks();
-  }
-  document.getElementById('celebrateCloseBtn').addEventListener('click', hideCelebration);
 
   // ---- sidebar drawer (overlay on all screen sizes) ----
   const appRoot = document.querySelector('.app');

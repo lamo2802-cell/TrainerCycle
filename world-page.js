@@ -403,7 +403,7 @@ function asItIs(){ for (const id of ['oTime', 'oSky', 'oSeason', 'oFest']) $(id)
 
 // ---- account ----
 async function signIn(){
-  const [auth, pending, fin, est, lv] = await Promise.all([import('./auth.js?v=26'), import('./pending-saves.js?v=1'), import('./finish.js?v=4'), import('./ftp-estimate.js?v=1'), import('./levels.js?v=2')]);
+  const [auth, pending, fin, est, lv] = await Promise.all([import('./auth.js?v=26'), import('./pending-saves.js?v=1'), import('./finish.js?v=5'), import('./ftp-estimate.js?v=1'), import('./levels.js?v=2')]);
   supabase = auth.createSupabaseClient(); user = await auth.requireAuth(supabase); await auth.requireSubscription(supabase, user, { free:true });
   const setting = async (key, cache) => { try { const { data } = await supabase.from('settings').select('value').eq('key', key).eq('user_id', user.id).maybeSingle(); if (data && data.value && typeof data.value.v === 'number') return data.value.v; } catch(_){} try { return cache ? parseFloat(localStorage.getItem(cache+user.id)) || null : null; } catch(_){ return null; } };
   const [f, w, s] = await Promise.all([setting('ftp', 'tc_ftp_'), setting('weight_kg', 'tc_weight_'), setting('power_smoothing_sec')]); ftp = f || 100; weight = w; if (s != null) smoothing = s;
