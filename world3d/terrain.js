@@ -132,6 +132,9 @@ void main(){
     } }
     // towns: paved yards, lawns that are watered, beach sand
     if(flatg>.01){ float fine=.55+.9*g.h,big=.8+.4*fbm2(p*.3); vec3 pav=mix(vec3(dot(raw,vec3(.3,.6,.1))),raw,.6)*.80; pav=mix(pav,vec3(.20,.185,.165),.45)*mix(1.,fine,.22)*big; 
+      if(use.x>.02&&tw<.5&&d<60.){ float k=(1.-smoothstep(25.,60.,d))*(1.-tw*2.),f=fbm2(p*1.3+7.),o=vnoise(p*.9+3.); // worn concrete: chippings, old stains, and joints with dirt in them
+        vec2 j=abs(fract(mat2(.94,.34,-.34,.94)*p/3.4+(vnoise(p*.8)-.5)*.012)-.5); float w=.006+max(length(PX.xz),length(PY.xz))*.2,jn=smoothstep(.5-w-.006,.5-w*.3,max(j.x,j.y)); pav*=1.+k*((vnoise(p*38.)-.5)*.30*(1.-smoothstep(8.,26.,d))+(f-.5)*.34-.20*smoothstep(.62,.80,o)-.34*jn*(.5+f)); }
+      
       if(tw>0.&&use.x>.02){ // paved and steep: the dry-stone wall of a terrace, in rough courses
         float x=abs(n.x)>abs(n.z)?p.y:p.x; vec2 q=vec2(x/.44,vP.y/.23+vnoise(vec2(x*.8,vP.y*.5))*1.6); q.x+=vnoise(vec2(floor(q.y)*7.3,x*1.1))*5.; vec2 f=fract(q),e=min(f,1.-f);
         float far=smoothstep(35.,110.,d),tone=vnoise(floor(q)*1.7+.5),gap=smoothstep(.02,.16,min(e.x*1.9,e.y)); pav=mix(pav,mix(vec3(.34,.305,.245)*(.5+.75*tone)*mix(.22,1.,gap),vec3(.245,.222,.18),far)*(.82+.36*fbm2(p*.4+vP.y)),tw); }
