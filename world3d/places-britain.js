@@ -15,6 +15,7 @@ import { makeAdverts } from './adverts-britain.js';
 import { byLot } from './lots-britain.js';
 import { makeJunctions } from './junctions-britain.js';
 import { Festive, MANY } from './festive-britain.js';
+import { makeWoods } from './woods-britain.js';
 
 const TILE = 576, VS = `in vec4 info; out vec3 vP; out vec3 vQ; out vec3 vN; out vec2 vU; flat out vec4 vI; void main(){ vP=position; vQ=near_(vP); vN=normal; vU=uv; vI=info; gl_Position=projectionMatrix*toEye(vP); }`;
 
@@ -294,5 +295,5 @@ export function* steps(world, data, stone, street, makeSigns) {
 
   const kit = { solid, flat, thin, hm, sm, wm, box, post, car, bx, rect, rnd, near, pt, live, Wires, Mesher, walls, roof, boardMat: t => { const m = boardMat(); m.uniforms.uT.value = t; return m; } };
   if (later) world.later.push(data); else world.later = []; world.things = data; yield; if (town) { makeVillage(world, kit, made); yield; makeStreet(world, kit, high); yield; } if (makeSigns && !route.ride.track) yield* makeSigns(world, kit, street); yield; makeAdverts(world, kit); yield; yield* makeLandmarks(world, kit, data, street); if (route.circuit) yield* makeCourse(world, kit, street); if (fest?.kind === 'christmas') fest.street();
-  return { solid, flat, live };
+  makeWoods(world, route); return { solid, flat, live };
 }
