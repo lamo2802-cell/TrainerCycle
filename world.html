@@ -11,10 +11,12 @@
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="icon-192.png">
 <meta name="theme-color" content="#10141A">
-<link rel="stylesheet" href="world.css?v=19">
+<link rel="stylesheet" href="world.css?v=20">
 <script>if('serviceWorker' in navigator){navigator.serviceWorker.register('service-worker.js');}</script>
 </head>
 <body>
+<script>/* the opening plays once a visit (world-intro.js), and not for anybody who asks for less motion. Should the page itself fail, it goes by itself */try{if(!sessionStorage.getItem('tc_world_opened')&&!matchMedia('(prefers-reduced-motion: reduce)').matches){sessionStorage.setItem('tc_world_opened','1');document.documentElement.classList.add('opening');setTimeout(function(){document.documentElement.classList.remove('opening')},9000)}}catch(e){}</script>
+<div class="wi" id="opening" aria-hidden="true"><canvas></canvas><div class="wi-cover"></div><div class="wi-title"><span>Trainer<em>Cycle</em></span><b><i style="animation-delay:.25s">W</i><i style="animation-delay:.33s">o</i><i style="animation-delay:.41s">r</i><i style="animation-delay:.49s">l</i><i style="animation-delay:.57s">d</i></b></div></div>
 <div class="stage"><canvas id="view" aria-label="The 3D ride"></canvas></div>
 <main class="setup" id="setup">
   <div class="su-in">
@@ -93,6 +95,6 @@
 <div class="fork" id="fork"></div>
 <div class="banner" id="banner" hidden></div>
 <div class="watts" id="watts" hidden><label for="w"><span>Your power</span><b><i id="wv">220</i> W</b></label><input id="w" type="range" min="0" max="600" step="5" value="220"></div>
-<script type="module" src="world-page.js?v=35"></script>
+<script type="module" src="world-page.js?v=36"></script>
 </body>
 </html>
