@@ -5,7 +5,7 @@ The `backup` function saves every rider's data each night at 02:40 UTC to the pr
 one can be downloaded from `admin.html` by the people in `app_admins`. They live in the same Supabase
 project as the data, so download one now and then and keep it somewhere else.
 
-Inside: `taken_at`, `counts`, `accounts` (id, email, created) and `tables` (the rows of each table).
+Inside: `taken_at`, `accounts` (id, email, created), `tables` (the rows of each table) and `counts`.
 Left out: Strava, notification and calendar-feed keys, passwords, and the function secrets.
 
 ## Putting rows back
