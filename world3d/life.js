@@ -92,7 +92,7 @@ export async function read(file) { // one file: a header, then for each degree o
 
 export class People {
   static async load(world, files) {
-    const p = new this(); p.w = world; p.all = []; p.max = HOWMUCH(world.q)[1]; const low = world.q.level === 0; p.reach = low ? 70 : 150; const [far, fine] = files || await Promise.all([read('folk.bin'), low ? null : read('folk-fine.bin')]); p.who = far.who;
+    const p = new this(); p.w = world; p.all = []; p.max = this.MANY?.[world.q.level] ?? HOWMUCH(world.q)[1]; const low = world.q.level === 0; p.reach = low ? 70 : 150; const [far, fine] = files || await Promise.all([read('folk.bin'), low ? null : read('folk-fine.bin')]); p.who = far.who;
     p.sets = (low ? [far.lod[0], far.lod[1]] : [fine.lod[0], far.lod[0], far.lod[1]]).map((l, i) => p.set(l, (low ? [4, p.max] : [world.q.level > 1 ? 14 : 8, 24, p.max])[i])); p.step = low ? [25, 1e9] : [world.q.level > 1 ? 19 : 13, 45, 1e9]; p.tris = far.lod[1].t; return p;
   }
   shaders() { return [VS, FS, DV]; }
@@ -133,21 +133,25 @@ export class People {
   update(dt, ride) {
     const p = this.w.focus, me = ride; this.t = (this.t || 0) + dt; if ((this.scan = (this.scan ?? 0) - dt) <= 0 || !this.lines) { this.scan = 1; this.near(p); } const want = Math.min(this.max, Math.round(this.sum / 26 * this.busy));
     if (!this.begun && this.sum) { this.begun = true; for (let k = 0; k < want * 2 && this.all.length < want; k++) this.add(p, true, me); } else if (this.all.length < want && (this.gap = (this.gap || 0) - dt) < 0) { this.gap = .35; this.add(p, false, me); }
-    let left = this.w.q.level ? 1e9 : 6000 - (this.w.cars.movers?.length || 0) * 900; const at = this.sets.map(() => 0), show = [];
+    let left = this.w.q.level ? 1e9 : 6000 - (this.w.cars.movers?.length || 0) * 900; const show = [];
     for (let i = this.all.length; i--;) { const m = this.all[i]; if (!m.seat && !this.lines.includes(m.L)) { this.all.splice(i, 1); continue; } if (m.kind === 0) this.walk(m, dt); const dx = m.x - p.x, dz = m.z - p.z, d = Math.hypot(dx, dz); if (d > this.reach + 25 || d > 30 && dx * me.fx + dz * me.fz < -12) { this.all.splice(i, 1); continue; } show.push([d, m, dx, dz]); }
-    show.sort((a, b) => a[0] - b[0]); for (const [d, m, dx, dz] of show) {
+    this.draw(show, dt, left);
+  }
+  // the nearest get the finest figures, as many as there is room for
+  draw(show, dt, left = 1e9) {
+    const at = this.sets.map(() => 0); show.sort((a, b) => a[0] - b[0]); for (const [d, m, dx, dz] of show) {
       if ((left -= this.tris) < 0) break; let k = this.step.findIndex(v => d < v || v === 0); if (k < 0) k = this.sets.length - 1; while (k < this.sets.length - 1 && at[k] >= this.sets[k].MAX) k++; const S = this.sets[k], i = at[k]; if (i >= S.MAX) continue; at[k]++;
       // some turn their head to the cyclists going by
       let yaw = 0; if (m.look && d < 22) { yaw = Math.atan2(m.fx * -dz - m.fz * -dx, m.fx * -dx + m.fz * -dz); yaw = Math.abs(yaw) > 1.9 ? 0 : clamp(yaw, -1.1, 1.1); } else if (m.chat) yaw = .15 * Math.sin(this.t * .7 + m.d * 9); m.yaw += (yaw - m.yaw) * Math.min(1, dt * 3);
       const [a, b, t] = this.frame(m);
-      const A = S.g.attributes; A.iPos.setXYZW(i, m.x, m.y, m.z, m.size); A.iTurn.setXYZW(i, m.fx, m.fz, m.yaw, m.d); A.iAnim.setXYZW(i, a, b, t, m.who + (m.hat ? 8 : 0) + (m.bag ? 16 : 0)); A.iTop.setXYZW(i, ...m.top, m.skin); A.iLow.setXYZW(i, ...m.low, m.hair);
+      const A = S.g.attributes; A.iPos.setXYZW(i, m.x, m.y, m.z, m.size); A.iTurn.setXYZW(i, m.fx, m.fz, m.yaw, m.d); A.iAnim.setXYZW(i, a, b, t, m.who + (m.hat ? 8 : 0) + (m.bag ? 16 : 0) + (m.flag || 0)); A.iTop.setXYZW(i, ...m.top, m.skin); A.iLow.setXYZW(i, ...m.low, m.hair);
     }
     this.sets.forEach((S, k) => { S.o.visible = at[k] > 0; S.o.userData.vis = undefined; if (at[k] || S.g.instanceCount) { S.g.instanceCount = at[k]; for (const n in S.g.attributes) S.g.attributes[n].needsUpdate = true; } });
   }
 }
 
 export class Life {
-  static async load(ride) { const l = new Life(); l.r = ride; l.traffic = ride.w.route.place.traffic === false ? null : new Traffic(ride); l.people = await (ride.w.day && ride.w.route.place.live ? (await import('./people-britain.js')).Villagers : People).load(ride.w); if (ride.w.route.place.left && !ride.w.route.circuit) l.tractors = new (await import('./tractors-britain.js')).Tractors(ride.w); if (mode.fest === 'halloween') l.kids = await (await import('./children-britain.js')).Kids.load(ride.w, l.people.files); return l; }
-  update(dt) { const r = this.r; this.traffic?.update(dt); const a = r.w.route.at(r.s, this.a ||= {}), f = this.f ||= {}; f.fx = a.fx * r.dir; f.fz = a.fz * r.dir; this.people.update(dt, f); this.kids?.update(dt, f); this.tractors?.update(dt, { s: r.s, dir: r.dir }); }
+  static async load(ride) { const l = new Life(); l.r = ride; l.traffic = ride.w.route.place.traffic === false ? null : new Traffic(ride); if (ride.w.day && ride.w.route.place.live) l.people = await (await import('./people-britain.js')).Villagers.load(ride.w); else { const files = ride.w.beach?.length ? await Promise.all([read('folk.bin'), ride.w.q.level ? read('folk-fine.bin') : null]) : undefined; l.people = await People.load(ride.w, files); if (files) { const { Bathers, Gulls } = await import('./beach.js'); l.beach = await Bathers.load(ride.w, files); l.gulls = new Gulls(ride.w); } } if (ride.w.route.place.left && !ride.w.route.circuit) l.tractors = new (await import('./tractors-britain.js')).Tractors(ride.w); if (mode.fest === 'halloween') l.kids = await (await import('./children-britain.js')).Kids.load(ride.w, l.people.files); return l; }
+  update(dt) { const r = this.r; this.traffic?.update(dt); const a = r.w.route.at(r.s, this.a ||= {}), f = this.f ||= {}; f.fx = a.fx * r.dir; f.fz = a.fz * r.dir; this.people.update(dt, f); this.beach?.update(dt, f); this.gulls?.update(dt); this.kids?.update(dt, f); this.tractors?.update(dt, { s: r.s, dir: r.dir }); }
   follow(was, to, dir) { this.traffic?.follow(was, to, dir); this.tractors?.follow(); }
 }
