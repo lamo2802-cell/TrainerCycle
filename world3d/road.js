@@ -20,20 +20,43 @@ void main(){ float u=vU.x,sl=vU.y,s=sl+vS0,au=abs(u); // sl restarts in every pi
   vec3 col=ac.rgb*ac.rgb; col*=1.75; 
   float mac=fbm2(vec2(u*.35,s*.045)); float big=fbm2(vec2(u*.8+9.,s*.21)); col*=.78+.55*mac; 
   // wheel tracks polished lighter, damp darker centre and edges
-  float tr=exp(-pow((au-1.35)/.52,2.)); col*=mix(.93,1.13,tr); col=mix(col,vec3(dot(col,vec3(.33)))*vec3(1.09,1.02,.93),.6);
+  float tr=exp(-pow((au-1.35)/.52,2.)); 
+  // every 184 m or so the surface may change, with a joint across: laid again not long ago (dark, smooth, whole), or old and bleached by the sun
+  float pc=floor(vS0/184.+.5),age=hash12(vec2(pc,17.)); bool fresh=age>.74; float oldr=fresh?0.:smoothstep(.10,.74,1.-age); float two=exp(-pow((au-.78)/.24,2.))+exp(-pow((au-2.05)/.26,2.)); tr=mix(tr,two,.8); // both wheels of a car
+  float flow=.55+.45*big; col*=mix(.82,1.24,tr*flow); col*=1.-.20*exp(-pow((au-1.42)/.22,2.))*flow; // oil between them
+  col*=fresh?.66:mix(.94,1.10,oldr); float nr=1.-smoothstep(18.,70.,d),gloss=0.,fw=fwidth(sl);
+ col=mix(col,vec3(dot(col,vec3(.33)))*vec3(1.09,1.02,.93),.6);
   // repairs: rectangles of newer tarmac with sealed joints
   float cl=floor(sl/23.),cell=cl+floor(vS0/23.+.5); float h1=hash12(vec2(cell,3.)); vec2 c0=vec2((hash12(vec2(cell,5.))-.5)*3.2,(cl+.5)*23.+(h1-.5)*8.), hw=vec2(.5+hash12(vec2(cell,7.))*1.1,1.+hash12(vec2(cell,9.))*3.5); vec2 e=hw-abs(vec2(u,sl)-c0+(vnoise(p*3.)-.5)*.08); float pe=min(e.x,e.y); 
   if(h1>.66){ float in_=smoothstep(-.01,.01,pe); col=mix(col,col*.62,in_); col=mix(col,vec3(.018),smoothstep(.035,.012,abs(pe))*.8); }
+  
+#ifdef LITE
+#define SOFT vnoise
+#define WOB .34*vnoise(vec2(s*.37,pc*3.+1.))+.17*vnoise(vec2(s*1.9,pc+5.))-.26
+#else
+#define SOFT fbm2
+#define WOB fbm2(vec2(s*.33,pc*3.+1.))-.5
+#endif
+  if(!fresh&&au<2.8){ // cracks: fine ones like a net where the wheels have worn it, and long ones that were filled with tar
+    float wob=WOB,at=(hash12(vec2(pc,21.))-.5)*3.6,has=smoothstep(.43,.50,SOFT(vec2(s*.026,pc+40.))); float td=abs(u-at-wob*1.5-.10*sin(s*1.9+4.*wob)); float c8=floor(sl/11.5),hc=hash12(vec2(c8+pc*16.,31.)),cw=(vnoise(vec2(u*.9,hc*90.))-.5)*1.5+(vnoise(vec2(u*4.,hc*50.))-.5)*.22; float cr=hc>.60?abs(sl-(c8+.5)*11.5-cw):9.;
+    float w=max(.030+.022*vnoise(vec2(s*2.3+u*3.,7.)),fw*.5+.01),tar=max(has*smoothstep(w,w*.55,td),step(-2.6+hc*2.,u)*step(u,2.7-hc*1.4)*smoothstep(w,w*.5,cr))*step(au,2.75); col=mix(col,vec3(.016,.016,.017),tar*mix(.55,.88,nr)); gloss=tar;
+#ifndef LITE
+    if(nr>.01){ float zone=smoothstep(.46,.60,fbm2(vec2(u*.55+20.,s*.06+pc)))*oldr*(.35+.65*tr); if(zone>.02){ vec2 z=vec2(u,sl)*4.3+1.5*(vec2(vnoise(vec2(u,sl)*1.3),vnoise(vec2(sl,u)*1.3+9.))-.5); float a=abs(vnoise(z)-.5),b=abs(vnoise(z.yx*1.27+31.)-.5); col*=1.-.48*zone*nr*max(smoothstep(.045,.0,a),smoothstep(.038,.0,b)); } }
+#endif
+  }
+  { float j=min(sl,184.-sl); col=mix(col,vec3(.02),smoothstep(.05,.02,j)*.7*step(.01,nr)); }
   float seam=smoothstep(.035,.01,abs(u+.06*(fbm2(vec2(s*.6,2.))-.5)))*smoothstep(.45,.6,fbm2(vec2(s*.07,8.))); col*=1.-.45*seam;
-  float rough=mix(an.z,.80,.3), ao=an.w; vec2 nn=(an.xy*2.-1.)*(1.-smoothstep(15.,70.,d));
+  float rough=mix(mix(an.z,.80,.3),.97,gloss), ao=an.w; vec2 nn=(an.xy*2.-1.)*(1.-smoothstep(15.,70.,d));
   // worn white edge lines; some roads have none (.18), or only the middle line (.75), nor has a country lane (.3), which is narrower too
   float lane=step(.24,vC)*step(vC,.45), none=step(.1,vC)*step(vC,.45)+step(.6,vC)*step(vC,.9);
   float wn=ac.a*.5+big*.6; float line=smoothstep(.065,.045,abs(au-2.62)); float worn=smoothstep(.30,.46,wn+.10); line*=mix(.35,1.,worn)*step(au,2.9)*(1.-none)*(vM<.5?1.:vM<1.5?step(fract(sl/2.),.5):0.); if(vC>.5) line=max(line,smoothstep(.062,.048,au)*step(fract(sl/9.2),.40)*mix(.45,1.,worn)); col=mix(col,vec3(.62,.61,.57)*(.75+.35*mac),line*.88);
   // crumbling edge, gravel and dust at the sides
   float edge=2.84-.42*lane+(vnoise(vec2(s*1.7,sign(u)*4.))-.5)*.20+(vnoise(vec2(s*7.,sign(u)*9.))-.5)*.07; vec4 gc=vec4(0.),gn=gc; { vec2 x=dFdx(p)/1.9,y=dFdy(p)/1.9; if(au>1.45){ gc=TEXG(uGndC,p/1.9,x,y); gn=TEXG(uGndN,p/1.9,x,y); } } float k=smoothstep(edge-.03,edge+.03,au+(gc.a-.5)*.10)*(1.-smoothstep(.35,.65,vM+(gc.a-.5)*.3)); // no verge where a side road comes out
   float dust=smoothstep(2.0,2.9,au+.42*lane)*smoothstep(.45,.75,big+gc.a*.25)*.55; col=mix(col,vec3(.24,.205,.155),dust*.6);
+  // what falls from the trees: needles and dry leaves, blown out of the wheel tracks to the edge and the middle
+  vec3 Lg=groundL(p,1.); { float shade_=smoothstep(.16,.42,textureLod(uNearS,nearUV(p),2.5).g)*nearW(p)*(1.-smoothstep(30.,110.,d)),where=max(smoothstep(1.9,2.8,au),.55*exp(-pow(au/.30,2.))); if(shade_*where>.02){ float heap=SOFT(vec2(u*1.1,s*.45)+50.); float bits=max(smoothstep(.60,.72,vnoise(vec2(u*34.+sl*9.,sl*7.-u*5.))),smoothstep(.62,.74,vnoise(vec2(u*8.-sl*5.,sl*31.+u*11.)))); float f=shade_*where*smoothstep(.28,.55,heap); col=mix(col,mix(vec3(.13,.075,.035),vec3(.24,.155,.075),vnoise(p*23.)),clamp(f*(.30+.85*mix(.45,bits,nr)),0.,.9)); } }
   col=mix(col,gc.rgb*gc.rgb*1.55,k); rough=mix(rough,.95,k); ao=mix(ao,gn.w,k); nn=mix(nn,gn.xy*2.-1.,k);
-  vec3 N=normalize(n+rt*nn.x*.8+t*nn.y*.8); vec3 L=groundL(p,1.); float sh=castShadow(vP,n);
+  vec3 N=normalize(n+rt*nn.x*.8+t*nn.y*.8); vec3 L=Lg; float sh=castShadow(vP,n);
   outColor=vec4(haze(shade(col,N,v,rough,0.,L.x*sh,ao*mix(1.,L.y,.8))*daylight(vP),vP),1.); }`,
   });
   const w = X.length, make = function* (a) {
