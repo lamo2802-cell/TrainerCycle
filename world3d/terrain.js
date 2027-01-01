@@ -64,7 +64,8 @@ void main(){
   vec3 col=mix(mix(sat,g*hue*vec3(1.12,1.,.84),.45)*1.1*(.72+.56*f)*mix(vec3(1.),vec3(.62,.70,.55),tr*.5),close,near);
   col=summer(col,p,clamp(dl*.5,0.,1.),near*(1.-tr*.8)*(1.-flat_)*(1.-rk)); vec3 rock=rc.rgb*rc.rgb*mix(vec3(1.),hue,.35)*vec3(1.06,1.,.90)*clamp(g*1.5/.27,.45,1.1)*(.5+.85*f); col=mix(col,mix(g*hue*1.2*(.55+.8*rc.a),rock,near),rk);
   if(flat_>.01){ float dk=.7+.3*dl; col=mix(col,vec3(.066,.104,.030)*dk*(.8+.4*f),lawn); col=mix(col,mix(vec3(g*.8),vec3(.20,.185,.165),.5)*(.8+.4*f)*mix(1.,dk,.3),pave); col=mix(col,vec3(.50,.41,.28)*(.86+.28*f),sand); }
-  col*=mix(1.,.45,1.-smoothstep(.2,1.3,vP.y)); float sun=L.x*(d<260.?castShadow(vP,n):cloudSun(vP));
+  float low=smoothstep(.93,.985,n.y)*(1.-rk); col=mix(col,vec3(.47,.395,.275)*(.80+.30*f),low*(1.-smoothstep(.45,1.05,vP.y+(f-.5)*.9))*(1.-tr)*(1.-pave)*.9); // a strip of sand by the sea
+  col*=mix(1.,.45,1.-mix(smoothstep(.2,1.3,vP.y),smoothstep(.06,.24,vP.y+(f-.5)*.10),low)); float sun=L.x*(d<260.?castShadow(vP,n):cloudSun(vP));
   vec3 N=normalize(n+vec3(rc.a-.45,0.,f-.5)*rk*.9); vec3 o=col*(uSunCol*max(dot(N,uSun),0.)*sun/PI+skyIrr(N)/PI*L.y+uSunCol*.028*L.y*(1.+1.4*(1.-near)));
   outColor=vec4(haze(o,vP),1.); }`;
 
@@ -164,7 +165,8 @@ void main(){
   // lumpy canopy where trees are too far away to draw
   if(nd<1.&&tr>.01){ float e=.9; vec2 q=p*.16; float a=vnoise(q),b=vnoise(q+vec2(e*.3,0)),c=vnoise(q+vec2(0,e*.3)); N=normalize(N+vec3(a-b,0,a-c)*.9*tr*(1.-nd)*md); col*=mix(1.,.55+.9*a,tr*(1.-nd)*md); }
   // wet rock and pale band at the water line
-  float wet=1.-smoothstep(.2,1.3,vP.y+(mh-.5)*.8); col*=mix(1.,.38,wet); rough=mix(rough,.35,wet*.8);
+  float low=smoothstep(.93,.985,n.y)*(1.-rk); { float b=low*(1.-smoothstep(.45,1.05,vP.y+(fbm2(p*.12+5.)-.5)*.9))*(1.-tr)*(1.-use.x); col=mix(col,vec3(.47,.395,.275)*(.80+.34*fbm2(p*1.7)),b*.9); rough=mix(rough,.9,b); } // a strip of sand
+  float wet=1.-mix(smoothstep(.2,1.3,vP.y+(mh-.5)*.8),smoothstep(.06,.24,vP.y+(vnoise(p*.35)-.5)*.10),low); col*=mix(1.,.38,wet); rough=mix(rough,.35,wet*.8);
   float sun=L.x; float cs=d<420.?castShadow(vP,n):cloudSun(vP); sun*=cs;
   float mi=clamp(dot(N,n)*1.2-.2,0.,1.); vec3 o=shade(col,N,v,rough,0.,sun*mix(1.,.55,tr*(1.-nd)),max(ao,.45)*L.y*(1.-.2*tr));
   o+=col*uSunCol*vec3(.030,.026,.020)*L.y*(1.+2.2*(1.-nd)); // light bounced off everything sunlit nearby, so shade is never black

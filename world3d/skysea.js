@@ -30,15 +30,43 @@ function water(waveTex, defines) {
 #ifdef LAKE
 in float shore;
 #endif
+#ifdef SURF
+uniform float uTime;
+#endif
 void main(){ vS=0.;
 #ifdef LAKE
   vS=shore;
 #endif
-  vP=(modelMatrix*vec4(position,1.)).xyz; gl_Position=projectionMatrix*toEye(vP); }`,
+  vP=(modelMatrix*vec4(position,1.)).xyz;
+#ifdef SURF
+  vP.y+=SWASH; // the whole sea a hand's width up and down, which on a flat beach is a metre or so of water coming and going
+#endif
+  gl_Position=projectionMatrix*toEye(vP); }`,
     fragmentShader: COMMON + GROUND + LIGHT + /* glsl */`in vec3 vP; in float vS; uniform sampler2D uWave;
 vec2 wv(vec2 u){ return texture(uWave,u).xy*2.-1.; }
+#ifdef SURF
+// Waves coming in on a beach, in lines that follow its shape: about 7 m apart, one every 8 seconds. x, y: how the water
+// leans; z: how much foam; w: the thin green face just before a wave breaks. dep: how deep, px: metres to a pixel
+vec4 surf(vec2 p,float h,float dep,float px,float t,out float lee){
+  vec2 g=vec2(groundH(p+vec2(11.,0.))-h,groundH(p+vec2(0.,11.))-h)/11.; float st=length(g); vec2 o=-g/max(st,1e-3); st=clamp(st,.05,2.);
+  lee=smoothstep(2.2,4.6,-groundH(p+o*60.)); // no waves in a pool or a channel, where it is not deep further out either
+  float x=dep/max(st,.09),far=smoothstep(1.2,4.5,px); // metres from the edge
+  float q=x/7.+t*.125+(vnoise(p*.035)-.5)*1.5+(vnoise(p*.16)-.5)*.30,i=floor(q),f=q-i;
+  float a=smoothstep(.30,.62,vnoise(p*.030+i*vec2(7.3,3.1))),b=smoothstep(.30,.62,vnoise(p*.030+(i+1.)*vec2(7.3,3.1))); // no wave is as high all along
+  float zone=smoothstep(3.1,1.5,dep)*lee,brk=smoothstep(1.9,1.0,dep)*lee;
+  float face=smoothstep(.72,.97,f)*(1.-smoothstep(.985,1.,f))*b*zone*(1.-far),back=exp(-f*4.5)*a*zone*(1.-far);
+  float roll=exp(-f*8.)*a*brk*1.5,lace=exp(-f*2.1)*.78*a*brk,edge=smoothstep(.16,.02,dep)*.55*(.35+.65*lee);
+  float foam=mix(max(max(roll,lace),edge),.30*brk*(.5+.5*a)+edge*.5,far);
+  // at the foot of a cliff, the swell only washes up and down
+  if(dep<1.3) foam=max(foam,max(smoothstep(.25,.7,st),smoothstep(3.,9.,groundH(p-o*14.)))*lee*smoothstep(1.3,.1,dep)*(.68+.30*sin(t*.8+vnoise(p*.05)*9.)));
+  return vec4(o*(back*.22-face*.75),foam,face);
+}
+#endif
 void main(){ vec2 p=vP.xz; vec3 V=uCam-vP; float d=length(V); V/=d; bool in_=distance(p,uCam.xz)<uReach.z;
   float h=in_?groundH(p):-60.; float dep=max(-h,0.); float t=uTime;
+#ifdef SURF
+  dep=in_?max(vP.y-h,0.):60.;
+#endif
 #ifdef LAKE
   dep=(in_?clamp(vP.y-h,0.,1.4):1.2)+vS*.32;
 #endif
@@ -48,7 +76,11 @@ void main(){ vec2 p=vP.xz; vec3 V=uCam-vP; float d=length(V); V/=d; bool in_=dis
 #ifdef LAKE
   am*=.14+.30*smoothstep(.35,.7,vnoise(p/140.+wd*t*.01)); // light airs that ruffle parts of it
 #endif
-  vec3 n=normalize(vec3(-s.x*am,1.,-s.y*am));
+  vec4 wa=vec4(0.); float lee=1.;
+#ifdef SURF
+  if(in_&&dep<3.2){ float px=d*.0013/max(V.y,.03); wa=surf(p,h,dep,px,t,lee); am*=mix(.35,1.,lee); }
+#endif
+  vec3 n=normalize(vec3(-s.x*am+wa.x,1.,-s.y*am+wa.y));
   float rough=mix(.09,.30,lod); float nv=max(dot(n,V),.02);
   float F=.02+.98*pow(1.-nv,5.)*(1.-.45*lod); 
   vec3 R=reflect(-V,n); R.y=abs(R.y)+.01; vec3 refl=skyLod(normalize(R),2.5+lod*2.5);
@@ -65,8 +97,15 @@ void main(){ vec2 p=vP.xz; vec3 V=uCam-vP; float d=length(V); V/=d; bool in_=dis
   body=irr/PI*mix(vec3(.105,.080,.050),vec3(.135,.108,.072),fbm2(p*.012))*(.55+.45*exp(-dep*.8)); sp*=.5; dep=max(dep,6.);
 #endif
   vec3 c=mix(body,refl,F)+sp;
+#ifdef SURF
+  // foam is a net that closes as there is more of it; the water under it is white with air
+  float fo=0.; { body+=irr/PI*vec3(.05,.13,.11)*wa.w*.5; c=mix(body,refl,F)+sp;
+    if(dep<3.2){ float net=(1.-abs(vnoise(p*1.1+wd*t*.16)*2.-1.))*.50+(1.-abs(vnoise(p.yx*2.9-t*.10)*2.-1.))*.32+vnoise(p*9.)*.18; net=mix(net,.55,smoothstep(.25,1.6,d*.0013/max(V.y,.03))); fo=smoothstep(1.-wa.z,1.-wa.z+.42,net); } }
+  c=mix(c,c*vec3(.62,.66,.46)+irr/PI*vec3(.014,.017,.006),(1.-lee)*.75); // still water over mud
+#else
   float sw=sin(dep*2.6-t*.9+fbm2(p*.08)*7.)*.5+.5; float fo=smoothstep(1.7,.0,dep)*smoothstep(.38,.75,fbm2(p*.9+t*.12)*.75+sw*.35+smoothstep(.7,.0,dep)*.3);
-  float cap=smoothstep(.80,.90,vnoise(p/23.+wd*t*.05)*.6+vnoise(p/3.3+wd*t*.3)*.45)*(1.-smoothstep(300.,2500.,d))*.35*smoothstep(4.,14.,dep);
+#endif
+  float cap=smoothstep(.80,.90,vnoise(p/23.+wd*t*.05)*.6+vnoise(vec2(dot(p,wd)*.62-t*.7,dot(p,vec2(-wd.y,wd.x))*.17))*.45)*(1.-smoothstep(300.,2500.,d))*.35*smoothstep(4.,14.,dep);
 #ifdef LAKE
   cap=0.;
 #endif
@@ -82,7 +121,7 @@ export function makeSea(waveTex, q, river) {
   for (const a of R) for (let i = 0; i < S; i++) P.push(Math.cos(i / S * 2 * Math.PI) * a, 0, Math.sin(i / S * 2 * Math.PI) * a);
   for (let k = 0; k < R.length - 1; k++) for (let i = 0; i < S; i++) { const a = k * S + i, b = k * S + (i + 1) % S; I.push(a, b, a + S, b, b + S, a + S); }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setIndex(I);
-  const m = water(waveTex, river ? { RIVER: 1 } : {});
+  const m = water(waveTex, river ? { RIVER: 1 } : { SURF: 1, SWASH: '(.055*sin(uTime*.785)+.03*sin(uTime*.33+1.))' });
   const o = new THREE.Mesh(g, m); o.frustumCulled = false; o.renderOrder = 10; return o;
 }
 
