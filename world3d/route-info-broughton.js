@@ -79,6 +79,18 @@ export const LINES = {
       { s: 28890, name: 'Shawbriggs Farm Shop', note: 'The café stop. The ride keeps rolling' }, { s: 32790, name: 'Thornton Curtis' }, { s: 34972, name: 'Wootton' }, { s: 42604, name: 'Elsham', note: 'At the bottom of Elsham Hill' }, { s: 46620, name: 'Wrawby' }, { s: 49470, name: 'Brigg' }, { s: 53380, name: 'Wressle' }, { s: 55120, name: 'Broughton', note: HOME },
     ],
   },
+  // a club ride that goes straight over at Caenby Corner: the Cliff ride's road to Atterby and home from Kirton, new road between
+  glen: {
+    file: 'road-glen.bin', streetFile: 'street-glen.json', placesFile: 'places-glen.json', again: [[0, 37], [46121, 49702]],
+    rounds: [[10276, 9.9, 'lawn', 1342.1, 6232.8], [25260, 24.7, 'lawn', 1068.8, 16213.6], [28264, 12.9, 'lawn', -1829.3, 15680.8]],
+    climbs: [{ id: 'hemswell-cliff', name: 'Glentham to the Cliff', sign: 'Hemswell Cliff', a: 22400, b: 28150 }, { id: 'greetwell-cliff', name: 'Greetwell to the Cliff', sign: 'Gainsthorpe', a: 46100, b: 41250 }],
+    places: [
+      { s: 0, name: 'Broughton', note: HOME }, { s: 3822, name: 'Scawby', note: 'The Sutton Arms' }, { s: 4614, name: 'Sturton' }, { s: 7016, name: 'Hibaldstow' }, { s: 9680, name: 'Redbourne' }, { s: 13784, name: 'Waddingham', note: 'The Marquis of Granby' }, { s: 15476, name: 'Snitterby' },
+      { s: 17412, name: 'Atterby' }, { s: 18212, name: 'Bishop Norton' }, { s: 21476, name: 'Glentham', note: 'Right onto the A631' }, { s: 25260, name: 'Caenby Corner', note: 'Straight on at the roundabout. The old hotel is on the left, the petrol station on the right' },
+      { s: 26950, name: 'Hemswell Cliff', note: 'The old RAF station, now full of antiques' }, { s: 28264, name: 'Middle Street', note: 'Right at the roundabout, along the top of the Lincoln Edge' }, { s: 37300, name: 'Kirton in Lindsey' }, { s: 39956, name: 'Gainsthorpe', note: 'A lost medieval village lies in the fields here' },
+      { s: 43665, name: 'Greetwell' }, { s: 45911, name: 'Scawby' }, { s: 49688, name: 'Broughton', note: HOME },
+    ],
+  },
   // one lap of the town: it ends where it begins, on the finish line by the church
   crit: { file: 'road-crit.bin', streetFile: 'street-crit.json', placesFile: 'places-crit.json' },
   // the outer circuit of Blyton Park. Its metres run anticlockwise from the line; the crit is ridden the other way round
@@ -97,6 +109,7 @@ export const RIDES = [
   { id: 'kelseys', name: 'Brandy Wharf and the Kelseys', place, loop, ends, parts: [['kelseys', 1]], text: 'The flat one: over the Ancholme at Brandy Wharf, round the Kelseys and through Brigg market place.' },
   { id: 'trent-side', name: 'Trent side', place, loop, ends, parts: [['trent', 1]], text: 'Along the bank of the Trent, up to Burton Stather and Alkborough, and home through Winterton.' },
   { id: 'shawbriggs', name: 'Shawbriggs Farm Shop', place, loop, ends, parts: [['shaw', 1]], text: 'Over the Wolds from Worlaby to the farm shop between Barrow and Goxhill, and home through Thornton Curtis, Wootton and down Elsham Hill.' },
+  { id: 'glentham', name: 'Glentham and Caenby Corner', place, loop, ends, parts: [['glen', 1]], text: 'South to Bishop Norton and Glentham, straight over at Caenby Corner and up to Hemswell Cliff, then the long straight of Middle Street along the top of the Cliff to Kirton and home.' },
   // circuit: laps without end, one way round. crit.js closes the roads for the race and brings the crowd
   { id: 'crit', name: 'Broughton crit', place, circuit: true, names: [['High Street', 330, -3075, 'end'], ['Town Hill', 560, -3560, 'end'], ['South View', 20, -3560, 'below'], ['Appleby Lane', -250, -3170, 'start'], ['St Mary’s', 156, -2965, 'below']], ends: ['the finish line', 'the finish line'], parts: [['crit', 1]], text: 'Laps of a closed circuit in the town, all left turns: up the High Street, down Town Hill, along South View and back by the Co-op, with the finish by the church. It never ends, so it fits a workout of any length.' },
   { id: 'blyton-crit', name: 'Blyton Park crit', place: 'blyton', circuit: true, track: true, names: [['Lancaster', -8740, 8875, 'start'], ['The Wiggler', -8920, 9262, 'start'], ['Bishops', -9105, 9636, 'start'], ['Bunga Bunga', -8925, 9775, 'end'], ['Port Froid', -8800, 9520, 'end'], ['Ushers', -8705, 9290, 'end'], ['Twickers', -8575, 9185, 'end']], ends: ['the finish line', 'the finish line'], parts: [['blyton', -1]], text: 'Laps of the outer circuit on the old airfield, clockwise as the crit goes: flat, wide and fast, with nine named corners from Twickers to Jochen. It never ends, so it fits a workout of any length.' },

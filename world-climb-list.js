@@ -69,4 +69,6 @@ export const CLIMBS = [
   {"id":"worlaby-hill","name":"Worlaby Hill","place":"Broughton","length":1310.1,"gain":68,"a":[53.609094,-0.465079],"b":[53.616603,-0.456317],"ride":"shawbriggs"},
   {"id":"broughton-home","name":"Broughton bank","place":"Broughton","length":1480.1,"gain":19,"a":[53.566544,-0.527736],"b":[53.565934,-0.549648],"ride":"shawbriggs","from":"east"},
   {"id":"elsham-hill","name":"Elsham Hill","place":"Broughton","length":1610.1,"gain":75,"a":[53.594482,-0.449813],"b":[53.607354,-0.440853],"ride":"shawbriggs"},
+  {"id":"hemswell-cliff","name":"Glentham to the Cliff","place":"Broughton","length":5750.3,"gain":53,"a":[53.398493,-0.506612],"b":[53.398245,-0.589294],"ride":"glentham"},
+  {"id":"greetwell-cliff","name":"Greetwell to the Cliff","place":"Broughton","length":4850.2,"gain":41,"a":[53.539139,-0.542034],"b":[53.511551,-0.581381],"ride":"glentham"},
 ];
