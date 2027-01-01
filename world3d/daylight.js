@@ -10,7 +10,7 @@ const RAD = Math.PI / 180, DAY = 864e5, clamp = (x, a = 0, b = 1) => Math.max(a,
 export function moment(time, lat, lon, now = Date.now()) {
   if (time === 'day') return [0, 1.5].every(h => sunAt(now + h * 36e5, lat, lon).el > 8) ? now : moment('midday', lat, lon, now); // daylight for the next hour and a half: the real hour, or else midday
   if (!time || time === 'now') return now; const noon = Math.floor(now / DAY) * DAY + DAY / 2 - lon / 360 * DAY, at = (h, el, up) => { let a = noon - DAY / 2, b = noon; if (!up) { a = noon; b = noon + DAY / 2; } for (let i = 0; i < 30; i++) { const m = (a + b) / 2, e = sunAt(m, lat, lon).el; if (e < el === up) a = m; else b = m; } return a; };
-  return time === 'morning' ? at(0, Math.min(9, sunAt(noon, lat, lon).el * .6), true) : time === 'evening' ? at(0, 5, false) : time === 'night' ? noon + DAY / 2 : noon;
+  return time === 'morning' ? at(0, Math.min(9, sunAt(noon, lat, lon).el * .6), true) : time === 'late' ? at(0, 9, false) : time === 'dusk' ? at(0, 4.5, false) : time === 'evening' ? at(0, 5, false) : time === 'night' ? noon + DAY / 2 : noon;
 }
 
 const SKY = /* glsl */`
@@ -46,9 +46,10 @@ const DRAW = /* glsl */`void main(){ float e=1.-vU.y; e=e*e*1.5708; float a=vU.x
 const LOOK = /* glsl */`void main(){ float y=vU.y,a=vU.x*6.28319; vec2 u=vec2(vU.x,1.-sqrt(asin(y)/1.5708)); vec3 e=textureLod(uSky,u,5.).rgb; e*=e; vec3 c=e*2./max(1.-e,.004); o=vec4(sqrt(clamp(c*uK,0.,1.)),1.); }`;
 
 export class Daylight {
+  // held: a place without a night: morning, or 'late', when the sun goes down slowly and then stays where it is
   // when: { time: now | day | morning | midday | evening | night, weather: a Weather, season: now | spring | summer | harvest | autumn | fall | winter, fest: now | christmas | halloween | none }
   constructor(renderer, place, when, small) {
-    this.r = renderer; this.lat = place.live[0]; this.lon = place.live[1]; const now = Date.now(); this.skip = moment(when.time, this.lat, this.lon, now) - now; this.hold = when.time === 'night'; this.until = when.time === 'day' ? now + 54e5 : Infinity; this.wx = when.weather; this.seen = { ...this.wx.now }; this.W = small ? 1024 : 2048; this.H = small ? 256 : 512;
+    this.r = renderer; this.lat = place.live[0]; this.lon = place.live[1]; const now = Date.now(); this.skip = moment(when.time, this.lat, this.lon, now) - now; this.hold = when.time === 'night'; this.until = when.time === 'day' ? now + 54e5 : when.held && when.time === 'late' ? now + moment('dusk', this.lat, this.lon, now) - moment('late', this.lat, this.lon, now) : when.held ? now + 9e6 : Infinity; this.wx = when.weather; this.seen = { ...this.wx.now }; this.W = small ? 1024 : 2048; this.H = small ? 256 : 512;
     const D = new Date(now + this.skip), m = D.getMonth() + D.getDate() / 32, year = m < 3 || m >= 10.45 ? 'winter' : m < 5.1 ? 'spring' : m < 6.2 ? 'summer' : m < 7.7 ? 'harvest' : m < 9.1 ? 'autumn' : 'fall', now_ = !when.season || when.season === 'now', season = now_ ? this.wx.pick === 'frost' || this.wx.pick === 'snow' ? 'winter' : year : when.season; this.winter = mode.winter = season === 'winter';
     mode.crop = { spring: 'YOUNG', harvest: 'RIPE', autumn: 'STUBBLE', fall: 'STUBBLE' }[season] || ''; mode.fall = season === 'fall'; /* leaves turn from early October and are down by mid November */ // the wheat: in ear in June, golden from early July, cut from late August
     // cold: people wear a coat, riders long sleeves and leggings
@@ -58,7 +59,7 @@ export class Daylight {
     mode.snow = this.winter && this.seen.snow > .5 && this.seen.temp <= 1.5 && (!!this.wx.pick || now_); if (mode.frost || mode.snow) mode.cold = true;
     mode.fest = ['christmas', 'halloween'].includes(when.fest) ? when.fest : when.fest === 'none' ? '' : festival(now);
     // lamps are put into the shaders when they will be needed: it is dark, or will be before a long ride is over
-    let low = 90; for (let h = 0; h < (when.time === 'day' ? 1.5 : 4); h += .25) low = Math.min(low, sunAt(this.time + (this.hold ? 0 : h * 36e5), this.lat, this.lon).el); mode.night = low < 3 || this.seen.cover > .5 && low < 6;
+    let low = 90; for (let h = 0; h < (when.time === 'day' ? 1.5 : 4); h += .25) low = Math.min(low, sunAt(this.time + (this.hold ? 0 : h * 36e5), this.lat, this.lon).el); mode.night = !when.held && (low < 3 || this.seen.cover > .5 && low < 6);
     const T = () => { const t = new THREE.WebGLRenderTarget(this.W, this.H, { type: THREE.HalfFloatType, depthBuffer: false, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter, wrapS: THREE.RepeatWrapping, wrapT: THREE.ClampToEdgeWrapping }); return t; };
     this.maps = [T(), T()]; this.on = 0; this.lo = new THREE.WebGLRenderTarget(48, 24, { depthBuffer: false, generateMipmaps: false, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter }); this.px = new Uint8Array(48 * 24 * 4);
     this.draw = sheet(DRAW); this.look = sheet(LOOK); this.draw.uniforms.uSeed.value.set(Math.random() * 90, Math.random() * 90); const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 3, -1, 0, -1, 3, 0], 3)); this.tri = new THREE.Mesh(g); this.tri.frustumCulled = false; this.sc = new THREE.Scene(); this.sc.add(this.tri); this.cam = new THREE.Camera();
