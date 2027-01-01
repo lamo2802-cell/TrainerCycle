@@ -35,7 +35,7 @@ const sprig = (seed, cells, n, w, h) => tuft(seed, cells, n, w, h);
 // the field (ground-britain.js), fully so where the plants end: nobody should see where that is. None stand
 // where the field was brown earth.
 const field = (near, crop) => /* glsl */` { vec2 q=vP.xz; float w=nearW(q); vec3 t=mix(texture(uAlb,farUV(q)).rgb,texture(uNearC,nearUV(q)).rgb,w); t=t*t*(t*.2+.8); float l=max(dot(t,vec3(.3,.6,.1)),.004); ${crop ? 'if((t.g-t.r*.82)/max(t.r+t.g,.004)*5.+.1<.35+.3*vT.x) discard;' : ''} vec3 g=mix(vec3(.052,.088,.026),vec3(.090,.112,.040),fbm2(q*.037+4.)); g*=clamp(l*1.05/dot(g,vec3(.3,.6,.1)),.62,1.55)*mix(vec3(1.),mix(t/l,vec3(1.),${crop ? '.78' : '.45'}),.55);${crop ? ' g*=.90;' : ''}
-      float a=dot(col,vec3(.3,.6,.1)); g*=vec3(1.06,.88,1.2); col=mix(mix(col,g*a/.085,${near.toFixed(2)}),g*mix(1.,a/.085,.35),smoothstep(uFar*.25,uFar*.75,vD)); }`;
+      float a=dot(col,vec3(.3,.6,.1)); g*=vec3(1.42,1.16,1.3); col=mix(mix(col,g*a/.085,${near.toFixed(2)}),g*mix(1.,a/.085,.35),smoothstep(uFar*.25,uFar*.75,vD)); }`;
 // The long grass of the verge has the colour that the ground gives it (`green` in ground-britain.js), so that the two read as one.
 const sward = /* glsl */` { vec2 q=vP.xz; vec3 g=mix(vec3(.060,.092,.022),vec3(.096,.118,.034),smoothstep(.3,.7,fbm2(q*.037+4.)+(fbm2(q*.21)-.5)*.4));
 #ifdef WINTER
@@ -94,7 +94,7 @@ export class Plants extends Base {
     ];
     // a motor circuit is mown: short grass, and no wheat, flowers or nettles beside the track
     if (this.w.route.ride.track) for (const L of list) { if (L.name === 'verge') L.size = r => .16 + r * .22; if (L.name === 'oak' || L.name === 'ash') { const f = L.want; L.want = (c, r) => c.d < 45 ? 0 : f(c, r); } if (L.name === 'cow parsley' || L.name === 'nettles' || L.name === 'crop') { const f = L.want; L.want = (c, r) => c.d < (L.name === 'crop' ? 13.5 : 20) ? 0 : f(c, r); } }
-    if (!cold) return list;
+    if (!cold) return q.level ? list : list.filter(L => L.name !== 'crop'); // too few ears to pass for a field; the ground shows it
     // winter: twigs keep their own colour, the wheat has only just come up, the grass is short and dull, and what flowers or stings has died down
     const of = n => list.find(L => L.name === n), dull = { oak: 1, ash: 1, 'standard oak': 1, 'standard ash': 1 }; for (const L of list) if (dull[L.name]) Object.assign(L, { tint: [1, 1, 1], trans: 0, edge_: .30 });
     Object.assign(of('hedge'), { models: [hedgeBit(5, 0, 1), hedgeBit(23, 0, 1), hedgeBit(41, 1, 1)], tint: [1.02, .92, .74], trans: .1 }); Object.assign(of('understorey'), { models: [hedgeBit(61, 1, 1)], tint: [1, .92, .78], trans: .1 }); of('garden shrub').tint = [.5, .56, .46];

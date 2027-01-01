@@ -20,9 +20,7 @@ void main(){
   float rd=L.z*40.,nd=1.-smoothstep(220.,900.,d),md=1.-smoothstep(1500.,5000.,d);
   float f1=fbm2(p*.21),f2=fbm2(p*.037+4.),f3=fbm2(p*1.3+2.),jit=(f1-.5)*.5;
   float urb=smoothstep(.2,.6,use.y+jit*.4),wood=smoothstep(.35,.65,sp.g+jit*.7),ar=smoothstep(.42,.58,sp.b+jit*.25)*(1.-wood);
-#ifdef WINTER
   if(ar>0.) ar*=mix(1.,smoothstep(.24,.44,textureLod(uNearS,nearUV(p),4.).b),w); // a few metres of bare earth in the grass is no field
-#endif
   float sl=max(lum(sat),.004); vec3 hue=sat/sl; float gr=clamp((sat.g-sat.r*.82)/max(sat.r+sat.g,.004)*5.+.1,0.,1.); // how green the field was in late May
   vec3 col=vec3(.1),dn=vec3(0.); float rough=.95,ao=1.;
   // the colour of living grass: fresh, a little blue in the shade, yellow where it has gone to seed
@@ -49,6 +47,13 @@ void main(){
       float on=mix(thick,smoothstep(1.-thick-.22,1.-thick+.22,line+(vnoise(p*6.)-.5)*.5),seen); on*=1.-.75*smoothstep(1.1,.3,abs(rd-33.3)); float ta=abs(mod(a,24.)-2.); tram=mix(tram,smoothstep(.34,.20,abs(ta-1.)),hd)*(1.-smoothstep(160.,380.,d)); on*=1.-.85*tram;
       float fur=mix(.5,line,seen); soil=mix(soil,flat_(0.,p.yx/6.7).c*vec3(.60,.52,.42)*(.62+.40*f1+.22*f3),.5)*(.70+.55*fur)*(1.-.25*smoothstep(1.1,.3,abs(rd-33.3)));
       vec3 w=mix(vec3(.082,.140,.016),vec3(.135,.178,.024),smoothstep(.3,.7,f2))*(.60+.40*gl)*(.85+.3*f3); cr=mix(soil*.80,w*1.12,on*smoothstep(.12,.45,gr)); }
+#else
+    // summer: what is bare on the picture from May has potatoes and beet by now, leafy rows with the soil still showing, and
+    // the wheat is in ear: paler than grass, with the wheels of the sprayer marked in it
+    { float a=dot(p,vec2(.939,.344)),hd=smoothstep(33.,33.6,rd),x=mix(rd,a,step(.5,hd))+(f3-.5)*.10,ph=x/.90*6.2832,seen=1.-smoothstep(2.2,4.6,fwidth(ph)),v3=vnoise(p*3.1); float thick=clamp(.68+(f2-.5)*.8+(f1-.5)*.5,.30,.88);
+      float on=mix(thick,smoothstep(.85-thick,1.15-thick,.5+.5*sin(ph)+(v3-.5)*.5),seen)*(1.-.7*smoothstep(1.2,.3,abs(rd-33.3))); vec3 low=mix(soil*.92,mix(vec3(.044,.112,.014),vec3(.078,.152,.020),v3)*(.66+.44*gl),on);
+      float ta=abs(mod(a,24.)-2.),tr2=mix(tram,smoothstep(.34,.20,abs(ta-1.)),hd)*(1.-smoothstep(160.,380.,d)),ear=vnoise(p*5.3)*.55+f3*.45; vec3 w=mix(vec3(.094,.132,.030),vec3(.142,.166,.046),smoothstep(.3,.7,f2+(f1-.5)*.3))*(.74+.52*mix(ear,.5,smoothstep(60.,220.,d)))*(1.-.50*tr2);
+      cr=mix(low,w,smoothstep(.12,.45,gr)); }
 #endif
     vec3 floor_=mix(l.c*vec3(.95,.78,.58)*1.3,green*.55*blade,smoothstep(.40,.62,f1+(f2-.5)*.5));
     vec3 yard=vec3(.115,.112,.105)*(.7+.35*s.h)*(.75+.5*f1);
@@ -63,13 +68,16 @@ void main(){
 #ifdef WINTER
     float sown=ar*smoothstep(.12,.45,gr);
 #else
-    float sown=0.;
+    float sown=ar;
 #endif
     float want=sl*1.05; float dry=ar*(1.-gr); float corn=ar*gr; vec3 th=mix(hue,vec3(1.),mix(.45,.78,max(dry,corn))); want*=mix(1.,.74,dry); vec3 field=col*clamp(want/max(lum(col),.01),.62,1.55)*mix(vec3(1.),th,.55); col=mix(col,field,(1.-urb)*(1.-wood)*(1.-pv)*smoothstep(6.,14.,rd)*.85*(1.-.8*sown));
     // wheat from the side: the ears catch the sun, with dark gaps between them, so that the field goes on where the plants end
     float ears=vnoise(p*5.3)*.55+f3*.45; col*=mix(vec3(1.),vec3(1.42,1.30,.92)*mix(1.,.55+.9*ears,1.-smoothstep(60.,220.,d)),corn*smoothstep(20.,60.,d)*(1.-sown));
   }
   float br=mix(1.,.76+.34*f1+.18*f2,md); vec3 fc=mix(vec3(sl),sat,1.12)*vec3(.98,1.04,.86)*1.12*br; fc=mix(fc,mix(vec3(lum(fc)),fc,.62)*vec3(1.02,.98,.92)*.80,ar*(1.-gr)*.9); fc*=mix(vec3(1.),mix(vec3(.92,1.05,.76),vec3(1.10,1.14,.70),ar),gr*(1.-smoothstep(.3,.7,sp.g))*(1.-smoothstep(.2,.6,use.y))); fc=mix(fc,fc*vec3(.58,.68,.52),smoothstep(.3,.7,sp.g)*.6);
+#ifndef WINTER
+  fc=mix(fc,mix(vec3(.094,.132,.030),vec3(.142,.166,.046),smoothstep(.3,.7,f2)),ar*smoothstep(.12,.45,gr)*.7*(1.-smoothstep(1200.,3000.,d)));
+#endif
 #ifdef WINTER
   fc=mix(vec3(dot(fc,vec3(.3,.6,.1))),fc,.80)*vec3(1.,.93,.92);
   fc=mix(fc,mix(vec3(.082,.140,.016),vec3(.135,.178,.024),smoothstep(.3,.7,f2))*.74,ar*smoothstep(.12,.45,gr)*.75*(1.-smoothstep(1500.,3500.,d)));
@@ -97,9 +105,7 @@ void main(){
   vec3 sat=mix(texture(uAlb,farUV(p)).rgb,texture(uNearC,nearUV(p)).rgb,w); sat=sat*sat*(sat*.2+.8); float sl=max(dot(sat,vec3(.3,.6,.1)),.004); float rd=L.z*40.;
   float f1=fbm2(p*.21); float f2=vnoise(p*.037+4.); float near=1.-smoothstep(200.,700.,d);
   float urb=smoothstep(.2,.6,use.y+(f1-.5)*.2); float wood=smoothstep(.35,.65,sp.g+(f1-.5)*.35); float ar=smoothstep(.42,.58,sp.b)*(1.-wood);
-#ifdef WINTER
   if(ar>0.) ar*=mix(1.,smoothstep(.24,.44,textureLod(uNearS,nearUV(p),4.).b),w); // a few metres of bare earth in the grass is no field
-#endif
   float gr=clamp((sat.g-sat.r*.82)/max(sat.r+sat.g,.004)*5.+.1,0.,1.);
   vec3 far=mix(vec3(sl),sat,1.1)*vec3(.98,1.04,.86)*1.1*(.78+.42*f1)*mix(1.,.62,wood*.8); far=mix(far,mix(vec3(dot(far,vec3(.3,.6,.1))),far,.62)*vec3(1.02,.98,.92)*.80,ar*(1.-gr)*.9); vec3 col=far;
   if(near>0.){
@@ -117,6 +123,11 @@ void main(){
       float on=mix(thick,smoothstep(.78-thick,1.22-thick,.5+.5*sin(ph)),seen),ta=abs(mod(a,24.)-2.); on*=1.-.85*smoothstep(.34,.20,abs(ta-1.))*hd*(1.-smoothstep(160.,380.,d)); on*=1.-.75*smoothstep(1.1,.3,abs(rd-33.3));
       { vec3 h=texture(uSoilC,vec3(p.yx/6.7,0.)).rgb; e_=mix(e,h*h*vec3(.70,.55,.40),.5); } col=mix(col,e_*vec3(.86,.95,1.05)*(.66+.44*f1)*(.70+.55*mix(.5,.5+.5*sin(ph),seen)),ar*(1.-gr)*smoothstep(5.6,7.,rd)*.9);
       col=mix(col,mix(e_*.62,mix(vec3(.082,.140,.016),vec3(.135,.178,.024),f2)*(.55+.45*b),on),sown); }
+#else
+    { sown=ar*smoothstep(5.6,7.,rd); float hd=smoothstep(33.,33.6,rd),x=mix(rd,a,step(.5,hd))+f1*.12,ph=x/.90*6.2832,seen=1.-smoothstep(2.2,4.6,fwidth(ph)),thick=clamp(.62+(f2-.5)*.5+(f1-.5)*.6,.25,.85),v3=vnoise(p*3.1);
+      float on=mix(thick,smoothstep(.85-thick,1.15-thick,.5+.5*sin(ph)+(v3-.5)*.5),seen)*(1.-.7*smoothstep(1.2,.3,abs(rd-33.3))),ta=abs(mod(mix(rd-15.,a,hd),24.)-2.),tr2=smoothstep(.34,.20,abs(ta-1.))*(1.-smoothstep(160.,380.,d));
+      vec3 h=texture(uSoilC,vec3(p.yx/6.7,0.)).rgb,so=mix(e,h*h*vec3(.70,.55,.40),.5)*(.60+.40*f1),low=mix(so,mix(vec3(.046,.094,.020),vec3(.080,.128,.030),v3)*(.55+.45*b),on);
+      vec3 w=mix(vec3(.094,.132,.030),vec3(.142,.166,.046),f2)*(.76+.48*mix(vnoise(p*6.7)*.6+vnoise(p*vec2(13.,11.))*.4,.5,smoothstep(40.,160.,d)))*(1.-.50*tr2); col=mix(col,mix(low,w,smoothstep(.12,.45,gr)),sown); }
 #endif
     col=mix(col,col*clamp(sl*mix(1.,.76,ar*(1.-gr))/max(dot(col,vec3(.3,.6,.1)),.01),.65,1.5),(1.-urb)*(1.-wood)*smoothstep(6.,14.,rd)*.8*(1.-.8*sown));
     col=mix(col,yard,smoothstep(.3,.6,use.x)); col=mix(col,mix(e,green*.7,.45),(1.-smoothstep(3.1,3.9,rd))*.75); col=mix(far,col,near); }
