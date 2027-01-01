@@ -405,9 +405,9 @@ import './ride-where.js?v=1'; // "Ride it" asks: Live Ride or TrainerCycle World
 import { notify, ask, showSheet } from './sheet.js?v=4';
 import { loadHistory as loadStrengthHistory, liftSummary, setsText, fmtLoad, VARIANTS, loadBodyLog, logBodyWeight } from './strength-kit.js?v=7';
 import { openRunLog, fmtPace, fmtKm, syncStrava, RUN_PACE_KEY, runSession } from './run.js?v=9';
-import { goalProgress, progressBarHtml, progressChartHtml, ensureProgressCss } from './goal-progress.js?v=1';
+import { goalProgress, progressBarHtml, progressChartHtml, ensureProgressCss } from './goal-progress.js?v=2';
 import { focusPoints, focusWeights, focusListHtml, ensureFocusCss, benchmarkDue } from './focus.js?v=2';
-import { loadGoals, guidesFor, pickSport, runGoalStatus, rideGoalStatus, goalsCardHtml, openGoalSheet, ensureGoalsCss } from './goals.js?v=5';
+import { loadGoals, guidesFor, pickSport, runGoalStatus, rideGoalStatus, goalsCardHtml, openGoalSheet, ensureGoalsCss } from './goals.js?v=6';
 import { openSwimLog, fmtSwimPace, fmtMetres } from './swim.js?v=2';
 import { openRideLog } from './diary.js?v=2';
 import { hasRoute, routePanelHtml, mountRouteMap, ROUTE_CSS } from './route-map.js?v=3';
@@ -417,7 +417,7 @@ import { loadSameRoute, sameWorkout, compareHtml, compareNote, COMPARE_CSS } fro
 import { summaryHtml, SUMMARY_CSS } from './summary.js?v=1';
 import { rideEfficiency, runEfficiency, efficiencyPanelHtml, usualEf, sessionEf, efficiencyTrend, engineCardHtml, EFFICIENCY_CSS } from './efficiency.js?v=1';
 import { loadPlanned, mountFitness, FITNESS_CSS } from './fitness.js?v=4';
-import { renderMyFitness, MY_FITNESS_CSS } from './my-fitness.js?v=5';
+import { renderMyFitness, MY_FITNESS_CSS } from './my-fitness.js?v=6';
 import { racesIn, loadRaceFacts } from './races.js?v=2';
 import { loadClimbBests, climbTable } from './climb-bests.js?v=2';
 import { renderPerformance, PERFORMANCE_CSS } from './performance.js?v=3';
@@ -429,7 +429,7 @@ import { countUp, newBests, pbLabel } from './motion.js?v=1';
 import { shareRideImage } from './ride-image.js?v=3';
 import { photosOf, photoKey, photoRow } from './ride-photos.js?v=1';
 import { computeLevels, riderLevelFor, workoutLevel, zoneInfo, difficultyLabel, FEEL_OPTIONS, fmtLevel } from './levels.js?v=2';
-import { readiness, trainingStatus, statusNow, suggestRide, suggestRun, rideZone, isNewRunner, RUN_TRY_KEY, loadFeel, loadLength } from './suggest.js?v=13';
+import { readiness, keySessionOk, trainingStatus, statusNow, suggestRide, suggestRun, rideZone, isNewRunner, RUN_TRY_KEY, loadFeel, loadLength } from './suggest.js?v=14';
 import { computeRunLevels, runZoneInfo } from './run-levels.js?v=1';
 import { isoDate, addDays, todayIso, plannedTss } from './plan-schedule.js?v=6';
 const supabase = createSupabaseClient();
@@ -991,22 +991,22 @@ const supabase = createSupabaseClient();
   function renderReady(el, h, goalsEl){
     const now = todayIso();
     const { trainedToday: rodeToday, day, feel, planned, restDay } = nextDay(h, now);
-    const { rd, st } = statusNow({ rides: h.acts, now, feel, restDay });   // the same read as Today's chip
     const ftpW = h.ftp || 200;
     const { bike, levels, byRide } = rideLevels(h);
+    const { rd, st } = statusNow({ rides: h.acts, byRide, now, feel, restDay, plannedOn: () => planned.length > 0 });   // the same read as Today's chip
     const { levels: runLevels, byRun, runs } = computeRunLevels(h.acts);
     let pick = 0, runPick = 0;
     // Goals steer both suggestions, and with goals in both sports (or a running goal) say which to do.
     const guides = guidesFor({ goals: h.goals, rides: h.acts, byRide, byRun, today: day, runPace: h.runPace, rideZone });
     const sportPick = (guides.ride || guides.run) && (runs.length || guides.run)
-      ? pickSport({ rideGuide: guides.ride, runGuide: guides.run, rides: h.acts, byRun, band: rd.band, beginner: isNewRunner(runLevels), today: day, now }) : null;
+      ? pickSport({ rideGuide: guides.ride, runGuide: guides.run, rides: h.acts, byRun, band: rd.band, keyOk: keySessionOk({ rd, rides: h.acts, byRun, today: day }), beginner: isNewRunner(runLevels), today: day, now }) : null;
     const runFirst = !!(sportPick && sportPick.sport === 'run');
     const focus = focusPoints({ rides: h.acts, byRide, levels, byRun, runLevels, guides, rideZone, ftpSetAt: h.ftpSetAt, runPace: h.runPace, today: day });
     const bench = benchmarkDue({ rides: h.acts, runLevels, guides, runPace: h.runPace, ftpSetAt: h.ftpSetAt, today: day });
     // The run we'd do instead, under the ride: for runners, and as a first walk/run for anyone who hasn't.
     function runRec(){
       if (!runs.length && h.runTryDismissed) return '';
-      const res = suggestRun({ rides: h.acts, runLevels, byRun, today: day, now, feel, restDay, goal: guides.run, focus: focusWeights(focus, 'run'), benchmark: bench.run });
+      const res = suggestRun({ rides: h.acts, byRide, runLevels, byRun, today: day, now, feel, restDay, goal: guides.run, focus: focusWeights(focus, 'run'), benchmark: bench.run });
       if (!res || res.rest) return '';
       const c = res.picks[runPick % res.picks.length], z = runZoneInfo(c.zone);
       return '<div class="'+(runFirst ? 'rd-run-first' : 'rd-run')+'"><div class="rd-kicker">'+(runFirst ? 'Recommended run'+(rodeToday ? ' for tomorrow' : ' for today') : runs.length ? 'Rather run?' : 'Would you like to try running?')+'</div>'
