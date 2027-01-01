@@ -27,23 +27,40 @@ function table(kind, low) { // low: fewer corners, and nothing on the table that
   return M.geo();
 }
 
-export function makeCafes(world, kit, { strew, many }, open, grow, rack) {
-  const { route, stream, land } = world, { rnd, town, street } = kit, low = world.q.level === 0, list = [], all = world.cafes ||= [], n = route.n, step = route.step, H = (x, z) => land.height(x, z), pt = (i, x, y = 0) => { const p = route.p[i], f = route.f[i]; return [p[0] - f[1] * x, p[1] + y, p[2] + f[0] * x]; };
-  const things = ['bench', 'bikes', 'bins', 'info'].flatMap(k => street[k] || []);
+// where there is room beside the pavement of the ride; market.js asks too. The places are chosen for the whole ride at the start, when most of
+// the land is not there yet: whether the ground is level (`flat`) can only be asked once it is, so that the same places come out wherever a ride begins
+export function sites(world, kit, open) {
+  const { route, land } = world, { town, street } = kit, step = route.step, H = (x, z) => land.height(x, z), pt = (i, x, y = 0) => { const p = route.p[i], f = route.f[i]; return [p[0] - f[1] * x, p[1] + y, p[2] + f[0] * x]; };
+  const bare = world.bare, things = ['bench', 'bikes', 'bins', 'info'].flatMap(k => street[k] || []);
   // is there room for a terrace here, `deep` metres from the pavement towards the houses, between two points of the road?
-  const room = (i, j, sd, deep) => { for (let k = i; k <= j; k++) { if (!town[k] || route.turnings?.[k] || route.round(k * step, 6) || route.railSide(k * step) === sd || route.again(k * step)) return false; for (let x = 4.2; x <= IN + deep + 1.3; x += .85) { const p = pt(k, x * sd), h = H(p[0], p[2]) - p[1]; if (h > .30 || h < -.55) return false; if (!open(p[0], p[2]) || world.sideGap?.(p[0], p[2]) < 1.3 || kit.side(p[0], p[2]) || kit.near(p[0], p[2]) || world.junctions?.on(p[0], p[2]) || kit.track?.(p[0], p[2]) || world.bare(p[0], p[2])) return false; } } return true; };
+  const room = (i, j, sd, deep) => { for (let k = i; k <= j; k++) { if (!town[k] || route.turnings?.[k] || route.round(k * step, 6) || route.railSide(k * step) === sd || route.again(k * step)) return false; for (let x = 4.2; x <= IN + deep + 1.3; x += .85) { const p = pt(k, x * sd); if (!open(p[0], p[2]) || world.sideGap?.(p[0], p[2]) < 1.3 || kit.side(p[0], p[2]) || kit.near(p[0], p[2]) || world.junctions?.on(p[0], p[2]) || kit.track?.(p[0], p[2]) || bare(p[0], p[2])) return false; } } return true; };
   const walls = (i, j, sd, a, b) => { let m = 0, t = 0; for (let k = i; k <= j; k++) { t++; for (let x = a; x <= b; x += .8) { const p = pt(k, x * sd); if (!open(p[0], p[2])) { m++; break; } } } return m / t; };
+  const flat = (i, j, sd, deep) => { for (let k = i; k <= j; k++) for (let x = 4.2; x <= IN + deep + 1.3; x += .85) { const p = pt(k, x * sd), h = H(p[0], p[2]) - p[1]; if (h > .30 || h < -.55) return false; } return true; };
+  // the nearest level spot to the one that was chosen, at most `far` points of the road away: [i, j] or nothing
+  const slide = (i, j, sd, deep, far, ok) => { for (let e = 0; e <= far * 2; e++) { const o = e & 1 ? (e + 1) >> 1 : -(e >> 1), a = i + o, b = j + o; if (a > 5 && b < route.n - 8 && flat(a, b, sd, deep) && (!o || room(a, b, sd, deep) && ok(a, b))) return [a, b]; } };
+  return { pt, room, walls, things, flat, slide };
+}
+
+// a paved floor at the height of the pavement, from one point of the road to another
+export function paving(M, pt, step, i, end, sd, deep, y = .17) {
+  const o = (IN + deep) * sd; for (let k = i; k < end; k++) { const s = (k - i) * step, e = s + step; M.quad(pt(k, IN * sd, y), pt(k + 1, IN * sd, y), pt(k + 1, o, y + .01), pt(k, o, y + .01), [s, 0], [e, 0], [e, deep], [s, deep], SLAB); M.quad(pt(k, o, y + .01), pt(k + 1, o, y + .01), pt(k + 1, o, -.8), pt(k, o, -.8), [s, 0], [e, 0], [e, .12], [s, .12], KERB); }
+  for (const k of [i, end]) M.quad(pt(k, IN * sd, y), pt(k, o, y + .01), pt(k, o, -.8), pt(k, IN * sd, -.8), O, [deep, 0], [deep, .12], [0, .12], KERB);
+}
+
+export function makeCafes(world, kit, { many }, open, grow, rack) {
+  const { route, stream } = world, { rnd, town } = kit, low = world.q.level === 0, list = [], all = world.cafes ||= [], n = route.n, step = route.step, { pt, room, walls, things, flat, slide } = sites(world, kit, open);
   for (const sd of [-1, 1]) for (let i = 6, last = -1e9; i < n - 12; i++) {
-    if (!town[i] || i * step - last < 105) continue; const L = Math.round(8.4 / step), j = i + L; if (!room(i, j, sd, 3.1) || walls(i, j, sd, IN + 4.3, IN + 9) < .6) continue; const m = pt(i + (L >> 1), (IN + 1.5) * sd); if (things.some(t => Math.hypot(t[0] - m[0], t[1] - m[2]) < 10) || all.some(c => Math.hypot(c.x - m[0], c.z - m[2]) < 45)) continue; const r = rnd(m[0], m[2]); if (r > .55) { i += 5; continue; }
+    if (!town[i] || i * step - last < 105) continue; const L = Math.round(8.4 / step), j = i + L; if (!room(i, j, sd, 3.1) || walls(i, j, sd, IN + 4.3, IN + 9) < .6) continue; const m = pt(i + (L >> 1), (IN + 1.5) * sd); if (things.some(t => Math.hypot(t[0] - m[0], t[1] - m[2]) < 10) || all.some(c => Math.hypot(c.x - m[0], c.z - m[2]) < 45) || (world.markets || []).some(c => c.way.some(q => Math.hypot(q[0] - m[0], q[2] - m[2]) < 12))) continue; const r = rnd(m[0], m[2]); if (r > .55) { i += 5; continue; } if ((world.markets || []).some(c => c.side === sd && Math.abs(c.s - i * step) < 85)) continue;
     const two = room(i, j, sd, 5.6), bikes = r < .3 && room(j, j + 2, sd, 3.1); last = j * step; list.push({ i, j, sd, deep: two ? 5.6 : 3.1, bikes, x: m[0], z: m[2], kind: Math.floor(rnd(m[2], m[0]) * 5), r }); i = j;
   }
   for (const c of list) {
-    const { i, j, sd, deep } = c, sets = []; c.s = (i + j) / 2 * step; c.side = sd; c.seats = []; const y = .17, A = route.f[(i + j) >> 1], turn0 = Math.atan2(A[0], A[1]);
+    const { sd } = c, sets = [], y = .17; let { i, j } = c, deep, end; c.s = (i + j) / 2 * step; c.side = sd; c.seats = [];
+    const settle = () => { if (c.ok !== undefined) return; const to = slide(i, j, sd, 3.1, 10, (a, b) => { const m = pt((a + b) >> 1, (IN + 1.5) * sd); return walls(a, b, sd, IN + 4.3, IN + 9) >= .6 && !things.some(t => Math.hypot(t[0] - m[0], t[1] - m[2]) < 10); }); c.ok = !!to; if (!to) return; if (to[0] !== i) { [i, j] = to; const m = pt((i + j) >> 1, (IN + 1.5) * sd); c.x = m[0]; c.z = m[2]; c.s = (i + j) / 2 * step; c.bikes &&= room(j, j + 2, sd, 3.1); if (c.deep > 4 && !room(i, j, sd, c.deep)) c.deep = 3.1; } if (c.deep > 4 && !flat(i, j, sd, c.deep)) c.deep = 3.1; deep = c.deep; c.bikes &&= flat(j, j + 2, sd, 3.1); end = c.bikes ? j + 2 : j; const A = route.f[(i + j) >> 1], turn0 = Math.atan2(A[0], A[1]);
     for (let row = 0; row < (deep > 4 ? 2 : 1); row++) for (let k = 0; k < 3; k++) { const u = i + (j - i) * (k + .5) / 3, a = Math.floor(u), t = u - a, x = (IN + 1.55 + row * 2.5) * sd, p = pt(a, x, y), q = pt(a + 1, x, y), P = p.map((v, e) => v + (q[e] - v) * t), turn = turn0 + (rnd(P[0], P[2]) - .5) * .25, co = Math.cos(turn), si = Math.sin(turn); sets.push([...P, 1, turn]);
-      for (const a of chairs) { const X = Math.sin(a) * (SEAT + .02), Z = Math.cos(a) * (SEAT + .02), dx = X * co + Z * si, dz = -X * si + Z * co, l = Math.hypot(dx, dz); c.seats.push([P[0] + dx, P[1] - .04, P[2] + dz, -dx / l, -dz / l, row * 3 + k]); } }
-    all.push(c); const end = c.bikes ? j + 2 : j;
+      for (const a of chairs) { const X = Math.sin(a) * (SEAT + .02), Z = Math.cos(a) * (SEAT + .02), dx = X * co + Z * si, dz = -X * si + Z * co, l = Math.hypot(dx, dz); c.seats.push([P[0] + dx, P[1] - .04, P[2] + dz, -dx / l, -dz / l, row * 3 + k]); } } };
+    all.push(c);
     stream.add({ x: c.x, z: c.z, r: low ? 260 : 480, ground: 1, into: kit.solid, *make() {
-      const M = new Mesher(4), G = new THREE.Group(), o = (IN + deep) * sd; for (let k = i; k < end; k++) { const s = (k - i) * step, e = s + step; M.quad(pt(k, IN * sd, y), pt(k + 1, IN * sd, y), pt(k + 1, o, y + .01), pt(k, o, y + .01), [s, 0], [e, 0], [e, deep], [s, deep], SLAB); M.quad(pt(k, o, y + .01), pt(k + 1, o, y + .01), pt(k + 1, o, -.8), pt(k, o, -.8), [s, 0], [e, 0], [e, .12], [s, .12], KERB); } for (const k of [i, end]) M.quad(pt(k, IN * sd, y), pt(k, o, y + .01), pt(k, o, -.8), pt(k, IN * sd, -.8), O, [deep, 0], [deep, .12], [0, .12], KERB);
+      settle(); if (!c.ok) return null; const M = new Mesher(4), G = new THREE.Group(); paving(M, pt, step, i, end, sd, deep);
       if (c.bikes && rack) { const p = pt(j + 1, (IN + 1.5) * sd, y), f = route.f[j + 1]; rack(M, p[0], p[2], f[1] * sd, -f[0] * sd, 4, p[1], Math.floor(c.r * 90)); }
       G.add(new THREE.Mesh(M.geo(), kit.hm)); yield; G.add(many('cafe' + c.kind, () => table(c.kind, low), sets)); yield;
       // the board with the menu, two sides leaning together at the corner of the terrace
@@ -52,16 +69,16 @@ export function makeCafes(world, kit, { strew, many }, open, grow, rack) {
       for (const k of [i, j]) for (const e of [.35, deep - .35]) { if (k === i && e < 1) continue; const q = pt(k, (IN + e) * sd, y), d = k === i ? .35 : -.35, g = route.f[k]; grow('pot', q[0] + g[0] * d, q[1], q[2] + g[1] * d, 1.15, 0, rnd(q[0], q[2])); }
       return G; } });
   }
-  const was = world.bare; world.bare = (x, z) => was(x, z) || all.some(c => Math.abs(c.x - x) < 9 && Math.abs(c.z - z) < 9 && Math.hypot(c.x - x, c.z - z) < 7); // nothing grows through the paving
+  const was = world.bare; world.bare = (x, z) => was(x, z) || all.some(c => c.ok !== false && Math.abs(c.x - x) < 9 && Math.abs(c.z - z) < 9 && Math.hypot(c.x - x, c.z - z) < 7); // nothing grows through the paving
 }
 
 // the people at the tables: who sits where hangs on the place, more of them in summer than in the almond season
 export class Patrons extends People {
   static MANY = [14, 24, 34, 44];
   static async load(world, files) { const p = await super.load(world, files), l = world.q.level; p.reach = [90, 130, 160, 180][l]; p.full = (mode.almond ? .36 : mode.april ? .5 : .62) * (l ? 1 : .8); p.close = []; return p; }
-  fill(c) { const h = (k, e) => { const v = Math.sin(k * 127.1 + e * 311.7 + c.r * 9973) * 43758.5453; return v - Math.floor(v); }; return c.seats.flatMap(([x, y, z, fx, fz, t], k) => h(t, 1) < .22 || h(k, 2) > this.full * 1.2 ? [] : [Object.assign(this.dress({ seat: 1, kind: 3, x, y, z, fx, fz, chat: 1 }), { bag: false })]); }
+  fill(c) { if (c.folk) return c.folk(this); const h = (k, e) => { const v = Math.sin(k * 127.1 + e * 311.7 + c.r * 9973) * 43758.5453; return v - Math.floor(v); }; return c.seats.flatMap(([x, y, z, fx, fz, t], k) => h(t, 1) < .22 || h(k, 2) > this.full * 1.2 ? [] : [Object.assign(this.dress({ seat: 1, kind: 3, x, y, z, fx, fz, chat: 1 }), { bag: false })]); }
   update(dt, me) {
-    const p = this.w.focus; this.t = (this.t || 0) + dt; if ((this.scan = (this.scan ?? 0) - dt) <= 0) { this.scan = 1; this.close = (this.w.cafes || []).filter(c => Math.hypot(c.x - p.x, c.z - p.z) < this.reach + 10); for (const c of this.close) c.all ||= this.fill(c); }
+    const p = this.w.focus; this.t = (this.t || 0) + dt; if ((this.scan = (this.scan ?? 0) - dt) <= 0) { this.scan = 1; this.close = [...this.w.cafes || [], ...this.w.markets || []].filter(c => c.ok && Math.hypot(c.x - p.x, c.z - p.z) < this.reach + 10); for (const c of this.close) c.all ||= this.fill(c); }
     const show = []; for (const c of this.close) for (const m of c.all || []) { const dx = m.x - p.x, dz = m.z - p.z, d = Math.hypot(dx, dz); if (d < this.reach && !(d > 30 && dx * me.fx + dz * me.fz < -12)) show.push([d, m, dx, dz]); } this.draw(show, dt);
   }
 }

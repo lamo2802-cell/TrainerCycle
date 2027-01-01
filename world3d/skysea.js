@@ -81,10 +81,10 @@ void main(){ vec2 p=vP.xz; vec3 V=uCam-vP; float d=length(V); V/=d; bool in_=dis
   if(in_&&dep<3.2){ float px=d*.0013/max(V.y,.03); wa=surf(p,h,dep,px,t,lee); am*=mix(.35,1.,lee); }
 #endif
   vec3 n=normalize(vec3(-s.x*am+wa.x,1.,-s.y*am+wa.y));
-  float rough=mix(.09,.30,lod); float nv=max(dot(n,V),.02);
+  float rough=mix(.09,.30,lod); float nv=clamp(dot(n,V),.02,1.);
   float F=.02+.98*pow(1.-nv,5.)*(1.-.45*lod); 
   vec3 R=reflect(-V,n); R.y=abs(R.y)+.01; vec3 refl=skyLod(normalize(R),2.5+lod*2.5);
-  float cl=cloudSun(vP); vec3 H=normalize(uSun+V); float nh=max(dot(n,H),0.); float D=D_ggx(nh,rough); vec3 sp=uSunCol*min(D,120.)*max(uSun.y,0.)*cl*.25*(.02+.98*pow(1.-max(dot(V,H),0.),5.))/max(max(n.y,nv)*max(uSun.y,nv),.05);
+  float cl=cloudSun(vP); vec3 H=normalize(uSun+V); float nh=max(dot(n,H),0.); float D=D_ggx(nh,rough); vec3 sp=uSunCol*min(D,120.)*max(uSun.y,0.)*cl*.25*(.02+.98*pow(1.-clamp(dot(V,H),0.,1.),5.))/max(max(n.y,nv)*max(uSun.y,nv),.05);
   // Beer-Lambert water over pale sand and rock
   vec3 ab=exp(-dep*2.*vec3(.42,.085,.060)*.75); vec3 bed=vec3(.42,.38,.29)*(.7+.6*vnoise(p*.18))*(.55+.45*vnoise(p*.05));
   float ca=pow(1.-abs(wv(p/9.+t*.05).x+wv(p.yx/11.-t*.04).y),6.)*exp(-dep*.4); bed*=1.+ca*.8;

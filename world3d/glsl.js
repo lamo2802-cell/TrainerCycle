@@ -144,8 +144,8 @@ float D_ggx(float nh,float a){ float a2=a*a,d=nh*nh*(a2-1.)+1.; return a2/(PI*d*
 // daylight only reaches a little way into a tunnel
 float daylight(vec3 p){ vec3 t=tunnel(p); if(!inTunnel(t,4.6,6.2)) return 1.; return .10+.90*exp(-max(min(t.x,uTunA.w-t.x),0.)/13.); }
 vec3 shade(vec3 alb,vec3 n,vec3 v,float rough,float metal,float sun,float ao){
-  vec3 f0=mix(vec3(.04),alb,metal); float nl=max(dot(n,uSun),0.); float nv=max(dot(n,v),.03); vec3 h=normalize(uSun+v);
-  float a=max(rough*rough,.02); float nh=max(dot(n,h),0.),vh=max(dot(v,h),0.); float k=a*.5+.01;
+  vec3 f0=mix(vec3(.04),alb,metal); float nl=max(dot(n,uSun),0.); float nv=clamp(dot(n,v),.03,1.); vec3 h=normalize(uSun+v);
+  float a=max(rough*rough,.02); float nh=clamp(dot(n,h),0.,1.),vh=clamp(dot(v,h),0.,1.); float k=a*.5+.01;
   float vis=1./(4.*(nl*(1.-k)+k)*(nv*(1.-k)+k)+1e-3); vec3 F=f0+(1.-f0)*pow(1.-vh,5.);
   vec3 col=(alb*(1.-metal)/PI*(1.-F)+min(D_ggx(nh,a),200.)*vis*F)*uSunCol*nl*sun;
   col+=alb*(1.-metal)/PI*skyIrr(n)*ao;
@@ -216,7 +216,7 @@ vec3 room(vec2 p,vec3 e,vec3 s,float sd,float shop,float blur){
 }
 vec3 inward(vec3 n,vec3 v,vec3 T){ vec3 e=-v; return vec3(dot(e,T),e.y,-dot(e,n)); }
 // what a pane mirrors: the sky high up, the other side of the street lower down
-vec3 mirrored(vec3 n,vec3 v,vec3 p){ vec3 R=reflect(-v,n); float F=.05+.95*pow(1.-max(dot(n,v),0.),5.); float roofs=.13+.10*vnoise(vec2(dot(p.xz,vec2(n.z,-n.x))*.35,3.)); vec3 low=vec3(.115,.095,.080)*(skyIrr(vec3(0,1,0))+uSunCol*.25)/PI; return F*mix(low,skyLod(vec3(R.x,abs(R.y)+.02,R.z),2.6),smoothstep(roofs-.02,roofs+.03,R.y)); }`;
+vec3 mirrored(vec3 n,vec3 v,vec3 p){ vec3 R=reflect(-v,n); float F=.05+.95*pow(1.-clamp(dot(n,v),0.,1.),5.); float roofs=.13+.10*vnoise(vec2(dot(p.xz,vec2(n.z,-n.x))*.35,3.)); vec3 low=vec3(.115,.095,.080)*(skyIrr(vec3(0,1,0))+uSunCol*.25)/PI; return F*mix(low,skyLod(vec3(R.x,abs(R.y)+.02,R.z),2.6),smoothstep(roofs-.02,roofs+.03,R.y)); }`;
 
 // Rain on tarmac and paving: darker, smooth, with puddles where the surface dips. n: the level of the ground without its grain
 export const WET = /* glsl */`
@@ -247,7 +247,7 @@ vec3 lampIrr(vec3 n){ if(uNight<=0.) return vec3(0.); vec3 o=vec3(0.),q; float d
   return o*uNight; }
 // signs after dark: lit from inside or by a small lamp of their own, or else thrown back at whoever shines a light on them
 vec3 signShine(float lit,vec3 v){ if(uNight<=0.) return vec3(0.); vec3 q=uBeam[0].xyz-vP; float d2=dot(q,q); vec3 e=-q/sqrt(d2); return uNight*(vec3(1.,.95,.86)*lit*.17+vec3(.95,.98,1.)*.20*smoothstep(.72,.99,dot(e,uBeamTo[0].xyz))/(1.+d2/3600.)); }
-vec3 lampShine(vec3 n,vec3 v,float r){ if(uNight*uWet<=0.) return vec3(0.); vec3 o=vec3(0.),q,R=reflect(-v,n); float a=mix(500.,22.,min(r*1.6,1.)),F=.03+.97*pow(1.-max(dot(n,v),0.),5.); for(int i=0;i<${lite ? 4 : 8};i++) if(uLamp[i].w>0.){ q=normalize(uLamp[i].xyz-vP); vec3 s=normalize(vec3(R.x,R.y*.55+q.y*.45,R.z)); o+=vec3(1.,.80,.56)*uLamp[i].w*pow(max(dot(s,q),0.),a); } return o*F*a*.00004*uNight*uWet; }
+vec3 lampShine(vec3 n,vec3 v,float r){ if(uNight*uWet<=0.) return vec3(0.); vec3 o=vec3(0.),q,R=reflect(-v,n); float a=mix(500.,22.,min(r*1.6,1.)),F=.03+.97*pow(1.-clamp(dot(n,v),0.,1.),5.); for(int i=0;i<${lite ? 4 : 8};i++) if(uLamp[i].w>0.){ q=normalize(uLamp[i].xyz-vP); vec3 s=normalize(vec3(R.x,R.y*.55+q.y*.45,R.z)); o+=vec3(1.,.80,.56)*uLamp[i].w*pow(max(dot(s,q),0.),a); } return o*F*a*.00004*uNight*uWet; }
 #endif
 `;
 const HERE = /\bin vec3 vP;/;

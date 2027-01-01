@@ -135,7 +135,7 @@ void main(){ vec3 n=normalize(vN),v=normalize(uCam-vP),c; if(dot(n,v)<0.&&vK>1.5
 #endif
   float s=d<420.?castShadow(vP,n):1.; vec3 o=shade(c,n,v,r,0.,s,ao);
   // under the horizon the paint and the windows mirror the road, not the sky
-  vec3 rf=reflect(-v,n); if(r<.4){ float dn=smoothstep(.06,-.12,rf.y),fr=.04+.96*pow(1.-max(dot(n,v),0.),5.); o-=min(o*.8,skyLod(vec3(rf.x,abs(rf.y),rf.z),r*8.)*fr*dn*.75*ao); }
+  vec3 rf=reflect(-v,n); if(r<.4){ float dn=smoothstep(.06,-.12,rf.y),fr=.04+.96*pow(1.-clamp(dot(n,v),0.,1.),5.); o-=min(o*.8,skyLod(vec3(rf.x,abs(rf.y),rf.z),r*8.)*fr*dn*.75*ao); }
   outColor=vec4(haze(o,vP),1.); }`;
 const DS = 'void main(){ outColor=vec4(1.); }';
 
