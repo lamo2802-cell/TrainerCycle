@@ -19,9 +19,11 @@ const CSS = `
 .tc-sheet .tc-sheet-btns button.danger{ background:rgba(229,72,77,.14); border-color:#E5484D; color:#FF8A8D; }
 @media (max-width:600px){
   .tc-sheet-back{ align-items:flex-end; padding:0; }
-  .tc-sheet{ max-width:none; border-radius:16px 16px 0 0; padding:20px 18px calc(16px + env(safe-area-inset-bottom, 0px)); transform:translateY(24px); }
+  .tc-sheet{ max-width:none; border-radius:16px 16px 0 0; padding:20px 18px calc(16px + env(safe-area-inset-bottom, 0px)); transform:translateY(100%); transition:transform .28s cubic-bezier(.2,.85,.25,1); }
   .tc-sheet .tc-sheet-btns{ flex-direction:column; }
-}`;
+  .tc-sheet-back:not(.on) .tc-sheet{ transition:transform .16s ease-in; }
+}
+@media (prefers-reduced-motion: reduce){ .tc-sheet{ transition:none; transform:none; } }`;
 
 function ensureStyle(){
   if (document.getElementById('tc-sheet-style')) return;

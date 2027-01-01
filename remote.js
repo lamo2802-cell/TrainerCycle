@@ -1,7 +1,7 @@
 // The phone remote: the numbers of the ride (or the strength session) on your other device, and its buttons. What goes over the line is in ride-remote.js.
-import { createSupabaseClient, requireAuth } from './auth.js?v=25';
+import { createSupabaseClient, requireAuth } from './auth.js?v=26';
 import { followRide } from './ride-remote.js?v=2';
-import { showSheet } from './sheet.js?v=3';
+import { showSheet } from './sheet.js?v=4';
 
 const $ = id => document.getElementById(id), text = (id, v) => { const e = $(id); v = String(v ?? ''); if (e.textContent !== v) e.textContent = v; }, show = (id, on) => { $(id).hidden = !on; };
 const clock = s => { s = Math.max(0, Math.floor(s || 0)); const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), x = String(s % 60).padStart(2, '0'); return h ? h+':'+String(m).padStart(2, '0')+':'+x : m+':'+x; };

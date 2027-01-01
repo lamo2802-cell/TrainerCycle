@@ -17,7 +17,7 @@ import { runGoalStatus, rideGoalStatus, goalsCardHtml, goalLabel } from './goals
 import { liftSummary, fmtLoad } from './strength-kit.js?v=7';
 import { PB_DURS, pbLabel } from './motion.js?v=1';
 import { racesIn, raceCard, RACE_HREF } from './races.js?v=2';
-import { climbCard } from './climb-bests.js?v=1';
+import { climbCard } from './climb-bests.js?v=2';
 
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;' }[c]));
 const dayOf = r => isoDate(new Date(r.started_at));

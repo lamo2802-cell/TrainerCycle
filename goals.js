@@ -10,7 +10,7 @@
 import { isoDate, parseIso, addDays, daysBetween } from './plan-schedule.js?v=6';
 import { RUN_GOALS, predictTime, fmtDuration } from './run-plans.js?v=4';
 import { fmtPace, parseDuration } from './run.js?v=9';
-import { showSheet } from './sheet.js?v=3';
+import { showSheet } from './sheet.js?v=4';
 
 export const GOALS_KEY = 'goals';
 const DAY_NAMES = ['Monday','Tuesday','Wednesday','Thursday','Friday','Saturday','Sunday'];

@@ -17,7 +17,7 @@
 <script>if(window.matchMedia('(display-mode: standalone)').matches||window.matchMedia('(display-mode: fullscreen)').matches||window.navigator.standalone===true)document.documentElement.classList.add('standalone');</script>
 <link rel="icon" type="image/svg+xml" href="logo.svg">
 <link rel="manifest" href="manifest.json">
-<link rel="stylesheet" href="app-nav.css?v=7">
+<link rel="stylesheet" href="app-nav.css?v=8">
 <script>try{if(!/\/(index\.html)?$/.test(location.pathname)||Object.keys(localStorage).some(function(k){return /^sb-.+-auth-token$/.test(k)}))document.documentElement.classList.add('has-appnav');}catch(e){}</script>
 <meta name="theme-color" content="#10141A">
 <link rel="apple-touch-icon" href="icon-192.png">
@@ -122,6 +122,7 @@
   /* ---- Landing page (signed out). Hidden until we know you're signed out, and never painted when a saved
      login exists, so it can't flash on the way to Today. ---- */
   #signinSection{ display:none; }
+  html:not(.has-appnav) #todaySection{ display:none; }
   html:not(.has-appnav) #signinSection{ display:flex; }
   html:not(.has-appnav) body{ overflow-x:hidden; }
   .lp{ flex-direction:column; align-items:center; width:100vw; margin-top:-16px; }
@@ -485,7 +486,7 @@
       </section>
     </div>
 
-    <div class="today" id="todaySection" style="display:none;"></div>
+    <div class="today" id="todaySection"><div class="today-hello" aria-hidden="true"><h1>&nbsp;</h1><span class="date">&nbsp;</span></div><div class="sk-stack" aria-label="Loading"><div class="sk" style="height:230px"></div><div class="t-grid"><div class="sk" style="height:170px"></div><div class="sk" style="height:170px"></div></div></div></div>
 
     <div class="footer-links">
       <a href="privacy.html">Privacy Policy</a>
@@ -496,11 +497,11 @@
 </div>
 
 <script type="module">
-import { createSupabaseClient, renderSidebarUserBadge, showSubscribeNudge, requireAuth, checkBluetoothSupport } from './auth.js?v=25';
+import { createSupabaseClient, renderSidebarUserBadge, showSubscribeNudge, requireAuth, checkBluetoothSupport } from './auth.js?v=26';
 import './ride-where.js?v=1'; // "Ride it" asks: Live Ride or TrainerCycle World
 import { isoDate, parseIso, addDays, daysBetween, todayIso, planSessions, nextSession, loadFollowState, loadDoneDays, plannedTss, planStart, saveMoves, moveEntry, isSkipped, skipEntry, saveSkips } from './plan-schedule.js?v=6';
 import { loadSeries, formLabel } from './training-load.js?v=3';
-import { notify, showSheet } from './sheet.js?v=3';
+import { notify, showSheet } from './sheet.js?v=4';
 import { estimateFtp, shouldSuggest } from './ftp-estimate.js?v=1';
 import { countUp, newBests, pbLabel, weekStreak } from './motion.js?v=1';
 import { computeLevels, riderLevelFor, workoutLevel, difficultyLabel, zoneInfo, fmtLevel } from './levels.js?v=2';
@@ -524,7 +525,7 @@ import { suggestRide, suggestRun, rideZone, isNewRunner, readiness, trainingStat
 import { computeRunLevels, runZoneInfo } from './run-levels.js?v=1';
 import { hasRoute, mountRouteMap, ROUTE_CSS } from './route-map.js?v=3';
 import { linkOutdoorRides } from './plan-link.js?v=1';
-import { mountWorldCard } from './world-card.js?v=2';
+import { mountWorldCard } from './world-card.js?v=3';
 import { offerRemote } from './ride-remote.js?v=2';
 import { onTv, waitForPhone } from './strength-tv.js?v=1';
 const supabase = createSupabaseClient();
@@ -537,7 +538,6 @@ const supabase = createSupabaseClient();
   }
   async function showSignedIn(user){
     document.getElementById('signinSection').style.display = 'none';
-    document.getElementById('todaySection').style.display = '';
     renderToday(user);
     sendWhenOnline(supabase, user.id, () => renderToday(user)); // sessions finished offline
     if (onTv()) waitForPhone(supabase, user.id); // a strength session picked on the phone plays here
@@ -1131,7 +1131,6 @@ const supabase = createSupabaseClient();
         mountRouteMap(panel.querySelector('.la-map'), data.route_polyline);
       }).catch(() => {});
     }
-    el.classList.remove('fade-in'); void el.offsetWidth; el.classList.add('fade-in');
     countUp(el);
     const welcomeBtn = el.querySelector('[data-welcome]');
     const runWelcome = async ()=>{ const r = await openWelcome({ supabase, user, ftp }); if (r) renderToday(user); };

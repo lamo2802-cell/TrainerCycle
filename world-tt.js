@@ -2,7 +2,7 @@
 // The ride against the clock itself is world3d/tt.js.
 import { clock } from './world-hud.js?v=7';
 import { nth } from './world-race.js?v=4';
-import { showSheet } from './sheet.js?v=3';
+import { showSheet } from './sheet.js?v=4';
 import { MILE, TTS, withLead, startOf } from './world3d/tt-courses.js';
 import { WARM, warmStart } from './world3d/tt.js';
 

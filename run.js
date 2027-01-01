@@ -4,7 +4,7 @@
 // IF comes from how the run felt instead. Threshold pace lives in settings key run_threshold_pace
 // (seconds per km).
 
-import { showSheet, notify } from './sheet.js?v=3';
+import { showSheet, notify } from './sheet.js?v=4';
 
 export const RUN_PACE_KEY = 'run_threshold_pace';
 export const RUN_PLAN_KEY = 'active_plan_runs';

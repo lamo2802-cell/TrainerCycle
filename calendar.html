@@ -10,7 +10,7 @@
 <script>if(window.matchMedia('(display-mode: standalone)').matches||window.matchMedia('(display-mode: fullscreen)').matches||window.navigator.standalone===true)document.documentElement.classList.add('standalone');</script>
 <link rel="icon" type="image/svg+xml" href="logo.svg">
 <link rel="manifest" href="manifest.json">
-<link rel="stylesheet" href="app-nav.css?v=7">
+<link rel="stylesheet" href="app-nav.css?v=8">
 <script>try{if(!/\/(index\.html)?$/.test(location.pathname)||Object.keys(localStorage).some(function(k){return /^sb-.+-auth-token$/.test(k)}))document.documentElement.classList.add('has-appnav');}catch(e){}</script>
 <meta name="theme-color" content="#10141A">
 <link rel="apple-touch-icon" href="icon-192.png">
@@ -105,6 +105,8 @@
   .seg button.on{ background:var(--accent); color:#08211E; font-weight:600; }
   .cal-hint{ font-size:12px; color:var(--text-dim); margin:-4px 0 10px; }
 
+  #calBody{ touch-action:pan-y pinch-zoom; }
+  .panel:has(> #calBody){ overflow:clip; }
   .month{ display:grid; grid-template-columns:repeat(7, minmax(0,1fr)) 92px; gap:4px; }
   .month .dow{ font-size:11px; color:var(--text-dim); text-transform:uppercase; letter-spacing:.05em; padding:2px 6px; }
   .day{ background:var(--panel-2); border:1px solid transparent; border-radius:8px; min-height:104px; padding:6px; display:flex; flex-direction:column; gap:4px; min-width:0; }
@@ -249,9 +251,9 @@
 </div>
 
 <script type="module">
-import { createSupabaseClient, requireAuth, renderSidebarUserBadge, requireSubscription } from './auth.js?v=25';
+import { createSupabaseClient, requireAuth, renderSidebarUserBadge, requireSubscription } from './auth.js?v=26';
 import './ride-where.js?v=1'; // "Ride it" asks: Live Ride or TrainerCycle World
-import { notify, ask, showSheet } from './sheet.js?v=3';
+import { notify, ask, showSheet } from './sheet.js?v=4';
 import { isoDate, parseIso, addDays, daysBetween, todayIso, planSessions, loadFollowState, loadDoneDays, saveMoves, plannedTss, moveEntry, isSkipped, skipEntry, saveSkips } from './plan-schedule.js?v=6';
 import { applySwaps, undoSwap } from './adapt.js?v=5';
 import { runSession, plannedRunTss, openRunLog, fmtKm, setRunPace, RUN_PACE_KEY } from './run.js?v=9';
@@ -262,6 +264,7 @@ import { sessionInfo, SPORT_COLOR } from './plan-kit.js?v=4';
 import { openSwimLog, setSwimCss, SWIM_CSS_KEY, fmtMetres } from './swim.js?v=2';
 import { feedEvents, syncCalendarFeed } from './calfeed.js?v=5';
 import { loadDiary, diarySessions, diaryHref, notesOn, openDayAdd, openNoteSheet, openPlanSheet, openActivityLog, saveDiary } from './diary.js?v=2';
+import { slideIn } from './page-motion.js?v=1';
 import { matchScore, weekMatch, TONE_COLOURS } from './compliance.js?v=1';
 const supabase = createSupabaseClient();
 
@@ -429,7 +432,8 @@ const supabase = createSupabaseClient();
     document.getElementById('viewMonth').classList.toggle('on', view === 'month');
     const fine = window.matchMedia('(pointer:fine)').matches;
     document.getElementById('calHint').textContent = (fine ? 'Click' : 'Tap')+' a day to add a note, log an activity or plan a workout.'
-      + (plan || diary.some(it => it.kind === 'planned') ? (fine ? ' Drag a planned session to move it.' : ' Tap a planned session to ride it or move it.') : '');
+      + (plan || diary.some(it => it.kind === 'planned') ? (fine ? ' Drag a planned session to move it.' : ' Tap a planned session to ride it or move it.') : '')
+      + (fine ? '' : ' Swipe for the '+(view === 'month' ? 'next month' : 'next week')+'.');
     const body = document.getElementById('calBody');
     if (view === 'month'){
       const a = parseIso(anchor);
@@ -473,12 +477,15 @@ const supabase = createSupabaseClient();
     if (view === 'month'){ const a = parseIso(anchor); anchor = isoDate(new Date(a.getFullYear(), a.getMonth()+dir, 1)); }
     else anchor = addDays(anchor, 7*dir);
     render();
+    turn(dir);
   }
+  // The week or month you asked for comes in from its own side. 0: the same dates shown another way.
+  function turn(dir){ slideIn(document.getElementById('calBody'), dir); if (dir) slideIn(document.getElementById('calTitle'), dir); }
   document.getElementById('calPrev').addEventListener('click', ()=> shift(-1));
   document.getElementById('calNext').addEventListener('click', ()=> shift(1));
-  document.getElementById('calToday').addEventListener('click', ()=>{ anchor = todayIso(); render(); });
-  document.getElementById('viewWeek').addEventListener('click', ()=>{ view = 'week'; render(); });
-  document.getElementById('viewMonth').addEventListener('click', ()=>{ view = 'month'; render(); });
+  document.getElementById('calToday').addEventListener('click', ()=>{ const was = anchor; anchor = todayIso(); render(); turn(was < mondayOf(anchor) ? 1 : was > addDays(mondayOf(anchor), 6) ? -1 : 0); });
+  document.getElementById('viewWeek').addEventListener('click', ()=>{ if (view === 'week') return; view = 'week'; render(); turn(0); });
+  document.getElementById('viewMonth').addEventListener('click', ()=>{ if (view === 'month') return; view = 'month'; render(); turn(0); });
 
   // ---- moving sessions ----
   function findSession(dayIndex){
@@ -558,6 +565,24 @@ const supabase = createSupabaseClient();
   document.getElementById('addBtn').addEventListener('click', ()=> addOn(anchor > todayIso() && view === 'week' ? anchor : todayIso()));
 
   const calBody = document.getElementById('calBody');
+  // Swipe left or right for the next or previous week (or month). The page follows the finger.
+  let swipe = null;
+  calBody.addEventListener('touchstart', e=>{ swipe = e.touches.length === 1 ? { x:e.touches[0].clientX, y:e.touches[0].clientY, dx:0, on:false } : null; }, { passive:true });
+  calBody.addEventListener('touchmove', e=>{
+    if (!swipe || dragDay != null || dragDiary) return;
+    const dx = e.touches[0].clientX - swipe.x, dy = e.touches[0].clientY - swipe.y;
+    if (!swipe.on){ if (Math.abs(dy) > 12 && Math.abs(dy) > Math.abs(dx)){ swipe = null; return; } if (Math.abs(dx) < 12) return; swipe.on = true; }
+    swipe.dx = dx;
+    calBody.style.transform = 'translateX('+(dx * .5)+'px)';
+    calBody.style.opacity = String(1 - Math.min(.6, Math.abs(dx) / 400));
+  }, { passive:true });
+  const swipeEnd = e=>{
+    const s = swipe; swipe = null;
+    if (!s || !s.on) return;
+    calBody.style.transform = calBody.style.opacity = '';
+    if (e.type === 'touchend' && Math.abs(s.dx) > 60) shift(s.dx < 0 ? 1 : -1); else turn(0);
+  };
+  calBody.addEventListener('touchend', swipeEnd); calBody.addEventListener('touchcancel', swipeEnd);
   let dragDay = null, dragDiary = null;
   calBody.addEventListener('dragstart', e=>{
     const chip = e.target.closest('.chip.planned[draggable=true]');

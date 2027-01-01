@@ -34,7 +34,7 @@ export function climbCard(bests){
 // The panel on Progress → Records: every climb, by place
 export function climbTable(bests, reading, failed){
   const note = t => '<div class="empty-note">' + t + '</div>';
-  if (!bests.length) return note(reading ? 'Reading your 3D rides…' : failed ? 'Couldn\'t read your 3D rides. Check your connection and refresh.' : 'Ride a climb from foot to top in <a href="world.html?race=0">TrainerCycle World</a> and your best time on it shows here.');
+  if (!bests.length) return note(reading ? 'Reading your 3D rides…' : failed ? 'Couldn\'t read your 3D rides. Check your connection and refresh.' : 'Ride a climb from foot to top in <a href="world.html?race=0" style="color:var(--accent)">TrainerCycle World</a> and your best time on it shows here.');
   const places = PLACE_NAMES.filter(p => bests.some(b => b.climb.place === p));
   return places.map(p => '<table class="run-recs climb-recs"><thead><tr><th>' + esc(p) + '</th><th>Best</th><th class="opt">Power</th><th class="opt">Ridden</th><th>Date</th></tr></thead><tbody>'
     + bests.filter(b => b.climb.place === p).map(({ climb:c, best:b, n }) => '<tr data-ride="' + esc(b.ride) + '"><td>' + esc(c.name) + '<small>' + road(c) + '</small></td><td class="t">' + clock(b.t) + '</td><td class="p opt">' + (b.w ? b.w + ' W' : '–') + '</td><td class="opt">' + times(n) + '</td><td>' + day(b.at) + '</td></tr>').join('') + '</tbody></table>').join('')
