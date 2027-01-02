@@ -5,8 +5,10 @@ import { mat, COMMON } from './glsl.js';
 export function wireMat() {
   return mat({
     transparent: true, depthWrite: false, side: THREE.DoubleSide,
-    vertexShader: `in vec3 to; in vec3 info; out vec3 vP; out float vA; out float vS; void main(){ vec3 d=normalize(to),v=uEyeA+uEyeB-position; float l=length(v); vec3 s=normalize(cross(d,v)+1e-6); float w=max(info.y,l*.00085); vA=clamp(info.y/w,0.,1.); vS=info.z; vP=position+s*info.x*w*.5; gl_Position=projectionMatrix*toEye(vP); }`,
-    fragmentShader: COMMON + `in vec3 vP; in float vA; in float vS; void main(){ vec3 c=vS<.5?vec3(.035):vec3(.23,.24,.245); vec3 o=c/PI*(skyIrr(vec3(0,1,0))*.8+uSunCol*.45); outColor=vec4(haze(o,vP),sqrt(vA)*.92); }`,
+    // a ribbon with two pixels to spare on each side; the fragment shader works out how much of a pixel the wire covers, so it
+    // stays smooth without multisampling and on a small picture
+    vertexShader: `uniform float uHigh; in vec3 to; in vec3 info; out vec3 vP; out float vX; flat out float vW; flat out float vS; void main(){ vec3 d=normalize(to),v=uEyeA+uEyeB-position; float l=length(v); vec3 s=normalize(cross(d,v)+1e-6); vX=info.x*(info.y*.5+l*3./(projectionMatrix[1][1]*uHigh)); vW=info.y*.5; vS=info.z; vP=position+s*vX; gl_Position=projectionMatrix*toEye(vP); }`,
+    fragmentShader: COMMON + `in vec3 vP; in float vX; flat in float vW; flat in float vS; void main(){ float px=length(vec2(dFdx(vX),dFdy(vX))),w=max(vW,px*.55),a=clamp((w-abs(vX))/px+.5,0.,1.); a=(1.-(1.-a)*(1.-a))*pow(min(1.,vW/w),.38)*.92; /* half a pixel of dark wire would drown in a bright sky */ if(a<.01) discard; vec3 c=vS<.5?vec3(.035):vec3(.23,.24,.245); vec3 o=c/PI*(skyIrr(vec3(0,1,0))*.8+uSunCol*.45); outColor=vec4(haze(o,vP),a); }`,
   });
 }
 export class Wires { // lines from a to b with a thickness, all in one mesh

@@ -7,7 +7,7 @@ export const U = {
   uSunCol: { value: new THREE.Color(17.2, 14.9, 11.5) },
   uSH: { value: [[5.8207,6.0836,6.891],[-0.5762,0.2705,1.7251],[0.0915,0.0757,0.0572],[0.0186,-0.0514,-0.1792],[-0.0022,-0.0313,-0.0884],[0.0368,0.0339,0.031],[0.2584,0.2395,0.1759],[0.0492,0.04,0.0269],[0.5029,0.5582,0.5784]].map(a => new THREE.Vector3(...a)) },
   uSky: { value: null },
-  uTime: { value: 0 },
+  uTime: { value: 0 }, uHigh: { value: 1080 }, // uHigh: how many pixels high the picture is
   uCam: { value: new THREE.Vector3() },
   uNearH: { value: null }, uFarH: { value: null }, uNearN: { value: null }, uFarN: { value: null },
   uNearL: { value: null }, uFarL: { value: null }, uNearS: { value: null }, uNearC: { value: null }, uFarS: { value: null }, uAlb: { value: null },
