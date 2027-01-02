@@ -36,6 +36,9 @@ float rape(vec2 p){ vec2 u=vec2(dot(p,vec2(.939,.344)),dot(p,vec2(.344,-.939)));
 #define WA vec3(.094,.132,.030)
 #define WB vec3(.142,.166,.046)
 #endif
+// the two lines a tractor wheel leaves, x metres from the middle of one, f how many metres a pixel covers: averaged over the
+// pixel, otherwise they break up into dashes further off
+float wheel(float x,float f){ float w=max(f,.14); return clamp(.27+.5*w-abs(x),0.,min(.54,w))/w; }
 #ifdef STUBBLE
 vec3 cut(vec3 w,vec3 soil,float x,float n){ // rows of short straw with soil between, and the strips of chaff that the combine left
   float u=x/.25*6.2832,f=fwidth(u),s=1.-smoothstep(1.6,3.6,f),y=x/7.6,z=abs(fract(y)-.5)*7.6,g=1.-smoothstep(1.2,3.,fwidth(y)*6.3);
@@ -73,12 +76,12 @@ void main(){
 #endif
     // crops: a dense green carpet from a rider's height; the drill rows show close by, and brown soil where it is sown late
     float row=rd*8.4,rw=fwidth(row),ridge=(.5+.5*sin(row))*(1.-smoothstep(1.2,2.8,rw))*smoothstep(39.,34.,rd); // furrows along the road, as far as they can be told apart
-    vec3 soil=s.c*vec3(.60,.52,.42)*(.62+.40*f1+.22*f3)*(.84+.32*ridge); vec3 leaf=mix(vec3(.052,.088,.026),vec3(.090,.112,.040),f2)*(.62+.38*gl)*(.8+.4*f3); float tq=abs(mod(rd-15.,24.)-2.),tram=smoothstep(.34,.20,abs(tq-1.))*smoothstep(39.5,37.,rd)*(1.-smoothstep(70.,160.,d)); leaf*=mix(1.,.50,tram); vec3 cr=mix(soil*mix(1.,.8,tram),leaf,gr);
+    vec3 soil=s.c*vec3(.60,.52,.42)*(.62+.40*f1+.22*f3)*(.84+.32*ridge); vec3 leaf=mix(vec3(.052,.088,.026),vec3(.090,.112,.040),f2)*(.62+.38*gl)*(.8+.4*f3); float tq=abs(mod(rd-15.,24.)-2.),tram=wheel(tq-1.,fwidth(rd))*smoothstep(39.5,37.,rd)*(1.-smoothstep(70.,160.,d)); leaf*=mix(1.,.50,tram); vec3 cr=mix(soil*mix(1.,.8,tram),leaf,gr);
 #ifdef WINTER
     // young wheat, as on pictures of Blyton Park: bright green rows with the soil between them, which follow the road round
     // the edge of a field and run straight inside it, and where the two meet a line left bare; ploughed land has furrows
     { float a=dot(p,vec2(.939,.344)),hd=smoothstep(33.,33.6,rd),x=mix(rd,a,step(.5,hd))+(f3-.5)*.10,ph=x/.66*6.2832,fw=fwidth(ph),seen=1.-smoothstep(2.2,4.6,fw),line=.5+.5*sin(ph); float thick=clamp(.50+(f2-.5)*1.0+(f1-.5)*.8+.10*(step(.5,fract(x/6.4))-.5),.14,.78);
-      float on=mix(thick,smoothstep(1.-thick-.22,1.-thick+.22,line+(vnoise(p*6.)-.5)*.5),seen); on*=1.-.75*smoothstep(1.1,.3,abs(rd-33.3)); float ta=abs(mod(a,24.)-2.); tram=mix(tram,smoothstep(.34,.20,abs(ta-1.)),hd)*(1.-smoothstep(160.,380.,d)); on*=1.-.85*tram;
+      float on=mix(thick,smoothstep(1.-thick-.22,1.-thick+.22,line+(vnoise(p*6.)-.5)*.5),seen); on*=1.-.75*smoothstep(1.1,.3,abs(rd-33.3)); float ta=abs(mod(a,24.)-2.); tram=mix(tram,wheel(ta-1.,fwidth(a)),hd)*(1.-smoothstep(160.,380.,d)); on*=1.-.85*tram;
       float fur=mix(.5,line,seen); soil=mix(soil,flat_(0.,p.yx/6.7).c*vec3(.60,.52,.42)*(.62+.40*f1+.22*f3),.5)*(.70+.55*fur)*(1.-.25*smoothstep(1.1,.3,abs(rd-33.3)));
       vec3 w=mix(vec3(.082,.140,.016),vec3(.135,.178,.024),smoothstep(.3,.7,f2))*(.60+.40*gl)*(.85+.3*f3); cr=mix(soil*.80,w*1.12,on*smoothstep(.12,.45,gr)); }
 #else
@@ -86,7 +89,7 @@ void main(){
     // the wheat is in ear: paler than grass, with the wheels of the sprayer marked in it
     { float a=dot(p,vec2(.939,.344)),hd=smoothstep(33.,33.6,rd),x=mix(rd,a,step(.5,hd))+(f3-.5)*.10,ph=x/.90*6.2832,seen=1.-smoothstep(2.2,4.6,fwidth(ph)),v3=vnoise(p*3.1); float thick=clamp(.68+(f2-.5)*.8+(f1-.5)*.5,.30,.88);
       float on=mix(thick,smoothstep(.85-thick,1.15-thick,.5+.5*sin(ph)+(v3-.5)*.5),seen)*(1.-.7*smoothstep(1.2,.3,abs(rd-33.3))); vec3 low=mix(soil*.92,mix(vec3(.044,.112,.014),vec3(.078,.152,.020),v3)*(.66+.44*gl),on);
-      float ta=abs(mod(a,24.)-2.),tr2=mix(tram,smoothstep(.34,.20,abs(ta-1.)),hd)*(1.-smoothstep(160.,380.,d)),ear=vnoise(p*5.3)*.55+f3*.45; vec3 w=mix(WA,WB,smoothstep(.3,.7,f2+(f1-.5)*.3))*(.74+.52*mix(ear,.5,smoothstep(60.,220.,d)))*(1.-.50*tr2);
+      float ta=abs(mod(a,24.)-2.),tr2=mix(tram,wheel(ta-1.,fwidth(a)),hd)*(1.-smoothstep(160.,380.,d)),ear=vnoise(p*5.3)*.55+f3*.45; vec3 w=mix(WA,WB,smoothstep(.3,.7,f2+(f1-.5)*.3))*(.74+.52*mix(ear,.5,smoothstep(60.,220.,d)))*(1.-.50*tr2);
 #ifdef STUBBLE
       w=cut(w,soil*.9,x,f3);
 #endif
@@ -181,12 +184,12 @@ void main(){
 #ifdef WINTER
     { // rows of young wheat and furrows, too
       sown=ar*smoothstep(.12,.45,gr)*smoothstep(5.6,7.,rd); float hd=smoothstep(33.,33.6,rd),x=mix(rd,a,step(.5,hd))+f1*.12,ph=x/.66*6.2832,seen=1.-smoothstep(2.2,4.6,fwidth(ph)),thick=clamp(.50+(f2-.5)*.5+(f1-.5)*.8,.14,.78);
-      float on=mix(thick,smoothstep(.78-thick,1.22-thick,.5+.5*sin(ph)),seen),ta=abs(mod(a,24.)-2.); on*=1.-.85*smoothstep(.34,.20,abs(ta-1.))*hd*(1.-smoothstep(160.,380.,d)); on*=1.-.75*smoothstep(1.1,.3,abs(rd-33.3));
+      float on=mix(thick,smoothstep(.78-thick,1.22-thick,.5+.5*sin(ph)),seen),ta=abs(mod(a,24.)-2.); on*=1.-.85*wheel(ta-1.,fwidth(a))*hd*(1.-smoothstep(160.,380.,d)); on*=1.-.75*smoothstep(1.1,.3,abs(rd-33.3));
       { vec3 h=texture(uSoilC,vec3(p.yx/6.7,0.)).rgb; e_=mix(e,h*h*vec3(.70,.55,.40),.5); } col=mix(col,e_*vec3(.86,.95,1.05)*(.66+.44*f1)*(.70+.55*mix(.5,.5+.5*sin(ph),seen)),ar*(1.-gr)*smoothstep(5.6,7.,rd)*.9);
       col=mix(col,mix(e_*.62,mix(vec3(.082,.140,.016),vec3(.135,.178,.024),f2)*(.55+.45*b),on),sown); }
 #else
     { sown=ar*smoothstep(5.6,7.,rd); float hd=smoothstep(33.,33.6,rd),x=mix(rd,a,step(.5,hd))+f1*.12,ph=x/.90*6.2832,seen=1.-smoothstep(2.2,4.6,fwidth(ph)),thick=clamp(.62+(f2-.5)*.5+(f1-.5)*.6,.25,.85),v3=vnoise(p*3.1);
-      float on=mix(thick,smoothstep(.85-thick,1.15-thick,.5+.5*sin(ph)+(v3-.5)*.5),seen)*(1.-.7*smoothstep(1.2,.3,abs(rd-33.3))),ta=abs(mod(mix(rd-15.,a,hd),24.)-2.),tr2=smoothstep(.34,.20,abs(ta-1.))*(1.-smoothstep(160.,380.,d));
+      float on=mix(thick,smoothstep(.85-thick,1.15-thick,.5+.5*sin(ph)+(v3-.5)*.5),seen)*(1.-.7*smoothstep(1.2,.3,abs(rd-33.3))),ta=abs(mod(mix(rd-15.,a,hd),24.)-2.),tr2=wheel(ta-1.,mix(fwidth(rd),fwidth(a),hd))*(1.-smoothstep(160.,380.,d));
       vec3 h=texture(uSoilC,vec3(p.yx/6.7,0.)).rgb,so=mix(e,h*h*vec3(.70,.55,.40),.5)*(.60+.40*f1),low=mix(so,mix(vec3(.046,.094,.020),vec3(.080,.128,.030),v3)*(.55+.45*b),on);
       vec3 w=mix(WA,WB,f2)*(.76+.48*mix(vnoise(p*6.7)*.6+vnoise(p*vec2(13.,11.))*.4,.5,smoothstep(40.,160.,d)))*(1.-.50*tr2);
 #ifdef STUBBLE

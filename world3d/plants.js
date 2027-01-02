@@ -65,7 +65,7 @@ const DITHER = `float dth(vec2 p){ return fract(52.9829189*fract(dot(floor(p),ve
 const LEAF_LIT = /* glsl */`
 vec3 leafLit(vec3 alb,vec3 n,vec3 v,float sun,float ao,float trans){ float nl=dot(n,uSun); float dif=max(nl*.82+.18,0.); vec3 c=alb/PI*uSunCol*dif*sun*mix(.45,1.,ao); 
   float back=max(-dot(v,uSun),0.); c+=alb*vec3(1.25,1.25,.45)/PI*uSunCol*sun*trans*(.22*max(-nl*.6+.4,0.)+.65*pow(back,5.))*ao;
-  c+=alb/PI*(skyIrr(n)+uSunCol*vec3(.15,.125,.09)*(.6-.4*n.y))*ao; vec3 h=normalize(uSun+v); c+=uSunCol*alb*.16*pow(max(dot(n,h),0.),12.)*sun*ao; return c; }`;
+  c+=alb/PI*(skyIrr(n)+uSunCol*(vec3(.15,.125,.09)*(.6-.4*n.y)+vec3(.20,.165,.095)*trans*trans*(1.-sun)))*ao; /* the last part: in the shade thin leaves and grass still pass on light from the sunny ground around */ vec3 h=normalize(uSun+v); c+=uSunCol*alb*.16*pow(max(dot(n,h),0.),12.)*sun*ao; return c; }`;
 
 // Sunlight reaching a leaf when it is too far away for its own shadows to be drawn: neighbours come from the shadow map
 // (sampled just outside this plant), the plant's own shade from the leaf's direction and depth in the crown. The solid
