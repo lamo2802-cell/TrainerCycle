@@ -65,7 +65,7 @@ vec3 hills(vec3 c,vec3 P,vec3 n,float rk,float tr,float k,float d,inout vec3 N){
   N=normalize(N+vec3(e,0.,(led-.5)*.8)*k*.55*(.3+.7*rk)); return c; }
 `;
 
-const LITE = HILLS.replace(/^/, '\nuniform sampler2D uRockC;') + /* glsl */`
+const LITE = '\nuniform sampler2D uRockC; ' + HILLS + /* glsl */`
 in vec3 vP; in float vRel; uniform sampler2D uNearC; uniform lowp sampler2DArray uSoilC;
 void main(){
   vec2 p=vP.xz; float d=distance(vP,uCam); if(distance(p,uCam.xz)>uReach.z) discard; { vec3 t=tunnel(vP); t.x+=1.; if(t.x<uTunA.w+2.&&inTunnel(vec3(min(t.x,uTunA.w-.01),t.yz),3.8,5.1)) discard; }
@@ -75,15 +75,19 @@ void main(){
   float f=fbm2(p*.19),steep=smoothstep(.90,.66,n.y),rd=L.z*40.,near=1.-smoothstep(180.,700.,d);
   float rk=smoothstep(.30,.62,max(sp.r*1.05,steep*1.25)+(f-.5)*.6*(1.-steep))*(1.-flat_); if(rd<9.) rk*=mix(smoothstep(4.6,8.,rd),1.,steep); float tr=smoothstep(.25,.7,sp.g+(f-.5)*.4)*(1.-steep);
   vec3 a=abs(n); vec2 q=a.y>.75?p:a.x>a.z?vec2(p.y,vP.y):vec2(p.x,vP.y),q0=p/7.4; // rock from the side on steep faces
-  vec2 gx=dFdx(q0),gy=dFdy(q0); vec4 rc=vec4(.5,.5,.5,.45); if(near>0.&&rk>0.) rc=textureGrad(uRockC,q/7.4,gx,gy); rc.a=mix(.45,rc.a,near); /* from afar its repeats make a grid */ float br=f+(vnoise(p*3.1)-.5)*.35; vec3 so=vec3(tr>.5?.15:br>.5?.28:.5); if(near>0.) so=textureGrad(uSoilC,vec3(p/2.7,tr>.5?2.:br>.5?1.:0.),gx*2.74,gy*2.74).rgb; /* only close by does any of it count */ so*=so;
+  vec2 gx=dFdx(q0),gy=dFdy(q0); vec3 dX=dFdx(vP),dY=dFdy(vP); vec4 rc=vec4(.5,.5,.5,.45); if(near>0.&&rk>0.) rc=textureGrad(uRockC,q/7.4,gx,gy); rc.a=mix(.45,rc.a,near); /* from afar its repeats make a grid */ float br=f+(vnoise(p*3.1)-.5)*.35; vec3 so=vec3(tr>.5?.15:br>.5?.28:.5); if(near>0.) so=textureGrad(uSoilC,vec3(p/2.7,tr>.5?2.:br>.5?1.:0.),gx*2.74,gy*2.74).rgb; /* only close by does any of it count */ so*=so;
   float dl=dot(so,vec3(.3,.6,.1))/(tr>.5?.022:br>.5?.080:.250); vec3 hue=mix(sat/max(g,.01),vec3(1.),.35); hue=mix(hue,vec3(1.20,1.,.70),smoothstep(-.05,.25,hue.g-max(hue.r*.86,hue.b))*.85); // summer grass is straw, not lawn
   float lum=g*mix(.45,.9,smoothstep(0.,.10,g)); vec3 close=mix(hue*vec3(1.22,1.,.74)*clamp(lum*1.55,.05,.20),vec3(.080,.056,.034),tr*.8)*clamp(.35+.65*dl,.35,1.8)*(.72+.56*f);
   vec3 col=mix(mix(sat,g*hue*vec3(1.12,1.,.84),.45)*1.1*(.72+.56*f)*mix(vec3(1.),vec3(.62,.70,.55),tr*.5),close,near);
   { float am=near*(1.-tr*.8)*(1.-flat_)*(1.-rk); if(am>.01) col=summer(col,p,clamp(dl*.5,0.,1.),am); } vec3 rock=rc.rgb*rc.rgb*mix(vec3(1.),hue,.35)*vec3(1.06,1.,.90)*clamp(g*1.5/.27,.45,1.1)*(.5+.85*f); col=mix(col,mix(g*hue*1.2*(.55+.8*rc.a),rock,near),rk);
   if(flat_>.01){ float dk=.7+.3*dl; col=mix(col,vec3(.066,.104,.030)*dk*(.8+.4*f),lawn); col=mix(col,mix(vec3(g*.8),vec3(.20,.185,.165),.5)*(.8+.4*f)*mix(1.,dk,.3),pave); col=mix(col,vec3(.50,.41,.28)*(.86+.28*f),sand); }
+  // what makes it ground and not paint: loose stones, and low tufts with their shade, drawn flat. The real grass stands between them
+  float cl=(1.-smoothstep(34.,80.,d))*(1.-rk)*(1.-flat_)*smoothstep(3.3,4.2,rd); vec2 lean=vec2(0.); if(cl>.02){ float px=max(length(dX.xz),length(dY.xz)); vec2 q=p/.42,i=floor(q); float z=hash12(i+47.1); if(z<.10+.50*smoothstep(.35,.68,f)){ float b=fract(z*57.3),R=.12+.22*b*b; vec2 o=(fract(q)-.5-(vec2(b,fract(z*191.7))-.5)*(.96-2.*R))/R; o=mat2(.8,.6,-.6,.8)*o*vec2(1.,1.3+.5*b); float l=dot(o,o)+.35*abs(o.x*o.y),pw=px/(.42*R),m=(1.-smoothstep(1.-min(pw,.9),1.+pw,l))*(1.-smoothstep(.7,1.6,pw))*cl;
+      col=mix(col,mix(vec3(.36,.325,.265),col*2.2,.45)*(.70+.45*fract(z*91.)),m*.85); lean=o*m*.8; }
+    float up=smoothstep(5.,15.,d)*cl; if(up>.02){ vec2 tq=p/.92,ti=floor(tq); float th=hash12(ti+5.3); if(th<.62){ vec2 o=fract(tq)-.5-(vec2(fract(th*71.),fract(th*37.))-.5)*.45; float tl=length(o*vec2(1.,1.+.5*fract(th*13.)))/(.20+.16*fract(th*91.)),m=(1.-smoothstep(.25,.95,tl+(dl-1.)*.25))*up; col=mix(col,mix(vec3(.19,.165,.075),vec3(.105,.120,.040),step(.36,th))*(.35+.85*tl)*(.7+.6*f),m*.8); } } }
   float low=smoothstep(.93,.985,n.y)*(1.-rk); col=mix(col,vec3(.47,.395,.275)*(.80+.30*f),low*(1.-smoothstep(.45,1.05,vP.y+(f-.5)*.9))*(1.-tr)*(1.-pave)*.9); // a strip of sand by the sea
   col*=mix(1.,.45,1.-mix(smoothstep(.2,1.3,vP.y),smoothstep(.06,.24,vP.y+(f-.5)*.10),low)); float sun=L.x*(d<260.?castShadow(vP,n):cloudSun(vP));
-  vec3 N=normalize(n+vec3(rc.a-.45,0.,f-.5)*rk*.9); col=hills(col,vP,n,rk,tr,1.-flat_,d,N); vec3 o=col*(uSunCol*max(dot(N,uSun),0.)*sun/PI+skyIrr(N)/PI*L.y+uSunCol*.028*L.y*(1.+1.4*(1.-near)));
+  vec3 N=normalize(n+vec3(rc.a-.45,0.,f-.5)*rk*.9+vec3(lean.x,0.,lean.y)*.9); col=hills(col,vP,n,rk,tr,1.-flat_,d,N); vec3 o=col*(uSunCol*max(dot(N,uSun),0.)*sun/PI+skyIrr(N)/PI*L.y+uSunCol*.028*L.y*(1.+1.4*(1.-near)));
   outColor=vec4(haze(o,vP),1.); }`;
 
 export class Terrain {
