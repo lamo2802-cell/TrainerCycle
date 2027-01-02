@@ -15,6 +15,12 @@ PLACES.blyton = {
   lead: 'Laps of the motor circuit on the old airfield at Blyton, on your own or in a race. It is flat, wide and fast.',
   map: { file: 'data/map-blyton.webp', x: -12307, z: 7169, size: 6971, w: 1080, h: 667, names: [['Blyton', -10600, 11170, 'end'], ['Northorpe', -6240, 8620, 'end']] },
 };
+// Silverstone, where the Grand Prix is held, on its own land two hours to the south
+PLACES.silverstone = {
+  ...PLACES.broughton, id: 'silverstone', name: 'Silverstone', land: 'land-silverstone/', utm: [636000, 5771000], live: [52.072, -1.016], river: false, minis: [], town: false,
+  lead: 'The Grand Prix circuit in Northamptonshire. Ride the full Formula 1 lap in your own time, or race the shorter National circuit.',
+  map: { file: 'data/map-silverstone.webp', x: -2753, z: -1479, size: 5379, w: 1080, h: 667, names: [] },
+};
 const HOME = 'The Co-op by the Dog and Rat';
 export const LINES = {
   villages: {
@@ -101,6 +107,20 @@ export const LINES = {
       { s: 1480, name: 'Bunga Bunga', note: 'The tightest one, off the old runway' }, { s: 1746, name: 'Port Froid' }, { s: 2072, name: 'Ushers' }, { s: 2196, name: 'Twickers', note: 'Straight after the line' },
     ],
   },
+  // Silverstone: the Grand Prix lap from the line in front of the Wing, and the National lap from the line on the old pit straight.
+  // Both run clockwise and lie on exactly the same tarmac between Copse and Becketts and from the Wellington Straight to Copse
+  gp: {
+    file: 'road-gp.bin', streetFile: 'street-gp.json', placesFile: 'places-gp.json',
+    places: [
+      { s: 325, name: 'Abbey', note: 'Flat out from the start, past the Wing' }, { s: 565, name: 'Farm' }, { s: 825, name: 'Village', note: 'The first slow corner' }, { s: 980, name: 'The Loop', note: 'The slowest corner of the lap' }, { s: 1180, name: 'Aintree', note: 'Left onto the Wellington Straight' }, { s: 1850, name: 'Brooklands' }, { s: 2110, name: 'Luffield', note: 'The long right-hander, under the grandstands' }, { s: 2470, name: 'Woodcote', note: 'Onto the old pit straight' }, { s: 3010, name: 'Copse', note: 'One of the fastest corners in Formula 1' }, { s: 3530, name: 'Maggotts' }, { s: 3810, name: 'Becketts', note: 'Left, right, left' }, { s: 4120, name: 'Chapel', note: 'Onto the Hangar Straight' }, { s: 5000, name: 'Stowe' }, { s: 5440, name: 'Vale' }, { s: 5540, name: 'Club', note: 'The last corner. The line is just ahead' },
+    ],
+  },
+  nat: {
+    file: 'road-nat.bin', streetFile: 'street-nat.json', placesFile: 'places-nat.json',
+    places: [
+      { s: 256, name: 'Copse', note: 'The first corner after the line' }, { s: 776, name: 'Maggotts' }, { s: 890, name: 'Becketts', note: 'Sharp right, off the Grand Prix circuit' }, { s: 1140, name: 'Wellington Straight' }, { s: 1730, name: 'Brooklands' }, { s: 1990, name: 'Luffield', note: 'The long right-hander' }, { s: 2350, name: 'Woodcote', note: 'Then uphill to the finish' },
+    ],
+  },
 };
 const ends = ['Broughton', 'Broughton'], place = 'broughton', loop = ['As the club rides it', 'The other way round'];
 export const RIDES = [
@@ -113,4 +133,7 @@ export const RIDES = [
   // circuit: laps without end, one way round. crit.js closes the roads for the race and brings the crowd
   { id: 'crit', name: 'Broughton crit', place, circuit: true, names: [['High Street', 330, -3075, 'end'], ['Town Hill', 560, -3560, 'end'], ['South View', 20, -3560, 'below'], ['Appleby Lane', -250, -3170, 'start'], ['St Mary’s', 156, -2965, 'below']], ends: ['the finish line', 'the finish line'], parts: [['crit', 1]], text: 'Laps of a closed circuit in the town, all left turns: up the High Street, down Town Hill, along South View and back by the Co-op, with the finish by the church. It never ends, so it fits a workout of any length.' },
   { id: 'blyton-crit', name: 'Blyton Park crit', place: 'blyton', circuit: true, track: true, names: [['Lancaster', -8740, 8875, 'start'], ['The Wiggler', -8920, 9262, 'start'], ['Bishops', -9105, 9636, 'start'], ['Bunga Bunga', -8925, 9775, 'end'], ['Port Froid', -8800, 9520, 'end'], ['Ushers', -8705, 9290, 'end'], ['Twickers', -8575, 9185, 'end']], ends: ['the finish line', 'the finish line'], parts: [['blyton', -1]], text: 'Laps of the outer circuit on the old airfield, clockwise as the crit goes: flat, wide and fast, with nine named corners from Twickers to Jochen. It never ends, so it fits a workout of any length.' },
+  // race: false, a circuit for free riding and workouts only
+  { id: 'silverstone', name: 'Silverstone Grand Prix', place: 'silverstone', circuit: true, track: 'grand', race: false, names: [['Abbey', -324, 180, 'end'], ['Village', 128, 1, 'end'], ['Brooklands', -162, -422, 'start'], ['Luffield', -470, -292, 'end'], ['Woodcote', -336, -640, 'end'], ['Copse', 311, -685, 'start'], ['Becketts', 471, 28, 'start'], ['Stowe', -126, 1132, 'below'], ['Club', -595, 750, 'end']], ends: ['the start line', 'the start line'], parts: [['gp', 1]], text: 'The full Formula 1 lap, eighteen corners from Abbey to Club: past the Wing, flat out through Copse, Maggotts and Becketts and down the Hangar Straight to Stowe. Ride it free or with a workout, for as many laps as you like.' },
+  { id: 'silverstone-crit', name: 'Silverstone National crit', place: 'silverstone', circuit: true, track: 'grand', names: [['Brooklands', -162, -422, 'start'], ['Luffield', -470, -292, 'end'], ['Woodcote', -336, -640, 'end'], ['Copse', 311, -685, 'start'], ['Becketts', 471, 28, 'start']], ends: ['the finish line', 'the finish line'], parts: [['nat', 1]], text: 'Laps of the shorter National circuit: Copse, Maggotts, sharp right at Becketts, the Wellington Straight, then Brooklands, Luffield and Woodcote, with an uphill drag to the finish. It never ends, so it fits a workout of any length.' },
 ];

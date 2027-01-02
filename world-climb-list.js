@@ -1,6 +1,6 @@
 // Made by world3d/make-climb-list.mjs, don't edit. Every climb of TrainerCycle World, for pages that don't load the roads.
 // a, b: foot and top; length and gain in metres; from: the side it starts on, where a name has two; ride: the shortest ride that has it
-export const PLACE_NAMES = ["Broughton","Blyton Park","Mallorca"];
+export const PLACE_NAMES = ["Broughton","Blyton Park","Silverstone","Mallorca"];
 export const SAME = {"appleby-up":"ermine-n","broughton-back":"broughton-home"}; // one stretch of road that is on two lines
 export const CLIMBS = [
   {"id":"femenia","name":"Coll de Femenia","place":"Mallorca","length":8263.2,"gain":431,"a":[39.869543,2.958746],"b":[39.855868,2.901546],"ride":"pollenca-sa-calobra"},

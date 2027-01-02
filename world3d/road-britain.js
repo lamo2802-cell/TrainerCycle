@@ -2,7 +2,7 @@
 // roads and none on the lanes. Widths and lines come from the road's class, held in the street file as [from, to, width, line].
 import * as THREE from './lib/three.module.min.js';
 import { mat, COMMON, SHADOW, GROUND, LIGHT, WET } from './glsl.js';
-import { SLABS } from './ground-britain.js';
+import { trackDefs } from './ground-britain.js';
 import { CHUNK } from './road.js';
 import { drain } from './stream.js';
 import { load as junctions, at as junctionAt } from './junctions-britain.js';
@@ -38,7 +38,7 @@ export function makeRoad(route, tex, stream, scene, land, street, paved) {
   const m = mat({
     uniforms: { uAspC: { value: tex.tarmac_c }, uAspN: { value: tex.tarmac_n }, uGndC: { value: tex.grass_c }, uGndN: { value: tex.grass_n } }, side: THREE.DoubleSide,
     vertexShader: COMMON + GROUND + `in vec4 info; in vec4 more; out vec3 vP; out vec3 vQ; out vec3 vN; out vec2 vU; out vec2 vF; out vec4 vM; flat out float vC; flat out float vS0; void main(){ vP=position; vC=info.w; vM=more; float d=distance(vP.xz,uCam.xz); if(d>1100.) vP.y=max(vP.y,groundH(vP.xz)+d*.0007); vQ=near_(vP); vN=normal; vU=uv; vF=info.xy; vS0=info.z; gl_Position=projectionMatrix*toEye(vP); }`,
-    fragmentShader: (route.ride.track ? '#define TRACK\n' : '') + COMMON + SHADOW + GROUND + LIGHT + WET + (route.ride.track ? SLABS : '') + /* glsl */`in vec3 vP; in vec3 vQ; in vec3 vN; in vec2 vU; in vec2 vF; in vec4 vM; flat in float vC; flat in float vS0; uniform sampler2D uAspC,uAspN,uGndC,uGndN;
+    fragmentShader: (route.ride.track === 'grand' ? '#define GRAND\n' : '') + (route.ride.track ? '#define TRACK\n' : '') + COMMON + SHADOW + GROUND + LIGHT + WET + (route.ride.track ? trackDefs(route.ride.track).replace(/#define \w+\n/g, '') : '') + /* glsl */`in vec3 vP; in vec3 vQ; in vec3 vN; in vec2 vU; in vec2 vF; in vec4 vM; flat in float vC; flat in float vS0; uniform sampler2D uAspC,uAspN,uGndC,uGndN;
 float dash(float s,float on,float gap,float d){ float p=mod(s,on+gap); return mix(smoothstep(-.03,.03,p)*smoothstep(on+.03,on-.03,p),on/(on+gap),smoothstep(60.,220.,d)); }
 #ifdef TRACK
 #define ROADY 0.
