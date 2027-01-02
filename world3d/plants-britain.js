@@ -79,7 +79,7 @@ export class Plants extends Base {
   constructor(world) { if (mode.winter) twigs(world); super(world, me => me.kinds()); if (!mode.winter) herbs(world).then(() => { // the flat pictures of the flowers have to be taken again, now that there are flowers
     for (const L of this.layers) if (L.edge) { const old = L.atlas; this.photograph(L); L.cardU.uAt.value = L.atlas[0].texture; L.cardU.uAn.value = L.atlas[1].texture; old.forEach(t => t.dispose()); } }).catch(() => {}); }
   kinds() {
-    const { q } = this, D = q.plants, tree = q.level >= 2 ? 80 : q.level ? 52 : 32, bush = q.level >= 2 ? 46 : q.level ? 30 : 16, far = [650, 1000, 1500, 1900][q.level], short = c => (1 - c.w) * (1 - c.ar) * (1 - c.u);
+    const { q } = this, D = q.plants, tree = q.level >= 2 ? 80 : q.level ? 52 : q.lite ? 28 : 32, bush = q.level >= 2 ? 46 : q.level ? 30 : 16, far = [650, 1000, 1500, 1900][q.level], short = c => (1 - c.w) * (1 - c.ar) * (1 - c.u);
     drain(this.lines(this.w.things)); const wood = c => c.d > 5.6 ? c.w : 0, OAK = [0, 0, 1], ASH = [4, 5], cold = mode.winter; if (cold) this.bareLimit = '.32';
     const oak = [broad(3, { H: 11, W: 11.5, trunk: .34, cells: OAK, clumps: 46, leaf: 1.0 }), broad(12, { H: 9.5, W: 9, trunk: .27, cells: OAK, clumps: 38, leaf: .92 })], ash = [broad(7, { H: 13, W: 9, trunk: .27, cells: ASH, clumps: 40, leaf: 1.08, base: .34, open: .08 }), broad(19, { H: 11.5, W: 7.5, trunk: .22, cells: ASH, clumps: 34, leaf: 1.0, base: .28 })];
     if (cold) { const few = !q.level; oak.splice(0, 2, bareTree(3, { H: 11, W: 11.5, trunk: .34 }, few), bareTree(12, { H: 9.5, W: 9, trunk: .27 }, few)); ash.splice(0, 2, bareTree(7, { H: 13, W: 9, trunk: .27, base: .34 }, few), bareTree(19, { H: 11.5, W: 7.5, trunk: .22, base: .28 }, few)); }
