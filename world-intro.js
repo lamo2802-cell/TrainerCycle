@@ -10,7 +10,8 @@ const N = 320, still = () => matchMedia('(prefers-reduced-motion: reduce)').matc
 const LOOK = {
   mallorca:{ at:[-1000, -1000], wide:25000, from:[222, 190], up:2.4, step:100, sea:1, light:1.9 },
   broughton:{ at:[-1500, -500], wide:17000, from:[-38, -8], up:9, step:10, sea:0, light:2 },
-  blyton:{ at:[-8800, 9600], wide:2600, from:[-40, -10], up:6, step:2, sea:0, light:1.9 }
+  blyton:{ at:[-8800, 9600], wide:2600, from:[-40, -10], up:6, step:2, sea:0, light:1.9 },
+  silverstone:{ at:[-60, 200], wide:2900, from:[-40, -10], up:6, step:2, sea:0, light:1.9 }
 };
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), ease = (a, b, t) => { t = clamp((t - a) / (b - a)); return t * t * (3 - 2 * t); }, mix = (a, b, k) => a + (b - a) * k;
 const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], unit = a => { const l = Math.hypot(...a) || 1; return a.map(v => v / l); };

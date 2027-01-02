@@ -15,7 +15,7 @@ import { watchFinish } from './world-replay.js?v=1';
 import { rideTime } from './world3d/pace.js';
 import { notify, ask, showSheet } from './sheet.js?v=4';
 import { shareRide } from './ride-remote.js?v=2';
-import { opening, Loader, RideFilm } from './world-intro.js?v=2';
+import { opening, Loader, RideFilm } from './world-intro.js?v=3';
 import { photoKey, photosOf, photoRow, dropPhotos } from './ride-photos.js?v=1';
 
 const $ = id => document.getElementById(id), preview = !!window.TC_PREVIEW, BASE = new URL('./world3d/', import.meta.url).href;
@@ -70,10 +70,11 @@ function aboutTT(){
   $('what').innerHTML = '<b></b><span></span>'; $('what').firstChild.textContent = route.ride.name; $('what').lastChild.textContent = best ? ' · best '+clock(best.t) : ' · time trial'; const p = route.at(T.go, {}), [mx, my] = onMap(p.x, p.z); $('at').setAttribute('cx', mx); $('at').setAttribute('cy', my);
 }
 // a race on the circuit, instead of laps. A workout from a link or a plan is ridden as laps
-const racing = () => !!route?.circuit && !asked && !(chosen && query.get('load')) && pref.get('race', '') === '1';
+// (the Grand Prix lap at Silverstone is for laps only: race: false)
+const canRace = () => !!route?.circuit && route.ride.race !== false, racing = () => canRace() && !asked && !(chosen && query.get('load')) && pref.get('race', '') === '1';
 const past = () => { try { return JSON.parse(pref.get('races', '[]')) || []; } catch(_){ return []; } };
 function showRace(){
-  const on = racing(); $('race').hidden = !route.circuit || !!asked || !!(chosen && query.get('load')); $('raceOpt').hidden = !on; $('oTime').parentElement.hidden = on || !route.place.live; for (const b of $('raceOn').children) b.setAttribute('aria-checked', String(!!b.dataset.race === on)); $('workout').hidden = on || !(asked || choices?.library.length); if (!on) return;
+  const on = racing(); $('race').hidden = !canRace() || !!asked || !!(chosen && query.get('load')); $('raceOpt').hidden = !on; $('oTime').parentElement.hidden = on || !route.place.live; for (const b of $('raceOn').children) b.setAttribute('aria-checked', String(!!b.dataset.race === on)); $('workout').hidden = on || !(asked || choices?.library.length); if (!on) return;
   const lap = rideTime(route, 0, route.length, ftp * .95, mass()), min = +$('oMin').value + 2.5 * lap / 60 + ($('oWarm').value ? lap * 1.35 / 60 : 0), l = past().slice(-5).reverse(); $('raceSum').textContent = 'About '+Math.round(min)+' minutes in all. The others are matched to your FTP of '+Math.round(ftp)+' W. Your trainer follows the road, so you choose how hard you go.'+(l.length ? ' Your last '+(l.length > 1 ? 'races' : 'race')+': '+l.map(r => nth(r.p)).join(', ')+'.' : '');
   $('sum').lastChild.textContent = ''; $('what').lastChild.textContent = ' · race · '+$('oMin').value+' min + 2 laps';
 }

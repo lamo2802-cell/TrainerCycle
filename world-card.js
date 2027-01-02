@@ -1,7 +1,7 @@
 // The one picture card on Today that leads into TrainerCycle World. What it shows depends on what is going on: your crit
 // race of today or yesterday, and otherwise by turns the race, Broughton as it is there right now, and Mallorca.
 import { daysBetween } from './plan-schedule.js?v=6';
-import { racesIn, nth, circuitOf, RACE_HREF, BLYTON_HREF } from './races.js?v=2';
+import { racesIn, nth, circuitOf, RACE_HREF, BLYTON_HREF, SILVERSTONE_HREF } from './races.js?v=3';
 import { sunAt, festival } from './world3d/almanac.js';
 import { Weather } from './world3d/weather.js';
 
@@ -10,10 +10,11 @@ const NOW_HREF = 'world.html?ride=low-villages&now=1'; // now=1: the hour, weath
 
 const RACE = { kicker:'Crit race', title:'Race the Broughton crit', text:'You against 10 to 15 riders matched to your FTP. It takes about half an hour.', go:'Race', href:RACE_HREF, img:'cards/race.webp', alt:'A line of racers on the way up a street in Broughton' };
 const BLYTON = { kicker:'Crit race', title:'Race at Blyton Park', text:'Flat, wide and fast: laps of the motor circuit on the old airfield, against 10 to 15 riders matched to your FTP.', go:'Race', href:BLYTON_HREF, img:'cards/blyton.webp', alt:'Racers under the finish arch of the circuit at Blyton Park' };
+const SILVERSTONE = { kicker:'Crit race', title:'Race at Silverstone', text:'Copse, Maggotts, Becketts and an uphill sprint to the line, in front of full grandstands. Or ride the whole Formula 1 lap on your own.', go:'Race', href:SILVERSTONE_HREF, img:'cards/silverstone.webp', alt:'Racers in Luffield corner at Silverstone, with full grandstands behind' };
 const MALLORCA = { kicker:'TrainerCycle World', title:'Ride out to the Formentor lighthouse', text:'Sun, sea and one of the best roads in Mallorca. Your trainer follows every slope.', go:'Ride it', href:'world.html?ride=cap-de-formentor', img:'whatsnew-mallorca.webp', alt:'A rider on the cliff road to the Formentor lighthouse, with the sea behind' };
 
 export function resultCard(r, today){
-  const when = daysBetween(r.day, today) ? 'Yesterday' : 'Today', c = circuitOf(r), away = c.href === BLYTON_HREF, base = { kicker:when + '’s race', go:'Race again', href:c.href, ...(away ? { img:BLYTON.img, alt:BLYTON.alt } : { img:'cards/crowd.webp', alt:'Racers coming to the finish between the crowds in Broughton' }) };
+  const when = daysBetween(r.day, today) ? 'Yesterday' : 'Today', c = circuitOf(r), away = { [BLYTON_HREF]:BLYTON, [SILVERSTONE_HREF]:SILVERSTONE }[c.href], base = { kicker:when + '’s race', go:'Race again', href:c.href, ...(away ? { img:away.img, alt:away.alt } : { img:'cards/crowd.webp', alt:'Racers coming to the finish between the crowds in Broughton' }) };
   if (!r.place) return { ...base, title:'Unfinished business at the crit', text:'You didn’t get to the finish last time. A new field is ready when you are.' };
   if (r.place === 1) return { ...base, title:'You won the ' + c.short + ' crit!', text:'You beat ' + (r.of - 1) + ' others. A new field lines up every time, so can you do it again?' };
   return { ...base, title:'You came ' + nth(r.place) + ' of ' + r.of + ' in the crit', text:r.place < 4 ? 'On the podium. Next time, the top step?' : 'A new field lines up every time, and no two races go the same way.' };
@@ -35,8 +36,8 @@ export function nowCard(ms, w){
 // which card today: the race comes round more often until you have ridden one, and not on a day when rest is advised
 export function pickCard({ rides, today, rest }){
   const races = racesIn(rides), last = races[0]; if (last && daysBetween(last.day, today) <= 1) return resultCard(last, today);
-  const turns = (races.length ? ['now', 'race', 'mallorca', 'now', 'blyton', 'mallorca'] : ['race', 'now', 'blyton', 'mallorca']).filter(t => !rest || t !== 'race' && t !== 'blyton'), n = daysBetween('2026-12-29', today);
-  return { race:RACE, blyton:BLYTON, mallorca:MALLORCA, now:'now' }[turns[(n % turns.length + turns.length) % turns.length]];
+  const turns = (races.length ? ['now', 'race', 'mallorca', 'silverstone', 'now', 'blyton', 'mallorca'] : ['race', 'now', 'silverstone', 'mallorca', 'blyton']).filter(t => !rest || !['race', 'blyton', 'silverstone'].includes(t)), n = daysBetween('2026-12-29', today);
+  return { race:RACE, blyton:BLYTON, silverstone:SILVERSTONE, mallorca:MALLORCA, now:'now' }[turns[(n % turns.length + turns.length) % turns.length]];
 }
 
 const CSS = `

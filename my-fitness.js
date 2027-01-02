@@ -16,7 +16,7 @@ import { goalProgress, progressBarHtml } from './goal-progress.js?v=2';
 import { runGoalStatus, rideGoalStatus, goalsCardHtml, goalLabel } from './goals.js?v=6';
 import { liftSummary, fmtLoad } from './strength-kit.js?v=7';
 import { PB_DURS, pbLabel } from './motion.js?v=1';
-import { racesIn, raceCard, RACE_HREF } from './races.js?v=2';
+import { racesIn, raceCard, RACE_HREF } from './races.js?v=3';
 import { climbCard } from './climb-bests.js?v=2';
 
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;' }[c]));

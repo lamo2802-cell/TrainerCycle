@@ -16,5 +16,11 @@ export const CIRCUITS = {
     king: 'JOCHEN', home: 'BLYTON', last: 'Jochen is the last corner, and the line is just after it', drive: 'winds it up out of the corner',
     tips: { sprinter: 'Next time, make it hard out of The Wiggler, well before the finish.', climber: 'Be near the front when it speeds up.' },
   },
+  'silverstone-crit': {
+    hard: [[1060, 1420], [1900, 2300]],
+    where: m => m < 190 || m >= 2450 ? 'on the finish straight' : m < 380 ? 'at Copse' : m < 770 ? 'on the way to Maggotts' : m < 900 ? 'at Maggotts' : m < 1090 ? 'at Becketts' : m < 1700 ? 'on the Wellington Straight' : m < 1880 ? 'at Brooklands' : m < 2160 ? 'round Luffield' : 'at Woodcote',
+    king: 'LUFFIELD', home: 'SILVERSTONE', last: 'Out of Woodcote it goes uphill to the line', drive: 'winds it up out of the corner',
+    tips: { sprinter: 'Next time, make it hard out of Luffield, well before the finish.', climber: 'Be near the front when the road goes up after Woodcote.' },
+  },
 };
 export const circuit = id => CIRCUITS[id] || CIRCUITS.crit;

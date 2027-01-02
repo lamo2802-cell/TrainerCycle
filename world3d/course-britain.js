@@ -4,6 +4,7 @@
 import * as THREE from './lib/three.module.min.js';
 import { LOCAL, paint } from './adverts-britain.js';
 import { makeTrack } from './blyton-park.js';
+import { makeSilverstone } from './silverstone.js';
 import { mat, COMMON, SHADOW, GROUND, LIGHT } from './glsl.js';
 
 // where, in metres from the line, on which side (1 is the right, the outside of every bend): barriers; and people, how many
@@ -23,6 +24,15 @@ const COURSES = {
     crowd: [[-94, 64, -1, 1, 1, 1], [-92, 64, 1, .55, .9, 1], [128, 166, -1, .8, .7, .2], [264, 292, 1, .4, .45, .1], [843, 877, -1, .7, .65, .2], [2107, 2141, -1, .4, .5, .15]],
     strew: [[170, 200, .04], [570, 620, .02], [770, 835, .03], [1050, 1100, .03], [1870, 2080, .012], [2146, 2190, .05]], straw: [],
   },
+  // most people are in the grandstands; the barriers are for the finish and the two places that are best to watch
+  'silverstone-crit': {
+    head: 'SILVERSTONE CRIT', bunting: [], field: true,
+    rails: [[-96, 66, 1], [-96, 66, -1], [962, 1080, -1], [1996, 2080, -1]],
+    crowd: [[-94, 64, -1, 1, 1, 1], [-92, 64, 1, .7, .9, 1], [965, 1076, -1, .7, .7, .2], [2000, 2076, -1, .6, .6, .15]],
+    strew: [], straw: [],
+  },
+  // nobody is racing: no arch, no crowd, only the lap board. quiet: leave out all that belongs to a race
+  silverstone: { head: 'SILVERSTONE', quiet: true, bunting: [], rails: [], crowd: [], strew: [], straw: [] },
 };
 const WIDE = 2.35, HIGH = 1.1, EDGE = .14;
 
@@ -48,6 +58,12 @@ const THERE = { // and those that belong to one circuit
     ['LASHINGS OF GINGER GEAR', 'Orange kit for adventurous people', '#e4572e', '#fff', '#ffe08a'],
     ['BUNGA BUNGALOWS', 'Single storey. Very tight corners', '#f6ead2', '#2f6b3a', '#c8791c'],
     ['RUNWAY SUCCESS', 'Model agency for quite slow models', '#1a1238', '#fff', '#ffb3c7'],
+  ],
+  'silverstone-crit': [
+    ['PIT STOP PIES', 'Two seconds to buy. An hour to ride off', '#f6ead2', '#6b2f14', '#c8791c'],
+    ['BOX, BOX & BOX', 'House removals. We come in every lap', '#16181c', '#ffd23a', '#fff'],
+    ['SLIPSTREAM PLUMBING', 'Right behind you, every drip of the way', '#e9f4fb', '#0b4f8a', '#2a9fd6'],
+    ['BLUE FLAG COURIERS', 'Kindly let us past', '#16429a', '#fff', '#ffd84d'],
   ],
 };
 const adsFor = id => [...OWN, ...(THERE[id] || THERE.crit), ...LOCAL];
@@ -106,7 +122,7 @@ function lapBoard() {
 }
 
 export function* makeCourse(world, kit, street) {
-  const { route, stream, land } = world, L = route.length, { rails: RAILS, crowd: CROWD, strew: STREW, straw: STRAW, bunting: BUNTING, head, field } = COURSES[route.id] || COURSES.crit, bang = { value: 0 }, small = world.q.level < 2, ADS = adsFor(route.id), { t: tex, cells } = sheet(small, head, ADS), M1 = things(bang), [M2, D2] = steel(bang), M3 = board(bang, tex), lapB = lapBoard(), M4 = board({ value: 0 }, lapB.t), rnd = kit.rnd, H = (x, z) => land.height(x, z);
+  const { route, stream, land } = world, L = route.length, { rails: RAILS, crowd: CROWD, strew: STREW, straw: STRAW, bunting: BUNTING, head, field, quiet } = COURSES[route.id] || COURSES.crit, bang = { value: 0 }, small = world.q.level < 2, ADS = adsFor(route.id), { t: tex, cells } = sheet(small, head, ADS), M1 = things(bang), [M2, D2] = steel(bang), M3 = board(bang, tex), lapB = lapBoard(), M4 = board({ value: 0 }, lapB.t), rnd = kit.rnd, H = (x, z) => land.height(x, z);
   const hw = s => { const u = route.lap(s) / route.step, i = Math.floor(u); return route.hw[Math.min(route.n - 1, i)]; }, pt = (s, x, y = 0) => { const q = route.at(s, {}); return [q.x - q.fz * x, q.y + y, q.z + q.fx * x, q]; };
   const walk = (s, side) => { const i = Math.min(route.n - 1, Math.round(route.lap(s) / route.step)); return route.kerb[i] && !route.mouth[side < 0 ? 0 : 1][i]; }; // a pavement here
   const foot = (s, side, x) => { const p = pt(s, side * x), g = H(p[0], p[2]); p[1] = x > hw(s) ? walk(s, side) && x < hw(s) + 1.6 ? p[1] + .155 : Math.max(g, p[1] - 1.5) + .03 : p[1] + .05; return p; };
@@ -142,28 +158,28 @@ export function* makeCourse(world, kit, street) {
     if (cl < 5 || rnd(p[0], p[2]) < .4) { const m = foot(s - 2.2, side, hw(s) + .55), f = m[3]; course.folk.push({ x: m[0], y: m[1], z: m[2], fx: f.fz * side, fz: -f.fx * side, s: s - 2.2, act: 'watch', vest: 1, loud: 0, hit: 0 }); } }
   yield;
   // the bales, and two at each foot of the arch
-  for (const [a, b, side] of [...STRAW, [-2.4, 2.4, 1], [-2.4, 2.4, -1]]) { const arch = a < 0; for (let s = a; s < b; s += 1.12) { const x = hw(s) + (arch ? .12 : .17), p = foot(s, side, x), q = p[3]; course.hard.push([p[0] - q.fx * .52, p[2] - q.fz * .52, p[0] + q.fx * .52, p[2] + q.fz * .52, .85, .23]); G(p).push(B => { for (const y of arch ? [0] : [0, .43]) B.solid.box(p[0] + (rnd(p[0], y) - .5) * .06, p[1] + y, p[2] + (rnd(p[2], y) - .5) * .06, q.fx, q.fz, 1.04, .46, .42, [.62, .47, .19], 3); }); } }
+  for (const [a, b, side] of [...STRAW, ...(quiet ? [] : [[-2.4, 2.4, 1], [-2.4, 2.4, -1]])]) { const arch = a < 0; for (let s = a; s < b; s += 1.12) { const x = hw(s) + (arch ? .12 : .17), p = foot(s, side, x), q = p[3]; course.hard.push([p[0] - q.fx * .52, p[2] - q.fz * .52, p[0] + q.fx * .52, p[2] + q.fz * .52, .85, .23]); G(p).push(B => { for (const y of arch ? [0] : [0, .43]) B.solid.box(p[0] + (rnd(p[0], y) - .5) * .06, p[1] + y, p[2] + (rnd(p[2], y) - .5) * .06, q.fx, q.fz, 1.04, .46, .42, [.62, .47, .19], 3); }); } }
   // ---- the line, the arch over it, the lap board and the last 150 metres
   { const at = (s, x, y) => { const p = pt(s, x, y); return [p[0], p[1], p[2]]; }, w = hw(0), far = G(pt(0, 0), 900); far.push(B => {
-    const Q = .3; for (let j = 0; j < 2; j++) for (let x = -w, i = 0; x < w - .02; x += Q, i++) { const x1 = Math.min(w, x + Q), y = v => .108 - Math.abs(v) * .012, k = i + j & 1; B.solid.quad([at(j * Q, x, y(x)), at(j * Q, x1, y(x1)), at(j * Q + Q, x1, y(x1)), at(j * Q + Q, x, y(x))].reverse(), [[0, 0], [1, 0], [1, 1], [0, 1]], [0, 0, 1], [0, 0, 0, 0], k ? [.68, .68, .67] : [.018, .018, .02]); }
-    const q = route.at(0, {}), leg = w + .28, y0 = q.y, dark = [.045, .05, .06], orange = [.80, .16, .03]; for (const x of [-leg, leg]) { const p = at(0, x, 0); B.solid.box(p[0], y0 - .4, p[2], q.fx, q.fz, .42, .42, 5.7, dark); B.solid.box(p[0], y0 + .1, p[2], q.fx, q.fz, .46, .46, .9, orange); }
+    const Q = .3; for (let j = 0; j < 2; j++) for (let x = -w, i = 0; x < w - .02; x += Q, i++) { const x1 = Math.min(w, x + Q), y = v => (route.crown(0, v) ?? .090 - Math.abs(v) * .012) + .018, k = i + j & 1; B.solid.quad([at(j * Q, x, y(x)), at(j * Q, x1, y(x1)), at(j * Q + Q, x1, y(x1)), at(j * Q + Q, x, y(x))].reverse(), [[0, 0], [1, 0], [1, 1], [0, 1]], [0, 0, 1], [0, 0, 0, 0], k ? [.68, .68, .67] : [.018, .018, .02]); }
+    if (quiet) return; const q = route.at(0, {}), leg = w + .28, y0 = q.y, dark = [.045, .05, .06], orange = [.80, .16, .03]; for (const x of [-leg, leg]) { const p = at(0, x, 0); B.solid.box(p[0], y0 - .4, p[2], q.fx, q.fz, .42, .42, 5.7, dark); B.solid.box(p[0], y0 + .1, p[2], q.fx, q.fz, .46, .46, .9, orange); }
     { const p = at(0, 0, 0); B.solid.box(p[0], y0 + 4.05, p[2], q.fx, q.fz, .40, 2 * leg + .42, 1.25, dark); } const h = 1.14, W = Math.min(2 * leg, h * 2048 / 260), wide = Math.max(W, 2 * leg - .1) / 2;
     for (const [d, c] of [[-1, cells.finish], [1, cells.back]]) { const P = (x, y) => at(d * .215, -x * d, y).map((v, i) => i === 1 ? y0 + y : v); B.board.quad([P(-wide, 4.1), P(wide, 4.1), P(wide, 4.1 + h), P(-wide, 4.1 + h)], [[c.u0, c.v1], [c.u1, c.v1], [c.u1, c.v0], [c.u0, c.v0]], [0, 0, 1], [0, 0, 0, 0]); } });
     const post = (s, side, cell, wd, ht, y, m) => { const p = foot(s, side, hw(s) + .62), q = p[3]; (m ? far : G(p)).push(B => { const X = [-q.fz, q.fx], P = (u, v) => [p[0] + X[0] * u, p[1] + v, p[2] + X[1] * u]; (m ? B.lap : B.board).quad([P(-wd / 2, y), P(wd / 2, y), P(wd / 2, y + ht), P(-wd / 2, y + ht)], cell ? [[cell.u0, cell.v1], [cell.u1, cell.v1], [cell.u1, cell.v0], [cell.u0, cell.v0]] : [[0, 1], [1, 1], [1, 0], [0, 0]], [0, 0, 0], [0, 0, 0, 0]); for (const u of [-wd * .36, wd * .36]) { const g = P(u, 0); B.solid.box(g[0] + q.fx * .05, g[1] - .3, g[2] + q.fz * .05, q.fx, q.fz, .06, .06, y + ht + .2, [.05, .05, .055]); } }); };
-    post(5.5, -1, null, 1.7, 1.28, 2.35, 1); for (const m of [150, 100, 50]) post(-m, 1, cells['m' + m], .95, .96, 1.75); }
+    post(5.5, -1, null, 1.7, 1.28, 2.35, 1); if (!quiet) for (const m of [150, 100, 50]) post(-m, 1, cells['m' + m], .95, .96, 1.75); }
   yield;
   // ---- bunting: to and fro between the lamp posts, and straight across by the finish
   const COL = [[.70, .02, .03], [.80, .80, .78], [.02, .07, .34], [.80, .55, .02], [.02, .33, .12], [.75, .20, .02]], TEAL = [[.0, .26, .30], [.80, .80, .78], [.02, .02, .025]], top = 5.35, lamps = (route.lamps || []).filter(l => l), string = (a, b, sag, col) => { const l = Math.hypot(a[0] - b[0], a[2] - b[2]), m = [(a[0] + b[0]) / 2, 0, (a[2] + b[2]) / 2], n = Math.round(l / .36), at = u => [a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u - 4 * sag * u * (1 - u), a[2] + (b[2] - a[2]) * u], dx = (b[0] - a[0]) / l * .115, dz = (b[2] - a[2]) / l * .115;
     G(m).push(B => { B.wires.sag(a, b, sag, .009, 12); for (let i = 0; i < n; i++) { const p = at((i + .5) / n), c = col[i % col.length]; B.solid.quad([[p[0] - dx, p[1], p[2] - dz], [p[0] + dx, p[1], p[2] + dz], [p[0], p[1] - .30, p[2]]], [[0, 0], [1, 0], [.5, 1]], [0, 0, 2], [0, 0, 1], c); } }); };
   const cyc = lamps.length ? [...lamps, [lamps[0][0] + L, ...lamps[0].slice(1)]] : []; for (let i = 0; i < cyc.length - 1; i++) { const a = cyc[i], b = cyc[i + 1]; if (b[0] - a[0] > 80 || !BUNTING.some(([u, v]) => [0, L].some(o => a[0] >= u + o && a[0] <= v + o))) continue; string([a[2], a[3] + top, a[4]], [b[2], b[3] + top, b[4]], Math.min(1.1, (b[0] - a[0]) * .03), a[0] > 1000 && a[0] < 2000 ? TEAL.concat(COL.slice(0, 3)) : COL); }
-  for (const s of [-66, -52, -38, -24, -11, 13, 27, 41, 55]) { const a = foot(s, -1, hw(s) + .5), b = foot(s, 1, hw(s) + .5); for (const p of [a, b]) G(p).push(B => B.solid.box(p[0], p[1] - .3, p[2], 1, 0, .055, .055, 5.4, [.72, .72, .70])); string([a[0], a[1] + 5.05, a[2]], [b[0], b[1] + 5.05, b[2]], .45, s % 2 ? TEAL : COL); }
+  if (!quiet) for (const s of [-66, -52, -38, -24, -11, 13, 27, 41, 55]) { const a = foot(s, -1, hw(s) + .5), b = foot(s, 1, hw(s) + .5); for (const p of [a, b]) G(p).push(B => B.solid.box(p[0], p[1] - .3, p[2], 1, 0, .055, .055, 5.4, [.72, .72, .70])); string([a[0], a[1] + 5.05, a[2]], [b[0], b[1] + 5.05, b[2]], .45, s % 2 ? TEAL : COL); }
   yield;
   // ---- where people stand: two rows behind the barriers, the first against them, and a few along the pavements
   const many = [.4, .6, .9, 1, 1][small && world.q.lite ? 0 : world.q.level + 1], put = (s, side, x, o) => { const p = foot(s, side, x), q = p[3]; if (world.inside?.(p[0], p[2], -.2) || route.self(p[0], p[2], Math.round(route.lap(s) / route.step), .3)) return; course.folk.push({ x: p[0], y: p[1], z: p[2], fx: q.fz * side, fz: -q.fx * side, s, ...o }); };
   for (const [a, b, side, per, loud, hit] of CROWD) for (let r = 0; r < 2; r++) { const gap = (r ? 1.55 : .78) / per / many; for (let s = a + gap * .5, i = 0; s < b; s += gap, i++) { const u = rnd(s + r * 7, side), S = s + (u - .5) * gap * .55; if (!hit && route.mouth[side < 0 ? 0 : 1][Math.min(route.n - 1, Math.round(route.lap(S) / route.step))]) continue; /* not across the end of a street */ put(S, side, hw(S) - EDGE + aside(S, side) + (hit ? 0 : .14) + (r ? 1.12 + u * .3 : .50), { loud, hit: r ? 0 : hit, row: r }); } yield; }
   for (const [a, b, per] of STREW) for (let s = a; s < b; s += 1 / per / Math.max(.6, many)) { const u = rnd(s, 5), side = u < .5 ? 1 : -1, S = s + u * 9; if (!walk(S, side) && !field) continue; for (let k = 0; k < 1 + Math.floor(rnd(s, 9) * 2.6); k++) put(S + k * .72, side, hw(S) + .55 + rnd(S, k) * .3, { loud: .25, hit: 0 }); }
   yield;
-  if (route.ride.track) { yield* makeTrack(world, kit, { G, pt, foot, hw, rnd, course, Build, board }); }
+  if (route.ride.track) { yield* (route.ride.track === 'grand' ? makeSilverstone : makeTrack)(world, kit, { G, pt, foot, hw, rnd, course, Build, board }); }
   for (const c of chunks.values()) stream.add({ x: c.x, z: c.z, r: c.r, ground: 1, into: kit.solid, *make() {
     const B = { solid: new Build(), flat: new Build(), steel: new Build(), board: new Build(), lap: new Build(), wires: new kit.Wires() }, O = new THREE.Group(); let i = 0; for (const f of c.more) { f(B); if (++i % 12 === 0) yield; }
     for (const [k, m] of [['solid', M1], ['board', M3], ['lap', M4]]) { const o = B[k].mesh(m); if (o) O.add(o); } const p = B.flat.mesh(M1); if (p) { p.userData.depth = FLAT; O.add(p); } const s = B.steel.mesh(M2); if (s) { s.renderOrder = 5; s.userData.depth = D2; O.add(s); } const w = B.wires.mesh(kit.wm); if (w) O.add(w); return O;

@@ -9,6 +9,13 @@ vec3 slabs(vec2 p,float near){
   vec3 c=mix(vec3(.092,.086,.077)*(.80+.26*k),vec3(.046,.044,.042),tar)*(.62+.42*g+.30*f+.16*(q-.5)*near); float cr=smoothstep(.035,.0,abs(vnoise(p*.55+g)-.5))*step(.45,hash12(id+7.))*near; c*=1.-.40*cr*(1.-tar*.5);
   c*=1.-.55*smoothstep(.10,.015,j)*near*(1.-tar); float w=smoothstep(.50,.62,fbm2(p*.45+9.)*.72+q*.28)*max(smoothstep(.34,.05,j-.12*g)*(1.-tar),.55*cr); return mix(c,vec3(.075,.092,.030)*(.6+.8*q),w*.85);
 }`;
+// Silverstone: run-off, paddocks and the old runways are laid tarmac, in lanes with a seam between them
+const LAID = /* glsl */`
+vec3 slabs(vec2 p,float near){ float f=fbm2(p*.06),g=fbm2(p*.9+4.),q=vnoise(p*13.); vec2 u=vec2(dot(p,vec2(.82,.57)),dot(p,vec2(-.57,.82))); float lane=floor(u.x/4.1),j=abs(fract(u.x/4.1)-.5)*4.1; vec3 c=vec3(.088,.088,.090)*(.66+.30*hash12(vec2(lane,3.))+.34*f+.14*(g-.5)+.16*(q-.5)*near); return c*(1.-.35*smoothstep(2.0,2.045,j)*near); }`;
+// what a motor circuit adds to the ground and the road: GRAND is the big one, with gravel traps
+export const trackDefs = track => '\n#define TRACK\n' + (track === 'grand' ? '#define GRAND\n' + LAID : SLABS);
+export const GRAVEL = /* glsl */`
+vec3 gravel(vec2 p,float near){ float f=fbm2(p*.19),g=fbm2(p*2.3),s=hash12(floor(p*26.)),r=.5+.5*sin(dot(p,vec2(.57,.82))*9.+f*5.); return vec3(.375,.300,.195)*(.62+.34*f+.26*g+near*(.34*(s-.5)+.12*(r-.5))); }`;
 export const YOUNG = ['vec3(.066,.108,.020)', 'vec3(.100,.144,.030)'], GOLD = ['vec3(.262,.190,.072)', 'vec3(.345,.262,.108)'];
 // What colour the wheat is, from light to dark patches: young in spring, green in ear in June, golden in high summer, and
 // then stubble (mode.crop in daylight.js). cut(): stubble, x metres across the rows.
@@ -49,6 +56,10 @@ vec3 cut(vec3 w,vec3 soil,float x,float n){ // rows of short straw with soil bet
 export const GROUND_FRAGMENT = WHEAT + /* glsl */`
 in vec3 vP; in float vRel; uniform sampler2D uNearC; uniform lowp sampler2DArray uSoilC,uSoilN; // layers: earth, grass, fallen leaves
 struct M{ vec3 c; float h; vec3 n; float r; float ao; };
+
+#ifdef GRAND
+${GRAVEL}
+#endif
 vec3 lin(vec3 c){ return c*c*(c*.2+.8); } float lum(vec3 c){ return dot(c,vec3(.3,.6,.1)); }
 M flat_(float k,vec2 uv){ vec4 a=texture(uSoilC,vec3(uv,k)),b=texture(uSoilN,vec3(uv,k)); vec2 t=b.xy*2.-1.; return M(lin(a.rgb),a.a,vec3(t.x,0.,t.y),b.z,b.w); }
 void main(){
@@ -104,6 +115,9 @@ void main(){
     yard=slabs(p,1.-smoothstep(40.,130.,d));
 #endif
     col=mix(past,lawn,urb*(1.-ar)); col=mix(col,cr,ar*smoothstep(5.6,7.,rd)); col=mix(col,floor_,wood); float pv=smoothstep(.3,.6,use.x+jit*.25); col=mix(col,yard,pv);
+#ifdef GRAND
+    { float gv=smoothstep(.25,.5,use.z+jit*.2); col=mix(col,gravel(p,1.-smoothstep(25.,90.,d)),gv); pv=max(pv,gv); }
+#endif
     float lit=wood; dn=mix(mix(g.n,s.n,ar*(1.-gr)),l.n,lit)*mix(1.,.5,urb); ao=mix(mix(g.ao,s.ao,ar*(1.-gr)),l.ao,lit); ao*=1.+clamp(vRel,-1.,1.)*.05; rough=.93;
     // the verge: longer and paler towards the hedge, worn and dusty at the edge of the tarmac
     float ed=1.-smoothstep(3.1,3.9,rd+(f3-.5)*1.1); col=mix(col,mix(s.c*vec3(.62,.54,.44),green*.85*blade,.62),ed*.70);
@@ -137,7 +151,7 @@ void main(){
   vec3 N=normalize(n+dn*nd*.9);
   float tr=smoothstep(.3,.7,sp.g); if(nd<1.&&tr>.01){ vec2 q=p*.13; float a=vnoise(q),b=vnoise(q+vec2(.3,0)),c=vnoise(q+vec2(0,.3)); N=normalize(N+vec3(a-b,0,a-c)*1.0*tr*(1.-nd)*md); col*=mix(1.,.5+.95*a,tr*(1.-nd)*md); }
   float wet=1.-smoothstep(.1,.7,vP.y+(f1-.5)*.4); col=mix(col,vec3(.055,.045,.030)*(.7+.6*f3),wet*.85); rough=mix(rough,.4,wet*.7);
-#if defined(TRACK)&&defined(WINTER)&&!defined(SNOW)
+#if defined(TRACK)&&!defined(GRAND)&&defined(WINTER)&&!defined(SNOW)
   // rain that is left standing in the dips of the old concrete
   { float pv=smoothstep(.3,.6,use.x+jit*.25)*nd,l=fbm2(p*.085+31.)*.8+f1*.2,pud=smoothstep(.630,.645,l+(f3-.5)*.05)*pv,rim=smoothstep(.57,.635,l)*pv; col*=1.-.35*rim; col=mix(col,vec3(.020,.019,.017),pud); rough=mix(rough,.06,pud); N=normalize(mix(N,n,pud)); ao=mix(ao,1.,pud); }
 #endif
@@ -159,6 +173,9 @@ void main(){
 // The same country with a third of the work and no normal maps, for graphics chips that will not draw the one above (terrain.js, check).
 export const GROUND_SIMPLE = WHEAT + /* glsl */`
 in vec3 vP; in float vRel; uniform sampler2D uNearC; uniform lowp sampler2DArray uSoilC;
+#ifdef GRAND
+${GRAVEL}
+#endif
 void main(){
   vec2 p=vP.xz; float d=distance(vP,uCam); if(distance(p,uCam.xz)>uReach.z) discard; float w=nearW(p);
   vec3 n=groundN(p,w); vec3 L=groundL(p,w); vec3 use=groundU(p,w); vec3 sp=mix(texture(uFarS,farUV(p)).rgb,texture(uNearS,nearUV(p)).rgb,w);
@@ -177,7 +194,9 @@ void main(){
     vec3 green=mix(vec3(.060,.092,.022),vec3(.096,.118,.034),f2)*b*(.75+.5*f1);
     col=mix(green,vec3(.066,.104,.026)*(.4+.6*b),urb*(1.-ar)); col=mix(col,mix(e*vec3(.86,.95,1.05)*(.66+.44*f1),green*.92,gr),ar*smoothstep(5.6,7.,rd)); col=mix(col,mix(e,green,.4)*.8,wood);
     float sown=0.,a=dot(p,vec2(.939,.344)); vec3 yard=vec3(.115,.112,.105)*(.75+.5*f1),e_=e;
-#ifdef TRACK
+#ifdef GRAND
+    yard=vec3(.088,.088,.090)*(.70+.5*f1);
+#elif defined(TRACK)
     { // slabs, as in the full ground above
       vec2 z=vec2(4.6,6.1),u=vec2(a,dot(p,vec2(.344,-.939)))+.12*f1,g_=(.5-abs(fract(u/z)-.5))*z; float j=min(g_.x,g_.y),far_=1.-smoothstep(30.,110.,d); yard=vec3(.092,.086,.077)*(.62+.55*f1); yard=mix(yard,vec3(.060,.068,.026),smoothstep(.30,.05,j)*far_*(.25+.75*smoothstep(.42,.58,f1))); }
 #endif
@@ -206,7 +225,11 @@ void main(){
   { float by=max(wood,max(smoothstep(.10,.45,sp.g),.55*smoothstep(.46,.66,fbm2(p*.055+17.))*(1.-smoothstep(9.,16.,rd)))*(1.-ar)); vec2 lq=p/.11,li=floor(lq); float h=hash12(li),one=step(1.-.55*by,h)*step(length(fract(lq)-.5-(vec2(hash12(li+5.),hash12(li+9.))-.5)*.4),.42),fa=smoothstep(14.,34.,d);
     col=mix(col,mix(vec3(.17,.070,.018),vec3(.26,.170,.032),hash12(li+3.))*(.5+.7*hash12(li+7.)),mix(one*.9,by*.42,fa)*smoothstep(3.3,4.,rd)); }
 #endif
-    col=mix(col,yard,smoothstep(.3,.6,use.x)); col=mix(col,mix(e,green*.7,.45),(1.-smoothstep(3.1,3.9,rd))*.75); col=mix(far,col,near); }
+    col=mix(col,yard,smoothstep(.3,.6,use.x));
+#ifdef GRAND
+    col=mix(col,gravel(p,1.-smoothstep(20.,60.,d)),smoothstep(.25,.5,use.z));
+#endif
+    col=mix(col,mix(e,green*.7,.45),(1.-smoothstep(3.1,3.9,rd))*.75); col=mix(far,col,near); }
   col*=1.+clamp(vRel,-1.,1.)*.05; float s=L.x*(d<420.?castShadow(vP,n):cloudSun(vP));
 #ifdef FROST
   col=mix(col,RIME*clamp(.52+dot(col,vec3(.3,.6,.1))*4.5,.5,1.15),(.50+.48*f1)*mix(1.,.55,s)*(1.-.65*smoothstep(.3,.6,use.x))*(1.-.6*wood));
@@ -215,7 +238,7 @@ void main(){
   col=mix(col,SNOW*(.95+.08*f2),clamp(.93+(f1-.5)*.40-wood*.40,0.,1.)*(.72+.28*smoothstep(.015,.07,dot(col,vec3(.3,.6,.1)))));
 #endif
   vec3 o=col*(uSunCol*max(dot(n,uSun),0.)*s/PI+skyIrr(n)/PI*L.y+uSunCol*.026*L.y);
-#if defined(TRACK)&&defined(WINTER)&&!defined(SNOW)
+#if defined(TRACK)&&!defined(GRAND)&&defined(WINTER)&&!defined(SNOW)
   { float l=fbm2(p*.085+31.)*.8+f1*.2,pud=smoothstep(.630,.645,l)*smoothstep(.3,.6,use.x)*near; if(pud>0.){ vec3 v=normalize(uCam-vP),R=reflect(-v,n); o=mix(o,o*.25+(.02+.98*pow(1.-clamp(dot(n,v),0.,1.),5.))*skyLod(vec3(R.x,abs(R.y)+.01,R.z),1.),pud); } }
 #endif
   outColor=vec4(haze(o,vP),1.); }`;

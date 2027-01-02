@@ -73,8 +73,8 @@ function startItems(){
 // The three ways to ride, as pictures, between today's session and the rest of the Start sheet.
 const RIDES = [
   { href:'live.html', img:'cards/tile-workout.webp', label:'Workout', text:'On Live Ride' },
-  { href:'world.html?race=0', img:'cards/tile-world.webp', label:'Explore the world', text:'Mallorca, Broughton, Blyton' },
-  { href:'world.html?ride=crit&amp;race=1', img:'cards/tile-race.webp', label:'Race', text:'Broughton or Blyton Park' },
+  { href:'world.html?race=0', img:'cards/tile-world.webp', label:'Explore the world', text:'Mallorca, Broughton, Silverstone' },
+  { href:'world.html?ride=crit&amp;race=1', img:'cards/tile-race.webp', label:'Race', text:'Broughton, Silverstone, Blyton' },
 ];
 const rideTiles = () => '<div class="nm-rides">'+RIDES.map(r => '<a role="menuitem" href="'+r.href+'"><img src="'+r.img+'" width="360" height="270" alt=""><b>'+r.label+'</b><small>'+r.text+'</small></a>').join('')+'</div>';
 

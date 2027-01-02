@@ -1,4 +1,4 @@
-# TrainerCycle World: Mallorca, Broughton and Blyton Park in 3D
+# TrainerCycle World: Mallorca, Broughton, Blyton Park and Silverstone in 3D
 
 A real-time WebGL2 world of the roads from Port de Pollença to Sa Calobra (47.6 km: Ma-2200, Ma-10 and Ma-2141), to Cap de Formentor
 (19.4 km: Ma-2210) and round the bay of Alcúdia and the plain (57.6 km: Alcúdia, Can Picafort, Muro, Sa Pobla), used by `world.html`. There is no build step: the browser loads these modules directly. The page itself is `world-page.js`, the numbers over the
@@ -37,6 +37,7 @@ picture are `world-hud.js` and the trainer and heart rate strap are `world-train
 | `replay.js` | the finish of a race again from the roadside: `Film` keeps the last metres while the race is on, `Replay` puts everybody back there and points the cameras. The ride goes on underneath. The words and buttons over it are in `../world-replay.js` |
 | `circuits.js` | what the race and the crowd's signs know of each circuit: names of its parts, where it gets hard, the words with the bell |
 | `blyton-park.js` | what stands round the Blyton Park circuit: corner boards, tyres, cones, control cabin, paddock, windsock. `track: true` on a ride makes the road a motor circuit (white edges, old concrete beside it, mown grass, no road signs or poles) |
+| `silverstone.js` | what stands round Silverstone: kerbs, the other circuit's tarmac, barriers, debris fences, tyre walls, grandstands with people, the Wing, the hotel, bridges, boards. `track: 'grand'` on a ride gives clean laid tarmac and gravel traps |
 | `lines-britain.js` | the white lines of the Broughton roads, for every point of a ride: which kind (centre, warning, double, edge, cycle lane) follows the speed limit, the view ahead and the next junction, as the Traffic Signs Manual chapter 5 lays down; double lines and roads with no line come from the map. Limits and road types are in `street-*.json`, from OpenStreetMap's own tags |
 | `group.js` | the club riders who come along, changing places now and then: two abreast, one behind another when it is quick or something is coming |
 | `tandem.js` | the tandem on the Broughton rides: overtakes or comes the other way every few minutes. Its frame is put together from the pieces of the ordinary one; the back rider is a second rider hung in the first one's group. Loaded through `modules.tandem` of a place |
@@ -69,6 +70,19 @@ while British Cycling's event page says 1.6 miles. Heights: Environment Agency L
 edges from OpenStreetMap by way of Overture. The kerbs, wrapped bales, tyre rows, white wall, gravel, bushes and old concrete are set down by eye from drone
 pictures, to a few metres; the kerbs at Bunga Bunga and Twickers, the arrow boards' places, name boards, tents, crowd barriers and parked cars are made up.
 `land-blyton/` has its own land, as it lies outside the Broughton one, but shares the textures and herbs in `land-broughton/`.
+
+## Silverstone
+
+Two rides on one piece of land (`land-silverstone/`), both clockwise as in reality. `silverstone` is the Grand Prix lap, 5,876 m
+here against 5,891 m in the rule book, with `race: false`: free laps and workouts, no crit race. `silverstone-crit` is the National circuit, 2,634 m (2,639 m), with the race.
+Each ride draws the part of the other circuit that leaves it. Places in `silverstone.js` are metres along the Grand Prix line; those in `COURSES` and `circuits.js` are the ride's own.
+
+- **Line:** the Grand Prix centre line and widths from the [TUMFTM racetrack database](https://github.com/TUMFTM/racetrack-database) (LGPL-3.0), laid on Copernicus Sentinel-2
+  pictures (2026), its fast corners rounded a little. The link from Becketts to the Wellington Straight is drawn by eye on those pictures.
+- **Heights:** under most of the track from the coarse filler (25 m) in Terrain Tiles, smoothed; Environment Agency laser heights only round it, as the finer service did not answer.
+  Small rises may be missing: 1 m laser heights would be the first thing to improve.
+- **From the map (OpenStreetMap by way of Overture):** buildings, roads, each grandstand's place, length and depth, the plan of the Wing and the hotel.
+- **By eye or made up:** where gravel ends and so where barriers run, kerbs, grandstand roofs, the shape of the Wing's roof, garage doors, boards, marshals' posts and every advert.
 
 ## Time trials
 A course in `tt-courses.js` is a stretch of a road that is already built: `parts` picks the stretch, `tt.go` is where the start line is and `tt.miles` how far to the finish, measured along the lane. Leave 350 m or more after the finish. `tt.lead` is the road in front of the start for the optional ten minute warm-up: `withLead` puts it before the course, `startOf` finds the same start line on the longer road, and `warmStart` works out where to begin so that the ten minutes end just short of the line. A stretch in `parts` is always written from lower to higher metres, also when it is ridden backwards. A ride with `tt` gets no traffic, group or turns, and the ride takes `tt: { bike, others, best }`. The body on the aero bars, the pointed helmet and the bike are `data/rider-*-tt.bin`, loaded only for a time trial. `BIKES` in `tt.js` holds what each bike does to the air drag. Results are kept in the saved ride, in `samples[0].tt`; bests are kept apart for each course and bike.

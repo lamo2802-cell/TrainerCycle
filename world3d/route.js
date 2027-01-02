@@ -73,6 +73,8 @@ export class Route {
     out.grade = this.g[i] * (1 - t) + this.g[Math.min(this.n - 1, i + 1)] * t; return out;
   }
 
+  // how high the tarmac is above the line, side metres from the middle, where a track is so wide that the wheels would show it
+  crown(s, side) { if (this.ride.track !== 'grand' || !this.hw) return undefined; const w = this.hw[Math.min(this.n - 1, Math.round((this.circuit ? this.lap(s) : s) / this.step))] / 2, a = Math.abs(side); return (a < w ? .09 - .01375 * a / w : .07625 - .04125 * Math.min(1, (a - w) / w)) - .004; }
   lap(s) { const L = this.length; return s >= 0 && s < L ? s : (s % L + L) % L; } // metres since the line, however many laps ago it was
 
   // Roundabouts are ridden round, not through: out of the straight on a gentle arc, round the island on the lane, and back.
