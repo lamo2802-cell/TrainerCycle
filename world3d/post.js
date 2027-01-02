@@ -26,7 +26,7 @@ export class Post {
     // a light edge smoother for the setting without multisampling
     this.fxaa = M(`uniform sampler2D t; uniform vec2 px; float l(vec3 c){ return dot(c,vec3(.299,.587,.114)); }
       void main(){ vec3 m=texture(t,vU).rgb; float M=l(m),a=l(texture(t,vU+vec2(-.5,-.5)*px).rgb),b=l(texture(t,vU+vec2(.5,-.5)*px).rgb),c=l(texture(t,vU+vec2(-.5,.5)*px).rgb),d=l(texture(t,vU+vec2(.5,.5)*px).rgb); float lo=min(M,min(min(a,b),min(c,d))),hi=max(M,max(max(a,b),max(c,d))); if(hi-lo<max(.04,hi*.11)){ o=vec4(m,1.); return; }
-        vec2 e=vec2(c+d-a-b,a+c-b-d); e=clamp(e/(min(abs(e.x),abs(e.y))+max((a+b+c+d)*.03,.008)),-6.,6.)*px; vec3 A=.5*(texture(t,vU+e*(-1./6.)).rgb+texture(t,vU+e*(1./6.)).rgb),B=A*.5+.25*(texture(t,vU-e*.5).rgb+texture(t,vU+e*.5).rgb); float q=l(B); o=vec4(q<lo||q>hi?A:B,1.); }`, { t: v(null), px: v(new THREE.Vector2()) });
+        vec2 e=vec2(c+d-a-b,a+c-b-d); float line=smoothstep(.7,1.5,length(e)/(hi-lo)); /* a clean edge, or the speckle of leaves, which it would smear */ e=clamp(e/(min(abs(e.x),abs(e.y))+max((a+b+c+d)*.03,.008)),-6.,6.)*px; vec3 A=.5*(texture(t,vU+e*(-1./6.)).rgb+texture(t,vU+e*(1./6.)).rgb),B=A*.5+.25*(texture(t,vU-e*.5).rgb+texture(t,vU+e*.5).rgb); float q=l(B); o=vec4(mix(m,q<lo||q>hi?A:B,.65+.35*line),1.); }`, { t: v(null), px: v(new THREE.Vector2()) });
   }
   size(w, h) {
     this.w = w; this.h = h; this.free(); const o = { type: THREE.HalfFloatType, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, generateMipmaps: false };
